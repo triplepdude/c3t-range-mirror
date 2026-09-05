@@ -1,17 +1,2 @@
-# Build artifacts - decks are generated, not tracked.
-out/
-AY27 Fall Practice Decks/
-
-# Rendering and QA scratch
-*.pdf
-*.jpg
-*.png
-qa*/
-
-# Python
-__pycache__/
-*.pyc
-.venv/
-
-# Scratch pending manual deletion
-_to_delete/
+# Created by venv; see https://docs.python.org/3/library/venv.html
+*

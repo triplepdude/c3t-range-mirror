@@ -129,6 +129,31 @@ LESSON = {
             "callout": "Keys are per-session. A key log captured after the traffic will not decrypt earlier packets.",
         },
     ],
+    "diagrams": [
+        {
+            "title": "From wire bytes to a readable stream",
+            "kind": "flow",
+            "nodes": [
+                "NIC in promisc",
+                "pcap frames",
+                "Display filter",
+                "Stream reassembly",
+                "Creds in plaintext",
+            ],
+            "edges": [
+                "raw frames",
+                "packet list",
+                "matching pkts",
+                "tcp payload",
+            ],
+            "caption": "Wireshark shows packets; Follow Stream stitches them back into the conversation the app sent.",
+            "notes": [
+                "Capture filters drop traffic forever; display filters only hide it, so capture wide.",
+                "Reassembly follows TCP sequence numbers, so out-of-order packets still read cleanly.",
+                "Anything not encrypted at layer 7 is recoverable: creds, files, and C2 commands.",
+            ],
+        },
+    ],
     "demo": {
         "title": "From raw capture to recovered credentials",
         "setup": "Kali with eth0 on the lab net; capture of an HTTP login plus a file download on screen",

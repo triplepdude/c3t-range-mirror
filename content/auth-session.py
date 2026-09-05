@@ -136,6 +136,31 @@ LESSON = {
             "callout": "A token in a URL leaks via Referer, history, and proxy logs. Treat any token in a query string as burned.",
         },
     ],
+    "diagrams": [
+        {
+            "title": "How a session token becomes trust",
+            "kind": "flow",
+            "nodes": [
+                "Login form",
+                "Server issues ID",
+                "Cookie in browser",
+                "Every request",
+                "Server trusts ID",
+            ],
+            "edges": [
+                "user + pass",
+                "set-cookie",
+                "cookie: sid=",
+                "lookup sid",
+            ],
+            "caption": "After login the password never comes back; whoever holds the token is treated as the user.",
+            "notes": [
+                "Steal, guess, or forge the token and you skip the login check entirely.",
+                "HttpOnly stops JS theft, Secure stops plaintext leak, SameSite stops cross-site sends.",
+                "A JWT moves the trust into the token itself, so a weak signature check equals free admin.",
+            ],
+        },
+    ],
     "demo": {
         "title": "Two accounts, one broken session",
         "setup": "A lab app with a normal user and an admin, Burp Community open, two Firefox profiles side by side.",

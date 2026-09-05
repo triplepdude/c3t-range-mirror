@@ -140,6 +140,52 @@ LESSON = {
             "callout": "Screenshot the response, not just the payload. The response is the evidence.",
         },
     ],
+    "diagrams": [
+        {
+            "title": "How Input Reaches a Dangerous Sink",
+            "kind": "flow",
+            "nodes": [
+                "your input",
+                "request parameter",
+                "app builds a string",
+                "interpreter",
+                "it executes",
+            ],
+            "edges": [
+                "' OR 1=1--",
+                "unfiltered",
+                "one string",
+                "parsed as code",
+            ],
+            "caption": "Every injection class is one bug: data and code get mixed into a single string before parsing.",
+            "notes": [
+                "The interpreter renames the bug, it does not change it: SQL, shell, template, or HTML parser.",
+                "Parameterized queries and exec without a shell fix it by never letting the two share a string.",
+                "So hunt sinks, not payloads: find where your input is concatenated, then pick the right syntax.",
+            ],
+        },
+        {
+            "title": "Why a Blind Bug Still Answers",
+            "kind": "flow",
+            "eyebrow": "No output on the page is not no signal",
+            "nodes": [
+                "payload: sleep(5)",
+                "app runs it",
+                "response delayed",
+                "you infer true",
+            ],
+            "edges": [
+                "injected input",
+                "5 s pause",
+                "timing signal",
+            ],
+            "caption": "When nothing reflects, make the server spend time or change a boolean and read the difference.",
+            "notes": [
+                "One bit per request is enough: binary search a character out in about seven requests.",
+                "Timing is noisy over a loaded network, so always repeat and compare against a control request.",
+            ],
+        },
+    ],
     "demo": {
         "title": "One parameter, four vulnerability classes",
         "setup": "DVWA or a THM web room on the lab net, Burp Community open, Firefox proxied through Burp.",

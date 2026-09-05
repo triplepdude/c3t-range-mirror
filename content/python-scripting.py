@@ -131,6 +131,32 @@ LESSON = {
             "callout": "pip install pwntools inside a venv on Kali; recent Kali blocks system-wide pip with an externally managed error.",
         },
     ],
+    "diagrams": [
+        {
+            "title": "How Your Script Reaches a Target",
+            "kind": "flow",
+            "eyebrow": "Where str stops and bytes start",
+            "nodes": [
+                "your script",
+                "requests or socket",
+                "OS TCP stack",
+                "target service",
+                "response object",
+            ],
+            "edges": [
+                "str objects",
+                "bytes",
+                "packets",
+                "raw reply",
+            ],
+            "caption": "requests hides the bytes boundary for you; a raw socket hands it back, and that is the bug.",
+            "notes": [
+                "sock.send needs bytes, so encode(); sock.recv returns bytes, so decode() before comparing.",
+                "A Session keeps cookies and TLS connections alive across calls, which is faster and stateful.",
+                "Everything above the OS is yours to forge: headers, order, timing, malformed input.",
+            ],
+        },
+    ],
     "demo": {
         "title": "From One-Liner to Real Tool",
         "setup": "Kali with python3 and requests against a local web app at http://target.local plus one wordlist",

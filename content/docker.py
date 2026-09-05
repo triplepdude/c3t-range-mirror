@@ -134,6 +134,46 @@ LESSON = {
             "callout": "Only run that -v /:/mnt escape on a box you are authorized to own. It is a full host compromise, not a demo trick.",
         },
     ],
+    "diagrams": [
+        {
+            "title": "Dockerfile to Running Container",
+            "kind": "flow",
+            "nodes": [
+                "Dockerfile",
+                "docker build",
+                "image layers",
+                "docker run",
+                "container process",
+            ],
+            "edges": [
+                "build steps",
+                "cached diffs",
+                "read-only fs",
+                "new namespaces",
+            ],
+            "caption": "The image is a stack of frozen diffs; run adds one writable layer and a set of namespaces.",
+            "notes": [
+                "Change one Dockerfile line and every layer after it rebuilds; put the steps that change last.",
+                "Deleting a file in a later layer only hides it; secrets stay recoverable in earlier layers.",
+            ],
+        },
+        {
+            "title": "What Actually Isolates a Container",
+            "kind": "stack",
+            "nodes": [
+                "One shared host kernel",
+                "Namespaces: pid, net, mnt",
+                "cgroups: cpu and memory caps",
+                "Image layers, read-only",
+                "Your process, sure it is root",
+            ],
+            "caption": "A container is a normal host process wearing blinders; there is no second kernel underneath.",
+            "notes": [
+                "Kernel bugs, --privileged, and a mounted docker.sock all reach past the blinders to host root.",
+                "Membership in the docker group is root equivalence: you can mount / into a container you start.",
+            ],
+        },
+    ],
     "demo": {
         "title": "Stand up a lab target and escape it",
         "setup": "Kali with docker installed, an empty lab directory, and a two-service compose file built live",

@@ -124,6 +124,48 @@ LESSON = {
             "callout": "ping failing does not mean the host is down. ICMP is often blocked while 80 and 443 answer fine.",
         },
     ],
+    "diagrams": [
+        {
+            "title": "From a Name to a Socket",
+            "kind": "flow",
+            "eyebrow": "What one curl actually does",
+            "nodes": [
+                "curl or nc",
+                "resolver",
+                "IP + port",
+                "listening service",
+                "banner reply",
+            ],
+            "edges": [
+                "hostname",
+                "A record",
+                "SYN",
+                "bytes back",
+            ],
+            "caption": "A name becomes an address, an address plus a port becomes a socket, and a socket only moves bytes.",
+            "notes": [
+                "If DNS fails you never send a packet; test with an IP to split name problems from net problems.",
+                "ss -tulpn shows the last box from the inside: which process owns which port.",
+                "nc and curl differ only in what they type into the socket once it is open.",
+            ],
+        },
+        {
+            "title": "Where Your Command Meets the Wire",
+            "kind": "stack",
+            "nodes": [
+                "NIC and cable: frames",
+                "IP: addresses and routing",
+                "TCP or UDP: port numbers",
+                "The service: sshd, nginx",
+                "Your command: curl, ss, nc",
+            ],
+            "caption": "Each layer only knows the one below it, so an error tells you which layer to test next.",
+            "notes": [
+                "ping tests IP, ss tests the port, curl tests the service; failures point at different layers.",
+                "A filtered port is an IP-layer answer; a refused port is a TCP-layer answer.",
+            ],
+        },
+    ],
     "demo": {
         "title": "Zero to Service Banner in Ten Minutes",
         "setup": "Kali terminal against a local target VM at 10.10.10.5 plus the local box for filesystem work",

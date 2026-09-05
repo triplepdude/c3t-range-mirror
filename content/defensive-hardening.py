@@ -128,6 +128,31 @@ LESSON = {
             "callout": "Report headings: what happened, when, how you know, what you did, what is still at risk. Five headings, no narrative.",
         },
     ],
+    "diagrams": [
+        {
+            "title": "Attacker path and where controls cut it",
+            "kind": "flow",
+            "nodes": [
+                "Scan for service",
+                "Exposed service",
+                "Weak credential",
+                "Shell on host",
+                "Persistence",
+            ],
+            "edges": [
+                "open port",
+                "login prompt",
+                "valid session",
+                "cron + key",
+            ],
+            "caption": "Every hop needs the one before it, so a firewall, a patch, or a key kills the whole chain.",
+            "notes": [
+                "Default deny inbound removes the first hop, so nothing later in the chain can start.",
+                "Logging does not stop a hop; it tells you which hop the red team already made.",
+                "Clearing persistence last is what stops them re-entering after you close the door.",
+            ],
+        },
+    ],
     "demo": {
         "title": "Ten-Minute Hardening of a Live Box",
         "setup": "An unhardened Ubuntu server with a scored web app, plus red team already probing from the range.",

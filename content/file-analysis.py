@@ -129,6 +129,31 @@ LESSON = {
             "callout": "Wrong image height in IHDR hides the bottom of the picture. Bump the height and fix the CRC to reveal it.",
         },
     ],
+    "diagrams": [
+        {
+            "title": "Peeling an Unknown File Apart",
+            "kind": "flow",
+            "nodes": [
+                "unknown file",
+                "file: magic bytes",
+                "strings, exiftool",
+                "binwalk",
+                "carved files",
+            ],
+            "edges": [
+                "first bytes",
+                "real format",
+                "text and tags",
+                "signatures",
+            ],
+            "caption": "Each tool reads the same bytes with a different lens; the extension is never one of the lenses.",
+            "notes": [
+                "file matches a signature at a known offset, so a wrong header makes it lie or say data.",
+                "binwalk scans the whole file for signatures, which is how appended ZIPs get found.",
+                "Trailing data after a format's declared end is the single most common CTF hiding spot.",
+            ],
+        },
+    ],
     "demo": {
         "title": "One image, four things hidden in it",
         "setup": "A single cat.png on screen in Kali that is also a ZIP, has a flag in EXIF, and a fake extension",

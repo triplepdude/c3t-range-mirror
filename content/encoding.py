@@ -126,6 +126,46 @@ LESSON = {
             "callout": "Check the first bytes for a magic number: PK is a zip, %PDF a pdf, 7f454c46 an ELF binary.",
         },
     ],
+    "diagrams": [
+        {
+            "title": "Same Value, Four Costumes",
+            "kind": "stack",
+            "nodes": [
+                "Bits: 01000001",
+                "Byte: 0x41, one value",
+                "Hex text: 41, two chars",
+                "Base64 text: QQ==",
+                "The blob you paste in",
+            ],
+            "caption": "Nothing is added or hidden going up the stack; only the number of characters changes.",
+            "notes": [
+                "Encoding is reversible with no key, which is what separates it from encryption.",
+                "Shape gives it away: hex is 0-9a-f in pairs, base64 ends in = and uses mixed case.",
+            ],
+        },
+        {
+            "title": "Round Trip Through Base64",
+            "kind": "flow",
+            "nodes": [
+                "raw bytes",
+                "base64 encode",
+                "text on the wire",
+                "base64 decode",
+                "same raw bytes",
+            ],
+            "edges": [
+                "3 bytes in",
+                "4 chars out",
+                "4 chars in",
+                "3 bytes out",
+            ],
+            "caption": "Base64 trades size for safety: 3 bytes become 4 text characters that survive any channel.",
+            "notes": [
+                "Output grows about 33 percent; = padding exists because the input was not a multiple of 3.",
+                "Decoding wrong data still produces bytes, so always pipe the result through file or xxd.",
+            ],
+        },
+    ],
     "demo": {
         "title": "Peeling a Layered Blob",
         "setup": "Kali terminal plus CyberChef in a browser, working on one supplied blob file named blob.txt",

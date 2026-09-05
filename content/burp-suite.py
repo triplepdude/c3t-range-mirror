@@ -140,6 +140,32 @@ LESSON = {
             "callout": "Community forgets everything on close. Export findings and requests before you quit.",
         },
     ],
+    "diagrams": [
+        {
+            "title": "Where Burp Sits in Your Traffic",
+            "kind": "flow",
+            "eyebrow": "The pause point, and what it costs",
+            "nodes": [
+                "Firefox",
+                "Burp proxy :8080",
+                "you edit it",
+                "target server",
+                "HTTP history",
+            ],
+            "edges": [
+                "raw request",
+                "paused req",
+                "edited req",
+                "response",
+            ],
+            "caption": "Burp is a server to your browser and a client to the target, so it holds the plaintext in between.",
+            "notes": [
+                "That is why its CA must be trusted: Burp ends your TLS and starts a second one to the target.",
+                "Client-side controls die here; JavaScript validation never ran on the bytes you send from Burp.",
+                "Every pair lands in HTTP history, so scope early or the log fills with unrelated hosts.",
+            ],
+        },
+    ],
     "demo": {
         "title": "From intercept to confirmed injection",
         "setup": "Kali with Burp Community, Firefox plus FoxyProxy, target is a DVWA or THM web box on the lab net.",

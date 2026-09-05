@@ -14,7 +14,7 @@ TIMELINE = [
     ("1630-1635", "Accountability & Agenda", "SSH to BFE-Server; Section LDRs confirm the roster to the XO"),
     ("1635-1715", "Main Lesson", "Champion / Section LDR teaches the whole team"),
     ("1715-1750", "Section Training", "Each Section LDR teaches their own section"),
-    ("1750-1820", "Practical Exercise", "Mandatory; developed by Section LDRs. NLT 1820 release"),
+    ("1750-1820", "Practical Exercise", "Mandatory. Conditional release once your SL signs you off"),
 ]
 
 
@@ -50,8 +50,8 @@ def title_slide(d, kicker, topic, datestr, lead, htb_label, subtitle=None):
     d.card(s, ML, 5.80, CW, 0.02, fill=LINE, line=None, radius=False)
     b, tf = d.text(s, ML, 5.95, CW, 0.4)
     tf.margin_left = 0
-    _para(tf, "C3T  |  West Point Cyber Competition Team  |  1630-1820  |  "
-              "Attendance is mandatory - release NLT 1820",
+    _para(tf, "C3T  |  Cadet Competitive Cyber Team  |  1630-1820  |  "
+              "Attendance is mandatory - conditional release begins 1750",
           11, MUTED, first=True, space_after=0)
     return s
 
@@ -84,9 +84,11 @@ def timeline_slide(d, note=None):
 
 
 # ---------------------------------------------------------------- accountability
-def accountability_slide(d, extras=None):
+def accountability_slide(d, extras=None, first_practice=False):
     s = d._new(title="Accountability & Reports")
-    d.eyebrow(s, ML, TOP, 10.0,
+    d.eyebrow(s, ML, TOP, 10.5,
+              "1630-1635  |  Section LDRs take the roll by name and report to the XO"
+              if first_practice else
               "1630-1635  |  SSH to BFE-Server on arrival  |  Section LDRs confirm to the XO")
     y = TOP + 0.34
     cw = (CW - 3 * 0.22) / 4
@@ -108,35 +110,49 @@ def accountability_slide(d, extras=None):
     body_bot = BOT - strip_h - 0.18
     col_h = body_bot - y - 0.32
 
-    left = ["Confirm the draft roster in c3t - absences and excusals by name",
-            "Uniform and equipment status; anyone missing either laptop",
-            "AAR submitted for any practice or competition since last week",
-            "Section training plan submitted to XO - approved or denied",
-            "Weekly award nomination forwarded to the XO"]
-    d.eyebrow(s, ML, y, 7.0, "Section leader report - confirm all five")
+    if first_practice:
+        left = ["Present and absent by name, on paper, handed to the XO",
+                "Anyone without a laptop or without the team VM installed",
+                "Who still needs a TryHackMe or Hack The Box account",
+                "Who has not yet opened their roster pull request",
+                "Anyone not yet in the team Discord"]
+    else:
+        left = ["Confirm the draft roster in c3t - absences and excusals by name",
+                "Uniform and equipment status; anyone missing either laptop",
+                "AAR submitted for any practice or competition since last week",
+                "Section training plan submitted to XO - approved or denied",
+                "Weekly award nomination forwarded to the XO"]
+    d.eyebrow(s, ML, y, 8.0,
+              "Section leader report - first practice" if first_practice
+              else "Section leader report - confirm all five")
     d.bullets(s, ML, y + 0.32, 7.3, col_h, left, size=14, gap=10, middle=True)
 
     d.eyebrow(s, ML + 7.75, y, 4.4, "CIC agenda update")
     d.bullets(s, ML + 7.75, y + 0.32, 4.45, col_h,
               ["Changes to today's plan", "Upcoming competitions and deadlines",
-               "Admin, ETPs, and transport", "Questions to the XO"],
+               "Admin and announcements", "Questions to the XO"],
               size=14, gap=10, middle=True)
 
     # BFE-Server takes the roll; the Section Leader still owns the report.
     d.card(s, ML, BOT - strip_h, CW, strip_h, fill=CODEBG, line=None)
     b, tf = d.text(s, ML + 0.22, BOT - strip_h + 0.10, CW - 0.44, strip_h - 0.20)
     tf.margin_left = 0
-    _para(tf, "YOUR LOGIN IS THE ROLL CALL", 9.5, CODEAC, bold=True, first=True,
-          space_after=4)
+    _para(tf, "TODAY THE ROLL IS TAKEN BY NAME" if first_practice
+              else "YOUR LOGIN IS THE ROLL CALL",
+          9.5, CODEAC, bold=True, first=True, space_after=4)
     p = tf.add_paragraph()
     p.space_after = Pt(6 if extras else 0)
     p.line_spacing = 0.95
     r = p.add_run()
-    r.text = "ssh you@172.31.1.2"
+    r.text = "no logins yet" if first_practice else "ssh you@172.31.1.2"
     r.font.size = Pt(12.5); r.font.name = MONO; r.font.bold = True
     r.font.color.rgb = CODEAC
     r2 = p.add_run()
-    r2.text = ("   on arrival - that is the draft roster.  Section LDRs: "
+    r2.text = ("   - nobody has a key on BFE-Server before today's PE.  Section LDRs "
+               "take accountability by name and hand the XO a written list.  From 21SEP "
+               "your SSH login is the draft roll."
+               if first_practice else
+               "   on arrival - that is the draft roster.  Section LDRs: "
                "c3t roster, then c3t roster confirm.  You are not present "
                "until your Section Leader confirms it.")
     r2.font.size = Pt(12); r2.font.name = BODY; r2.font.color.rgb = CODEFG
@@ -374,7 +390,8 @@ def section_slide(d, key, drills, htb_row, topic):
 # ---------------------------------------------------------------- PE
 def pe_slide(d, pe, range_strip=None):
     s = d._new(title="Practical Exercise")
-    d.eyebrow(s, ML, TOP, 9.0, "1750-1820  |  Mandatory  |  Worked inside your section")
+    d.eyebrow(s, ML, TOP, 10.5,
+              "1750-1820  |  Mandatory  |  Conditional release from 1750 once signed off")
     d.note_card(s, ML, TOP + 0.30, CW, 0.82, pe["title"], pe["scenario"], size=13)
 
     y = TOP + 1.24
@@ -409,7 +426,7 @@ def pe_slide(d, pe, range_strip=None):
     _para(tf, "ON BFE-SERVER", 9, RGBColor(0xC9, 0xB4, 0x7E), bold=True, first=True,
           space_after=3)
     cmd, sub = range_strip or ("c3t start  >  c3t tasks  >  c3t submit",
-                               "c3t notes before release - NLT 1820")
+                               "c3t notes, then see your SL - release from 1750")
     _para(tf, cmd, 11.5, WHITE, bold=True, font=MONO, space_after=3)
     _para(tf, sub, 11.5, WHITE, space_after=0)
     return s
@@ -550,7 +567,7 @@ def closeout_slide(d, items, next_line, extra_label=None, extra=None):
                     extra_label or "Reminder", extra, size=13.5)
     d.card(s, ML, BOT - 0.62, CW, 0.62, fill=NAVY, line=None)
     b, tf = d.text(s, ML + 0.20, BOT - 0.54, CW - 0.4, 0.5)
-    _para(tf, "Release NLT 1820   |   AARs to the XO   |   Next section plan to the XO for approval",
+    _para(tf, "Conditional release from 1750   |   AARs to the XO   |   Next section plan to the XO",
           13, WHITE, bold=True, first=True, space_after=0)
     return s
 
@@ -563,19 +580,19 @@ def equipment_slide(d):
 
     RED = RGBColor(0x9B, 0x1B, 0x1B)
     d.band(s, ML, TOP + 0.32, CW, 0.78,
-           "BRING BOTH LAPTOPS TO EVERY PRACTICE - ISSUED AND TEAM",
-           fill=RED, size=20)
+           "YOU NEED A MACHINE THAT CAN RUN THE TOOLS - EVERY PRACTICE",
+           fill=RED, size=19)
 
     y = TOP + 1.30
     w = (CW - 0.26) / 2
     for x, label, name, lines in [
-        (ML, "LAPTOP 1", "Your issued laptop", [
-            "Coursework, the master calendar, email, ETPs and anything on the academy network",
-            "Where you read the practice deck, take notes, and submit administrative traffic",
-            "Stays compliant - you do not install competition tooling on it",
+        (ML, "OPTION A", "Cadet laptop + team VM", [
+            "Install the team VM from the Teams page - a Debian build with EECSNet wired in",
+            "The VM only reaches the internet with the VPN up, and keeps C3T work off your host",
+            "One machine to carry: schoolwork on the host, C3T work in the VM",
         ]),
-        (ML + w + 0.26, "LAPTOP 2", "Your team laptop", [
-            "Kali and every competition tool: Burp, Wireshark, Ghidra, hashcat, Docker",
+        (ML + w + 0.26, "OPTION B", "Your team laptop", [
+            "Kali with every competition tool: Burp, Wireshark, Ghidra, hashcat, Docker",
             "Where the HTB VPN, TryHackMe work and every practical exercise happens",
             "Bring it charged, updated, and with the tools from last lesson still installed",
         ]),
@@ -599,10 +616,87 @@ def equipment_slide(d):
             r1.font.size = Pt(13); r1.font.name = BODY; r1.font.color.rgb = INK
 
     d.note_card(s, ML, y + 2.78, CW, BOT - (y + 2.78), "Why this is not negotiable",
-                "One laptop means you spend the practical exercise watching somebody else's screen. "
-                "Section Leaders report missing equipment to the XO at 1630 with everything else, and "
-                "it counts against your section. Charge both the night before.",
+                "Either option works. What does not work is arriving with a machine that cannot run "
+                "the tools - you spend the practical exercise watching somebody else's screen. No "
+                "laptop means you are running back to your room to get it. Section Leaders report "
+                "missing equipment to the XO at 1630 with everything else.",
                 accent=RED, fill=RGBColor(0xFA, 0xF0, 0xEF), size=13.5)
     d.notes(s, "Say this out loud and do not rush it. The single biggest recurring problem is "
-               "cadets arriving with only one machine and losing the whole practical exercise block.")
+               "cadets arriving without a machine that can run the tools and losing the whole "
+               "practical exercise block. Point anyone on Option A at the Teams page tonight.")
+    return s
+
+
+# ---------------------------------------------------------------- diagram
+def diagram_slide(d, dg):
+    """A picture of the mechanism. kind: flow (chain) | stack (layers) | split (two paths)."""
+    s = d._new(title=dg["title"])
+    d.eyebrow(s, ML, TOP, 9.0, dg.get("eyebrow", "How it actually works"))
+
+    kind = dg.get("kind", "flow")
+    nodes = dg["nodes"]
+    edges = dg.get("edges", [])
+    notes = dg.get("notes", [])
+
+    notes_h = (0.30 + len(notes) * 0.38) if notes else 0.0
+    cap_h = 0.46 if dg.get("caption") else 0.0
+    art_top = TOP + 0.40
+    art_bot = BOT - (notes_h + 0.22 if notes else 0.0) - cap_h
+    art_h = art_bot - art_top
+
+    if kind == "stack":
+        n = len(nodes)
+        bh = min(0.86, (art_h - (n - 1) * 0.14) / n)
+        w = 7.4
+        x = ML + (CW - w) / 2
+        y = art_top + max(0.0, (art_h - (bh * n + 0.14 * (n - 1))) / 2)
+        for i, label in enumerate(reversed(nodes)):
+            shade = [NAVY, RGBColor(0x1F, 0x3E, 0x63), RGBColor(0x35, 0x55, 0x7A),
+                     RGBColor(0x4C, 0x6C, 0x91), RGBColor(0x63, 0x83, 0xA8),
+                     RGBColor(0x7A, 0x9A, 0xBF)][min(i, 5)]
+            d.band(s, x, y, w, bh, label, fill=shade, size=15)
+            y += bh + 0.14
+    else:
+        n = len(nodes)
+        gap = 0.70
+        bw = (CW - gap * (n - 1)) / n
+        bh = min(1.30, art_h * 0.62)
+        y = art_top + (art_h - bh) / 2
+        x = ML
+        for i, label in enumerate(nodes):
+            fill = NAVY if i in (0, n - 1) else WHITE
+            txt = WHITE if i in (0, n - 1) else INK
+            shp = d.card(s, x, y, bw, bh, fill=fill,
+                         line=None if i in (0, n - 1) else LINE)
+            tf = shp.text_frame
+            tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+            tf.margin_left = tf.margin_right = Inches(0.08)
+            _para(tf, label, 15 if len(label) < 18 else 13, txt, bold=True,
+                  first=True, space_after=0, align=PP_ALIGN.CENTER,
+                  line_spacing=0.95)
+            if i < n - 1:
+                ax = x + bw
+                d.card(s, ax + 0.10, y + bh / 2 - 0.02, gap - 0.20, 0.045,
+                       fill=DKGOLD, line=None, radius=False)
+                head = s.shapes.add_shape(MSO_SHAPE.ISOSCELES_TRIANGLE,
+                                          Inches(ax + gap - 0.22), Inches(y + bh / 2 - 0.10),
+                                          Inches(0.16), Inches(0.20))
+                head.rotation = 90
+                head.fill.solid(); head.fill.fore_color.rgb = DKGOLD
+                head.line.fill.background(); head.shadow.inherit = False
+                if i < len(edges):
+                    b, tf2 = d.text(s, ax, y - 0.44, gap, 0.38)
+                    tf2.margin_left = tf2.margin_right = 0
+                    _para(tf2, edges[i], 11, DKGOLD, bold=True, first=True,
+                          space_after=0, align=PP_ALIGN.CENTER, font=MONO)
+            x += bw + gap
+
+    if dg.get("caption"):
+        b, tf = d.text(s, ML, art_bot + 0.04, CW, 0.40)
+        tf.margin_left = 0
+        _para(tf, dg["caption"], 12.5, MUTED, italic=True, first=True,
+              space_after=0, align=PP_ALIGN.CENTER)
+
+    if notes:
+        d.bullets(s, ML, BOT - notes_h, CW, notes_h, notes, size=13.5, gap=8)
     return s

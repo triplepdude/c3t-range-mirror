@@ -125,6 +125,31 @@ LESSON = {
             "callout": "Only run Responder on networks you are authorized to touch. It is loud, and it poisons real users' traffic.",
         },
     ],
+    "diagrams": [
+        {
+            "title": "Hashing is one way; cracking guesses",
+            "kind": "flow",
+            "nodes": [
+                "Password",
+                "Hash function",
+                "Stored hash",
+                "Guess from list",
+                "Match found",
+            ],
+            "edges": [
+                "plaintext",
+                "digest",
+                "compare to",
+                "same digest",
+            ],
+            "caption": "Nobody reverses a hash; you hash guesses the same way and look for an identical digest.",
+            "notes": [
+                "Salt makes each stored hash unique, so one precomputed table cannot cover every user.",
+                "Slow hashes like bcrypt cut guesses per second; MD5 and NTLM fall by the billions.",
+                "Rules mutate the wordlist, so one list becomes millions of realistic guesses.",
+            ],
+        },
+    ],
     "demo": {
         "title": "From Captured Hash to Valid Login",
         "setup": "Kali with rockyou unzipped, a dumped SAM from a lab Windows host, and a password-protected zip.",

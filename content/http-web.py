@@ -127,6 +127,48 @@ LESSON = {
             "callout": "Devtools hides requests made before the tab opened. Enable Preserve log or you lose the login redirect chain.",
         },
     ],
+    "diagrams": [
+        {
+            "title": "One HTTP Round Trip",
+            "kind": "flow",
+            "eyebrow": "Everything a browser does, in five boxes",
+            "nodes": [
+                "browser or curl",
+                "TCP socket :443",
+                "web server",
+                "app and database",
+                "rendered page",
+            ],
+            "edges": [
+                "GET /login",
+                "raw bytes",
+                "query",
+                "200 + cookie",
+            ],
+            "caption": "The browser is optional; the server only ever sees the bytes you put into the socket.",
+            "notes": [
+                "Anything the browser adds (headers, cookies, order) you can add by hand with curl.",
+                "The server has no memory of you between trips; the cookie is what carries state forward.",
+                "A 302 or 401 is the app answering, not the network failing.",
+            ],
+        },
+        {
+            "title": "What Is Wrapped Around Your Data",
+            "kind": "stack",
+            "nodes": [
+                "TCP connection to the port",
+                "TLS: encrypts everything above",
+                "Request line: GET /admin",
+                "Headers: Host, Cookie, Auth",
+                "Body: the parameters you send",
+            ],
+            "caption": "A request is plain text in layers, which is why a proxy that ends TLS can edit any of it.",
+            "notes": [
+                "Blank line separates headers from body; that blank line is the whole framing rule.",
+                "Burp reads the request only after TLS is terminated, so its CA must be trusted first.",
+            ],
+        },
+    ],
     "demo": {
         "title": "Login, Session, and Replay by Hand",
         "setup": "Firefox devtools plus a Kali terminal against a local DVWA style app at http://target.local",

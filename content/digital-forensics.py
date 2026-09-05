@@ -131,6 +131,31 @@ LESSON = {
             "callout": "Filter your timeline to the incident window first. An unfiltered timeline is a million useless rows.",
         },
     ],
+    "diagrams": [
+        {
+            "title": "Why the copy is still evidence",
+            "kind": "flow",
+            "nodes": [
+                "Original disk",
+                "Write blocker",
+                "Image file",
+                "Analysis copy",
+                "Timeline report",
+            ],
+            "edges": [
+                "read only",
+                "dd + sha256",
+                "verify hash",
+                "artifacts",
+            ],
+            "caption": "Hash the original, hash the image, and every later step happens on a copy that still matches.",
+            "notes": [
+                "A matching hash proves nothing was altered; a mismatch destroys the evidence entirely.",
+                "Mount read-only or use a write blocker, because mounting alone can update timestamps.",
+                "The timeline is the deliverable: artifacts ordered into what happened and when.",
+            ],
+        },
+    ],
     "demo": {
         "title": "Image to timeline to answer",
         "setup": "Kali with a small raw disk image and a Windows memory sample in /cases on screen",

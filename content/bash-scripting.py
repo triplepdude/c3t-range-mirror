@@ -132,6 +132,32 @@ LESSON = {
             "callout": "Bash one-liners are for glue and speed. If you are writing 40 lines of parsing, switch to python3.",
         },
     ],
+    "diagrams": [
+        {
+            "title": "Where a Pipeline's Bytes Really Go",
+            "kind": "flow",
+            "eyebrow": "Three streams, one of them skips the pipe",
+            "nodes": [
+                "command",
+                "stdout, fd 1",
+                "the pipe",
+                "filter command",
+                "terminal or file",
+            ],
+            "edges": [
+                "text lines",
+                "fd 1 bytes",
+                "stdin, fd 0",
+                "filtered text",
+            ],
+            "caption": "A pipe carries fd 1 only; stderr on fd 2 goes straight to your screen and never gets filtered.",
+            "notes": [
+                "That is why grep misses errors: send them in with 2>&1 first, or drop them with 2>/dev/null.",
+                "All stages run at once, so a slow filter throttles the pipeline instead of waiting for it.",
+                "Exit status of the pipeline is the last command's unless you set pipefail.",
+            ],
+        },
+    ],
     "demo": {
         "title": "Build a live-host and port sweeper live",
         "setup": "Kali terminal against 10.10.10.0/24 lab range, building sweep.sh one line at a time on screen",

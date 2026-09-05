@@ -129,6 +129,31 @@ LESSON = {
             "callout": "If the target only answers on some ports, that is a firewall, not your VPN. Prove routing first, then move on.",
         },
     ],
+    "diagrams": [
+        {
+            "title": "What adding a VPN route really does",
+            "kind": "flow",
+            "nodes": [
+                "App packet",
+                "Routing table",
+                "tun0 interface",
+                "Encrypted UDP",
+                "Lab network",
+            ],
+            "edges": [
+                "dst 10.10.x",
+                "matched route",
+                "encapsulate",
+                "peer decrypts",
+            ],
+            "caption": "The route decides which packets enter the tunnel; the tunnel only wraps what routing sends it.",
+            "notes": [
+                "A full tunnel adds a default route, so even your normal internet traffic goes through it.",
+                "Overlapping subnets break it: a local 10.0.0.0/8 route can swallow the lab range.",
+                "If ping fails while tun0 is up, read the route table before blaming the config file.",
+            ],
+        },
+    ],
     "demo": {
         "title": "Connect, verify, then build your own peer",
         "setup": "Kali with an HTB-style .ovpn file and a blank /etc/wireguard directory on screen",

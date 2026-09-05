@@ -140,6 +140,29 @@ LESSON = {
             "callout": "In CCDC, dumping .git off your own scored service is a fast way to find what the red team already read.",
         },
     ],
+    "diagrams": [
+        {
+            "title": "The four places your code can live",
+            "kind": "flow",
+            "nodes": [
+                "Working tree",
+                "Staging index",
+                "Local commits",
+                "Remote repo",
+            ],
+            "edges": [
+                "git add",
+                "git commit",
+                "git push",
+            ],
+            "caption": "A file is only safe once it is a commit; add and commit copy content, they do not move it.",
+            "notes": [
+                "git diff shows tree vs index; git diff --staged shows index vs the last commit.",
+                "git reset moves the pointer back a stage; git checkout overwrites the working tree.",
+                "A deleted secret still lives in the commit history until the history itself is rewritten.",
+            ],
+        },
+    ],
     "demo": {
         "title": "Commit clean, then loot a leaked .git",
         "setup": "Kali with git installed, a scratch repo in the home directory, and a lab web host serving /.git/.",

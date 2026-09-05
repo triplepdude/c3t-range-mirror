@@ -127,6 +127,31 @@ LESSON = {
             "callout": "AlwaysInstallElevated must be 1 in HKLM AND HKCU. One key alone gives you nothing.",
         },
     ],
+    "diagrams": [
+        {
+            "title": "How a SUID binary hands you root",
+            "kind": "flow",
+            "nodes": [
+                "www-data shell",
+                "SUID root binary",
+                "execve() call",
+                "euid = 0",
+                "Root shell",
+            ],
+            "edges": [
+                "find -perm",
+                "runs it",
+                "setuid bit",
+                "spawn /bin/sh",
+            ],
+            "caption": "The kernel sets euid to the file owner on exec, so any shell that binary spawns is root.",
+            "notes": [
+                "Enumeration is just finding one SUID file that can also be made to run your command.",
+                "GTFOBins lists which ordinary binaries leak a shell once they are running as root.",
+                "Real uid stays your user, so add -p to bash or the shell drops the privilege again.",
+            ],
+        },
+    ],
     "demo": {
         "title": "Low Shell to Root in One Pass",
         "setup": "A Kali attacker box and a vulnerable Linux target where we already have a www-data shell.",

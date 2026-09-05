@@ -74,6 +74,8 @@ def build_lesson(i, day):
     objectives_slide(d, L["topic"], L["tagline"], L["objectives"], L["key_terms"])
     for n, c in enumerate(L["concepts"]):
         concept_slide(d, c, n + 1, len(L["concepts"]))
+    for dg in L.get("diagrams", []):
+        diagram_slide(d, dg)
     demo_slide(d, L["demo"])
     cheatsheet_slide(d, L["cheatsheet"], L["pitfalls"])
     check_slide(d, L["checks"], L["resources"])
@@ -90,7 +92,8 @@ def build_lesson(i, day):
         d,
         ([ "BOTH laptops at every practice - issued and team. Charge them today" ]
          if day.get("equipment") else []) +
-        ["Log your HTB progress with your Section Leader",
+        ["No AI during practice - the AI overview on a web search is the only exception",
+         "Log your HTB progress with your Section Leader",
          "Section LDRs: AAR to the XO for anything since last week",
          "Section LDRs: next section training plan to the XO for approval",
          "Keep working your assigned TryHackMe path - check your target percentage",
@@ -180,7 +183,8 @@ def build_special(i, day):
     else:
         timeline_slide(d, S["tagline"])
 
-    accountability_slide(d, S.get("accountability_note"))
+    accountability_slide(d, S.get("accountability_note"),
+                         first_practice=(day["kind"] == "intro"))
     if S.get("objectives"):
         objectives_slide(d, day["topic"], S["tagline"], S["objectives"], S["key_terms"])
     if day["kind"] == "review":
@@ -188,6 +192,8 @@ def build_special(i, day):
     for n, c in enumerate(S["blocks"]):
         concept_slide(d, c, n + 1, len(S["blocks"]),
                       "Host brief" if S.get("host_only") else "Main lesson")
+    for dg in S.get("diagrams", []):
+        diagram_slide(d, dg)
     if S.get("demo"):
         demo_slide(d, S["demo"])
     if S.get("cheatsheet"):
@@ -205,15 +211,17 @@ def build_special(i, day):
     status_slide(d, win_label, htb_row,
                  f"Window closes {win_label.split('-')[1]}. Section LDRs verify completion "
                  "and review notes before the window ends.")
-    if fl["weekly"] or fl["monthly"] or fl["semester"]:
+    if not S.get("no_awards") and (fl["weekly"] or fl["monthly"] or fl["semester"]):
         awards_slide(d, fl["weekly"], fl["monthly"], fl["semester"])
     closeout_slide(
-        d, S["closeout"], next_line(i),
-        "Weekly nominations" if fl["weekly"] else "Standing requirement",
-        "Section LDRs send weekly award nominations to the XO before release."
-        if fl["weekly"] else
-        "XO submits the PT practice schedule NLT recall. PT incorporates informal "
-        "competition by section to build stronger teams.")
+        d, S["closeout"], S.get("next_practice") or next_line(i),
+        S.get("reminder_label") or ("Weekly nominations" if fl["weekly"]
+                                    else "Standing requirement"),
+        S.get("reminder") or
+        ("Section LDRs send weekly award nominations to the XO before release."
+         if fl["weekly"] else
+         "XO submits the PT practice schedule NLT recall. PT incorporates informal "
+         "competition by section to build stronger teams."))
 
     fn = f"{day['date']} C3T Practice - {day['topic'].replace('/', '-')}.pptx"
     d.save(os.path.join(OUT, fn))

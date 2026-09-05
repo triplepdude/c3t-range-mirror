@@ -128,6 +128,52 @@ LESSON = {
             "callout": "Set the SOCKS port in /etc/proxychains4.conf and use proxychains4 -q, or the noise buries your actual results.",
         },
     ],
+    "diagrams": [
+        {
+            "title": "Why -sS Never Finishes the Shake",
+            "kind": "flow",
+            "eyebrow": "A half-open scan, packet by packet",
+            "nodes": [
+                "nmap sends SYN",
+                "port answers",
+                "nmap sends RST",
+                "state: open",
+            ],
+            "edges": [
+                "SYN",
+                "SYN/ACK",
+                "RST, no ACK",
+            ],
+            "caption": "The reply alone proves the port is open, so nmap tears down before the app ever sees a session.",
+            "notes": [
+                "No handshake completes, so many application logs stay empty; firewall logs still record it.",
+                "-sS needs raw sockets and therefore root; without root you fall back to -sT and a full connect.",
+                "RST back means closed, and no reply at all means filtered, not closed.",
+            ],
+        },
+        {
+            "title": "Narrowing a Range to Findings",
+            "kind": "flow",
+            "nodes": [
+                "target range",
+                "host discovery",
+                "live hosts",
+                "port scan",
+                "service versions",
+            ],
+            "edges": [
+                "-sn sweep",
+                "ARP or ICMP",
+                "-sS probes",
+                "-sV banners",
+            ],
+            "caption": "Each stage throws away most of the address space so the expensive scans run on almost nothing.",
+            "notes": [
+                "Hosts that block ping vanish at stage one; use -Pn when you already know a target is up.",
+                "-sV actually connects and talks, so it is loud and slow compared with the SYN sweep before it.",
+            ],
+        },
+    ],
     "demo": {
         "title": "Full workflow on one host, start to finish",
         "setup": "Kali against a single lab host on 10.10.10.0/24, scans/ directory open beside the terminal",

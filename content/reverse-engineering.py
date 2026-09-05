@@ -124,6 +124,31 @@ LESSON = {
             "callout": "If the binary exits instantly, it likely calls ptrace(PTRACE_TRACEME). Break on ptrace and set the return to 0.",
         },
     ],
+    "diagrams": [
+        {
+            "title": "Why decompiled code is not the source",
+            "kind": "flow",
+            "nodes": [
+                "C source",
+                "Compiler",
+                "Machine code",
+                "Disassembler",
+                "Pseudocode",
+            ],
+            "edges": [
+                "names + types",
+                "opcodes",
+                "instructions",
+                "guessed types",
+            ],
+            "caption": "Compiling throws away names, comments, and types; the decompiler can only guess them back.",
+            "notes": [
+                "Symbols survive only if the binary is not stripped, which is why strip changes everything.",
+                "Ghidra pseudocode is a reconstruction and can be wrong; the disassembly is ground truth.",
+                "Optimization inlines and reorders code, so one C function may not map to one function.",
+            ],
+        },
+    ],
     "demo": {
         "title": "Cracking a Password Check in 6 Minutes",
         "setup": "A stripped 64-bit ELF crackme on Kali that prints Denied for every password we try.",

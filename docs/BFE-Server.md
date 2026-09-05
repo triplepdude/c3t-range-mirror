@@ -345,6 +345,39 @@ Practical notes:
 - One image, twenty-five containers. The layers are shared, so the disk cost in section 3 is
   the image once plus each cadet's home.
 
+### The demo account
+
+One shared account, `demo`, exists permanently and is not tied to a person.
+
+It solves a specific failure that would otherwise happen on 10 SEP and again every time
+someone joins: a cadet whose key has not been merged yet cannot log in, so they sit out the
+practical exercise waiting on admin. That is the worst possible first impression of the
+platform. `demo` means nobody is ever blocked on paperwork.
+
+- Key: a shared keypair the Section Leaders hold, rotated at each reassessment.
+- Workspace: same Kali image as everyone, but wiped nightly by the reap timer.
+- Attendance: `demo` sessions are recorded but never count as anyone's attendance. A cadet on
+  `demo` is marked present by their Section Leader by name, the same as on 10 SEP.
+- Submissions: accepted so the cadet can work, and attributed to `demo` rather than to a
+  person. Nothing done on `demo` reaches anyone's record.
+- `c3t status` on `demo` says so plainly, so nobody mistakes it for their own account.
+
+It is also the account to demo from on a projector, which is why it is named that.
+
+### Client machines
+
+Cadets reach BFE-Server from one of two setups, and the platform must not care which:
+
+**A cadet laptop running the team VM.** A Debian build published on the team's Teams page,
+with EECSNet wired in: the VM only reaches the internet when the VPN is up. It allows split
+usage — schoolwork on the host, C3T work in the VM — so a cadet needs to carry one machine.
+
+**A dedicated team laptop** running Ubuntu or Kali directly.
+
+Both are just an SSH client, so nothing in the design depends on the choice. The practical
+consequence is only for onboarding: cadets on the VM should install it before 10 SEP, and
+`ssh-keygen` runs inside the VM, not on the Windows host.
+
 ### Visitor accounts
 
 Five slots — `visitor01` through `visitor05`, indices 21–25 — are created at build time and
@@ -716,6 +749,23 @@ c3t-exercises/
   Makefile
 ```
 
+### No AI during practice
+
+From 1630 to 1820 there is no AI assistance: no chatbots, no coding copilots, no agentic
+tools. The single exception is the AI overview that appears above the results of an ordinary
+web search, because cadets cannot reasonably avoid it.
+
+This is a rule about the synchronous block, not a position on AI. Competition floors have no
+AI, so the reps that count have to be run without it. The AI-allowed HTB weeks marked on the
+calendar are asynchronous and are where cadets practise directing a model.
+
+The platform does not try to enforce this technically — an SSH session cannot tell what is on
+a cadet's second monitor, and pretending otherwise would be theatre. What the platform does:
+
+- `c3t start` prints the rule once at the top of every practical exercise.
+- `mode: assessment` exercises require `c3t attest` before starting (section 16).
+- Section Leaders are in the room. That is the enforcement.
+
 ### `exercise.yml` schema
 
 Fields marked **†** come straight off the Practical Exercise slide of that date's deck.
@@ -806,6 +856,31 @@ the tier boundaries — a task that appears in Red's drills is `tier: all`; one 
 appears in Black's is `tier: black`. The **cheat sheet** slide tells you what tools must be
 present in the target image. That is the entire authoring loop, and it is why a Section
 Leader can write an exercise in an evening without touching the platform.
+
+### Who authors what, and why the deck is not the author
+
+The practice deck for a date and the exercise definition for that date are **the same content
+rendered twice**. They are not two competing sources.
+
+| Block | Owner | Lives in | Appears on the deck as |
+|---|---|---|---|
+| Main lesson (1635-1715) | Champion / lesson author | `content/<slug>.py` in the decks repo | Concept slides, demo, cheat sheet |
+| Section training (1715-1750) | **The Section Leader** | `section_drills` in that same lesson file | That section's slide |
+| Practical exercise (1750-1820) | Champion / XO, one per date for the whole team | `exercise.yml` here, mirrored in the lesson file | The PE slide |
+
+So a Section Leader is not writing around a deck that has already decided their content. They
+edit their own section's drills, the XO merges, and **the deck is rebuilt from what they
+wrote**. The drills shipped in the first version are defaults for the opening cycle, not
+instructions — replace them.
+
+The PE is deliberately central rather than per-section. One exercise, tiered by task, means
+the whole team can be scored against the same thing and a cadet who moves sections in November
+is measured on a comparable instrument. Section Leaders shape *how their section attacks it*
+during the 1715 block; they do not each write their own PE.
+
+If a Section Leader wants a different PE for their section on a given date, that is a pull
+request against `exercise.yml` like anything else, and the XO decides. The mechanism exists;
+it is just not the default.
 
 ### The authoring and approval workflow
 
@@ -1141,6 +1216,48 @@ thing a cadet sees, and they should be readable in under two seconds.
 Implementation note: keep the escape sequences in one small module with a `supports_colour()`
 check and named styles. Colour codes scattered through command implementations is how a
 codebase ends up emitting raw escapes into a logfile.
+
+### `c3t` with no arguments is the menu
+
+Nobody memorises a command list. `c3t` on its own prints everything the caller can do, in the
+order they will need it, with their current state at the top. New cadets are told exactly one
+thing on 10 SEP: type `c3t`.
+
+```
+  C3T  BFE-Server            l.sabetta   BLACK   Mon 21 SEP
+
+  Today   Networking & Linux CLI          PE opens 1750
+  You     4 of 6 tasks       HTB Snapped: in progress (9 days left)
+
+  START HERE
+    c3t start              spin up your target for today
+    c3t tasks              what you have to do, and what is done
+    c3t submit <n> <flag>  hand in a task
+    c3t check <n>          have the server test your work
+    c3t notes              write your deliverable, required before release
+
+  ASYNCHRONOUS
+    c3t htb                your box, its state, days left
+    c3t thm <percent>      report your path progress
+    c3t async              how your section is doing
+
+  ANY TIME
+    c3t status             this header, on its own
+    c3t history            everything you have completed
+    c3t reset              rebuild your target (logged)
+    c3t help <command>     detail on one command
+
+  Section Leader commands are hidden. Run: c3t help sl
+```
+
+Rules that keep it useful:
+
+- **Grouped by when you need it, not alphabetically.** "START HERE" is the 1750 block.
+- **State first.** The header answers "where am I" before it offers verbs.
+- **Role-aware.** A cadet does not see Section Leader commands; the footer tells a Section
+  Leader where to find theirs. Nobody scrolls past commands they cannot run.
+- **`c3t help <command>`** gives the detail, so the menu never grows into a manual.
+- It is coloured (see below), and it is the same text with `NO_COLOR` set.
 
 ### Cadet
 
