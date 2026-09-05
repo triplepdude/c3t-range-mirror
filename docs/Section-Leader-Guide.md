@@ -1,0 +1,161 @@
+# Section Leader Guide: Submitting Your Training
+
+**Status: provisional.** BFE-Server is being built. The workflow and the standards below are
+settled; the exact field names in the exercise file are not, and will change before 21 SEP.
+Write your content — the format will be adapted around it, not the other way round.
+
+---
+
+## What you own
+
+You own **1715–1750, your section, every practice day**. That is thirty-five minutes, roughly
+five cadets, at one skill level. Nobody else can write it, because nobody else knows where
+your people actually are.
+
+| Block | Who writes it |
+|---|---|
+| 1635–1715 main lesson | Champion or the assigned lesson lead |
+| **1715–1750 section training** | **You** |
+| 1750–1820 practical exercise | Champion / XO — one PE for the whole team, tiered by task |
+
+A common misread of the practice decks: the section slide already has three drills on it, so
+it looks like your training has been decided for you. It has not. **The deck is printed from
+what you submitted.** The drills currently in there are defaults for the opening cycle —
+replace them and the slide changes.
+
+You do not write the PE. It is deliberately one exercise for the whole team so that a cadet
+who moves sections in November is measured against a comparable thing. What you decide is how
+your section attacks it, and what they need at 1715 to be ready for it at 1750.
+
+---
+
+## The weekly rhythm
+
+1. **Watch your section during the PE.** Who finished, who stalled, who did it but could not
+   explain it afterwards. That is your input; the scoreboard is not.
+2. **Write next week's drills** — three of them, against the next lesson.
+3. **Open a pull request.** The XO reviews and merges. Merged means approved.
+4. **Deadline: the XO needs it before 1715 on the day.** In practice, submit by the night
+   before. An unapproved plan does not run, and you will be teaching something improvised in
+   front of five people who deserve better.
+
+Your AAR, your award nomination, and your roster confirmation are separate obligations on the
+same weekly cycle — see the playbook in the repository README.
+
+---
+
+## What a good drill looks like
+
+Three drills, thirty-five minutes. That is roughly ten minutes each with slop. The single
+most common failure is writing four hours of work and running out of time in drill one.
+
+**A drill is a task with an observable outcome.** "Practise nmap" is not a drill. "Scan the
+target three ways and explain which scan the defender's logs would show" is.
+
+Test each one against these:
+
+- **Could a cadet finish it in about ten minutes?** If not, it is homework, not a drill.
+- **Can you tell from across the room whether it worked?** If you have to ask them, it needs
+  a sharper outcome.
+- **Would it be wrong for another section?** This is the important one. If your drill would
+  work unchanged for Red *and* for Black, it is pitched at nobody. Black should be chaining,
+  automating, or going adversarial. Red should be running exact commands against a known-good
+  target and building confidence. Gold leans web, Grey leans defence and artifacts.
+- **Does it feed the PE at 1750?** Section training is the on-ramp. If your drills have
+  nothing to do with the night's exercise, you have written a separate lesson.
+
+**One drill per night should be uncomfortable.** If all three are inside what your section can
+already do, nobody moved.
+
+### Pitching to your own section
+
+| | Level | Drills should |
+|---|---|---|
+| Black | Advanced | Chain techniques, automate them, or introduce the next layer entirely |
+| Gold | Intermediate, web | Apply the lesson to a realistic web target, plus one new technique |
+| Grey | Intermediate, defence | Flip the lesson blue-side: detect it, log it, reconstruct it |
+| Red | Developing | Exact commands, a named target, no ambiguity, build reps |
+
+---
+
+## Submitting it
+
+Same pull request workflow you used to submit your SSH key. If that worked, this works.
+
+```
+git checkout -b black-2026-10-14
+# edit your section's drills for that date
+git commit -am "Black drills for 14OCT Nmap"
+git push -u origin black-2026-10-14
+```
+
+Open the PR against `main`. The XO reviews and merges. **Merge is the approval** — there is no
+separate email.
+
+Notes on the pull request itself:
+
+- One PR per practice date. Do not batch three weeks into one.
+- Title it `<section> drills for <date> <topic>`. The XO is reviewing four of these a week.
+- If you change your mind after merge, open another PR. Do not edit `main` directly.
+- Review a teammate's PR occasionally. Section Leaders catching each other's problems before
+  the XO does is the point of doing this in the open.
+
+---
+
+## The exercise file
+
+**This part is provisional.** The shape below is roughly right; the field names may change as
+BFE-Server is built. Write plain text content and expect the wrapper around it to shift.
+
+Today your drills live in the lesson file for that date, under your section:
+
+```yaml
+section_drills:
+  black:
+    - "..."
+    - "..."
+    - "..."
+```
+
+Three strings, each about 105 characters — one line on the slide. Plain ASCII, no markdown.
+That is genuinely all that is required of you right now.
+
+When BFE-Server can host section-specific targets, this will grow — probably something like a
+per-drill target and a way for the server to check completion. **Do not wait for that.** A
+drill written as one clear sentence today will survive the format change; a drill you did not
+write because you were waiting for the schema will not.
+
+If you want something the current format cannot express — a target of your own, a file to hand
+out, a scored check — write it in the PR description and talk to the XO. That is how the
+format learns what it needs to support.
+
+---
+
+## Where Section Leaders go wrong
+
+- **Writing for the whole team instead of your section.** If it would suit any section, it
+  suits none.
+- **Three drills that are the same drill.** Vary what is being exercised, not just the target.
+- **Overrunning drill one.** Time yourself. Thirty-five minutes goes faster than you think.
+- **Submitting late.** An unapproved plan does not run, and improvising in front of your
+  section is how a section stops taking the block seriously.
+- **Teaching instead of running drills.** The main lesson was the teaching. Your block is
+  reps, correction, and pitching to level.
+- **Watching instead of circulating.** The cadet who has not started is your job that night,
+  and you will only find them by walking around.
+
+---
+
+## What is not decided yet
+
+Deliberately open, so nobody builds around a guess:
+
+- Whether section drills eventually get their own targets on BFE-Server, or stay as tasks run
+  against the team PE environment.
+- Whether drill completion is tracked at all, or stays a Section Leader's judgement.
+- Whether a section can substitute its own PE. The mechanism will exist; whether it is used is
+  the XO's call.
+- What the reassessment does to a section's drill history when cadets move in November.
+
+Raise these with the XO as they come up in practice. The format follows what the training
+actually needs.

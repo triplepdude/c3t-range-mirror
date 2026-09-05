@@ -1,2 +1,30 @@
-# Created by venv; see https://docs.python.org/3/library/venv.html
-*
+# Build artifacts - decks are generated, not tracked.
+out/
+AY27 Fall Practice Decks/
+
+# Rendering and QA scratch
+*.pdf
+*.jpg
+*.png
+qa*/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# A venv created in the repo root. Prefer `python -m venv .venv` instead --
+# `python -m venv .` writes its own .gitignore containing `*` over this file
+# and silently ignores the whole repository.
+/pyvenv.cfg
+/bin/
+/include/
+/lib/
+/lib64
+/lib64/
+/Scripts/
+/share/
+
+# Scratch pending manual deletion
+_to_delete/

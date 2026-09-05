@@ -36,6 +36,7 @@ Requires `python-pptx`. No network access needed.
 | `build.py` | Assembles decks from all of the above. |
 | `base.pptx` | The C3T theme repackaged as a template. Derived from `C3T.thmx` with the seal downsampled; changes rarely. |
 | `docs/BFE-Server.md` | Design and build specification for BFE-Server. |
+| `docs/Section-Leader-Guide.md` | What a Section Leader submits each week, and the standard it is held to. |
 | `deploy/` | Deployment scripts and compose files for BFE-Server. |
 
 ## How a deck is assembled
@@ -116,7 +117,7 @@ whole block.
 | Daily, 1715–1750 | Teach your own section at your own section's level. Everyone works, nobody watches |
 | Daily, 1750–1820 | Circulate during the PE. `c3t progress` shows who has not started — that cadet is your job tonight |
 | Daily, before release | `c3t review <cadet>` for anything needing judgement. Mark `manual` tasks honestly |
-| Weekly | Write next week's section exercise in Gitea, run `make test`, open the pull request |
+| Weekly | Write next week's section drills and open the pull request — see [`docs/Section-Leader-Guide.md`](docs/Section-Leader-Guide.md) |
 | Weekly | AAR to the XO for any practice or competition since last week |
 | Weekly | `c3t htb review <cadet>` — read the writeups, confirm or reject the claims |
 | Weekly | Award nomination to the XO before release |
