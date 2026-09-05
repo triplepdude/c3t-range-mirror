@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export C3T_TOKEN
+C3T_TOKEN=$(sudo -n /usr/local/libexec/c3t-login --token)
+export C3T_API_URL=http://127.0.0.1:8000
+export PYTHONPATH=/opt/c3t/deploy
+exec /opt/c3t/.venv/bin/python -m app.cli "$@"

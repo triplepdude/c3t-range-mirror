@@ -1,0 +1,172 @@
+"""Render approved roster state into Unix identity, keys, quotas and API records."""
+import datetime as dt
+import json
+import os
+from pathlib import Path
+import re
+
+from common import DATA, CONFIG_DIR, atomic_write, read_config, request, run
+
+SECTIONS = ('red', 'grey', 'gold', 'black')
+ROLES = {'section_leader', 'xo', 'cic', 'platform_owner', 'guest'}
+USER = re.compile(r'^(?:[a-z][a-z0-9]*\.[a-z][a-z0-9-]*|visitor0[1-5]|demo)$')
+
+
+def validate(document, ledger=None):
+    if not isinstance(document, dict):
+        raise ValueError('roster.yml must be a mapping')
+    entries = []
+    for kind in ('cadets', 'visitors'):
+        rows = document.get(kind, [])
+        if not isinstance(rows, list):
+            raise ValueError(f'{kind} must be a list')
+        for row in rows:
+            if not isinstance(row, dict):
+                raise ValueError('each roster entry must be a mapping')
+            row = dict(row)
+            user, index = row.get('user', ''), row.get('index')
+            if not isinstance(user, str) or not USER.fullmatch(user) or user == 'demo':
+                raise ValueError(f'invalid account: {user!r}')
+            expected = range(21, 26) if kind == 'visitors' else range(1, 21)
+            if type(index) is not int or index not in expected:
+                raise ValueError(f'{user}: index outside reserved {kind} range')
+            if kind == 'visitors' and user != f'visitor{index - 20:02d}':
+                raise ValueError('visitor name and permanent index do not match')
+            enabled = row.get('enabled', True if kind == 'cadets' else False)
+            if type(enabled) is not bool:
+                raise ValueError(f'{user}: enabled must be true or false')
+            row['enabled'] = enabled
+            if enabled and (row.get('section') not in SECTIONS or not row.get('name')):
+                raise ValueError(f'{user}: enabled accounts need name and section')
+            roles = row.get('roles', [])
+            if not isinstance(roles, list) or any(r not in ROLES for r in roles):
+                raise ValueError(f'{user}: invalid roles')
+            row['roles'] = ['guest'] if kind == 'visitors' else roles
+            if kind == 'visitors' and enabled:
+                if not row.get('expires'):
+                    raise ValueError(f'{user}: enabled visitor needs expires date')
+                expiry = dt.date.fromisoformat(str(row['expires']))
+                row['enabled'] = expiry > dt.date.today()
+            entries.append(row)
+    if len({e['user'] for e in entries}) != len(entries) or len({e['index'] for e in entries}) != len(entries):
+        raise ValueError('duplicate account or permanent network index')
+    ledger = ledger or {}
+    for entry in entries:
+        old_user = ledger.get(str(entry['index']))
+        if old_user and old_user != entry['user']:
+            raise ValueError(f'index {entry["index"]} was assigned to {old_user}; never reuse it')
+        old_indices = [int(i) for i, user in ledger.items() if user == entry['user']]
+        if old_indices and entry['index'] not in old_indices:
+            raise ValueError(f'{entry["user"]}: permanent index cannot change')
+    return entries
+
+
+def key_text(path):
+    path = Path(path)
+    if path.is_symlink() or not path.is_file():
+        raise ValueError(f'missing regular public key: {path}')
+    if path.stat().st_size > 16384:
+        raise ValueError(f'public key file is too large: {path}')
+    lines = [line.strip() for line in path.read_text().splitlines() if line.strip() and not line.startswith('#')]
+    if not lines:
+        raise ValueError(f'no public keys in {path}')
+    for line in lines:
+        if not line.startswith(('ssh-ed25519 ', 'ssh-rsa ', 'ecdsa-sha2-', 'sk-ssh-ed25519@', 'sk-ecdsa-sha2-')):
+            raise ValueError(f'{path}: only bare SSH public keys are allowed (no authorized_keys options)')
+    run(['ssh-keygen', '-l', '-f', path], capture_output=True)
+    return '\n'.join('restrict,pty ' + line for line in lines) + '\n'
+
+
+def sync():
+    import pwd
+    import grp
+    import yaml
+    from admin import approved_checkout
+    checkout = DATA / 'roster'
+    approved_checkout(checkout, read_config()['roster_branch'])
+    ledger_path = DATA / 'identity-ledger.json'
+    ledger = json.loads(ledger_path.read_text()) if ledger_path.exists() else {}
+    document = yaml.safe_load((checkout / 'roster.yml').read_text())
+    overrides_path = CONFIG_DIR / 'visitor-overrides.json'
+    overrides = json.loads(overrides_path.read_text()) if overrides_path.exists() else {}
+    if overrides:
+        document['visitors'] = [r for r in document.get('visitors', []) if r['user'] not in overrides] + list(overrides.values())
+    entries = validate(document, ledger)
+    present = {e['user'] for e in entries}
+    for index in range(21, 26):
+        user = f'visitor{index - 20:02d}'
+        if user not in present:
+            entries.append(dict(user=user, index=index, enabled=False, roles=['guest']))
+    entries.append(dict(user='demo', index=26, name='Shared demo account', section='red',
+                        enabled=(checkout / 'keys/demo.pub').is_file(), roles=['guest']))
+    # Validate all key material before changing the first account.
+    keys = {e['user']: key_text((CONFIG_DIR / 'visitor-keys' if e['user'] in overrides else checkout / 'keys') / (e['user'] + '.pub'))
+            for e in entries if e['enabled']}
+    cfg = read_config()
+    for group in ['c3t-users', 'c3t-staff', 'c3t-admin', 'c3t-sl', *('c3t-' + s for s in SECTIONS)]:
+        run(['groupadd', '-f', group])
+    previous_path = DATA / 'managed-users.json'
+    previous = json.loads(previous_path.read_text()) if previous_path.exists() else []
+    state_path = DATA / 'roster-state.json'
+    prior_records = {r['uid']: r for r in json.loads(state_path.read_text())} if state_path.exists() else {}
+    records = []
+    for entry in entries:
+        user = entry['user']
+        try:
+            account = pwd.getpwnam(user)
+            if user not in previous:
+                raise ValueError(f'{user}: pre-existing unmanaged account; migrate deliberately before roster sync')
+        except KeyError:
+            run(['useradd', '--create-home', '--shell', '/bin/bash', '--comment',
+                 entry.get('name', user), user])
+            # Key-only account must be unlocked without enabling password login.
+            run(['usermod', '--password', '*', user])
+            account = pwd.getpwnam(user)
+        ledger[str(entry['index'])] = user
+        # Persist identity allocation before later service failures can interrupt sync.
+        if user not in previous:
+            previous.append(user)
+        atomic_write(previous_path, json.dumps(previous))
+        atomic_write(ledger_path, json.dumps(ledger, indent=2))
+        groups = ['c3t-users']
+        if entry.get('section'):
+            groups.append('c3t-' + entry['section'])
+        if set(entry['roles']) & {'section_leader', 'xo', 'cic', 'platform_owner'}:
+            groups.append('c3t-staff')
+        if 'section_leader' in entry['roles']:
+            groups.append('c3t-sl')
+        if set(entry['roles']) & {'xo', 'cic', 'platform_owner'}:
+            groups.append('c3t-admin')
+        # Keep only unrelated supplementary groups; c3t groups follow roster exactly.
+        existing = [g.gr_name for g in grp.getgrall() if user in g.gr_mem and not g.gr_name.startswith('c3t-')]
+        if {'docker', 'lxd', 'libvirt', 'sudo'} & set(existing) and 'c3t-admin' not in groups:
+            raise ValueError(f'{user}: cadet has host-privileged group membership; remove it before sync')
+        run(['usermod', '-G', ','.join(existing + groups), user])
+        run(['usermod', '--expiredate', '' if entry['enabled'] else '1970-01-02', user])
+        atomic_write(Path('/etc/ssh/authorized_keys.d') / user, keys.get(user, ''), 0o644)
+        home = DATA / 'workspaces' / user
+        home.mkdir(parents=True, exist_ok=True)
+        if home.is_symlink():
+            raise ValueError(f'{home}: refusing symlink workspace')
+        os.chown(home, account.pw_uid, account.pw_gid)
+        os.chmod(home, 0o700)
+        run(['setquota', '-u', user, str(cfg['quota_soft_kib']), str(cfg['quota_hard_kib']), '0', '0', cfg['quota_mount']])
+        records.append(dict(uid=user, full_name=entry.get('name', user), section=entry.get('section', 'red'),
+                            roles=entry['roles'], active=entry['enabled'], index=entry['index'],
+                            unix_uid=account.pw_uid, unix_gid=account.pw_gid,
+                            key_digest=__import__('hashlib').sha256(keys.get(user, '').encode()).hexdigest()))
+    for user in set(previous) - {e['user'] for e in entries}:
+        run(['usermod', '--expiredate', '1970-01-02', user])
+        atomic_write(Path('/etc/ssh/authorized_keys.d') / user, '', 0o644)
+    result = request('/internal/roster', {'cadets': records})
+    for record in records:
+        old = prior_records.get(record['uid'])
+        changed = old and any(old.get(k) != record.get(k) for k in ('key_digest', 'roles', 'section', 'active'))
+        if not record['active'] or changed:
+            request('/disable', {'uid': record['uid'], 'wipe_home': not record['active'] and record['uid'].startswith('visitor')}, runner=True)
+            request('/internal/instances-destroyed', {'uid': record['uid'], 'reason': 'roster change or disabled'})
+    for user in set(previous) - {r['uid'] for r in records}:
+        request('/disable', {'uid': user, 'wipe_home': False}, runner=True)
+        request('/internal/instances-destroyed', {'uid': user, 'reason': 'removed from roster'})
+    atomic_write(DATA / 'roster-state.json', json.dumps(records, indent=2))
+    print(json.dumps(result, indent=2))

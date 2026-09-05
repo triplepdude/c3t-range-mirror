@@ -1,0 +1,10 @@
+[Unit]
+Description=Test pending Gitea commits in the CI VM
+
+[Timer]
+OnCalendar=*:0/2
+Persistent=true
+RandomizedDelaySec=20
+
+[Install]
+WantedBy=timers.target

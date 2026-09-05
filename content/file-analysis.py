@@ -196,10 +196,10 @@ LESSON = {
         "gold": [
             "Bypass an image upload filter with a polyglot, then explain what server-side check would have stopped you",
             "Take a file downloaded from a web app and prove from magic bytes that its Content-Type header lied",
-            "Strip all EXIF from an image with exiftool, then confirm removal by diffing hex dumps before and after",
+            "Carve an embedded file using its offset and length, then prove the output using its magic and hash",
         ],
         "grey": [
-            "Carve every file you can out of the provided disk image with foremost, then build a timeline from EXIF",
+            "Run file, xxd and strings on three supplied files and identify each format despite its extension",
             "Given a file whose extension was changed to evade a scanner, document the evidence that proves the swap",
             "Compare a known-good binary to a trojanized copy: hash both, then locate the differing byte ranges",
         ],

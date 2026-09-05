@@ -1,0 +1,167 @@
+"""Read lesson data without executing it, and enforce the published slide contract."""
+import ast
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+SECTIONS = ("black", "gold", "grey", "red")
+
+
+class LessonError(ValueError):
+    pass
+
+
+def load_lesson(slug):
+    if not isinstance(slug, str) or not slug or any(c not in "abcdefghijklmnopqrstuvwxyz0123456789-" for c in slug):
+        raise LessonError("lesson slug must contain lowercase letters, numbers and hyphens")
+    path = ROOT / "content" / f"{slug}.py"
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        if len(tree.body) != 1 or not isinstance(tree.body[0], ast.Assign):
+            raise ValueError("expected only LESSON = {...}")
+        assignment = tree.body[0]
+        if len(assignment.targets) != 1 or not isinstance(assignment.targets[0], ast.Name) or assignment.targets[0].id != "LESSON":
+            raise ValueError("expected only LESSON = {...}")
+        lesson = ast.literal_eval(assignment.value)
+    except (OSError, SyntaxError, ValueError) as exc:
+        raise LessonError(f"{path.name}: {exc}") from exc
+    problems = validate_lesson(lesson, slug)
+    if problems:
+        raise LessonError(f"{path.name}: " + "\n  ".join(problems))
+    return lesson
+
+
+def validate_lesson(lesson, slug):
+    problems = []
+
+    def fail(where, message):
+        problems.append(f"{where}: {message}")
+
+    def mapping(value, where, required, optional=()):
+        if not isinstance(value, dict):
+            fail(where, "must be a mapping")
+            return {}
+        for key in sorted(set(required) - value.keys()):
+            fail(f"{where}.{key}", "required field is missing")
+        for key in sorted(value.keys() - set(required) - set(optional)):
+            fail(f"{where}.{key}", "unknown field")
+        return value
+
+    def string(value, where, limit):
+        if not isinstance(value, str) or not value.strip():
+            fail(where, "must be a nonempty string")
+        elif not value.isascii() or any(ord(c) < 32 or ord(c) == 127 for c in value):
+            fail(where, "must be printable ASCII on one line")
+        elif len(value) > limit:
+            fail(where, f"{len(value)} characters exceeds {limit}")
+
+    def sequence(value, where, low, high):
+        if not isinstance(value, (list, tuple)):
+            fail(where, "must be a list")
+            return []
+        if not low <= len(value) <= high:
+            fail(where, f"expected {low}-{high} items, found {len(value)}")
+        return value
+
+    def strings(value, where, low, high, limit):
+        for i, item in enumerate(sequence(value, where, low, high), 1):
+            if where.endswith(".code") and item == "":
+                continue  # HTTP examples need an empty line between headers and body.
+            string(item, f"{where}[{i}]", limit)
+
+    def pairs(value, where, low, high, limits):
+        for i, pair in enumerate(sequence(value, where, low, high), 1):
+            if not isinstance(pair, (tuple, list)) or len(pair) != 2:
+                fail(f"{where}[{i}]", "must be a pair")
+                continue
+            for j, limit in enumerate(limits):
+                string(pair[j], f"{where}[{i}][{j + 1}]", limit)
+
+    required = ("slug", "topic", "tagline", "objectives", "key_terms", "concepts", "demo", "cheatsheet", "section_drills", "pe", "pitfalls", "resources", "checks")
+    lesson = mapping(lesson, "LESSON", required, ("diagrams",))
+    if lesson.get("slug") != slug:
+        fail("slug", "must match the content filename")
+    for key, limit in (("topic", 40), ("tagline", 110)):
+        string(lesson.get(key), key, limit)
+    strings(lesson.get("objectives"), "objectives", 4, 4, 95)
+    pairs(lesson.get("key_terms"), "key_terms", 6, 6, (22, 80))
+    for i, raw in enumerate(sequence(lesson.get("concepts"), "concepts", 5, 6), 1):
+        where = f"concepts[{i}]"
+        concept = mapping(raw, where, ("title", "bullets", "depth"), ("code", "callout"))
+        string(concept.get("title"), f"{where}.title", 45)
+        strings(concept.get("bullets"), f"{where}.bullets", 3, 5, 100)
+        string(concept.get("depth"), f"{where}.depth", 130)
+        if "code" in concept:
+            strings(concept["code"], f"{where}.code", 2, 7, 60)
+        if "callout" in concept:
+            string(concept["callout"], f"{where}.callout", 120)
+    demo = mapping(lesson.get("demo"), "demo", ("title", "setup", "steps", "code"))
+    string(demo.get("title"), "demo.title", 45)
+    string(demo.get("setup"), "demo.setup", 110)
+    strings(demo.get("steps"), "demo.steps", 5, 7, 95)
+    strings(demo.get("code"), "demo.code", 4, 8, 60)
+    pairs(lesson.get("cheatsheet"), "cheatsheet", 9, 10, (34, 55))
+    drills = mapping(lesson.get("section_drills"), "section_drills", SECTIONS)
+    for section in SECTIONS:
+        strings(drills.get(section), f"section_drills.{section}", 3, 3, 105)
+    pe = mapping(lesson.get("pe"), "pe", ("title", "scenario", "tasks", "deliverable", "stretch"))
+    for key, limit in (("title", 45), ("scenario", 200), ("deliverable", 120), ("stretch", 120)):
+        string(pe.get(key), f"pe.{key}", limit)
+    strings(pe.get("tasks"), "pe.tasks", 5, 6, 105)
+    strings(lesson.get("pitfalls"), "pitfalls", 4, 4, 100)
+    pairs(lesson.get("resources"), "resources", 4, 5, (40, 70))
+    pairs(lesson.get("checks"), "checks", 3, 3, (90, 90))
+    for i, diagram in enumerate(sequence(lesson.get("diagrams", []), "diagrams", 0, 6), 1):
+        where = f"diagrams[{i}]"
+        dg = mapping(diagram, where, ("title", "nodes"), ("kind", "eyebrow", "edges", "notes", "caption"))
+        if dg.get("kind", "flow") not in ("flow", "stack", "split"):
+            fail(f"{where}.kind", "must be flow, stack or split")
+        for key, limit in (("title", 45), ("eyebrow", 110), ("caption", 120)):
+            if key in dg:
+                string(dg[key], f"{where}.{key}", limit)
+        strings(dg.get("nodes"), f"{where}.nodes", 2, 6, 40)
+        strings(dg.get("edges", []), f"{where}.edges", 0, max(len(dg.get("nodes", [])) - 1, 0), 22)
+        strings(dg.get("notes", []), f"{where}.notes", 0, 4, 120)
+    return problems
+
+
+def special_key(day):
+    if day.get("special"):
+        return day["special"]
+    if day["kind"] == "reassessment":
+        return "REASSESS1" if day["date"] == "2026-11-17" else "REASSESS2"
+    return {"intro": day["date"], "review": "REVIEW", "workshop": "RF"}[day["kind"]]
+
+
+def day_content(day):
+    if day["kind"] == "lesson":
+        return load_lesson(day["slug"])
+    from specials import SPECIALS
+    return SPECIALS[special_key(day)]
+
+
+def main():
+    from schedule import DAYS
+    from datetime import date
+    problems = []
+    seen = set()
+    for day in DAYS:
+        try:
+            parsed = date.fromisoformat(day["date"])
+            if day["date"] in seen:
+                raise LessonError("duplicate practice date")
+            if day.get("day") != parsed.strftime("%a"):
+                raise LessonError("weekday does not match date")
+            seen.add(day["date"])
+            day_content(day)
+        except (LessonError, ValueError, KeyError) as exc:
+            problems.append(f"{day['date']}: {exc}")
+    for problem in problems:
+        print(f"FAIL {problem}")
+    if problems:
+        return 1
+    print(f"{len(DAYS)} practice dates and all scheduled lesson content are valid.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

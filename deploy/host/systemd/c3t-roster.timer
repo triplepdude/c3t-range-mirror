@@ -1,0 +1,10 @@
+[Unit]
+Description=Sync approved C3T roster
+
+[Timer]
+OnCalendar=*:0/5
+Persistent=true
+RandomizedDelaySec=20
+
+[Install]
+WantedBy=timers.target

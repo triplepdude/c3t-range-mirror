@@ -1,0 +1,19 @@
+# Install with: sudo ./deploy/host/bootstrap.sh
+server_ip: 172.31.1.2
+timezone: America/New_York
+owner: C3T XO
+data_root: /srv/c3t
+source_root: /opt/c3t
+quota_mount: /
+quota_soft_kib: 3600000
+quota_hard_kib: 4000000
+exercise_branch: main
+roster_branch: main
+backup_retention_days: 30
+# Set to an rsync destination, e.g. backupuser@backuphost:/backup/bfe/.
+# Provision its SSH key and known_hosts for root separately; no passwords here.
+offhost_backup: null
+platform_admins: []
+# Explicit policy choice required before enabling visitors: immediate or pr.
+# immediate records a root-owned audit log; pr waits for XO review and CI.
+visitor_approval: null

@@ -1,0 +1,9 @@
+[Unit]
+Description=Reset shared C3T demo workspace nightly
+
+[Timer]
+OnCalendar=*-*-* 00:05:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

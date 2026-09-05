@@ -1,0 +1,10 @@
+[Unit]
+Description=Copy C3T backup off host
+
+[Timer]
+OnCalendar=Sun *-*-* 04:00:00
+Persistent=true
+RandomizedDelaySec=20
+
+[Install]
+WantedBy=timers.target

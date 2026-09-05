@@ -2,6 +2,24 @@
 
 **BitsForEveryone · AY27 Fall · `bitsforeveryone` · 172.31.1.2**
 
+Implementation clarifications confirmed on 5 September 2026:
+
+- BFE-Server runs Ubuntu 22.04.5 LTS. The existing disk remains sufficient; no second volume is assumed.
+- Sections are a cumulative skill ladder: Red → Grey → Gold → Black. `grey+` includes Grey,
+  Gold and Black; `gold+` includes Gold and Black. Everyone trains across the full skill set.
+- Only XO, CIC and platform-owner roles receive host shells. Section Leaders remain in Kali workspaces.
+- Demo reserves index 26. An internal, same-host Docker service network uses `172.21.0.0/24`;
+  it requires no EECSNet address assignment or VLAN change.
+- The dashboard uses the private IP only and a self-signed TLS certificate. Gitea is served
+  at `https://172.31.1.2/git/` through a small additional proxy container.
+- Automated Gitea CI runs through a trusted controller and a separate local KVM worker,
+  subject to host resource checks. Approved main commits promote the exact tested images.
+- The persistent AD lab reserves `172.22.0.10` for its DC and `.11`/`.12` for Linux members.
+  Its DNS domain and NetBIOS name remain explicit deployment inputs.
+
+These clarifications take precedence over conflicting examples below. The executable
+installation and remaining host acceptance checks are in [`deploy/README.md`](../deploy/README.md).
+
 This document plus the AY27 practice decks are sufficient to build the platform. The decks
 supply the content of every exercise; this document supplies the schema, the architecture,
 and the build order. Where the two overlap, the deck is authoritative for *what* cadets do
@@ -1497,7 +1515,7 @@ click away. Revisit in the spring if Section Leaders ask for it, and not before.
 
 ### Filesystem layout
 
-Assumes the second volume is mounted at `/srv/c3t`.
+Uses `/srv/c3t` on the existing root filesystem; a second volume is not required.
 
 ```
 /opt/c3t/               platform source, compose.yml

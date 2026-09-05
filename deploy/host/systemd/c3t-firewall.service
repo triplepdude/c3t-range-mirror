@@ -1,0 +1,13 @@
+[Unit]
+Description=Range firewall
+After=docker.service c3t.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/python3 /opt/c3t/deploy/host/firewall.py
+ExecReload=/usr/bin/python3 /opt/c3t/deploy/host/firewall.py
+
+[Install]
+WantedBy=multi-user.target

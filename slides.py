@@ -5,8 +5,8 @@ from datetime import date
 
 SECTION_META = [
     ("black", "1", "Black", "LeaderA", "CPTC", "Advanced"),
-    ("gold",  "2", "Gold",  "LeaderB", "WEBEX", "Intermediate / Web"),
-    ("grey",  "3", "Grey",  "LeaderC",    "FORENSICS", "Intermediate / Defense"),
+    ("gold",  "2", "Gold",  "LeaderB", "WEBEX", "Upper intermediate"),
+    ("grey",  "3", "Grey",  "LeaderC",    "FORENSICS", "Intermediate"),
     ("red",   "4", "Red",   "LeaderD", "NCL", "Developing"),
 ]
 
@@ -112,13 +112,13 @@ def accountability_slide(d, extras=None, first_practice=False):
 
     if first_practice:
         left = ["Present and absent by name, on paper, handed to the XO",
-                "Anyone without a laptop or without the team VM installed",
+                "Anyone without a ready team laptop or the team VM installed",
                 "Who still needs a TryHackMe or Hack The Box account",
                 "Who has not yet opened their roster pull request",
                 "Anyone not yet in the team Discord"]
     else:
         left = ["Confirm the draft roster in c3t - absences and excusals by name",
-                "Uniform and equipment status; anyone missing either laptop",
+                "Uniform and equipment status; a ready team laptop or team VM",
                 "AAR submitted for any practice or competition since last week",
                 "Section training plan submitted to XO - approved or denied",
                 "Weekly award nomination forwarded to the XO"]
@@ -138,7 +138,7 @@ def accountability_slide(d, extras=None, first_practice=False):
     b, tf = d.text(s, ML + 0.22, BOT - strip_h + 0.10, CW - 0.44, strip_h - 0.20)
     tf.margin_left = 0
     _para(tf, "TODAY THE ROLL IS TAKEN BY NAME" if first_practice
-              else "YOUR LOGIN IS THE ROLL CALL",
+              else "YOUR LOGIN DRAFTS THE ROLL CALL",
           9.5, CODEAC, bold=True, first=True, space_after=4)
     p = tf.add_paragraph()
     p.space_after = Pt(6 if extras else 0)
@@ -153,8 +153,8 @@ def accountability_slide(d, extras=None, first_practice=False):
                "your SSH login is the draft roll."
                if first_practice else
                "   on arrival - that is the draft roster.  Section LDRs: "
-               "c3t roster, then c3t roster confirm.  You are not present "
-               "until your Section Leader confirms it.")
+               "c3t roster, then c3t roster confirm.  The record stays provisional "
+               "until your Section Leader confirms it. Report demo users by name.")
     r2.font.size = Pt(12); r2.font.name = BODY; r2.font.color.rgb = CODEFG
     if extras:
         p2 = tf.add_paragraph()
@@ -345,8 +345,9 @@ def breakout_board(d, htb_row, note=None):
               RGBColor(0x9B, 0x1B, 0x1B) if ai == "No" else NAVY, bold=True, space_after=0)
         x += cw + 0.20
     d.note_card(s, ML, y + 3.04, CW, min(1.30, BOT - (y + 3.04)), "Standard",
-                note or "Section LDRs teach their own developed lesson. The XO must have "
-                        "approved today's section plan before 1715.", size=14)
+                (note or "The XO must approve each Section Leader's plan before 1715.") +
+                " One ladder: Red, Grey, Gold, Black. Each level includes the lower minimums. "
+                "Everyone trains every discipline. THM paths are assignment labels.", size=14)
     return s
 
 
@@ -580,8 +581,8 @@ def closeout_slide(d, items, next_line, extra_label=None, extra=None):
 
 # ---------------------------------------------------------------- equipment
 def equipment_slide(d):
-    """Two-laptop rule. Deliberately blunt - this is the season's most common failure."""
-    s = d._new(title="Equipment - Both Laptops")
+    """Either supported client is sufficient for the range."""
+    s = d._new(title="Equipment - Ready to Connect")
     d.eyebrow(s, ML, TOP, 10.0, "Non-negotiable for every practice from today forward")
 
     RED = RGBColor(0x9B, 0x1B, 0x1B)

@@ -228,14 +228,14 @@ LESSON = {
             "Chain LFI to RCE through log poisoning or a session file, then document each step of the chain.",
         ],
         "gold": [
-            "Complete two PortSwigger blind SQLi labs and record the boolean oracle you used in each.",
+            "Find a boolean SQLi oracle on the lab app, prove it with paired requests, and verify a proposed fix.",
             "Find a stored XSS on a lab app and escalate it to a session-stealing fetch to your own listener.",
             "Get a PHP webshell past an extension and MIME filter, then prove execution with id.",
         ],
         "grey": [
             "Replay a SQLi and an LFI against a lab app, then find both in access logs and write the grep.",
             "Given a captured web log, classify each suspicious request by vuln class and justify your call.",
-            "Write a Sigma-style rule for ../ traversal and one for UNION SELECT, and note the false positives.",
+            "Exploit the named lab traversal route to read the supplied test file, then explain the trust failure.",
         ],
         "red": [
             "On DVWA low, run id=1' then id=1' ORDER BY 3-- - and record which one errors.",

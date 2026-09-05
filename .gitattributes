@@ -1,0 +1,17 @@
+* text=auto eol=lf
+*.py text eol=lf
+*.sh text eol=lf
+*.sql text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.service text eol=lf
+*.timer text eol=lf
+*.path text eol=lf
+*.conf text eol=lf
+Dockerfile text eol=lf
+deploy/c3tctl text eol=lf
+deploy/app/c3t text eol=lf
+deploy/host/c3t-shell text eol=lf
+deploy/host/c3t-admin-cli text eol=lf
+deploy/gitea/pre-receive text eol=lf
+*.pptx binary

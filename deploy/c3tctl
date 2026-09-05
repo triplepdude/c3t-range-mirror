@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+set -euo pipefail
+exec /opt/c3t/.venv/bin/python /opt/c3t/deploy/host/admin.py "$@"

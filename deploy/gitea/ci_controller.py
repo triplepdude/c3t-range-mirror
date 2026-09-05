@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Trusted host-side CI broker. Exercise code runs only in the disposable worker."""
+import argparse
+import datetime as dt
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'host'))
+from common import CONFIG_DIR, DATA, SOURCE, atomic_write, run
+from admin import gitea_api
+
+CONTEXT = 'c3t/exercise'
+SHA = re.compile(r'^[0-9a-f]{40}$')
+REPOS = ('c3t-exercises', 'c3t-roster')
+IMAGE = re.compile(r'^[a-zA-Z0-9][a-zA-Z0-9._:/-]*@sha256:[0-9a-f]{64}$')
+
+
+def checked_sha(value):
+    if not isinstance(value, str) or not SHA.fullmatch(value):
+        raise ValueError('Gitea returned an invalid commit SHA')
+    return value
+
+
+def candidates(repository):
+    """Test main as well as every open PR headed into main, keyed by exact SHA."""
+    base = f'/repos/c3t/{repository}'
+    main = gitea_api(base + '/branches/main')
+    commits = {checked_sha(main['commit']['id']): 'main'}
+    page = 1
+    while True:
+        pulls = gitea_api(base + f'/pulls?state=open&limit=50&page={page}')
+        for pull in pulls:
+            if pull['base']['ref'] == 'main':
+                commits.setdefault(checked_sha(pull['head']['sha']), f"PR {pull['number']}")
+        if len(pulls) < 50:
+            break
+        page += 1
+    return commits
+
+
+def newest_owned_status(repository, sha, identity):
+    for page in range(1, 21):
+        statuses = gitea_api(f'/repos/c3t/{repository}/commits/{sha}/statuses?limit=50&page={page}')
+        for status in statuses:
+            if status.get('context') == CONTEXT and status.get('creator', {}).get('login') == identity:
+                return status
+        if len(statuses) < 50:
+            break
+    return None
+
+
+def post_status(repository, sha, state, description):
+    gitea_api(f'/repos/c3t/{repository}/statuses/{sha}', {
+        'context': CONTEXT, 'state': state, 'description': description[:140],
+        'target_url': f'https://172.31.1.2/git/c3t/{repository}/commit/{sha}',
+    }, method='POST')
+
+
+def bare_repository(repository):
+    if repository not in REPOS:
+        raise ValueError('repository is outside the CI allowlist')
+    path = DATA / 'gitea/git/repositories/c3t' / (repository + '.git')
+    if path.is_symlink() or not (path / 'HEAD').is_file():
+        raise ValueError(f'missing local Gitea repository: {path}')
+    return path
+
+
+def git_show(bare, sha, name):
+    return run(['git', '-c', f'safe.directory={bare}', '--git-dir', bare,
+                'show', f'{sha}:{name}'], capture_output=True).stdout
+
+
+def validate_roster(bare, sha):
+    """Parse bounded data and public keys; never extract or execute repository files."""
+    import yaml
+    from roster import validate, key_text
+    document = yaml.safe_load(git_show(bare, sha, 'roster.yml'))
+    ledger_path = DATA / 'identity-ledger.json'
+    ledger = json.loads(ledger_path.read_text()) if ledger_path.exists() else {}
+    entries = validate(document, ledger)
+    with tempfile.TemporaryDirectory(prefix='c3t-roster-ci-') as temporary:
+        for entry in entries:
+            if not entry['enabled']:
+                continue
+            key = git_show(bare, sha, f"keys/{entry['user']}.pub")
+            if len(key.encode()) > 16384:
+                raise ValueError('public key file is too large')
+            path = Path(temporary) / (entry['user'] + '.pub')
+            path.write_text(key)
+            key_text(path)
+        demo_exists = subprocess.run(['git', '-c', f'safe.directory={bare}', '--git-dir', str(bare),
+                                     'cat-file', '-e', f'{sha}:keys/demo.pub'], capture_output=True).returncode == 0
+        if demo_exists:
+            path = Path(temporary) / 'demo.pub'
+            path.write_text(git_show(bare, sha, 'keys/demo.pub'))
+            key_text(path)
+
+
+def validate_receipt(path, sha):
+    path = Path(path)
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 1024 * 1024:
+        raise ValueError('worker did not produce a bounded regular result file')
+    result = json.loads(path.read_text())
+    if not isinstance(result, dict) or result.get('sha') != sha or result.get('passed') is not True:
+        raise ValueError('worker result is not a passing receipt for the requested exact SHA')
+    return result
+
+
+def image_refs(text):
+    references = set()
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith('#'):
+            continue
+        if not IMAGE.fullmatch(line):
+            raise ValueError('CI images must be full immutable image@sha256 references, one per line')
+        references.add(line)
+    return references
+
+
+def approved_images(bare, sha):
+    requested = image_refs(git_show(bare, sha, 'ci/images.lock'))
+    allowlist = CONFIG_DIR / 'ci-images.lock'
+    if allowlist.is_symlink() or not allowlist.is_file():
+        raise ValueError('Operator must create /etc/c3t/ci-images.lock before exercise CI')
+    approved = image_refs(allowlist.read_text())
+    if requested - approved:
+        raise ValueError('Candidate CI images include digests outside the operator-approved allowlist')
+    for reference in sorted(requested):
+        run(['docker', 'image', 'inspect', reference], capture_output=True)
+    return sorted(requested)
+
+
+def test_commit(repository, sha):
+    checked_sha(sha)
+    bare = bare_repository(repository)
+    if repository == 'c3t-roster':
+        validate_roster(bare, sha)
+        return
+    job = DATA / 'ci/jobs' / repository / sha
+    job.mkdir(parents=True, exist_ok=True, mode=0o700)
+    images = approved_images(bare, sha)
+    atomic_write(job / 'approved-images.txt', ''.join(image + '\n' for image in images))
+    archive, result = job / 'source.tar', job / 'result.json'
+    # Remove only a previous receipt; never let a failed job reuse an earlier success.
+    if result.exists() or result.is_symlink():
+        result.unlink()
+    run(['git', '-c', f'safe.directory={bare}', '--git-dir', bare, 'archive',
+         '--format=tar', '--output', archive, sha], capture_output=True)
+    with (job / 'worker.log').open('w') as log:
+        run([SOURCE / 'deploy/ci/run-job.sh', archive, sha, result],
+            stdout=log, stderr=subprocess.STDOUT, timeout=1800)
+    validate_receipt(result, sha)
+
+
+def poll(force=False):
+    identity = json.loads((CONFIG_DIR / 'gitea-ci-identity.json').read_text())['login']
+    failures = 0
+    for repository in REPOS:
+        for sha, source in candidates(repository).items():
+            prior = newest_owned_status(repository, sha, identity)
+            if not force and prior and prior.get('status', prior.get('state')) in ('success', 'failure', 'error'):
+                continue
+            post_status(repository, sha, 'pending', 'Disposable worker queued for ' + source)
+            try:
+                test_commit(repository, sha)
+                post_status(repository, sha, 'success', 'Trusted validation passed for this exact commit')
+                print(f'PASS {repository} {sha} {source}')
+            except Exception as exc:
+                failures += 1
+                # No exception/worker output reaches Gitea: it may contain private solve paths.
+                post_status(repository, sha, 'failure', 'Validation failed; platform owner can inspect the local job log')
+                print(f'FAIL {repository} {sha}: {type(exc).__name__}', file=sys.stderr)
+    return int(bool(failures))
+
+
+def main():
+    import fcntl
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--force', action='store_true', help='retest completed SHA statuses after a harness or VM fix')
+    args = parser.parse_args()
+    if os.geteuid() != 0:
+        parser.error('run as root')
+    with open('/run/lock/c3t-ci.lock', 'w') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print('Another CI broker run is already active.')
+            return 0
+        return poll(args.force)
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

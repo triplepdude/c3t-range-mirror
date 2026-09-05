@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ -n ${SSH_ORIGINAL_COMMAND:-} ]]; then
+  echo 'Use an interactive SSH session for the range. SCP, SFTP and remote commands are disabled.' >&2
+  exit 1
+fi
+exec sudo -n --preserve-env=SSH_CONNECTION,SSH_USER_AUTH,TERM /usr/local/libexec/c3t-login

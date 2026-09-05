@@ -1,0 +1,10 @@
+[Unit]
+Description=Reap expired C3T targets and visitors
+Requires=c3t.service
+After=c3t.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/flock -n /run/c3t-reap.lock /usr/local/sbin/c3tctl reap
+TimeoutStartSec=1800

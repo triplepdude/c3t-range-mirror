@@ -1,0 +1,4 @@
+#!/bin/sh
+# The same wrapper works in a workspace and a staff host shell.
+export PYTHONPATH="/opt/c3t${PYTHONPATH:+:$PYTHONPATH}"
+exec python3 -m app.cli "$@"

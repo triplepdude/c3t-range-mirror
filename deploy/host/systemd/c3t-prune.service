@@ -1,0 +1,10 @@
+[Unit]
+Description=Prune unused Docker build cache
+Requires=c3t.service
+After=c3t.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/flock -n /run/c3t-prune.lock /usr/bin/docker builder prune -af --filter until=168h
+TimeoutStartSec=1800

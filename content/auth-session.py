@@ -203,12 +203,12 @@ LESSON = {
             "Chain a reset-flow flaw with an MFA gap into full account takeover; write the attack path.",
         ],
         "gold": [
-            "Complete two PortSwigger access control labs and record the exact request that broke authz.",
+            "Break object authorization on a lab route, propose the server-side check, and test a bypass case.",
             "Crack a weak HS256 secret with hashcat, resign a token as admin, and prove the privilege gain.",
             "Test a lab reset flow for token reuse, expiry, and host header poisoning; report which held.",
         ],
         "grey": [
-            "From web logs, spot one session token used from two different IPs and build the timeline.",
+            "Log in to the lab app, replay a protected request, log out, and test whether the old token still works.",
             "Write detection logic for an IDOR sweep: many 403s then one 200 from the same session.",
             "Reconstruct a login, privilege change, and logout from logs, and flag missing session rotation.",
         ],

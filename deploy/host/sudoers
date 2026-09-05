@@ -1,0 +1,4 @@
+Defaults!/usr/local/libexec/c3t-login env_keep += "SSH_CONNECTION SSH_USER_AUTH TERM"
+%c3t-users ALL=(root) NOPASSWD: /usr/local/libexec/c3t-login ""
+%c3t-admin ALL=(root) NOPASSWD: /usr/local/libexec/c3t-login --token
+%c3t-admin ALL=(root) NOPASSWD: /usr/local/sbin/c3tctl

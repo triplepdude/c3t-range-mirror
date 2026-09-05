@@ -197,13 +197,13 @@ LESSON = {
             "Build a pwntools template that connects, leaks an offset with cyclic, and drops to interactive",
         ],
         "gold": [
-            "Write a Session based login brute forcer that stops on the first success and reports the response",
+            "Build a log parser with argparse, malformed-line handling and CSV output, then test it on bad input",
             "Script an IDOR sweep over a numeric id range and flag any response whose length changes",
             "Add argparse to that script so it takes url, id range and a cookie on the command line",
         ],
         "grey": [
             "Write a parser that reads auth.log and prints failed logins per source IP, sorted by count",
-            "Script the traffic a fuzzer generates, then describe the exact log signature it leaves",
+            "Use requests to fetch three lab URLs with a timeout and print each status, length and failure",
             "Use subprocess to drive file and sha256sum over a directory and emit a CSV inventory",
         ],
         "red": [

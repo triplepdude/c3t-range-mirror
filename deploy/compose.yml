@@ -1,0 +1,146 @@
+name: c3t
+x-logging: &logging
+  driver: json-file
+  options: {max-size: 10m, max-file: '5'}
+x-app: &app
+  image: c3t-platform:local
+  build:
+    context: ..
+    dockerfile: deploy/app/Dockerfile
+    args: {PYTHON_IMAGE: '${PYTHON_IMAGE:?Run bootstrap to lock images}'}
+  restart: unless-stopped
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  logging: *logging
+services:
+  c3t-db:
+    image: ${POSTGRES_IMAGE:?Run bootstrap to lock images}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: c3t
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres-password
+    volumes:
+      - /srv/c3t/postgres:/var/lib/postgresql/data
+      - /etc/c3t/postgres-password:/run/secrets/postgres-password:ro
+      - /etc/c3t/api-db-password:/run/secrets/api-db-password:ro
+      - /etc/c3t/web-db-password:/run/secrets/web-db-password:ro
+      - ./db-init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+      - ./schema.sql:/opt/c3t/schema.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U postgres -d c3t']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: {control: {ipv4_address: 172.21.0.30}}
+    logging: *logging
+    mem_limit: 2g
+    cpus: 1.0
+  c3t-api:
+    <<: *app
+    command: [uvicorn, app.api:app, --host, 0.0.0.0, --port, '8000', --no-access-log]
+    environment:
+      DATABASE_URL: postgresql://c3t_api:${API_DB_PASSWORD:?Run bootstrap}@c3t-db/c3t
+      C3T_SECRET_FILE: /etc/c3t/secret
+      C3T_HOST_KEY_FILE: /etc/c3t/host-token
+      C3T_RUNNER_KEY_FILE: /etc/c3t/runner-token
+      C3T_WEB_KEY_FILE: /etc/c3t/web-token
+      C3T_WEB_SESSION_KEY_FILE: /etc/c3t/web-session-key
+      C3T_RUNNER_URL: http://172.21.0.1:8090
+      C3T_PUBLIC_URL: https://172.31.1.2
+      C3T_ARTIFACTS: /srv/c3t/artifacts
+      C3T_TIMEZONE: America/New_York
+    volumes:
+      - /etc/c3t/secret:/etc/c3t/secret:ro
+      - /etc/c3t/host-token:/etc/c3t/host-token:ro
+      - /etc/c3t/runner-token:/etc/c3t/runner-token:ro
+      - /etc/c3t/web-token:/etc/c3t/web-token:ro
+      - /etc/c3t/web-session-key:/etc/c3t/web-session-key:ro
+      - /srv/c3t/artifacts:/srv/c3t/artifacts
+    ports: ['127.0.0.1:8000:8000']
+    networks: {control: {ipv4_address: 172.21.0.10}}
+    depends_on: {c3t-db: {condition: service_healthy}}
+    mem_limit: 1g
+    cpus: 1.0
+  c3t-web:
+    <<: *app
+    command: [uvicorn, app.web:app, --host, 0.0.0.0, --port, '8000', --no-access-log, --proxy-headers, --forwarded-allow-ips, '172.21.0.50']
+    environment:
+      DATABASE_URL: postgresql://c3t_web:${WEB_DB_PASSWORD:?Run bootstrap}@c3t-db/c3t
+      C3T_API_URL: http://c3t-api:8000
+      C3T_WEB_KEY_FILE: /etc/c3t/web-token
+      C3T_WEB_SESSION_KEY_FILE: /etc/c3t/web-session-key
+      C3T_PUBLIC_URL: https://172.31.1.2
+      C3T_TIMEZONE: America/New_York
+    volumes:
+      - /etc/c3t/web-token:/etc/c3t/web-token:ro
+      - /etc/c3t/web-session-key:/etc/c3t/web-session-key:ro
+      - /srv/c3t/artifacts:/srv/c3t/artifacts:ro
+    networks: {control: {ipv4_address: 172.21.0.20}}
+    depends_on: {c3t-db: {condition: service_healthy}}
+    mem_limit: 512m
+    cpus: 0.5
+  c3t-runner:
+    image: c3t-runner:local
+    build: {context: .., dockerfile: deploy/runner/Dockerfile, args: {PYTHON_IMAGE: '${PYTHON_IMAGE:?Run bootstrap to lock images}'}}
+    restart: unless-stopped
+    init: true
+    # Docker/libvirt and host firewall are intentionally confined to this service.
+    network_mode: host
+    cap_add: [NET_ADMIN]
+    environment:
+      C3T_RUNNER_BIND: 172.21.0.1
+      C3T_RUNNER_PORT: '8090'
+      C3T_RUNNER_KEY_FILE: /etc/c3t/runner-token
+      C3T_SECRET_FILE: /etc/c3t/secret
+      C3T_WORKSPACE_IMAGE: c3t-workspace:local
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /run/libvirt:/run/libvirt
+      - /srv/c3t:/srv/c3t
+      - /etc/c3t/runner-token:/etc/c3t/runner-token:ro
+      - /etc/c3t/secret:/etc/c3t/secret:ro
+    depends_on: [c3t-api]
+    logging: *logging
+    mem_limit: 1g
+  c3t-gitea:
+    image: ${GITEA_IMAGE:?Run bootstrap to lock images}
+    restart: unless-stopped
+    environment:
+      USER_UID: '1000'
+      USER_GID: '1000'
+      GITEA__server__ROOT_URL: https://172.31.1.2/git/
+      GITEA__server__DOMAIN: 172.31.1.2
+      GITEA__server__DISABLE_SSH: 'true'
+      GITEA__server__OFFLINE_MODE: 'true'
+      GITEA__service__DISABLE_REGISTRATION: 'true'
+      GITEA__service__REQUIRE_SIGNIN_VIEW: 'true'
+      GITEA__security__INSTALL_LOCK: 'true'
+      GITEA__repository__DEFAULT_BRANCH: main
+      GITEA__log__LEVEL: Warn
+      GITEA__database__DB_TYPE: sqlite3
+    volumes: [/srv/c3t/gitea:/data]
+    networks: {control: {ipv4_address: 172.21.0.40}}
+    ports: ['127.0.0.1:3000:3000']
+    logging: *logging
+    mem_limit: 1g
+  c3t-edge:
+    image: ${NGINX_IMAGE:?Run bootstrap to lock images}
+    restart: unless-stopped
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - /etc/c3t/tls:/etc/c3t/tls:ro
+    ports: ['172.31.1.2:80:80', '172.31.1.2:443:443']
+    networks: {control: {ipv4_address: 172.21.0.50}}
+    depends_on: [c3t-web, c3t-gitea]
+    logging: *logging
+    mem_limit: 128m
+networks:
+  control:
+    name: c3t-control
+    internal: true
+    driver_opts: {com.docker.network.bridge.name: c3t-control}
+    ipam: {config: [{subnet: 172.21.0.0/24, gateway: 172.21.0.1}]}

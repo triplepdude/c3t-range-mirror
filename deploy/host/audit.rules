@@ -1,0 +1,4 @@
+-w /etc/c3t/ -p wa -k c3t-config
+-w /etc/ssh/authorized_keys.d/ -p wa -k c3t-keys
+-w /usr/local/libexec/c3t-login -p wa -k c3t-login
+-w /opt/c3t/deploy/ -p wa -k c3t-platform

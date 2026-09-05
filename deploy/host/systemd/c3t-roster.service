@@ -1,0 +1,10 @@
+[Unit]
+Description=Sync approved C3T roster
+Requires=c3t.service
+After=c3t.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/flock -n /run/c3t-roster.lock /usr/local/sbin/c3tctl roster sync
+TimeoutStartSec=1800

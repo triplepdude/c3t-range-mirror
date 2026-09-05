@@ -1,5 +1,5 @@
 # Worked example. Black section, 14OCT, main lesson is Nmap.
-# Delete this file once real plans start landing.
+# Copy to sections/2026-10-14/black.yml only when submitting your actual plan.
 
 drills:
   - "Scan the target three ways and say which scan the defender's logs would actually show"

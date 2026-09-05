@@ -1,0 +1,10 @@
+[Unit]
+Description=Watch approved roster checkout
+
+[Path]
+PathChanged=/srv/c3t/roster/roster.yml
+PathChanged=/srv/c3t/roster/.git/refs/heads/main
+Unit=c3t-roster.service
+
+[Install]
+WantedBy=multi-user.target

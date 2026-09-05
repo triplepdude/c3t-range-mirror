@@ -216,12 +216,12 @@ LESSON = {
         "gold": [
             "Containerize a vulnerable web app with compose, then find the injection point from outside the container",
             "Map a bind mount into the webroot and show how a file upload becomes persistence on the host",
-            "Put Burp in front of container-to-container traffic on a user-defined network and read the DB calls",
+            "Add a health check and resource limits to a two-service compose app, then diagnose a failed startup",
         ],
         "grey": [
             "Pull a container's filesystem diff with docker diff and explain what an attacker changed and when",
-            "Ship container logs off the host and write the detection for docker run -v /:/mnt on your box",
-            "Given a stopped container, recover its layer data from /var/lib/docker/overlay2 for evidence",
+            "Run a lab container with a named volume, change a file, then recreate it and prove persistence",
+            "Inspect a stopped container, export its filesystem, and identify one change without editing host layers",
         ],
         "red": [
             "Run docker run -d --name web -p 8080:80 nginx, then curl http://127.0.0.1:8080 and see the page",

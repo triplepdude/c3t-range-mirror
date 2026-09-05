@@ -21,14 +21,19 @@ USMA West Point Cyber Competition Team (C3T). Practice runs 1630-1820:
   - `black` — Team 1, SL LeaderA, THM path CPTC. **Very experienced.** Assume total fluency with
     the main lesson. Drills should be adversarial, chained, automated, or introduce the next
     layer entirely (evasion, tooling they write themselves, real engagement tradecraft).
-  - `gold` — Team 2, SL LeaderB, THM path WEBEX. **Solid intermediate, web-leaning.** Drills
-    apply the lesson to realistic web targets and add one new technique.
-  - `grey` — Team 3, SL LeaderC, THM path FORENSICS. **Solid intermediate, defense/forensics-leaning.**
-    Drills flip the lesson to the blue side: detect it, log it, reconstruct it from artifacts.
+  - `gold` — Team 2, SL LeaderB, THM path WEBEX. **Upper intermediate.** Drills combine
+    techniques, add ambiguity, and require cadets to explain and test their decisions.
+  - `grey` — Team 3, SL LeaderC, THM path FORENSICS. **Intermediate.** Drills build independent
+    execution of the lesson's core techniques, with evidence and a clear expected outcome.
   - `red` — Team 4, SL LeaderD, THM path NCL. **Mostly new.** Guided, concrete reps with exact
     commands and a known-good target. Build muscle memory and confidence. No ambiguity.
 - **1750-1820 — Mandatory Practical Exercise (`pe`), worked within sections.** Tasks are ordered
   so task 1 is achievable by a Red cadet and the last task stretches a Black cadet.
+
+Sections form one cumulative skill ladder: **Red -> Grey -> Gold -> Black**. A higher section
+must meet every lower section's minimum. Every cadet trains across the full discipline. THM
+path names make asynchronous assignments easier to manage; they do not define specialties.
+Vary drill topics across sections and dates while keeping the difficulty appropriate.
 
 Tone: direct, practical, competition-focused. Assume Kali Linux.
 
@@ -67,8 +72,8 @@ LESSON = {
     ],
     "section_drills": {                       # 1715-1750. Exactly 3 per section, each <= 105 chars.
         "black": ["...", "...", "..."],       # very experienced - see audience notes above
-        "gold":  ["...", "...", "..."],       # intermediate, web
-        "grey":  ["...", "...", "..."],       # intermediate, forensics/defense
+        "gold":  ["...", "...", "..."],       # upper intermediate, combined techniques
+        "grey":  ["...", "...", "..."],       # intermediate, independent execution
         "red":   ["...", "...", "..."],       # mostly new - exact commands, known-good target
     },
     "pe": {                                   # 1750-1820 mandatory Practical Exercise
@@ -97,3 +102,13 @@ LESSON = {
 - Commands must be correct and runnable on Kali. No placeholders (no TODO, no lorem, no xxx).
 - Count characters. Every string must be within its limit.
 - The file contains nothing but `LESSON = {...}` (comments are fine).
+
+`make check` validates this contract. Code examples may contain blank lines, for example
+the required separator between HTTP headers and a body. Optional `diagrams` entries follow
+the existing editable diagram format: `title`, `nodes` (2-6), optional `kind` (`flow`, `stack`,
+`split`), `eyebrow`, `edges`, `notes`, and `caption`.
+
+`make export` writes PE authoring drafts and the platform calendar seed to `out/range/`.
+Drafts preserve this source's exact task text and are not deployable. Supply targets,
+verifiers, task tiers and an offline bundle in the Gitea exercise repository. Before release,
+run `python export_lessons.py --verify /path/to/c3t-exercises/exercises` to detect text drift.

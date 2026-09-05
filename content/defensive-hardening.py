@@ -196,13 +196,13 @@ LESSON = {
         ],
         "gold": [
             "Harden a LAMP host without dropping the scored web app: TLS, headers, and least-privilege PHP",
-            "Deploy modsecurity or fail2ban in front of the web app and prove it blocks a live attack",
+            "Harden SSH and sudo on a lab VM, prove legitimate access still works, and test one failed abuse case",
             "Find and remove a webshell in a live web root, then explain how it was uploaded",
         ],
         "grey": [
             "From a provided auth.log and bash_history, build a timeline of the intrusion with timestamps",
             "Write auditd rules that would have caught the priv-esc lesson's SUID abuse, then test them",
-            "Recover the persistence mechanism from a disk image using file mtimes and systemd unit files",
+            "Disable an unused lab service, restrict its listener, and verify the required service still responds",
         ],
         "red": [
             "On the lab box run ss -tulpn and systemctl list-units --type=service; save both to files",

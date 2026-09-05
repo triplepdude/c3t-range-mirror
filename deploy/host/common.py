@@ -1,0 +1,53 @@
+"""Small host helpers. Never evaluate shell strings or load secrets from the repo."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import urllib.request
+import urllib.error
+
+CONFIG_DIR = Path(os.environ.get('C3T_CONFIG_DIR', '/etc/c3t'))
+DATA = Path('/srv/c3t')
+SOURCE = Path('/opt/c3t')
+
+
+def run(args, **kwargs):
+    return subprocess.run([str(a) for a in args], check=True, text=True, **kwargs)
+
+
+def read_config():
+    import yaml
+    with (CONFIG_DIR / 'config.yml').open() as fh:
+        return yaml.safe_load(fh)
+
+
+def atomic_write(path, body, mode=0o600):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + '.new')
+    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
+    with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as fh:
+        fh.write(body)
+    os.chmod(temporary, mode)
+    os.replace(temporary, path)
+
+
+def request(path, data=None, runner=False):
+    address = 'http://172.21.0.1:8090' if runner else 'http://127.0.0.1:8000'
+    secret = (CONFIG_DIR / ('runner-token' if runner else 'host-token')).read_text().strip()
+    req = urllib.request.Request(address + path, headers={
+        'Authorization': 'Bearer ' + secret, 'Content-Type': 'application/json'},
+        data=None if data is None else json.dumps(data, default=str).encode())
+    try:
+        with urllib.request.urlopen(req, timeout=180 if runner else 30) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as exc:
+        detail = exc.read(4096).decode(errors='replace')
+        raise RuntimeError(f'{path}: HTTP {exc.code}: {detail}') from None
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f'{path}: service unavailable ({exc.reason})') from None
+
+
+def compose(*args, **kwargs):
+    return run(['docker', 'compose', '--env-file', CONFIG_DIR / 'compose.env',
+                '-f', SOURCE / 'deploy/compose.yml', *args], **kwargs)

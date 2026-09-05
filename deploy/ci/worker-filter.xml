@@ -1,0 +1,11 @@
+<filter name="c3t-ci" chain="root">
+  <filterref filter="no-mac-spoofing"/>
+  <filterref filter="no-arp-spoofing"/>
+  <rule action="accept" direction="inout" priority="100"><arp/></rule>
+  <rule action="accept" direction="out" priority="110"><udp dstipaddr="255.255.255.255" srcportstart="68" dstportstart="67"/></rule>
+  <rule action="accept" direction="out" priority="110"><udp dstipaddr="192.168.122.1" srcportstart="68" dstportstart="67"/></rule>
+  <rule action="accept" direction="in" priority="110"><udp srcipaddr="192.168.122.1" srcportstart="67" dstportstart="68"/></rule>
+  <rule action="accept" direction="in" priority="120"><tcp srcipaddr="192.168.122.1" dstportstart="22"/></rule>
+  <rule action="accept" direction="out" priority="120"><tcp dstipaddr="192.168.122.1" srcportstart="22" state="ESTABLISHED"/></rule>
+  <rule action="drop" direction="inout" priority="1000"/>
+</filter>

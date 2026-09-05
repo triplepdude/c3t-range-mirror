@@ -217,12 +217,12 @@ LESSON = {
         "gold": [
             "Scan a web target, then chain http-enum and http-title output into feroxbuster or ffuf automatically",
             "Find a service on a nonstandard port with -sV and prove what it is before assuming from the number",
-            "Compare nmap's http NSE findings against a Burp crawl and list what each tool missed",
+            "Compare two -oA baselines with ndiff, validate a changed service by hand, and explain one false lead",
         ],
         "grey": [
             "Capture your own -sS and -sT scans in Wireshark and describe how each looks different on the wire",
-            "Write the detection: what does a -p- scan leave in firewall logs, auth.log, and web access logs?",
-            "Given a provided pcap of a scan, reconstruct the scan type, timing template, and target port range",
+            "Scan the named lab host with -sV -p 22,80,443, then confirm one service with curl or nc",
+            "From a supplied scan pcap, list probed ports and estimate scan rate without guessing an exact -T value",
         ],
         "red": [
             "Run nmap -sn 10.10.10.0/24 and write down every IP that answers, then pick one target",

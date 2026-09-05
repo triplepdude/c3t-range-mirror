@@ -1,8 +1,7 @@
 # Section Leader Guide: Submitting Your Training
 
-**Status: provisional.** BFE-Server is being built. The workflow and the standards below are
-settled; the exact field names in the exercise file are not, and will change before 21 SEP.
-Write your content — the format will be adapted around it, not the other way round.
+The section plan format below is validated by `make check`. The separate BFE-Server
+exercise format covers the team PE. Section Leaders own the drills that prepare their people.
 
 ---
 
@@ -60,7 +59,7 @@ Test each one against these:
 - **Would it be wrong for another section?** This is the important one. If your drill would
   work unchanged for Red *and* for Black, it is pitched at nobody. Black should be chaining,
   automating, or going adversarial. Red should be running exact commands against a known-good
-  target and building confidence. Gold leans web, Grey leans defence and artifacts.
+  target and building confidence. Grey builds independence, and Gold combines techniques.
 - **Does it feed the PE at 1750?** Section training is the on-ramp. If your drills have
   nothing to do with the night's exercise, you have written a separate lesson.
 
@@ -72,9 +71,13 @@ already do, nobody moved.
 | | Level | Drills should |
 |---|---|---|
 | Black | Advanced | Chain techniques, automate them, or introduce the next layer entirely |
-| Gold | Intermediate, web | Apply the lesson to a realistic web target, plus one new technique |
-| Grey | Intermediate, defence | Flip the lesson blue-side: detect it, log it, reconstruct it |
+| Gold | Upper intermediate | Combine techniques, test decisions and handle an unfamiliar variation |
+| Grey | Intermediate | Run core techniques independently and explain the evidence |
 | Red | Developing | Exact commands, a named target, no ambiguity, build reps |
+
+This is one cumulative ladder: **Red -> Grey -> Gold -> Black**. Everyone trains across the
+full discipline, and each higher section meets all lower minimums. THM paths are assignment
+labels, not specialties. Vary the technical angle without assigning a permanent specialty.
 
 ---
 
@@ -115,6 +118,9 @@ never touch the same file, so you never hit a merge conflict.
 
 Copy `sections/TEMPLATE.yml` and fill it in:
 
+`sections/EXAMPLE-black.yml` is a worked example outside the live date directories. It never
+counts as a submitted plan until a Section Leader copies and submits it for a practice date.
+
 ```yaml
 drills:
   - "Scan the target three ways and say which scan the defender's logs would show"
@@ -131,7 +137,9 @@ submitted_by: LeaderA                            # optional
 Three drills, each one line, at most 105 characters, plain ASCII. `focus` replaces the topic
 in your slide heading when your angle differs from the main lesson's title. `notes` replaces
 the standing reminder in the Section leader box on your slide — use it for something specific
-to that night. Everything except `drills` is optional.
+to that night. Everything except `drills` is optional. `focus` allows 70 characters, `notes`
+180, and `submitted_by` 60. Every field uses plain ASCII. A duplicate field, unknown field,
+duplicate plan file, or a date without section training fails validation.
 
 **Check it before you open the PR:**
 

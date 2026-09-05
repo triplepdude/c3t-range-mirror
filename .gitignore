@@ -20,3 +20,11 @@ venv/
 
 # Scratch pending manual deletion
 _to_delete/
+
+# Deployment configuration and credentials are host-local.
+.env
+*.key
+*.pem
+compose.env
+deploy/local/
+.pytest_cache/

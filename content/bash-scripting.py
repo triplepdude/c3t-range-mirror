@@ -199,13 +199,13 @@ LESSON = {
             "Rewrite one of your loops as a coproc or FIFO worker pool and compare wall time against xargs -P",
         ],
         "gold": [
-            "Write a one-liner that pulls every href from a page, filters to same-origin, and status-codes each",
+            "Build a file-hash baseline script that handles spaces and failed reads, then detects an edited file",
             "Build a script that fuzzes one URL parameter from a wordlist and flags responses of unusual length",
             "Parse a JSON API response with jq inside a loop and extract every user id into a clean list",
         ],
         "grey": [
             "Write a script that walks /var/log and reports the top 10 source IPs by failed SSH login",
-            "Detect the demo sweeper in auth.log or a pcap: what does a 254-host ping burst look like?",
+            "Loop over three named lab hosts, probe one approved port, and save each result with its exit status",
             "Script a baseline: hash every file in /etc, save it, then diff a second run to catch tampering",
         ],
         "red": [

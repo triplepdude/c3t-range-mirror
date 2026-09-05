@@ -90,8 +90,8 @@ LESSON = {
                 "POST /login HTTP/1.1",
                 "Host: target.thm",
                 "",
-                "user=\u00a7admin\u00a7&pass=\u00a7password\u00a7",
-                "# \u00a7 = payload position marker (Ctrl+I)",
+                "user=admin&pass=password",
+                "# select each value, then Add payload position",
                 "# creds pairs  -> pitchfork",
                 "# user x pass  -> cluster bomb",
             ],
@@ -207,14 +207,14 @@ LESSON = {
             "Build a match-and-replace ruleset that strips CSP and SRI headers, then explain the detection risk.",
         ],
         "gold": [
-            "Map a THM web box with intercept off, then scope it and export the in-scope site map as evidence.",
+            "Replay a lab request in Repeater, correlate its access-log entry, then explain a proxy/server mismatch.",
             "Use Repeater to find a hidden parameter, then confirm it with a payload-processing Intruder run.",
             "Unhide a client-side-only price field with a response match-and-replace and prove the server accepts it.",
         ],
         "grey": [
             "Proxy traffic through Burp, capture a pcap alongside it, and match Burp entries to tshark output.",
             "From Apache access logs alone, identify which requests came from Intruder and justify the indicators.",
-            "Write three Suricata or Sigma-style detection ideas for default Burp and Intruder traffic patterns.",
+            "Send a scoped request to Repeater, change one parameter, and save evidence explaining the result.",
         ],
         "red": [
             "Install the Burp CA in Firefox and load an HTTPS site with zero certificate warnings.",

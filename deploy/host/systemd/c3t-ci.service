@@ -1,0 +1,10 @@
+[Unit]
+Description=Test pending Gitea commits in the CI VM
+Requires=c3t.service
+After=c3t.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/flock -n /run/c3t-ci.lock /opt/c3t/.venv/bin/python /opt/c3t/deploy/gitea/ci_controller.py
+TimeoutStartSec=3600

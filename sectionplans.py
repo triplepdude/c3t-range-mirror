@@ -27,6 +27,8 @@ SECTION_KEYS = ("black", "gold", "grey", "red")
 MAX_DRILLS = 3
 MAX_DRILL_LEN = 105
 MAX_FOCUS_LEN = 70
+MAX_NOTES_LEN = 180
+MAX_NAME_LEN = 60
 
 
 class PlanError(Exception):
@@ -37,6 +39,9 @@ def _validate(path, data):
     """Return a normalised plan dict, or raise PlanError with a message an SL can act on."""
     if not isinstance(data, dict):
         raise PlanError("file must be a YAML mapping (key: value), not a list or a bare string")
+    unknown = set(data) - {"drills", "focus", "notes", "submitted_by"}
+    if unknown:
+        raise PlanError(f"unknown field(s): {', '.join(map(str, sorted(unknown, key=str)))}")
 
     drills = data.get("drills")
     if drills is None:
@@ -55,53 +60,84 @@ def _validate(path, data):
             raise PlanError(
                 f"drill {i} is {len(dr)} characters, limit is {MAX_DRILL_LEN} "
                 f"- it has to fit one line on the slide")
-        if not dr.isascii():
+        if not dr.isascii() or any(ord(c) < 32 or ord(c) == 127 for c in dr):
             raise PlanError(f"drill {i} contains non-ASCII characters (smart quotes?)")
         out.append(dr)
 
-    focus = data.get("focus")
-    if focus is not None:
-        if not isinstance(focus, str):
-            raise PlanError("'focus:' must be a single quoted string")
-        focus = " ".join(focus.split())
-        if len(focus) > MAX_FOCUS_LEN:
-            raise PlanError(f"'focus:' is {len(focus)} characters, limit is {MAX_FOCUS_LEN}")
+    plan = {"drills": out}
+    for field, limit in (("focus", MAX_FOCUS_LEN), ("notes", MAX_NOTES_LEN),
+                         ("submitted_by", MAX_NAME_LEN)):
+        value = data.get(field)
+        if value is not None:
+            if not isinstance(value, str):
+                raise PlanError(f"'{field}:' must be a single quoted string")
+            value = " ".join(value.split())
+            if not value.isascii() or any(ord(c) < 32 or ord(c) == 127 for c in value):
+                raise PlanError(f"'{field}:' must contain printable ASCII only")
+            if len(value) > limit:
+                raise PlanError(f"'{field}:' is {len(value)} characters, limit is {limit}")
+        plan[field] = value
+    return plan
 
-    notes = data.get("notes")
-    if notes is not None and not isinstance(notes, str):
-        raise PlanError("'notes:' must be a single quoted string")
 
-    return {"drills": out, "focus": focus, "notes": notes,
-            "submitted_by": data.get("submitted_by")}
-
-
-def load_all(strict=False):
+def load_all(strict=False, plan_dir=None):
     """Every submitted plan, keyed (date, section). Warns and skips bad files unless strict."""
     plans, problems = {}, []
-    if not os.path.isdir(PLAN_DIR):
+    plan_dir = PLAN_DIR if plan_dir is None else plan_dir
+    if not os.path.isdir(plan_dir):
         return plans, problems
     try:
         import yaml
     except ImportError:
         problems.append(("<pyyaml>", "PyYAML is not installed - run: pip install -r requirements.txt"))
+        if strict:
+            raise PlanError(problems[0][1])
         return plans, problems
 
-    for date in sorted(os.listdir(PLAN_DIR)):
-        ddir = os.path.join(PLAN_DIR, date)
+    class UniqueLoader(yaml.SafeLoader):
+        pass
+
+    def unique_mapping(loader, node, deep=False):
+        mapping = {}
+        for key_node, value_node in node.value:
+            key = loader.construct_object(key_node, deep=deep)
+            if key in mapping:
+                raise PlanError(f"duplicate YAML key: {key}")
+            mapping[key] = loader.construct_object(value_node, deep=deep)
+        return mapping
+
+    UniqueLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, unique_mapping)
+    from schedule import DAYS
+    from lessondata import special_key
+    from specials import SPECIALS
+    valid_dates = {day["date"] for day in DAYS if day["kind"] == "lesson"
+                   or SPECIALS[special_key(day)].get("drills")}
+    seen = set()
+    for date in sorted(os.listdir(plan_dir)):
+        ddir = os.path.join(plan_dir, date)
         if not os.path.isdir(ddir) or date.startswith("."):
             continue
         for fn in sorted(os.listdir(ddir)):
             if not fn.endswith((".yml", ".yaml")):
                 continue
-            section = fn.rsplit(".", 1)[0].lower()
+            section = fn.rsplit(".", 1)[0]
             rel = os.path.join("sections", date, fn)
+            if date not in valid_dates:
+                problems.append((rel, "date is not a practice day with section training in schedule.py"))
+                continue
             if section not in SECTION_KEYS:
                 problems.append((rel, f"filename must be one of {', '.join(SECTION_KEYS)}"))
                 continue
+            key = (date, section)
+            if key in seen:
+                plans.pop(key, None)
+                problems.append((rel, "duplicate plan (.yml and .yaml) - keep only one file per section"))
+                continue
+            seen.add(key)
             try:
                 with open(os.path.join(ddir, fn), encoding="utf-8") as fh:
-                    data = yaml.safe_load(fh)
-                plans[(date, section)] = _validate(rel, data)
+                    data = yaml.load(fh, Loader=UniqueLoader)
+                plans[key] = _validate(rel, data)
             except PlanError as e:
                 problems.append((rel, str(e)))
             except Exception as e:                      # malformed YAML, encoding, anything

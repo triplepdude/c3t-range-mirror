@@ -207,14 +207,14 @@ LESSON = {
             "Pivot: bind a loopback only service out with ssh -L, prove it with curl from a second host",
         ],
         "gold": [
-            "Curl every path in a wordlist and use awk to print only paths whose status code is not 404",
+            "Write a shell inventory of users, SUID files and listeners, then explain two suspicious findings",
             "Grep an extracted webroot for creds in config files, then justify each hit as true or false",
             "Use dig to enumerate A, MX, TXT and NS for a domain and map which hosts are in scope",
         ],
         "grey": [
             "Reconstruct a login brute force from auth.log using grep, awk and uniq -c by source IP",
             "Baseline ss -tulpn and ps aux, then find the one process and port that does not belong",
-            "Show which log lines a find / -perm -4000 sweep leaves behind, and where they land",
+            "Find SUID files with find / -perm -4000, explain one risk, and verify its owner and permissions",
         ],
         "red": [
             "In Kali run pwd, ls -la, cd /etc, cat os-release, and write down what each output told you",

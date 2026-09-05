@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# Install platform files; intentionally does not retire existing workloads.
+set -euo pipefail
+umask 077
+[[ $EUID -eq 0 ]] || { echo 'Run sudo ./deploy/host/bootstrap.sh' >&2; exit 1; }
+source /etc/os-release
+[[ $ID == ubuntu && $VERSION_ID == 22.04 ]] || { echo 'This installer targets the confirmed Ubuntu 22.04 host.' >&2; exit 1; }
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+docker info >/dev/null
+docker compose version >/dev/null || { echo 'Install Docker Compose v2 before continuing.' >&2; exit 1; }
+if [[ ! -e /etc/c3t/config.yml ]]; then
+    if [[ -n $(docker ps -aq) ]] || [[ -n $(virsh list --all --name 2>/dev/null | sed '/^$/d') ]]; then
+        echo 'Existing containers or VMs found. Retire the tryout stack before installation; nothing was deleted.' >&2
+        exit 1
+    fi
+fi
+apt-get update
+DEBIAN_FRONTEND=noninteractive apt-get install -y \
+    python3 python3-venv python3-yaml python3-pip quota rsync openssl git curl \
+    auditd unattended-upgrades libvirt-clients libvirt-daemon-system \
+    qemu-utils cloud-image-utils virtinst iptables bridge-utils acl
+install -d -m 0755 /opt/c3t /usr/local/libexec /srv/c3t /etc/ssh/authorized_keys.d
+install -d -m 0700 /etc/c3t /etc/c3t/tls /var/lib/c3t/backups
+if [[ $repo != /opt/c3t ]]; then
+    rsync -a --exclude .git --exclude .venv --exclude out --exclude .env --exclude __pycache__ "$repo/" /opt/c3t/
+fi
+python3 -m venv /opt/c3t/.venv
+/opt/c3t/.venv/bin/pip install -r /opt/c3t/requirements.txt -r /opt/c3t/deploy/app/requirements.txt
+if [[ ! -e /etc/c3t/config.yml ]]; then
+    install -m 0600 /opt/c3t/deploy/config.example.yml /etc/c3t/config.yml
+fi
+for directory in exercises roster workspaces golden overlays artifacts offline materials runner postgres gitea; do
+    install -d -m 0750 "/srv/c3t/$directory"
+done
+setfacl -m u:libvirt-qemu:rx /srv/c3t/golden /srv/c3t/overlays
+setfacl -m d:u:libvirt-qemu:rwX /srv/c3t/overlays
+chown 10001:10001 /srv/c3t/artifacts
+chown 1000:1000 /srv/c3t/gitea
+for secret in secret host-token runner-token web-token web-session-key postgres-password api-db-password web-db-password; do
+    if [[ ! -s /etc/c3t/$secret ]]; then openssl rand -hex 32 >"/etc/c3t/$secret"; fi
+    chmod 0600 "/etc/c3t/$secret"
+done
+# Individual file bind mounts are readable by the application's non-root identity.
+# /etc/c3t itself remains root-only, so host accounts cannot traverse to the files.
+for secret in secret host-token runner-token web-token web-session-key; do
+    chown root:10001 "/etc/c3t/$secret"
+    chmod 0640 "/etc/c3t/$secret"
+done
+if [[ ! -e /etc/c3t/tls/server.crt ]]; then
+    openssl req -x509 -newkey rsa:3072 -nodes -days 365 \
+        -subj '/CN=172.31.1.2' -addext 'subjectAltName=IP:172.31.1.2' \
+        -keyout /etc/c3t/tls/server.key -out /etc/c3t/tls/server.crt
+fi
+chmod 0600 /etc/c3t/tls/server.key
+chmod 0644 /etc/c3t/tls/server.crt
+# Resolve upstream tags once, then use immutable image digests on every restart.
+if [[ ! -e /etc/c3t/compose.env ]]; then
+    : >/etc/c3t/compose.env.new
+    for pair in 'POSTGRES_IMAGE postgres:16' 'GITEA_IMAGE gitea/gitea:1.26' 'NGINX_IMAGE nginx:stable' 'KALI_IMAGE kalilinux/kali-rolling:latest' 'PYTHON_IMAGE python:3.12-slim-bookworm'; do
+        read -r variable reference <<<"$pair"
+        docker pull "$reference"
+        digest=$(docker image inspect "$reference" --format '{{index .RepoDigests 0}}')
+        printf '%s=%s\n' "$variable" "$digest" >>/etc/c3t/compose.env.new
+    done
+    printf 'API_DB_PASSWORD=%s\nWEB_DB_PASSWORD=%s\n' \
+        "$(cat /etc/c3t/api-db-password)" "$(cat /etc/c3t/web-db-password)" >>/etc/c3t/compose.env.new
+    mv /etc/c3t/compose.env.new /etc/c3t/compose.env
+fi
+python3 /opt/c3t/deploy/host/quotas.py
+install -m 0755 /opt/c3t/deploy/c3tctl /usr/local/sbin/c3tctl
+install -m 0755 /opt/c3t/deploy/host/c3t-shell /usr/local/bin/c3t-shell
+install -m 0755 /opt/c3t/deploy/host/c3t-admin-cli /usr/local/bin/c3t
+cat >/usr/local/libexec/c3t-login <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+exec /opt/c3t/.venv/bin/python /opt/c3t/deploy/host/login.py "$@"
+SH
+chmod 0755 /usr/local/libexec/c3t-login
+visudo -cf /opt/c3t/deploy/host/sudoers
+install -m 0440 /opt/c3t/deploy/host/sudoers /etc/sudoers.d/c3t
+install -m 0644 /opt/c3t/deploy/host/sshd.conf /etc/ssh/sshd_config.d/00-c3t.conf
+sshd -t
+# Validate actual effective directives, since OpenSSH uses first-value-wins.
+sshd -T | grep -q '^passwordauthentication no$'
+sshd -T | grep -q '^permitrootlogin no$'
+timedatectl set-timezone America/New_York
+install -m 0644 /opt/c3t/deploy/host/systemd/* /etc/systemd/system/
+install -m 0644 /opt/c3t/deploy/host/sysctl.conf /etc/sysctl.d/90-c3t.conf
+printf 'br_netfilter\n' >/etc/modules-load.d/c3t.conf
+modprobe br_netfilter
+sysctl --system >/dev/null
+if ! virsh net-info c3t-range >/dev/null 2>&1; then
+    virsh net-define /opt/c3t/deploy/host/range-network.xml
+fi
+virsh net-autostart c3t-range
+virsh net-start c3t-range 2>/dev/null || virsh net-info c3t-range | grep -q 'Active:.*yes'
+install -d /etc/systemd/journald.conf.d
+install -m 0644 /opt/c3t/deploy/host/journald.conf /etc/systemd/journald.conf.d/c3t.conf
+install -m 0644 /opt/c3t/deploy/host/audit.rules /etc/audit/rules.d/c3t.rules
+augenrules --load
+source /etc/c3t/compose.env
+postgres_gid=$(docker run --rm --network none --entrypoint id "$POSTGRES_IMAGE" -g postgres)
+for secret in postgres-password api-db-password web-db-password; do
+    chown "root:$postgres_gid" "/etc/c3t/$secret"
+    chmod 0640 "/etc/c3t/$secret"
+done
+docker build --build-arg KALI_IMAGE="$KALI_IMAGE" -t c3t-workspace:local -f /opt/c3t/deploy/workspace/Dockerfile /opt/c3t
+docker compose --env-file /etc/c3t/compose.env -f /opt/c3t/deploy/compose.yml build
+systemctl daemon-reload
+systemctl enable --now c3t.service
+systemctl enable --now c3t-firewall.service
+systemctl reload ssh
+systemctl enable --now unattended-upgrades
+systemctl enable --now c3t-backup.timer c3t-offhost-backup.timer c3t-reap.timer c3t-deploy.timer \
+    c3t-monitor.timer c3t-prune.timer c3t-roster.path c3t-roster.timer c3t-ci.timer c3t-demo-reset.timer
+echo 'Platform started. Keep this SSH session open until a second administrator login succeeds.'
+echo 'Next: sudo /opt/c3t/.venv/bin/python /opt/c3t/deploy/gitea/bootstrap.py'
+echo 'Then seed approved roster keys, configure CI and run: c3tctl schedule sync; c3tctl doctor --network'

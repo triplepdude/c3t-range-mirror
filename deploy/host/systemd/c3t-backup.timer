@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up C3T records and content
+
+[Timer]
+OnCalendar=*-*-* 02:00:00
+Persistent=true
+RandomizedDelaySec=20
+
+[Install]
+WantedBy=timers.target

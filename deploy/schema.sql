@@ -1,0 +1,91 @@
+-- Applied once by PostgreSQL initialization; subsequent runs are safe.
+CREATE TABLE IF NOT EXISTS cadets (
+ uid text PRIMARY KEY, full_name text NOT NULL, section text NOT NULL CHECK(section IN ('black','gold','grey','red')),
+ roles text[] NOT NULL DEFAULT '{}', active boolean NOT NULL DEFAULT true,
+ joined date NOT NULL DEFAULT CURRENT_DATE, roster_index integer UNIQUE,
+ unix_uid integer NOT NULL, unix_gid integer NOT NULL, auth_version integer NOT NULL DEFAULT 1,
+ key_digest text NOT NULL DEFAULT '', CHECK(roster_index BETWEEN 1 AND 26)
+);
+CREATE TABLE IF NOT EXISTS section_history (
+ id bigserial PRIMARY KEY, uid text NOT NULL REFERENCES cadets(uid), section text NOT NULL,
+ effective timestamptz NOT NULL DEFAULT now(), reason text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS practices (
+ id text PRIMARY KEY, date date NOT NULL, lesson text NOT NULL, lead text,
+ kind text NOT NULL, window_start timestamptz NOT NULL, window_end timestamptz NOT NULL,
+ definition jsonb, deployed_at timestamptz, CHECK(window_end>window_start)
+);
+CREATE TABLE IF NOT EXISTS attendance_events (
+ id bigserial PRIMARY KEY, practice_id text NOT NULL REFERENCES practices(id), uid text NOT NULL REFERENCES cadets(uid),
+ seen_at timestamptz NOT NULL DEFAULT now(), source_ip inet, key_fp text, session_id text
+);
+CREATE INDEX IF NOT EXISTS attendance_events_lookup ON attendance_events(practice_id,uid);
+CREATE TABLE IF NOT EXISTS attendance (
+ practice_id text REFERENCES practices(id), uid text REFERENCES cadets(uid), section text NOT NULL,
+ status text NOT NULL CHECK(status IN ('present','absent','excused')), reason text,
+ confirmed_by text NOT NULL REFERENCES cadets(uid), confirmed_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(practice_id,uid), CHECK(status <> 'excused' OR coalesce(length(trim(reason)),0)>0)
+);
+CREATE TABLE IF NOT EXISTS tasks (
+ practice_id text REFERENCES practices(id), task_id integer NOT NULL, tier text NOT NULL,
+ text text NOT NULL, verify text NOT NULL CHECK(verify IN ('flag','script','artifact','manual')),
+ points integer NOT NULL DEFAULT 10 CHECK(points >= 0), definition jsonb NOT NULL,
+ PRIMARY KEY(practice_id,task_id)
+);
+CREATE TABLE IF NOT EXISTS submissions (
+ id bigserial PRIMARY KEY, practice_id text NOT NULL, task_id integer NOT NULL,
+ uid text NOT NULL REFERENCES cadets(uid), submitted_at timestamptz NOT NULL DEFAULT now(),
+ accepted boolean NOT NULL, evidence text NOT NULL DEFAULT '', verifier_error boolean NOT NULL DEFAULT false,
+ artifact_hash text, reviewed_by text REFERENCES cadets(uid),
+ FOREIGN KEY(practice_id,task_id) REFERENCES tasks(practice_id,task_id)
+);
+CREATE INDEX IF NOT EXISTS submissions_lookup ON submissions(practice_id,uid,task_id);
+CREATE TABLE IF NOT EXISTS instances (
+ id bigserial PRIMARY KEY, practice_id text REFERENCES practices(id), uid text REFERENCES cadets(uid),
+ profile text NOT NULL, target_ip inet, runner_id text, started_at timestamptz NOT NULL DEFAULT now(),
+ expires_at timestamptz NOT NULL, destroyed_at timestamptz
+);
+CREATE UNIQUE INDEX IF NOT EXISTS instances_live ON instances(practice_id,uid) WHERE destroyed_at IS NULL;
+CREATE TABLE IF NOT EXISTS notes (
+ practice_id text REFERENCES practices(id), uid text REFERENCES cadets(uid), body text NOT NULL,
+ submitted_at timestamptz NOT NULL DEFAULT now(), reviewed_by text REFERENCES cadets(uid), PRIMARY KEY(practice_id,uid)
+);
+CREATE TABLE IF NOT EXISTS attestations (
+ practice_id text REFERENCES practices(id), uid text REFERENCES cadets(uid),
+ attested_at timestamptz NOT NULL DEFAULT now(), statement text NOT NULL, PRIMARY KEY(practice_id,uid)
+);
+CREATE TABLE IF NOT EXISTS api_tokens (
+ digest text PRIMARY KEY, uid text REFERENCES cadets(uid), auth_version integer NOT NULL,
+ expires_at timestamptz NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS web_tokens (
+ digest text PRIMARY KEY, uid text REFERENCES cadets(uid), auth_version integer NOT NULL,
+ expires_at timestamptz NOT NULL, used_at timestamptz
+);
+CREATE TABLE IF NOT EXISTS htb_windows (id text PRIMARY KEY, opens date NOT NULL, closes date NOT NULL CHECK(closes>=opens));
+CREATE TABLE IF NOT EXISTS htb_assignments (
+ window_id text REFERENCES htb_windows(id), section text NOT NULL, machine text NOT NULL,
+ category text, difficulty text, ai_allowed boolean NOT NULL, PRIMARY KEY(window_id,section)
+);
+CREATE TABLE IF NOT EXISTS thm_targets (
+ window_id text REFERENCES htb_windows(id), section text NOT NULL, path text NOT NULL,
+ percent integer NOT NULL CHECK(percent BETWEEN 0 AND 100), PRIMARY KEY(window_id,section)
+);
+CREATE TABLE IF NOT EXISTS htb_progress (
+ window_id text REFERENCES htb_windows(id), uid text REFERENCES cadets(uid),
+ state text NOT NULL CHECK(state IN ('not_started','in_progress','user','complete')),
+ user_at timestamptz, root_at timestamptz, writeup text, evidence_path text,
+ confirmed_by text REFERENCES cadets(uid), confirmed_at timestamptz, updated_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(window_id,uid), CHECK(state <> 'complete' OR coalesce(length(trim(writeup)),0) > 0)
+);
+CREATE TABLE IF NOT EXISTS thm_progress (
+ id bigserial PRIMARY KEY, uid text REFERENCES cadets(uid), path text NOT NULL,
+ percent integer NOT NULL CHECK(percent BETWEEN 0 AND 100), reported_at timestamptz NOT NULL DEFAULT now(),
+ source text NOT NULL CHECK(source IN ('self','section_leader','admin')), set_by text REFERENCES cadets(uid), note text
+);
+CREATE TABLE IF NOT EXISTS audit_log (
+ id bigserial PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), actor text NOT NULL, action text NOT NULL, data jsonb NOT NULL
+);
+CREATE TABLE IF NOT EXISTS health_state (
+ name text PRIMARY KEY, data jsonb NOT NULL, checked_at timestamptz NOT NULL DEFAULT now()
+);

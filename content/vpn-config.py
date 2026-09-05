@@ -197,11 +197,11 @@ LESSON = {
         "gold": [
             "Connect to a lab VPN, then reach an internal-only web app and confirm the resolver is the lab's",
             "Prove a DNS leak by capturing port 53 on your local NIC while browsing a lab hostname",
-            "Configure a split tunnel so Burp reaches lab targets while your browser still uses normal internet",
+            "Fix a lab VPN route conflict, prove DNS and target traffic take the right path, and test an MTU issue",
         ],
         "grey": [
             "From a capture of a WireGuard handshake, identify the packet types and what is still visible",
-            "Write detection logic for an unauthorized tunnel: what interface, route, and process indicators fire",
+            "Bring up the supplied lab VPN, inspect its route and handshake, then prove access to the named target",
             "Compare OpenVPN and WireGuard traffic in Wireshark and describe how you would fingerprint each",
         ],
         "red": [

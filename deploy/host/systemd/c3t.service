@@ -1,0 +1,18 @@
+[Unit]
+Description=BFE Server platform
+Requires=docker.service
+After=docker.service network-online.target libvirtd.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/c3t
+ExecStartPre=/usr/bin/docker compose --env-file /etc/c3t/compose.env -f /opt/c3t/deploy/compose.yml create
+ExecStartPre=/usr/bin/python3 /opt/c3t/deploy/host/firewall.py
+ExecStart=/usr/bin/docker compose --env-file /etc/c3t/compose.env -f /opt/c3t/deploy/compose.yml up -d --remove-orphans
+ExecStop=/usr/bin/docker compose --env-file /etc/c3t/compose.env -f /opt/c3t/deploy/compose.yml stop
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

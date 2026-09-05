@@ -210,14 +210,14 @@ LESSON = {
             "Decode a session cookie, identify its format, and state exactly what you would need to forge it",
         ],
         "gold": [
-            "Map every route on a target with curl plus a wordlist and classify by status code and body length",
+            "Replay a saved request with curl, correlate its server log entry, then change one header and compare",
             "Find one endpoint that behaves differently for GET vs POST and document the difference",
             "Change a numeric id in an authenticated request and report whether it is an IDOR, with evidence",
         ],
         "grey": [
-            "From an Apache access.log, reconstruct one user session by cookie and list every path they hit",
+            "Use curl -i to fetch two lab routes, compare status and headers, and explain the response bodies",
             "Identify which requests in a log came from curl or a scanner and name the header that gave it away",
-            "Explain what a proxied request looks like in server logs and which header carries the real client IP",
+            "Compare proxy and server logs for one request, then explain why a client IP header needs trust rules",
         ],
         "red": [
             "Run curl -sSI http://example.com and write down the status code, Server and Content-Type",

@@ -1,0 +1,278 @@
+"""Dependency-free SSH CLI. Token is injected by the host into the workspace."""
+import argparse
+import base64
+import json
+import os
+from pathlib import Path
+import shlex
+import subprocess
+import sys
+import tempfile
+import urllib.error
+import urllib.parse
+import urllib.request
+
+try:
+    from .colours import colour
+except ImportError:
+    from colours import colour
+
+ATTESTATION = 'I affirm that I will use no AI and receive no assistance during this assessment.'
+
+def request(path, data=None, query=None):
+    token = os.getenv('C3T_TOKEN')
+    if not token:
+        token = Path(os.getenv('C3T_TOKEN_FILE','/run/c3t/token')).read_text().strip()
+    url = os.getenv('C3T_API_URL','http://172.21.0.10:8000').rstrip('/')+'/v1/'+path
+    if query:
+        url += '?'+urllib.parse.urlencode({k:v for k,v in query.items() if v is not None})
+    req = urllib.request.Request(url,data=json.dumps(data).encode() if data is not None else None,
+                                 headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'})
+    try:
+        with urllib.request.urlopen(req,timeout=50) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as exc:
+        try:
+            message = json.load(exc).get('detail',str(exc))
+        except (ValueError,AttributeError):
+            message = str(exc)
+        raise RuntimeError(message) from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError('C3T API unavailable. Previously recorded work is safe; ask your Section Leader for the offline bundle.') from exc
+
+def edit_notes(filename=None):
+    if filename:
+        return Path(filename).read_text(encoding='utf-8')
+    with tempfile.TemporaryDirectory(prefix='c3t-notes-') as folder:
+        path = Path(folder)/'notes.md'
+        path.write_text('',encoding='utf-8')
+        # $EDITOR is an argv string, never a shell command.
+        result = subprocess.run(shlex.split(os.getenv('EDITOR','nano'))+[str(path)],check=False)
+        if result.returncode:
+            raise RuntimeError('Editor failed; no notes submitted')
+        return path.read_text(encoding='utf-8')
+
+def file_data(filename):
+    path = Path(filename)
+    if path.stat().st_size>10*1024*1024:
+        raise RuntimeError('Artifacts are limited to 10 MiB. Large training images belong in the managed artifact library.')
+    return {'filename':path.name,'data':base64.b64encode(path.read_bytes()).decode()}
+
+def parser():
+    p = argparse.ArgumentParser(prog='c3t',description='C3T BFE-Server terminal training log')
+    p.add_argument('--color',choices=('auto','always','never'),default='auto')
+    p.add_argument('--exercise',help='Select an open exercise ID; useful on review days')
+    p.add_argument('--json',action='store_true',help='Machine-readable output')
+    sub = p.add_subparsers(dest='command')
+    for name in ('status','start','tasks','reset','extend','history','web','exercises','async'):
+        sub.add_parser(name)
+    help_cmd = sub.add_parser('help')
+    help_cmd.add_argument('topic',nargs='?')
+    flag = sub.add_parser('submit'); flag.add_argument('task_id',type=int); flag.add_argument('flag')
+    check = sub.add_parser('check'); check.add_argument('task_id',type=int)
+    upload = sub.add_parser('upload'); upload.add_argument('task_id',type=int); upload.add_argument('file')
+    notes = sub.add_parser('notes'); notes.add_argument('--file')
+    hint = sub.add_parser('hint'); hint.add_argument('hint_id',type=int)
+    attest = sub.add_parser('attest'); attest.add_argument('--agree',action='store_true')
+    roster = sub.add_parser('roster'); roster.add_argument('action',nargs='?',choices=('confirm',)); roster.add_argument('--section')
+    roster.add_argument('--absent',action='append',default=[]); roster.add_argument('--present',action='append',default=[])
+    roster.add_argument('--excused',action='append',nargs=2,metavar=('USER','REASON'),default=[])
+    progress = sub.add_parser('progress'); progress.add_argument('--section')
+    report = sub.add_parser('report'); report.add_argument('--week',action='store_true'); report.add_argument('--date')
+    review = sub.add_parser('review'); review.add_argument('uid'); review.add_argument('--task',type=int)
+    review.add_argument('--download',metavar='SHA256'); review.add_argument('--output',metavar='FILE')
+    decision = review.add_mutually_exclusive_group(); decision.add_argument('--accept',action='store_true'); decision.add_argument('--reject',action='store_true')
+    review.add_argument('--reason')
+    thm = sub.add_parser('thm'); thm.add_argument('values',nargs='*'); thm.add_argument('--path'); thm.add_argument('--note')
+    htb = sub.add_parser('htb'); htb.add_argument('action',nargs='?',choices=('start','user','root','evidence','review'))
+    htb.add_argument('value',nargs='?'); htb.add_argument('--notes',action='store_true'); htb.add_argument('--file'); htb.add_argument('--window')
+    decision = htb.add_mutually_exclusive_group(); decision.add_argument('--confirm',action='store_true'); decision.add_argument('--reject',action='store_true')
+    htb.add_argument('--reason')
+    return p
+
+def state_line(task, mode):
+    state = task['status']
+    marker,style = {'complete':('[OK]','ok'),'attempted':('[..]','warning'),'not_started':('[--]','muted')}[state]
+    note = ' [verifier error: ask SL]' if task.get('verifier_error') else ''
+    return f"{task['task_id']:>2}  {task['tier'].upper():6} {task['text']}  "+colour(f'{marker} {state.replace("_"," ")}',style,mode)+note
+
+def display(value, mode='auto'):
+    if 'text' in value and 'nights' in value:
+        print(value['text']); return
+    if 'tasks' in value:
+        print(colour(' #  TIER   TASK / STATUS','heading',mode))
+        for task in value['tasks']:
+            print(state_line(task,mode))
+        return
+    if 'account' in value:
+        a,p,g = value['account'],value['practice'],value['progress']
+        print(colour('C3T BFE-Server','accent',mode)+'  '+a['uid']+'  '+colour(a['section'].upper(),a['section'],mode))
+        print(f"{p['date']} | {p['lesson']} | {g['required_complete']}/{g['required_total']} tier tasks")
+        print('Attendance: '+value['attendance'])
+        if g['notes_required'] and not g['notes_submitted']:
+            print(colour('Deliverable needed: c3t notes','warning',mode))
+        if value.get('demo_warning'):
+            print(colour(value['demo_warning'],'warning',mode))
+        display(value['async'],mode)
+        return
+    if 'window' in value:
+        if not value['window']:
+            print(value.get('message','No current asynchronous window')); return
+        print(colour('Asynchronous | '+value['window']['id'],'heading',mode))
+        for c in value['cadets']:
+            box = c.get('assignment') or {}
+            thm = c.get('thm') or {}
+            print(f"{c['uid']} | {box.get('machine','unassigned')} | HTB {c['htb']['state']} ({c['source']}) | {c['days_left']} days left")
+            percent,target = thm.get('percent'),c['thm_target']
+            bar = '['+'#'*(percent//5)+'-'*(20-percent//5)+']' if percent is not None else '[no report]'
+            print(f"  THM {c['thm_path']} {bar} {percent if percent is not None else '?'}% | target {target if target is not None else 'not configured'} | source {thm.get('source','none')}")
+            if c['stalled']:
+                print(colour('  [!] STALLED — fewer than four days remain','warning',mode))
+        return
+    if 'cadets' in value:
+        for c in value['cadets']:
+            print(colour(f"{c['uid']} {c['section'].upper()}",c['section'],mode)+f" | {c['required_complete']}/{c['required_total']} tier | {'minimum met' if c['tier_minimum'] else 'behind'} | resets {c['resets']}")
+            for task in c['tasks']:
+                print('  '+state_line(task,mode))
+        return
+    if 'roster' in value:
+        print(colour('Attendance DRAFT — login evidence requires human confirmation','heading',mode))
+        for c in value['roster']:
+            confirmed = c.get('confirmed') or {}
+            print(f"{c['uid']:22} {c['draft']:10} {str(c['first_seen'] or ''):25} | confirmed: {confirmed.get('status','none')}"+(' GUEST' if c['guest'] else ''))
+        print('Confirm with c3t roster confirm [--present USER] [--absent USER] [--excused USER REASON]')
+        return
+    if 'url' in value:
+        print(value['url']); print(value['message']); return
+    if 'accepted' in value:
+        print(colour('[OK] accepted' if value['accepted'] else '[FAIL] not accepted','ok' if value['accepted'] else 'fail',mode))
+        if value.get('evidence'):
+            print(value['evidence'])
+        return
+    if 'rule' in value:
+        print(colour(value['rule'],'warning',mode))
+        print(f"Ready | target {value.get('target_ip') or 'workspace only'} | expires {value['expires_at']}")
+        return
+    print(json.dumps(value,indent=2,ensure_ascii=False))
+
+def menu(state, mode):
+    display(state,mode)
+    print('\n'+colour('START HERE','heading',mode))
+    print('  c3t start                 start your exercise\n  c3t tasks                 task list and completion\n  c3t submit N FLAG         hand in a flag\n  c3t check N               verify your work\n  c3t upload N FILE         hand in an artifact\n  c3t notes                 write the required deliverable')
+    print('\n'+colour('ASYNCHRONOUS','heading',mode))
+    print('  c3t htb                   current box and claim\n  c3t htb root --notes      submit writeup and mark complete\n  c3t thm PERCENT           report path progress\n  c3t async                 visible asynchronous progress')
+    print('\n'+colour('ANY TIME','heading',mode))
+    print('  c3t status / history      your record\n  c3t reset / extend        manage instance lifetime\n  c3t web                   single-use dashboard link\n  c3t exercises             deployed exercises\n  c3t help COMMAND          detailed usage')
+    if set(state['account']['roles']).intersection(('section_leader','xo','cic','platform_owner')):
+        print('\nSection Leader commands: c3t help sl')
+
+def main(argv=None):
+    p = parser()
+    args = p.parse_args(argv)
+    command = args.command
+    if command=='help':
+        if args.topic=='sl':
+            print('c3t roster [confirm] | progress | review USER --task N --accept/--reject --reason TEXT\nc3t htb review USER [--confirm/--reject] | thm set USER PERCENT | report --week')
+        elif args.topic:
+            p.parse_args([args.topic,'--help'])
+        else:
+            p.print_help()
+        return 0
+    body = {'exercise_id':args.exercise}
+    query = {'exercise_id':args.exercise}
+    try:
+        if not command:
+            state = request('status',query=query)
+            menu(state,args.color)
+            return 0
+        if command in ('status','tasks','history','async','exercises','progress','report'):
+            for key in ('section','date','week'):
+                if hasattr(args,key):
+                    query[key] = str(getattr(args,key)).lower() if key=='week' else getattr(args,key)
+            result = request(command,query=query)
+        elif command in ('start','reset','extend','web'):
+            result = request(command,body)
+        elif command in ('submit','check','upload'):
+            body['task_id'] = args.task_id
+            if command=='submit':
+                body['flag'] = args.flag
+            elif command=='upload':
+                body.update(file_data(args.file))
+            result = request(command,body)
+        elif command=='notes':
+            body['body'] = edit_notes(args.file); result = request(command,body)
+        elif command=='hint':
+            body['hint_id'] = args.hint_id; result = request(command,body)
+        elif command=='attest':
+            if not args.agree:
+                print(ATTESTATION+'\nRun c3t attest --agree to record this affirmation.'); return 1
+            body['statement'] = ATTESTATION; result = request(command,body)
+        elif command=='roster':
+            if args.action=='confirm':
+                body['section'] = args.section
+                body['statuses'] = {u:{'status':'absent'} for u in args.absent}
+                body['statuses'].update({u:{'status':'present'} for u in args.present})
+                body['statuses'].update({u:{'status':'excused','reason':reason} for u,reason in args.excused})
+                result = request('roster/confirm',body)
+            else:
+                result = request('roster',query={**query,'section':args.section})
+        elif command=='review':
+            if args.download:
+                if not args.output:
+                    p.error('Artifact download requires --output FILE')
+                data = request('artifact',query={'artifact_hash':args.download})
+                # Never overwrite a local deliverable accidentally.
+                with Path(args.output).open('xb') as target:
+                    target.write(base64.b64decode(data['data'],validate=True))
+                result = {'downloaded':args.output,'artifact_hash':args.download}
+            elif args.accept or args.reject:
+                if not args.task or not args.reason:
+                    p.error('Review decisions require --task and --reason')
+                result = request('review',{**body,'uid':args.uid,'task_id':args.task,'accepted':args.accept,'evidence':args.reason})
+            else:
+                result = request('review',query={**query,'uid':args.uid})
+        elif command=='thm':
+            if not args.values:
+                result = request('htb')
+            else:
+                if args.values[0]=='set':
+                    if len(args.values)!=3:
+                        p.error('Use c3t thm set USER PERCENT')
+                    body['uid'],body['percent'] = args.values[1],int(args.values[2])
+                elif len(args.values)==1:
+                    body['percent'] = int(args.values[0])
+                else:
+                    p.error('Use c3t thm PERCENT or c3t thm set USER PERCENT')
+                body.update(path=args.path,note=args.note); result = request('thm',body)
+        elif command=='htb':
+            body['window_id'] = args.window
+            if not args.action:
+                result = request('htb',query={'window_id':args.window})
+            elif args.action=='review':
+                if not args.value:
+                    p.error('HTB review requires a cadet account')
+                if args.confirm or args.reject:
+                    result = request('htb/review',{**body,'uid':args.value,'accepted':args.confirm,'reason':args.reason})
+                else:
+                    result = request('htb',query={'uid':args.value,'window_id':args.window})
+            elif args.action=='evidence':
+                if not args.value:
+                    p.error('HTB evidence requires a file')
+                result = request('htb/evidence',{**body,**file_data(args.value)})
+            else:
+                if args.action=='root' and (args.notes or args.file):
+                    body['writeup'] = edit_notes(args.file)
+                result = request('htb/'+args.action,body)
+        else:
+            p.error('Unknown command')
+        if args.json:
+            print(json.dumps(result,ensure_ascii=False))
+        else:
+            display(result,args.color)
+        return 1 if result.get('accepted') is False else 0
+    except (OSError,RuntimeError,ValueError) as exc:
+        print(colour('[FAIL] '+str(exc),'fail',args.color),file=sys.stderr)
+        return 1
+
+if __name__=='__main__':
+    sys.exit(main())

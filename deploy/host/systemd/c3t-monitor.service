@@ -1,0 +1,10 @@
+[Unit]
+Description=Check C3T capacity
+Requires=c3t.service
+After=c3t.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/flock -n /run/c3t-monitor.lock /usr/local/sbin/c3tctl monitor
+TimeoutStartSec=1800

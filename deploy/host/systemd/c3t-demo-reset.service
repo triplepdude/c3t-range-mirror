@@ -1,0 +1,10 @@
+[Unit]
+Description=Reset shared C3T demo workspace nightly
+After=c3t.service
+Requires=c3t.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/local/sbin/c3tctl reap --wipe-demo
+TimeoutStartSec=300

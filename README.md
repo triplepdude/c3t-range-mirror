@@ -22,7 +22,7 @@ make check                 # validate submitted section plans
 make clean
 ```
 
-Requires `python-pptx` and `PyYAML`. No network access needed.
+Requires `python-pptx`, `PyYAML`, and timezone data. Deck builds need no network access.
 
 **On a practice day the XO runs `git pull` then `make`** — every section plan merged since the
 last build lands in that night's deck automatically.
@@ -56,8 +56,26 @@ Two structural rules the content must honour:
 
 - **The main lesson serves the whole team at once.** Each concept teaches from zero in its
   `bullets` and gives the experienced end of the room something new in its `depth` line.
-- **Section drills are not interchangeable.** Black is advanced, Gold intermediate/web, Grey
-  intermediate/defense, Red developing. A drill that would work for any section is wrong.
+- **Section drills progress by skill level.** Red → Grey → Gold → Black is cumulative;
+  Black must be able to do everything below it. Every section trains across the full
+  skill set. THM path assignments are an administrative convenience, not specialties.
+
+## Deploy BFE-Server
+
+Start with the [deployment runbook](deploy/README.md). The platform includes the API,
+CLI, read-only dashboard, PostgreSQL, Gitea, isolated target runner, Kali workspaces,
+host provisioning, KVM/AD tooling and a separate CI worker. Installation targets the
+confirmed Ubuntu 22.04 host at `172.31.1.2`.
+
+`make export` produces the calendar/HTB seed and **authoring drafts** preserving each
+deck's exact PE text. It does not invent executable challenges or passing verifiers.
+Those still belong in the private Gitea exercise repository. See the
+[exercise authoring contract](deploy/gitea/exercise-guide.md).
+
+Run `python -m pytest tests deploy/tests` after installing the app requirements and
+pytest. PostgreSQL integration tests require `C3T_TEST_DATABASE_URL` pointing to a test
+database; they create isolated schemas. Live Docker/KVM and network acceptance require
+the Ubuntu host and are listed in the deployment runbook.
 
 ## Changing things
 

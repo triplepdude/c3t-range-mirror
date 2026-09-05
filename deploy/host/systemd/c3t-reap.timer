@@ -1,0 +1,10 @@
+[Unit]
+Description=Reap expired C3T targets and visitors
+
+[Timer]
+OnCalendar=*:0/10
+Persistent=true
+RandomizedDelaySec=20
+
+[Install]
+WantedBy=timers.target

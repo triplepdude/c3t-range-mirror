@@ -1,0 +1,194 @@
+"""SELECT-only reporting shared by the API and the isolated web process."""
+from datetime import timedelta
+from statistics import median
+
+from fastapi import HTTPException
+from .common import SECTIONS, can_view, get_cadet, is_admin, is_staff, local_date, now, required
+
+def practice(conn, exercise_id=None, require_open=False):
+    if exercise_id:
+        row = conn.execute('SELECT * FROM practices WHERE id=%s', (exercise_id,)).fetchone()
+    else:
+        row = conn.execute('SELECT * FROM practices WHERE date=%s ORDER BY window_start DESC LIMIT 1', (local_date(),)).fetchone()
+        if not row:
+            row = conn.execute("SELECT * FROM practices WHERE definition IS NOT NULL AND (definition->>'opens')::timestamptz<=now() AND (definition->>'closes')::timestamptz>now() ORDER BY date DESC LIMIT 1").fetchone()
+    if not row:
+        raise HTTPException(404, 'No scheduled practice. Select one with --exercise ID.')
+    if require_open:
+        definition = row['definition']
+        if not definition:
+            raise HTTPException(409, 'This practice has no approved exercise deployed yet.')
+        from datetime import datetime
+        if not datetime.fromisoformat(definition['opens']) <= now() < datetime.fromisoformat(definition['closes']):
+            raise HTTPException(409, 'The exercise is not open.')
+    return row
+
+def scoped_cadets(conn, actor, section=None):
+    if section and section not in SECTIONS:
+        raise HTTPException(404, 'Unknown section')
+    cadets = conn.execute('SELECT * FROM cadets WHERE active ORDER BY section,uid').fetchall()
+    return [c for c in cadets if can_view(actor, c) and (not section or c['section'] == section)]
+
+def task_grid(conn, p, cadet):
+    tasks = conn.execute('SELECT * FROM tasks WHERE practice_id=%s ORDER BY task_id', (p['id'],)).fetchall()
+    attempts = conn.execute('SELECT task_id,accepted,submitted_at,verifier_error,reviewed_by FROM submissions WHERE practice_id=%s AND uid=%s ORDER BY submitted_at,id', (p['id'], cadet['uid'])).fetchall()
+    by_id = {}
+    for row in attempts:
+        state = by_id.setdefault(row['task_id'],{'complete':False,'completed_at':None,'verifier_error':False})
+        state['verifier_error'] = row['verifier_error']
+        if row['accepted']:
+            state['complete'] = True
+            state['completed_at'] = state['completed_at'] or row['submitted_at']
+        elif row['reviewed_by']:
+            # An explicit later staff rejection revokes acceptance; an ordinary
+            # failed retry never erases earlier successful work.
+            state['complete'],state['completed_at'] = False,None
+    result = []
+    for task in tasks:
+        state = by_id.get(task['task_id'], {})
+        result.append({'task_id': task['task_id'], 'tier': task['tier'], 'text': task['text'], 'verify': task['verify'],
+                       'points': task['points'], 'required': required(task, cadet['section']),
+                       'status': 'complete' if state.get('complete') else 'attempted' if state else 'not_started',
+                       'completed_at': state.get('completed_at'), 'verifier_error': state.get('verifier_error', False)})
+    return result
+
+def progress(conn, p, cadet):
+    tasks = task_grid(conn, p, cadet)
+    needed = [t for t in tasks if t['required']]
+    start = conn.execute('SELECT min(started_at) started_at,count(*)-1 resets FROM instances WHERE practice_id=%s AND uid=%s', (p['id'],cadet['uid'])).fetchone()
+    notes = conn.execute('SELECT body,submitted_at FROM notes WHERE practice_id=%s AND uid=%s', (p['id'],cadet['uid'])).fetchone()
+    minimum = bool(needed) and all(t['status'] == 'complete' for t in needed)
+    notes_required = (p['definition'] or {}).get('notes_required', False)
+    minimum_at = max((t['completed_at'] for t in needed), default=None) if minimum else None
+    first = min((t['completed_at'] for t in tasks if t['completed_at']), default=None)
+    origin = start['started_at']
+    return {'uid': cadet['uid'], 'full_name': cadet['full_name'], 'section': cadet['section'],
+            'guest': 'guest' in cadet['roles'], 'demo': cadet['uid'] == 'demo', 'started_at': origin,
+            'resets': max(0, start['resets']), 'tasks': tasks, 'complete': sum(t['status']=='complete' for t in tasks),
+            'required_complete': sum(t['status']=='complete' for t in needed), 'required_total': len(needed),
+            'tier_minimum': minimum, 'released': minimum and (bool(notes and notes['body'].strip()) or not notes_required),
+            'notes_required': notes_required, 'notes_submitted': bool(notes),
+            'first_task_seconds': max(0, (first-origin).total_seconds()) if first and origin else None,
+            'tier_minimum_seconds': max(0, (minimum_at-origin).total_seconds()) if minimum_at and origin else None,
+            'above_tier_complete': sum(t['status']=='complete' and not t['required'] for t in tasks)}
+
+def roster(conn, p, actor, section=None):
+    cadets = scoped_cadets(conn, actor, section)
+    result = []
+    for c in cadets:
+        if c['uid'] == 'demo':
+            continue
+        evidence = conn.execute('SELECT min(seen_at) first_seen FROM attendance_events WHERE practice_id=%s AND uid=%s', (p['id'],c['uid'])).fetchone()
+        confirmed = conn.execute('SELECT status,reason,confirmed_by,confirmed_at FROM attendance WHERE practice_id=%s AND uid=%s', (p['id'],c['uid'])).fetchone()
+        result.append({'uid': c['uid'], 'name': c['full_name'], 'section': c['section'], 'guest': 'guest' in c['roles'],
+                       'first_seen': evidence['first_seen'], 'draft': 'present' if evidence['first_seen'] else 'not_seen', 'confirmed': confirmed})
+    return {'practice': p['id'], 'window_start': p['window_start'], 'window_end': p['window_end'], 'roster': result}
+
+def async_rows(conn, actor, window_id=None):
+    if window_id:
+        window = conn.execute('SELECT * FROM htb_windows WHERE id=%s', (window_id,)).fetchone()
+    else:
+        window = conn.execute('SELECT * FROM htb_windows WHERE opens<=%s AND closes>=%s ORDER BY opens DESC LIMIT 1', (local_date(),local_date())).fetchone()
+    if not window:
+        return {'window': None, 'cadets': [], 'message': 'No asynchronous assignment window is active.'}
+    rows = []
+    for c in scoped_cadets(conn, actor):
+        if c['uid'] == 'demo':
+            continue
+        assignment = conn.execute('SELECT * FROM htb_assignments WHERE window_id=%s AND section=%s', (window['id'],c['section'])).fetchone()
+        claim = conn.execute('SELECT * FROM htb_progress WHERE window_id=%s AND uid=%s', (window['id'],c['uid'])).fetchone()
+        target = conn.execute('SELECT * FROM thm_targets WHERE window_id=%s AND section=%s', (window['id'],c['section'])).fetchone()
+        path = target['path'] if target else {'black':'CPTC','gold':'WEBEX','grey':'FORENSICS','red':'NCL'}[c['section']]
+        thm = conn.execute('SELECT * FROM thm_progress WHERE uid=%s AND path=%s ORDER BY reported_at DESC,id DESC LIMIT 1', (c['uid'],path)).fetchone()
+        state = claim['state'] if claim else 'not_started'
+        rows.append({'uid':c['uid'], 'section':c['section'], 'guest':'guest' in c['roles'], 'assignment':assignment,
+                     'htb':claim or {'state':state}, 'source':'section_leader' if claim and claim['confirmed_by'] else 'self' if claim else 'none',
+                     'thm':thm, 'thm_path':path, 'thm_target':target['percent'] if target else None,
+                     'days_left':(window['closes']-local_date()).days,
+                     'stalled':state=='not_started' and 0<=(window['closes']-local_date()).days<4})
+    return {'window':window, 'cadets':rows}
+
+def report(conn, actor, day=None, week=False):
+    from datetime import date
+    end = date.fromisoformat(day) if day else local_date()
+    begin = end-timedelta(days=6) if week else end
+    practices = conn.execute('SELECT * FROM practices WHERE date BETWEEN %s AND %s ORDER BY date', (begin,end)).fetchall()
+    nights, timings, first_timings, behind = [], [], [], []
+    lines = [f'C3T AAR | {begin} through {end}', 'Training observations / sustain / improve: [Section Leader adds judgement]', '']
+    for p in practices:
+        cadets = [c for c in scoped_cadets(conn, actor) if c['joined']<=p['date']]
+        # Historical section membership, rather than the latest roster, governs old reports.
+        for c in cadets:
+            historical = conn.execute('SELECT section FROM section_history WHERE uid=%s AND effective<=%s ORDER BY effective DESC,id DESC LIMIT 1', (c['uid'],p['window_end'])).fetchone()
+            if historical:
+                c['section'] = historical['section']
+        grids = [progress(conn,p,c) for c in cadets if c['uid']!='demo']
+        att = conn.execute('SELECT * FROM attendance WHERE practice_id=%s', (p['id'],)).fetchall()
+        att_by = {a['uid']:a for a in att}
+        lines.append(f"{p['date']} | {p['lesson']}")
+        for g in grids:
+            status = att_by.get(g['uid'],{}).get('status','UNCONFIRMED')
+            line = f"  {g['uid']} ({g['section']}{', GUEST' if g['guest'] else ''}): {status}; {g['required_complete']}/{g['required_total']} tier tasks; "
+            line += ', '.join(f"{t['task_id']}={t['status']}" for t in g['tasks'])
+            lines.append(line)
+            if g['guest']:
+                continue
+            if g['tier_minimum_seconds'] is not None:
+                timings.append(g['tier_minimum_seconds'])
+            if g['first_task_seconds'] is not None:
+                first_timings.append(g['first_task_seconds'])
+            if g['required_total'] and not g['released']:
+                behind.append(f"{g['uid']} ({p['date']})")
+        nights.append({'practice':p['id'], 'date':p['date'], 'cadets':grids, 'attendance':[a for a in att if any(g['uid']==a['uid'] for g in grids)]})
+    lines += ['', 'Median time to first task: '+(f'{median(first_timings)/60:.1f} min' if first_timings else 'not yet available'),
+              'Median time to tier minimum: '+(f'{median(timings)/60:.1f} min' if timings else 'not yet available'),
+              'Behind / missing deliverable: '+(', '.join(behind) or 'none'), 'Guest records are separate and excluded from team timing.']
+    return {'begin':begin,'end':end,'nights':nights,'behind':behind,'text':'\n'.join(lines)}
+
+def public_snapshot(conn):
+    try:
+        p = practice(conn)
+    except HTTPException:
+        p = None
+    # This result is the sole unauthenticated dashboard data source. Never add rows
+    # or attendance: group aggregates only, with demo and guests excluded.
+    sections = []
+    for section in SECTIONS:
+        members = conn.execute("SELECT * FROM cadets WHERE active AND section=%s AND uid<>'demo' AND NOT ('guest'=ANY(roles))", (section,)).fetchall()
+        grids = [progress(conn,p,c) for c in members] if p else []
+        sections.append({'section':section,'members':len(members),'started':sum(bool(g['started_at']) for g in grids),
+                         'minimum':sum(g['tier_minimum'] for g in grids),'points':sum(t['points'] for g in grids for t in g['tasks'] if t['status']=='complete')})
+    # Assessment mode suppresses public completion aggregates and standings.
+    assessment = bool(p and p['definition'] and p['definition'].get('mode')=='assessment')
+    if assessment:
+        for section in sections:
+            for key in ('started','minimum','points'):
+                section[key] = None
+    health = conn.execute("SELECT data,checked_at FROM health_state WHERE name='range'").fetchone()
+    raw = health['data'] if health else {}
+    window = conn.execute('SELECT * FROM htb_windows WHERE opens<=%s AND closes>=%s ORDER BY opens DESC LIMIT 1',(local_date(),local_date())).fetchone()
+    asynchronous = []
+    if window:
+        for section in SECTIONS:
+            members = conn.execute("SELECT c.uid,h.state,h.confirmed_by FROM cadets c LEFT JOIN htb_progress h ON h.uid=c.uid AND h.window_id=%s WHERE c.active AND c.section=%s AND c.uid<>'demo' AND NOT ('guest'=ANY(c.roles))",(window['id'],section)).fetchall()
+            asynchronous.append({'section':section,'members':len(members),'complete':sum(c['state']=='complete' for c in members),
+                                 'confirmed':sum(c['state']=='complete' and bool(c['confirmed_by']) for c in members)})
+    timeline = []
+    countdown = None
+    if p:
+        from zoneinfo import ZoneInfo
+        import os
+        instant = now().astimezone(ZoneInfo(os.getenv('C3T_TIMEZONE','America/New_York')))
+        blocks = [('1630','Accountability'),('1635','Main lesson'),('1715','Section training'),('1750','Practical exercise'),('1820','Release')]
+        minute = instant.hour*60+instant.minute
+        for i,(clock,label) in enumerate(blocks):
+            starts = int(clock[:2])*60+int(clock[2:])
+            ends = int(blocks[i+1][0][:2])*60+int(blocks[i+1][0][2:]) if i+1<len(blocks) else 24*60
+            timeline.append({'clock':clock,'label':label,'current':p['date']==instant.date() and starts<=minute<ends})
+            if p['date']==instant.date() and starts>minute and countdown is None:
+                countdown = f'{starts-minute} min until {label.lower()}'
+    return {'practice':{key:p[key] for key in ('id','date','lesson','lead','kind','window_start','window_end')} if p else None,
+            'sections':sections,'assessment':assessment,
+            'async_window':window['id'] if window else None,'async_sections':asynchronous,
+            'timeline':timeline,'countdown':countdown,
+            'health':{k:raw.get(k) for k in ('disk_free_percent','running_instances')},'health_checked':health['checked_at'] if health else None}

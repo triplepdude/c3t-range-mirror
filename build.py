@@ -1,9 +1,11 @@
+import argparse
 import os, sys, datetime
 from deckgen import Deck
 from slides import *
 from schedule import DAYS, HTB_WINDOWS, SECTIONS
 from specials import SPECIALS
 import sectionplans
+from lessondata import load_lesson, special_key
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(ROOT, "out")
@@ -12,10 +14,7 @@ MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", 
 
 
 def load(slug):
-    d = {}
-    with open(os.path.join(ROOT, "content", f"{slug}.py"), encoding="utf-8") as fh:
-        exec(fh.read(), d)
-    return d["LESSON"]
+    return load_lesson(slug)
 
 
 def dstr(iso):
@@ -64,15 +63,15 @@ def build_lesson(i, day):
 
     title_slide(d, "C3T Synchronous Practice", L["topic"], dstr(day["date"]),
                 day["leader"], win_label, L["tagline"])
-    timeline_slide(d, ("EQUIPMENT: bring BOTH your issued laptop and your team laptop to every "
-                       "practice. The practical exercise runs on the team laptop."
+    timeline_slide(d, ("EQUIPMENT: bring a dedicated team laptop or your cadet laptop running "
+                       "the team VM. Run C3T work inside that environment."
                        if day.get("equipment") else
                        f"Main lesson: {L['topic']}, taught by {day['leader']}. "
                        "Section training and the practical exercise follow."))
     accountability_slide(
         d,
-        "Section LDRs: report anyone missing either laptop by name. Both the issued laptop "
-        "and the team laptop are required at every practice."
+        "Section LDRs: report anyone without a ready team laptop or team VM by name. "
+        "Both setups connect to BFE-Server over SSH."
         if day.get("equipment") else None)
     if day.get("equipment"):
         equipment_slide(d)
@@ -98,7 +97,7 @@ def build_lesson(i, day):
         awards_slide(d, fl["weekly"], fl["monthly"], fl["semester"])
     closeout_slide(
         d,
-        ([ "BOTH laptops at every practice - issued and team. Charge them today" ]
+        ([ "Bring your team laptop or cadet laptop with the team VM, charged and ready" ]
          if day.get("equipment") else []) +
         ["No AI during practice - the AI overview on a web search is the only exception",
          "Log your HTB progress with your Section Leader",
@@ -166,12 +165,7 @@ def block_review_slide(d, items):
 
 
 def build_special(i, day):
-    key = day.get("special") or {
-        "intro": day["date"], "review": "REVIEW",
-        "workshop": "RF",
-    }.get(day["kind"])
-    if day["kind"] == "reassessment":
-        key = "REASSESS1" if day["date"] == "2026-11-17" else "REASSESS2"
+    key = special_key(day)
     S = SPECIALS[key]
     win_label, htb_row = HTB_WINDOWS[day["htb"]]
     fl = FLAGS[i]
@@ -185,9 +179,11 @@ def build_special(i, day):
     if tl:
         import slides
         saved = slides.TIMELINE
-        slides.TIMELINE = tl
-        timeline_slide(d, S["tagline"])
-        slides.TIMELINE = saved
+        try:
+            slides.TIMELINE = tl
+            timeline_slide(d, S["tagline"])
+        finally:
+            slides.TIMELINE = saved
     else:
         timeline_slide(d, S["tagline"])
 
@@ -239,14 +235,25 @@ def build_special(i, day):
     return fn, len(d.prs.slides._sldIdLst)
 
 
-if __name__ == "__main__":
+def main(argv=None):
+    global OUT
+    parser = argparse.ArgumentParser(description="Build C3T practice decks from the approved schedule.")
+    parser.add_argument("date", nargs="?", choices=[day["date"] for day in DAYS],
+                        help="one exact practice date (YYYY-MM-DD), or omit for all dates")
+    parser.add_argument("--out", default=OUT, help="output directory")
+    args = parser.parse_args(argv)
+    OUT = os.path.abspath(args.out)
     os.makedirs(OUT, exist_ok=True)
     sectionplans.warn(PLAN_PROBLEMS)
     if PLANS:
         print(f"{len(PLANS)} section plan(s) loaded from sections/")
-    only = sys.argv[1] if len(sys.argv) > 1 else None
     for i, day in enumerate(DAYS):
-        if only and only not in day["date"]:
+        if args.date and args.date != day["date"]:
             continue
         fn, n = (build_lesson if day["kind"] == "lesson" else build_special)(i, day)
         print(f"{n:3d} slides  {fn}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

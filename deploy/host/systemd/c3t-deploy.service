@@ -1,0 +1,10 @@
+[Unit]
+Description=Stage tomorrow's approved exercise
+Requires=c3t.service
+After=c3t.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/flock -n /run/c3t-deploy.lock /usr/local/sbin/c3tctl deploy --date tomorrow
+TimeoutStartSec=1800

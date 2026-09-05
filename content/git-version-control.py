@@ -206,11 +206,11 @@ LESSON = {
         ],
         "gold": [
             "Find an exposed .git on a lab web app, dump it, and pull one credential out of past commits.",
-            "Diff the dumped source against the live app to find an endpoint that is not linked anywhere.",
+            "Resolve a conflicting section-plan merge, explain both changes, and prove make check still passes.",
             "Set up a gitleaks pre-commit hook on a team repo and prove it blocks a planted AWS-style key.",
         ],
         "grey": [
-            "From access logs, identify a git-dumper run and list the request pattern that gives it away.",
+            "Create a branch for your section plan, inspect the diff, commit it, and draft the pull request.",
             "Given a repo, build a timeline of who introduced and who removed a secret, with commit hashes.",
             "Write the nginx or Apache rule that blocks /.git and verify it with curl before and after.",
         ],

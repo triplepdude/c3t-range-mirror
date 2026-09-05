@@ -1,0 +1,532 @@
+"""Authenticated state-changing API. Host and web credentials have separate scopes."""
+from datetime import datetime, timedelta
+import base64
+import hashlib
+import hmac
+import ipaddress
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.responses import JSONResponse
+import httpx
+from psycopg.types.json import Jsonb
+
+from .common import (SECTIONS, TIERS, audit, can_view, db, digest, flag, get_cadet, is_admin,
+                     is_staff, local_date, now, require_staff, secret, sign_session)
+from . import queries
+
+app = FastAPI(title='C3T range API', docs_url=None, redoc_url=None, openapi_url=None)
+MAX_ARTIFACT = 10 * 1024 * 1024
+ATTESTATION = 'I affirm that I will use no AI and receive no assistance during this assessment.'
+
+@app.exception_handler(ValueError)
+async def invalid_value(request, exc):
+    return JSONResponse(status_code=422, content={'detail':str(exc)})
+
+@app.exception_handler(KeyError)
+async def missing_parameter(request, exc):
+    return JSONResponse(status_code=422, content={'detail':'A required parameter is missing: '+str(exc)})
+
+def bearer(header):
+    if not header or not header.startswith('Bearer '):
+        raise HTTPException(401, 'Authentication required. Reconnect over SSH.')
+    return header[7:]
+
+def host_auth(authorization: str | None = Header(default=None)):
+    if not hmac.compare_digest(bearer(authorization).encode(), secret('C3T_HOST_KEY_FILE')):
+        raise HTTPException(403, 'Host authentication failed')
+
+def web_auth(authorization: str | None = Header(default=None)):
+    if not hmac.compare_digest(bearer(authorization).encode(), secret('C3T_WEB_KEY_FILE')):
+        raise HTTPException(403, 'Web exchange authentication failed')
+
+def actor(authorization: str | None = Header(default=None)):
+    with db() as conn:
+        row = conn.execute('SELECT c.* FROM cadets c JOIN api_tokens t ON c.uid=t.uid WHERE t.digest=%s AND t.expires_at>now() AND c.active AND c.auth_version=t.auth_version', (digest(bearer(authorization)),)).fetchone()
+    if not row:
+        raise HTTPException(401, 'Session expired or revoked. Reconnect over SSH.')
+    return row
+
+def validate_time(value):
+    parsed = datetime.fromisoformat(str(value))
+    if parsed.tzinfo is None:
+        raise ValueError('All timestamps require an explicit timezone offset')
+    return parsed
+
+def add_attendance(conn, uid, source_ip=None, key_fp=None, session_id=None):
+    if source_ip:
+        ipaddress.ip_address(source_ip)
+    conn.execute('INSERT INTO attendance_events(practice_id,uid,source_ip,key_fp,session_id) SELECT id,%s,%s,%s,%s FROM practices WHERE window_start<=now() AND window_end>=now()', (uid, source_ip, key_fp, session_id))
+
+def runner(endpoint, payload=None):
+    try:
+        result = httpx.post(os.getenv('C3T_RUNNER_URL', 'http://c3t-runner:8090') + endpoint,
+                            json=payload or {}, headers={'Authorization':'Bearer '+secret('C3T_RUNNER_KEY_FILE').decode()}, timeout=45)
+        result.raise_for_status()
+        return result.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(503, 'Range runner unavailable or rejected the operation. Contact the platform owner; your recorded work is safe.') from exc
+
+@app.get('/health')
+def health():
+    with db() as conn:
+        conn.execute('SELECT 1')
+    return {'status':'ok', 'database':'ok'}
+
+@app.post('/internal/roster', dependencies=[Depends(host_auth)])
+def sync_roster(body: dict):
+    rows = body.get('cadets', [])
+    if not rows:
+        raise ValueError('cadets must contain the complete roster')
+    seen, indices = set(), set()
+    for c in rows:
+        uid = c.get('uid', c.get('user',''))
+        if not re.fullmatch(r'[a-z][a-z0-9_.-]{0,31}', uid) or uid in seen:
+            raise ValueError('Invalid or duplicate account')
+        c['uid'] = uid
+        if c['section'] not in SECTIONS or int(c['index']) not in range(1,27) or c['index'] in indices:
+            raise ValueError('Invalid section or duplicate permanent index')
+        if int(c['unix_uid']) < 1000 or int(c.get('unix_gid',c['unix_uid'])) < 1000:
+            raise ValueError('Workspace IDs must be non-system Unix accounts')
+        seen.add(uid)
+        indices.add(c['index'])
+    with db() as conn:
+        for c in rows:
+            old = conn.execute('SELECT * FROM cadets WHERE uid=%s', (c['uid'],)).fetchone()
+            if old and old['roster_index'] != int(c['index']):
+                raise ValueError('Permanent roster indices cannot change during the academic year')
+            key_digest = c.get('key_digest','')
+            roles = c.get('roles',[])
+            active = c.get('active',True)
+            changed = old and (old['key_digest']!=key_digest or old['section']!=c['section'] or old['roles']!=roles or old['active']!=active)
+            version = old['auth_version'] + int(bool(changed)) if old else 1
+            conn.execute('INSERT INTO cadets(uid,full_name,section,roles,active,roster_index,unix_uid,unix_gid,auth_version,key_digest) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(uid) DO UPDATE SET full_name=EXCLUDED.full_name,section=EXCLUDED.section,roles=EXCLUDED.roles,active=EXCLUDED.active,unix_uid=EXCLUDED.unix_uid,unix_gid=EXCLUDED.unix_gid,auth_version=EXCLUDED.auth_version,key_digest=EXCLUDED.key_digest',
+                         (c['uid'],c.get('full_name',c['uid']),c['section'],roles,active,c['index'],c['unix_uid'],c.get('unix_gid',c['unix_uid']),version,key_digest))
+            if not old or old['section'] != c['section']:
+                conn.execute('INSERT INTO section_history(uid,section,reason) VALUES(%s,%s,%s)', (c['uid'],c['section'],'roster sync' if old else 'initial'))
+        conn.execute('UPDATE cadets SET active=false,auth_version=auth_version+1 WHERE active AND NOT(uid=ANY(%s))', (list(seen),))
+        audit(conn,'host','roster.sync',{'accounts':list(seen)})
+    return {'synced':len(rows)}
+
+@app.post('/internal/practices', dependencies=[Depends(host_auth)])
+def seed_practices(body: dict):
+    with db() as conn:
+        for p in body['practices']:
+            begin,end = validate_time(p['window_start']),validate_time(p['window_end'])
+            if begin >= end:
+                raise ValueError('Practice window ends before it starts')
+            conn.execute('INSERT INTO practices(id,date,lesson,lead,kind,window_start,window_end) VALUES(%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(id) DO UPDATE SET date=EXCLUDED.date,lesson=EXCLUDED.lesson,lead=EXCLUDED.lead,kind=EXCLUDED.kind,window_start=EXCLUDED.window_start,window_end=EXCLUDED.window_end',
+                         (p['id'],p['date'],p['lesson'],p.get('lead'),p['kind'],begin,end))
+    return {'seeded':len(body['practices'])}
+
+def validate_definition(d):
+    for field in ('id','date','lesson','title','mode','opens','closes','target','tasks'):
+        if field not in d:
+            raise ValueError(f'Missing exercise field {field}')
+    if not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,119}',d['id']):
+        raise ValueError('Invalid exercise ID')
+    if d['mode'] not in ('practice','review','assessment'):
+        raise ValueError('Invalid exercise mode')
+    if d.get('draft',False) or d.get('status')=='draft':
+        raise ValueError('Draft exercises cannot be deployed')
+    if validate_time(d['closes']) <= validate_time(d['opens']):
+        raise ValueError('Invalid exercise dates')
+    if d['target']['profile'] not in ('none','personal','shared','vm'):
+        raise ValueError('Invalid target profile')
+    ids = set()
+    for task in d['tasks']:
+        if task['id'] in ids or not isinstance(task['id'],int) or task['id']<=0:
+            raise ValueError('Task IDs must be unique positive integers')
+        ids.add(task['id'])
+        if task['tier'] not in TIERS or task['verify'] not in ('flag','script','artifact','manual'):
+            raise ValueError('Invalid tier or verifier')
+        if task['verify']=='script' and not task.get('check'):
+            raise ValueError('Script tasks require a checker')
+        if task['verify']=='flag' and d['target']['profile'] in ('shared','vm'):
+            raise ValueError('Per-cadet flag planting is supported in personal targets or the cadet workspace (none). Use a script, artifact, or manual verifier for shared and VM profiles.')
+        if task.get('points',10)<0:
+            raise ValueError('Task points cannot be negative')
+    if not ids:
+        raise ValueError('An exercise needs at least one task')
+    if d['mode']=='assessment':
+        points = sum(t.get('points',10) for t in d['tasks'])
+        manual = sum(t.get('points',10) for t in d['tasks'] if t['verify']=='manual')
+        if not points or manual * 3 < points:
+            raise ValueError('Assessments require at least one third of points to be manual')
+
+@app.post('/internal/exercises', dependencies=[Depends(host_auth)])
+def deploy_exercise(body: dict):
+    d = body['definition']
+    validate_definition(d)
+    with db() as conn:
+        previous = conn.execute('SELECT definition FROM practices WHERE id=%s', (d['id'],)).fetchone()
+        # A new main-branch commit may only change another exercise. Provenance
+        # metadata is not the assessment instrument; its document remains exact.
+        def instrument(value):
+            return {k:v for k,v in value.items() if k!='source_commit'}
+        if previous and previous['definition'] and instrument(previous['definition']) != instrument(d):
+            used = conn.execute('SELECT 1 FROM submissions WHERE practice_id=%s LIMIT 1',(d['id'],)).fetchone()
+            if used or previous['definition'].get('mode')=='assessment':
+                raise HTTPException(409,'A used or assessment exercise is immutable. Copy it forward to a new ID.')
+        zone = __import__('zoneinfo').ZoneInfo(os.getenv('C3T_TIMEZONE','America/New_York'))
+        begin = datetime.fromisoformat(str(d['date'])+'T16:30:00').replace(tzinfo=zone)
+        end = begin.replace(hour=18,minute=20)
+        conn.execute('INSERT INTO practices(id,date,lesson,lead,kind,window_start,window_end,definition,deployed_at) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,now()) ON CONFLICT(id) DO UPDATE SET definition=EXCLUDED.definition,deployed_at=now()', (d['id'],str(d['date']),d['lesson'],d.get('lead'),d['mode'],begin,end,Jsonb(d)))
+        conn.execute('DELETE FROM tasks WHERE practice_id=%s AND NOT(task_id=ANY(%s))', (d['id'],[t['id'] for t in d['tasks']]))
+        for task in d['tasks']:
+            conn.execute('INSERT INTO tasks(practice_id,task_id,tier,text,verify,points,definition) VALUES(%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(practice_id,task_id) DO UPDATE SET tier=EXCLUDED.tier,text=EXCLUDED.text,verify=EXCLUDED.verify,points=EXCLUDED.points,definition=EXCLUDED.definition', (d['id'],task['id'],task['tier'],task['text'],task['verify'],task.get('points',10),Jsonb(task)))
+        audit(conn,'host','exercise.deploy',{'id':d['id']})
+    return {'deployed':d['id']}
+
+@app.post('/internal/login', dependencies=[Depends(host_auth)])
+def login(body: dict):
+    with db() as conn:
+        c = get_cadet(conn,body['uid'])
+        if not c['active']:
+            raise HTTPException(403,'Account disabled')
+        add_attendance(conn,c['uid'],body.get('source_ip'),body.get('key_fp'),body.get('session_id'))
+        token = secrets.token_urlsafe(32)
+        expires = now()+timedelta(hours=12)
+        conn.execute('INSERT INTO api_tokens(digest,uid,auth_version,expires_at) VALUES(%s,%s,%s,%s)', (digest(token),c['uid'],c['auth_version'],expires))
+        conn.execute('DELETE FROM api_tokens WHERE expires_at<now()')
+    return {'token':token,'expires_at':expires,'uid':c['uid'],'section':c['section']}
+
+@app.post('/internal/async-load', dependencies=[Depends(host_auth)])
+def async_load(body: dict):
+    with db() as conn:
+        for w in body.get('windows',[]):
+            conn.execute('INSERT INTO htb_windows(id,opens,closes) VALUES(%s,%s,%s) ON CONFLICT(id) DO UPDATE SET opens=EXCLUDED.opens,closes=EXCLUDED.closes', (w['id'],w['opens'],w['closes']))
+        for a in body.get('assignments',[]):
+            if a['section'] not in SECTIONS or type(a['ai_allowed']) is not bool:
+                raise ValueError('Invalid assignment section or AI policy')
+            conn.execute('INSERT INTO htb_assignments(window_id,section,machine,category,difficulty,ai_allowed) VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT(window_id,section) DO UPDATE SET machine=EXCLUDED.machine,category=EXCLUDED.category,difficulty=EXCLUDED.difficulty,ai_allowed=EXCLUDED.ai_allowed', (a['window_id'],a['section'],a['machine'],a.get('category'),a.get('difficulty'),a['ai_allowed']))
+        for t in body.get('targets',[]):
+            conn.execute('INSERT INTO thm_targets(window_id,section,path,percent) VALUES(%s,%s,%s,%s) ON CONFLICT(window_id,section) DO UPDATE SET path=EXCLUDED.path,percent=EXCLUDED.percent', (t['window_id'],t['section'],t['path'],int(t['percent'])))
+    return {'loaded':True}
+
+@app.post('/internal/health-state', dependencies=[Depends(host_auth)])
+def health_state(body: dict):
+    with db() as conn:
+        conn.execute('INSERT INTO health_state(name,data) VALUES(%s,%s) ON CONFLICT(name) DO UPDATE SET data=EXCLUDED.data,checked_at=now()', (body.get('name','range'),Jsonb(body['data'])))
+    return {'recorded':True}
+
+@app.post('/internal/instances-destroyed', dependencies=[Depends(host_auth)])
+def instances_destroyed(body: dict):
+    exercise_id,uid = body.get('exercise_id'),body.get('uid')
+    if not exercise_id and not uid:
+        raise ValueError('Specify exercise_id or uid; an unscoped destruction report is refused')
+    with db() as conn:
+        rows = conn.execute('UPDATE instances SET destroyed_at=now() WHERE destroyed_at IS NULL AND (%s::text IS NULL OR practice_id=%s) AND (%s::text IS NULL OR uid=%s) RETURNING id,practice_id,uid', (exercise_id,exercise_id,uid,uid)).fetchall()
+        audit(conn,'host','instances.destroyed',{'exercise_id':exercise_id,'uid':uid,'reason':body.get('reason','host teardown'),'count':len(rows)})
+    return {'destroyed':len(rows)}
+
+@app.post('/internal/web-exchange', dependencies=[Depends(web_auth)])
+def web_exchange(body: dict):
+    with db() as conn:
+        row = conn.execute('UPDATE web_tokens SET used_at=now() WHERE digest=%s AND used_at IS NULL AND expires_at>now() RETURNING uid,auth_version', (digest(body['token']),)).fetchone()
+        if not row:
+            raise HTTPException(401,'This link expired or has already been used. Run c3t web again.')
+        c = get_cadet(conn,row['uid'])
+        if not c['active'] or c['auth_version']!=row['auth_version']:
+            raise HTTPException(401,'Account session revoked')
+        return {'session':sign_session(c['uid'],c['auth_version'],int((now()+timedelta(hours=12)).timestamp()))}
+
+@app.get('/internal/export', dependencies=[Depends(host_auth)])
+def export(semester: str | None = None):
+    tables = ('cadets','section_history','practices','tasks','attendance','attendance_events','submissions','instances','notes','attestations','htb_windows','htb_assignments','htb_progress','thm_targets','thm_progress','audit_log')
+    with db() as conn:
+        return {'semester':semester,'exported_at':now(),'tables':{name:conn.execute(f'SELECT * FROM {name}').fetchall() for name in tables}}
+
+@app.get('/internal/report', dependencies=[Depends(host_auth)])
+def admin_report(date: str | None = None, week: bool = False):
+    with db() as conn:
+        return queries.report(conn,{'uid':'host','section':'black','roles':['admin']},date,week)
+
+def thm_set(conn, a, body, admin=False):
+    uid = body.get('uid',a['uid'])
+    c = get_cadet(conn,uid)
+    if uid != a['uid'] and not admin:
+        require_staff(a,c)
+    percent = body['percent']
+    if type(percent) is not int or not 0<=percent<=100:
+        raise ValueError('THM percentage must be an integer from 0 to 100')
+    path = body.get('path') or {'black':'CPTC','gold':'WEBEX','grey':'FORENSICS','red':'NCL'}[c['section']]
+    if path not in ('CPTC','WEBEX','FORENSICS','NCL'):
+        raise ValueError('Unknown THM path')
+    source = 'admin' if admin or (uid!=a['uid'] and is_admin(a)) else 'section_leader' if uid!=a['uid'] else 'self'
+    by = body.get('set_by') if admin else None if source=='self' else a['uid']
+    if by:
+        get_cadet(conn,by)
+    conn.execute('INSERT INTO thm_progress(uid,path,percent,source,set_by,note) VALUES(%s,%s,%s,%s,%s,%s)', (uid,path,percent,source,by,body.get('note')))
+    audit(conn,by or a['uid'],'thm.set',{'uid':uid,'percent':percent,'path':path,'source':source})
+    return {'uid':uid,'path':path,'percent':percent,'source':source,'set_by':a['uid']}
+
+@app.post('/internal/thm', dependencies=[Depends(host_auth)])
+def admin_thm(body: dict):
+    with db() as conn:
+        return thm_set(conn,{'uid':'host','roles':['admin']},body,admin=True)
+
+def store_artifact(body):
+    encoded = body.get('data')
+    if not isinstance(encoded,str) or len(encoded)>4*((MAX_ARTIFACT+2)//3):
+        raise ValueError('Upload a base64 artifact up to 10 MiB')
+    try:
+        data = base64.b64decode(encoded,validate=True)
+    except (KeyError,ValueError) as exc:
+        raise ValueError('Artifact data must be base64') from exc
+    if not data or len(data)>MAX_ARTIFACT:
+        raise ValueError('Upload a nonempty artifact up to 10 MiB')
+    sha = hashlib.sha256(data).hexdigest()
+    root = Path(os.getenv('C3T_ARTIFACTS','/srv/c3t/artifacts'))
+    root.mkdir(parents=True,exist_ok=True)
+    path = root/sha
+    try:
+        with path.open('xb') as stream:
+            stream.write(data)
+        # The directory is mounted only into API/runner. The verifier gets this
+        # one file read-only and runs under the cadet UID, so it needs read bits.
+        path.chmod(0o644)
+    except FileExistsError:
+        pass
+    return sha,str(path)
+
+@app.get('/v1/{command}')
+def read_command(command: str, exercise_id: str | None = None, uid: str | None = None,
+                 section: str | None = None, date: str | None = None, week: bool = False,
+                 window_id: str | None = None, artifact_hash: str | None = None, a: dict = Depends(actor)):
+    with db() as conn:
+        if command=='artifact':
+            if not artifact_hash or not re.fullmatch(r'[a-f0-9]{64}',artifact_hash):
+                raise HTTPException(404,'Unknown artifact')
+            owners = conn.execute('SELECT DISTINCT c.* FROM cadets c JOIN submissions s ON c.uid=s.uid WHERE s.artifact_hash=%s UNION SELECT c.* FROM cadets c JOIN htb_progress h ON c.uid=h.uid WHERE h.evidence_path=%s',(artifact_hash,artifact_hash)).fetchall()
+            if not any(can_view(a,c) for c in owners):
+                raise HTTPException(403,'Artifact is outside your authorized record')
+            path = Path(os.getenv('C3T_ARTIFACTS','/srv/c3t/artifacts'))/artifact_hash
+            if not path.is_file():
+                raise HTTPException(404,'Artifact unavailable')
+            return {'artifact_hash':artifact_hash,'data':base64.b64encode(path.read_bytes()).decode()}
+        if command in ('async','htb'):
+            result = queries.async_rows(conn,a,window_id)
+            if command=='htb':
+                result['cadets'] = [c for c in result['cadets'] if c['uid']==(uid or a['uid'])]
+            return result
+        if command=='history':
+            return {'submissions':conn.execute('SELECT * FROM submissions WHERE uid=%s ORDER BY submitted_at', (a['uid'],)).fetchall(), 'attendance':conn.execute('SELECT * FROM attendance WHERE uid=%s ORDER BY practice_id', (a['uid'],)).fetchall()}
+        if command=='report':
+            require_staff(a)
+            return queries.report(conn,a,date,week)
+        if command=='exercises':
+            return {'exercises':conn.execute('SELECT id,date,lesson,kind,definition IS NOT NULL deployed,definition->>\'opens\' opens,definition->>\'closes\' closes FROM practices ORDER BY date').fetchall()}
+        try:
+            p = queries.practice(conn,exercise_id)
+        except HTTPException as exc:
+            if command!='status' or exc.status_code!=404:
+                raise
+            return {'account':{k:a[k] for k in ('uid','full_name','section','roles')},
+                    'practice':{'id':None,'lesson':'No practice scheduled today','date':local_date(),'window_start':None,'window_end':None},
+                    'progress':{'required_complete':0,'required_total':0,'notes_required':False,'notes_submitted':False},
+                    'attendance':'No practice window active','async':queries.async_rows(conn,{**a,'roles':['guest']}),
+                    'demo_warning':'DEMO account: work never reaches a personal record.' if a['uid']=='demo' else None}
+        if command=='roster':
+            require_staff(a)
+            return queries.roster(conn,p,a,section)
+        if command=='progress':
+            require_staff(a)
+            return {'practice':p['id'],'cadets':[queries.progress(conn,p,c) for c in queries.scoped_cadets(conn,a,section) if c['uid']!='demo']}
+        if command=='review':
+            target = get_cadet(conn,uid or a['uid'])
+            require_staff(a,target)
+            return {'progress':queries.progress(conn,p,target),'notes':conn.execute('SELECT * FROM notes WHERE practice_id=%s AND uid=%s',(p['id'],target['uid'])).fetchall(),'submissions':conn.execute('SELECT * FROM submissions WHERE practice_id=%s AND uid=%s ORDER BY submitted_at',(p['id'],target['uid'])).fetchall()}
+        if command not in ('status','tasks'):
+            raise HTTPException(404,'Unknown command')
+        own = queries.progress(conn,p,a)
+        if command=='tasks':
+            return {'practice':p['id'],'tasks':own['tasks']}
+        attendance = conn.execute('SELECT status FROM attendance WHERE practice_id=%s AND uid=%s',(p['id'],a['uid'])).fetchone()
+        return {'account':{k:a[k] for k in ('uid','full_name','section','roles')},
+                'practice':{k:p[k] for k in ('id','lesson','date','window_start','window_end')}, 'progress':own,
+                'attendance':attendance['status'] if attendance else 'DRAFT ONLY — awaiting Section Leader confirmation',
+                'demo_warning':'DEMO account: no work or attendance reaches a personal record.' if a['uid']=='demo' else None,
+                'async':queries.async_rows(conn,{**a,'roles':['guest']})}
+
+@app.post('/v1/{command:path}')
+def write_command(command: str, body: dict, a: dict = Depends(actor)):
+    with db() as conn:
+        if command=='web':
+            token = secrets.token_urlsafe(32)
+            conn.execute('INSERT INTO web_tokens(digest,uid,auth_version,expires_at) VALUES(%s,%s,%s,%s)', (digest(token),a['uid'],a['auth_version'],now()+timedelta(minutes=5)))
+            conn.execute('DELETE FROM web_tokens WHERE expires_at<now()')
+            return {'url':os.getenv('C3T_PUBLIC_URL','https://172.31.1.2').rstrip('/')+'/auth/'+token,'message':'Open within 5 minutes, single use; browser session lasts 12 hours.'}
+        if command=='thm':
+            return thm_set(conn,a,body)
+        if command.startswith('htb/'):
+            return htb_write(conn,a,command[4:],body)
+        p = queries.practice(conn,body.get('exercise_id'),require_open=command not in ('roster/confirm','review','attest'))
+        if command=='roster/confirm':
+            require_staff(a)
+            rows = queries.roster(conn,p,a,body.get('section'))['roster']
+            changes = body.get('statuses',{})
+            allowed = {r['uid'] for r in rows}
+            if set(changes)-allowed or 'demo' in changes:
+                raise HTTPException(403,'Roster changes must name cadets in your authorized section; demo never counts.')
+            for r in rows:
+                entry = changes.get(r['uid'],{'status':'present' if r['first_seen'] else 'absent'})
+                if entry.get('status') not in ('present','absent','excused'):
+                    raise ValueError('Invalid attendance status')
+                if entry['status']=='excused' and not entry.get('reason','').strip():
+                    raise ValueError('Excused attendance requires a reason')
+                conn.execute('INSERT INTO attendance(practice_id,uid,section,status,reason,confirmed_by) VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT(practice_id,uid) DO UPDATE SET section=EXCLUDED.section,status=EXCLUDED.status,reason=EXCLUDED.reason,confirmed_by=EXCLUDED.confirmed_by,confirmed_at=now()', (p['id'],r['uid'],r['section'],entry['status'],entry.get('reason'),a['uid']))
+            audit(conn,a['uid'],'roster.confirm',{'practice':p['id'],'uids':sorted(allowed),'overrides':changes})
+            return {'confirmed_by':a['uid'],'practice':p['id'],'count':len(rows)}
+        if command=='attest':
+            if body.get('statement') != ATTESTATION:
+                raise ValueError('Use c3t attest --agree to explicitly affirm: '+ATTESTATION)
+            conn.execute('INSERT INTO attestations(practice_id,uid,statement) VALUES(%s,%s,%s) ON CONFLICT DO NOTHING',(p['id'],a['uid'],ATTESTATION))
+            audit(conn,a['uid'],'assessment.attest',{'practice':p['id']})
+            return {'attested':True,'statement':ATTESTATION,'message':'This records your affirmation; it is not technical enforcement.'}
+        if command in ('start','reset','extend'):
+            return instance_action(conn,a,p,command)
+        if command=='notes':
+            text = body.get('body','').strip()
+            if not text or len(text)>200000:
+                raise ValueError('Notes must contain between 1 and 200000 characters')
+            conn.execute('INSERT INTO notes(practice_id,uid,body) VALUES(%s,%s,%s) ON CONFLICT(practice_id,uid) DO UPDATE SET body=EXCLUDED.body,submitted_at=now()', (p['id'],a['uid'],text))
+            return {'saved':True,'message':'Deliverable saved.'}
+        if command=='hint':
+            if p['definition']['mode']=='assessment':
+                raise HTTPException(403,'Hints are disabled during assessment')
+            index = int(body.get('hint_id',1))-1
+            hints = p['definition'].get('hints',[])
+            if not 0<=index<len(hints):
+                raise HTTPException(404,'No such hint')
+            start = conn.execute('SELECT min(started_at) at FROM instances WHERE practice_id=%s AND uid=%s',(p['id'],a['uid'])).fetchone()['at']
+            if not start or now()<start+timedelta(minutes=hints[index]['after_minutes']):
+                raise HTTPException(409,'This hint is not available yet; time begins when you start.')
+            audit(conn,a['uid'],'hint.read',{'practice':p['id'],'hint':index+1})
+            return {'hint':hints[index]['text']}
+        if command in ('submit','check','upload','review'):
+            return submit(conn,a,p,command,body)
+        raise HTTPException(404,'Unknown command')
+
+def instance_action(conn,a,p,command):
+    if p['definition']['mode']=='assessment' and not conn.execute('SELECT 1 FROM attestations WHERE practice_id=%s AND uid=%s',(p['id'],a['uid'])).fetchone():
+        raise HTTPException(403,'Run c3t attest --agree before starting this assessment.')
+    # One advisory lock serializes each account/exercise across concurrent API requests.
+    conn.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',(a['uid']+':'+p['id'],))
+    old = conn.execute('SELECT * FROM instances WHERE practice_id=%s AND uid=%s AND destroyed_at IS NULL',(p['id'],a['uid'])).fetchone()
+    if command=='extend':
+        if not old or old['expires_at']<=now():
+            raise HTTPException(409,'No live instance to extend; run c3t start.')
+        expires = min(old['expires_at']+timedelta(minutes=60),validate_time(p['definition']['closes']))
+        result = runner('/extend',{'uid':a['uid'],'exercise_id':p['id'],'expires_at':expires.isoformat()})
+        conn.execute('UPDATE instances SET expires_at=%s WHERE id=%s',(expires,old['id']))
+        return result
+    result = runner('/'+command,{'uid':a['uid'],'index':a['roster_index'],'unix_uid':a['unix_uid'],'unix_gid':a['unix_gid'],'section':a['section'],'exercise':p['definition']})
+    expires = validate_time(result['expires_at'])
+    if old and (command=='reset' or old['expires_at']<=now()):
+        conn.execute('UPDATE instances SET destroyed_at=now() WHERE id=%s',(old['id'],))
+        old = None
+    if not old:
+        conn.execute('INSERT INTO instances(practice_id,uid,profile,target_ip,runner_id,expires_at) VALUES(%s,%s,%s,%s,%s,%s)', (p['id'],a['uid'],result['profile'],result.get('target_ip'),str(result.get('instance_id','')),expires))
+    add_attendance(conn,a['uid'])
+    audit(conn,a['uid'],'instance.'+command,{'practice':p['id'],'runner_id':result.get('instance_id')})
+    return {**result,'rule':'NO AI assistance during practice (1630–1820); ordinary search-result AI overviews are the exception.','progress':queries.progress(conn,p,a)}
+
+def submit(conn,a,p,command,body):
+    task_id = int(body['task_id'])
+    task = conn.execute('SELECT * FROM tasks WHERE practice_id=%s AND task_id=%s',(p['id'],task_id)).fetchone()
+    if not task:
+        raise HTTPException(404,'Unknown task')
+    uid, reviewed, sha, error = a['uid'],None,None,False
+    if command=='review':
+        uid = body['uid']
+        require_staff(a,get_cadet(conn,uid))
+        reviewed = a['uid']
+        evidence = body.get('evidence','').strip()
+        if not evidence or type(body.get('accepted')) is not bool:
+            raise ValueError('A manual decision requires accepted=true/false and a written rationale')
+        accepted = body['accepted']
+    else:
+        if not conn.execute('SELECT 1 FROM instances WHERE practice_id=%s AND uid=%s',(p['id'],uid)).fetchone():
+            raise HTTPException(409,'Run c3t start before submitting work.')
+        if command=='submit':
+            if task['verify']!='flag':
+                raise ValueError('This task is not flag-verified; use check or upload.')
+            accepted = hmac.compare_digest(str(body.get('flag','')),flag(uid,p['id'],task_id))
+            evidence = 'Per-account flag accepted' if accepted else 'Flag rejected for this account'
+        elif command=='check':
+            if task['verify']!='script':
+                raise ValueError('This task is not script-verified.')
+            try:
+                result = runner('/verify',{'uid':uid,'exercise_id':p['id'],'task_id':task_id})
+                accepted,error,evidence = bool(result['accepted']),bool(result.get('error')),str(result.get('evidence',''))
+            except HTTPException:
+                accepted,error,evidence = False,True,'Verifier unavailable — Section Leader may review this task manually.'
+        else:
+            if task['verify'] not in ('artifact','manual'):
+                raise ValueError('This task does not accept an artifact.')
+            sha,path = store_artifact(body)
+            accepted,evidence = task['verify']=='artifact',f'Artifact SHA256 {sha}'
+            if task['definition'].get('check') and task['verify']=='artifact':
+                try:
+                    result = runner('/verify',{'uid':uid,'exercise_id':p['id'],'task_id':task_id,'artifact_path':path})
+                    accepted,error = bool(result['accepted']),bool(result.get('error'))
+                    evidence += '\n'+str(result.get('evidence',''))
+                except HTTPException:
+                    accepted,error = False,True
+                    evidence += '\nVerifier unavailable — Section Leader may review manually.'
+            elif task['verify']=='manual':
+                evidence += '\nAwaiting Section Leader review'
+    if error:
+        accepted = False
+    conn.execute('INSERT INTO submissions(practice_id,task_id,uid,accepted,evidence,verifier_error,artifact_hash,reviewed_by) VALUES(%s,%s,%s,%s,%s,%s,%s,%s)', (p['id'],task_id,uid,accepted,evidence[:16000],error,sha,reviewed))
+    audit(conn,a['uid'],'task.'+command,{'practice':p['id'],'task':task_id,'uid':uid,'accepted':accepted,'verifier_error':error})
+    return {'accepted':accepted,'verifier_error':error,'evidence':evidence,'artifact_hash':sha}
+
+def htb_write(conn,a,action,body):
+    rows = queries.async_rows(conn,a,body.get('window_id'))
+    if not rows['window']:
+        raise HTTPException(409,'No HTB window is active.')
+    window = rows['window']['id']
+    uid = body.get('uid',a['uid'])
+    if uid!=a['uid']:
+        require_staff(a,get_cadet(conn,uid))
+    if action=='review':
+        require_staff(a,get_cadet(conn,uid))
+        if type(body.get('accepted')) is not bool:
+            raise ValueError('Specify an explicit accepted decision')
+        existing = conn.execute('SELECT * FROM htb_progress WHERE window_id=%s AND uid=%s',(window,uid)).fetchone()
+        if not existing or existing['state']!='complete':
+            raise HTTPException(409,'There is no complete claim to review.')
+        if body['accepted']:
+            conn.execute('UPDATE htb_progress SET confirmed_by=%s,confirmed_at=now() WHERE window_id=%s AND uid=%s',(a['uid'],window,uid))
+        else:
+            conn.execute("UPDATE htb_progress SET state='in_progress',confirmed_by=NULL,confirmed_at=NULL,updated_at=now() WHERE window_id=%s AND uid=%s",(window,uid))
+        audit(conn,a['uid'],'htb.review',{'uid':uid,'window':window,'accepted':body['accepted'],'reason':body.get('reason','')})
+        return {'reviewed':True,'accepted':body['accepted']}
+    if uid!=a['uid']:
+        raise HTTPException(403,'Only the account owner makes HTB claims; staff review them.')
+    existing = conn.execute('SELECT * FROM htb_progress WHERE window_id=%s AND uid=%s',(window,uid)).fetchone()
+    if action=='evidence':
+        sha,_ = store_artifact(body)
+        if not existing:
+            conn.execute("INSERT INTO htb_progress(window_id,uid,state,evidence_path) VALUES(%s,%s,'not_started',%s)",(window,uid,sha))
+        else:
+            conn.execute('UPDATE htb_progress SET evidence_path=%s,updated_at=now() WHERE window_id=%s AND uid=%s',(sha,window,uid))
+        return {'artifact_hash':sha}
+    states = {'start':'in_progress','user':'user','root':'complete'}
+    if action not in states:
+        raise HTTPException(404,'Unknown HTB action')
+    writeup = body.get('writeup') or (existing or {}).get('writeup')
+    if action=='root' and (not writeup or not writeup.strip()):
+        raise ValueError('A writeup is required to mark an HTB box complete. Use c3t htb root --notes.')
+    state = states[action]
+    if existing and ['not_started','in_progress','user','complete'].index(existing['state'])>['not_started','in_progress','user','complete'].index(state):
+        state = existing['state']
+    conn.execute('INSERT INTO htb_progress(window_id,uid,state,user_at,root_at,writeup) VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT(window_id,uid) DO UPDATE SET state=EXCLUDED.state,user_at=coalesce(htb_progress.user_at,EXCLUDED.user_at),root_at=coalesce(htb_progress.root_at,EXCLUDED.root_at),writeup=coalesce(EXCLUDED.writeup,htb_progress.writeup),confirmed_by=NULL,confirmed_at=NULL,updated_at=now()', (window,uid,state,now() if action in ('user','root') else None,now() if action=='root' else None,writeup))
+    audit(conn,uid,'htb.'+action,{'window':window,'state':state})
+    return {'window':window,'state':state,'source':'self'}

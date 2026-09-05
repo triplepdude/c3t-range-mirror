@@ -1,0 +1,10 @@
+[Unit]
+Description=Prune unused Docker build cache
+
+[Timer]
+OnCalendar=Sun *-*-* 04:30:00
+Persistent=true
+RandomizedDelaySec=20
+
+[Install]
+WantedBy=timers.target

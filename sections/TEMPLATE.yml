@@ -20,8 +20,8 @@ drills:
 focus:
 
 # OPTIONAL. Printed in the Section leader box on your slide, replacing the
-# standing reminder. Use it for something specific to this night.
+# standing reminder. Use it for something specific to this night. <= 180 ASCII chars.
 notes:
 
-# OPTIONAL. Your name, for the record.
+# OPTIONAL. Your name, for the record. <= 60 ASCII chars.
 submitted_by:

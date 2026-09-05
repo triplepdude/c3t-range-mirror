@@ -194,10 +194,10 @@ LESSON = {
         "gold": [
             "Dump a web app's user table, identify the hash and salt scheme, and crack the weakest ten",
             "Build a wordlist with cewl from a target site, then spray it at the login with ffuf",
-            "Crack a JWT HS256 signing secret with hashcat mode 16500 and forge an admin token",
+            "Build a mask and rule for a supplied salted hash set, compare success rates, and explain the cost",
         ],
         "grey": [
-            "Run Responder in a lab and write the Zeek or Sysmon detection for LLMNR poisoning",
+            "Identify a supplied hash format, select its hashcat mode, and crack it with the provided small wordlist",
             "From a pcap of an NTLM authentication, extract the NetNTLMv2 hash and explain the challenge",
             "Given auth.log and a cracked account, reconstruct when the credential was first misused",
         ],

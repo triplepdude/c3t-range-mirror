@@ -1,0 +1,9 @@
+<network>
+  <name>c3t-range</name>
+  <!-- No forward element: libvirt range is isolated, never NATed to EECSNet. -->
+  <bridge name="c3t-range" stp="on" delay="0"/>
+  <dns enable="no"/>
+  <ip address="172.22.0.1" netmask="255.255.255.0">
+    <dhcp><range start="172.22.0.220" end="172.22.0.239"/></dhcp>
+  </ip>
+</network>

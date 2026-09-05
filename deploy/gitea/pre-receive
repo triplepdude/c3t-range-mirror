@@ -1,0 +1,16 @@
+#!/bin/sh
+# Root-installed alongside Gitea's own pre-receive.d/gitea hook.
+set -eu
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT HUP INT TERM
+: > "$scratch/heads"
+while read -r old new ref; do
+    case "$new" in
+        0000000000000000000000000000000000000000) continue ;;
+    esac
+    printf '%s\n' "$new" >> "$scratch/heads"
+done
+[ -s "$scratch/heads" ] || exit 0
+git rev-list --objects --no-object-names --stdin --not --all < "$scratch/heads" > "$scratch/objects"
+git cat-file --batch-check='%(objecttype) %(objectsize) %(objectname)' < "$scratch/objects" > "$scratch/sizes"
+awk '$1 == "blob" && $2 > 10000000 {print "Rejected blob " $3 " (" $2 " bytes). Store large artifacts outside git and reference their SHA-256." > "/dev/stderr"; rejected=1} END {exit rejected}' "$scratch/sizes"

@@ -207,14 +207,14 @@ LESSON = {
             "Build a five layer nested blob for another section and document the exact decode chain",
         ],
         "gold": [
-            "Find every base64 blob in a captured HTTP session with grep -Po and decode each one",
+            "Write a decoder for a base64-wrapped hex artifact, validate the recovered file, and handle bad input",
             "Double URL encode a payload, explain which parse step each layer defeats, and test it",
             "Decode a session cookie, identify the format, and state what data the app is trusting",
         ],
         "grey": [
             "Carve a file from a hex dump with xxd -p -r and verify it with file and sha256sum",
             "Find base64 encoded commands in a supplied PowerShell log and recover the plaintext",
-            "Explain how you would tell an encoded exfil channel from encrypted traffic in a pcap",
+            "URL-decode a lab query, re-encode it, and prove that the server receives the same parameter value",
         ],
         "red": [
             "Run echo -n 'C3T' | xxd and write down the three hex bytes and their ASCII meanings",

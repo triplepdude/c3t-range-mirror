@@ -196,13 +196,13 @@ LESSON = {
         ],
         "gold": [
             "Capture a login to DVWA or Juice Shop and pull the session cookie from the raw stream",
-            "Use Export Objects > HTTP to recover every image and JS file a target web app served",
+            "Extract a file from a supplied capture, hash it, and correlate its transfer with the server log",
             "Set SSLKEYLOGFILE, browse an HTTPS site, and read your own POST body in Wireshark",
         ],
         "grey": [
             "From a provided pcap, build a timeline of every DNS query with tshark -T fields",
             "Identify the exfil flow with Statistics > Conversations and justify it by bytes and duration",
-            "Extract a transferred file, hash it, and write a two-line incident note with UTC timestamps",
+            "Capture your own curl request to the lab host and follow its TCP stream to explain the HTTP exchange",
         ],
         "red": [
             "Run sudo tcpdump -i eth0 -w lab.pcap, browse http://example.com, stop with Ctrl-C",

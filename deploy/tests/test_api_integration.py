@@ -1,0 +1,201 @@
+"""Real PostgreSQL acceptance flow.
+
+Set C3T_TEST_DATABASE_URL to a disposable database. Each test uses a random schema
+and drops ONLY that schema afterwards; no existing tables are modified.
+The runner is replaced at the network boundary, so no Docker targets are launched.
+"""
+import base64
+from contextlib import contextmanager
+from datetime import timedelta
+import os
+from pathlib import Path
+import sys
+import uuid
+
+import psycopg
+from psycopg import sql
+from psycopg.rows import dict_row
+import pytest
+from fastapi.testclient import TestClient
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from app import api,common,queries,web
+
+@pytest.fixture
+def platform(tmp_path,monkeypatch):
+    url = os.getenv('C3T_TEST_DATABASE_URL')
+    if not url:
+        pytest.skip('Set C3T_TEST_DATABASE_URL for real PostgreSQL integration tests')
+    schema = 'c3t_test_'+uuid.uuid4().hex
+    with psycopg.connect(url,autocommit=True) as conn:
+        conn.execute(sql.SQL('CREATE SCHEMA {}').format(sql.Identifier(schema)))
+    @contextmanager
+    def test_db():
+        with psycopg.connect(url,row_factory=dict_row,options='-c search_path='+schema) as conn:
+            yield conn
+    try:
+        with test_db() as conn:
+            conn.execute((Path(__file__).parents[1]/'schema.sql').read_text())
+        monkeypatch.setattr(api,'db',test_db)
+        monkeypatch.setattr(web,'db',test_db)
+        monkeypatch.setattr(web,'api_available',lambda:False)
+        for env in ('C3T_SECRET_FILE','C3T_HOST_KEY_FILE','C3T_WEB_KEY_FILE','C3T_WEB_SESSION_KEY_FILE'):
+            path = tmp_path/env
+            path.write_text(env+'x'*64)
+            monkeypatch.setenv(env,str(path))
+        monkeypatch.setenv('C3T_ARTIFACTS',str(tmp_path/'artifacts'))
+        host = {'Authorization':'Bearer '+Path(os.environ['C3T_HOST_KEY_FILE']).read_text()}
+        client = TestClient(api.app)
+        cadets = [{'uid':u,'full_name':u.title(),'section':s,'roles':r,'index':i,'unix_uid':2000+i,'unix_gid':2000+i,'key_digest':'original'}
+                  for i,(u,s,r) in enumerate([('alice','gold',[]),('bob','red',[]),('leader','gold',['section_leader']),('xo','black',['xo']),('demo','red',[]),('guest','gold',['guest'])],1)]
+        response = client.post('/internal/roster',json={'cadets':cadets},headers=host)
+        assert response.status_code==200,response.text
+        instant = common.now()
+        exercise = {'id':'test-exercise','date':str(common.local_date()),'lesson':'Test practice','title':'Test tasks','mode':'practice',
+                    'opens':(instant-timedelta(minutes=30)).isoformat(),'closes':(instant+timedelta(hours=2)).isoformat(),
+                    'target':{'profile':'personal','ttl_minutes':90},'notes_required':True,
+                    'tasks':[{'id':i,'tier':'all','text':'Task '+str(i),'verify':v,'points':10,**({'check':'check.sh'} if v=='script' else {})} for i,v in enumerate(('flag','script','artifact','manual'),1)]}
+        assert client.post('/internal/exercises',json={'definition':exercise},headers=host).status_code==200
+        # Ensure this test represents a session within the practice window.
+        with test_db() as conn:
+            conn.execute('UPDATE practices SET window_start=%s,window_end=%s',(instant-timedelta(hours=1),instant+timedelta(hours=1)))
+        def runner(endpoint,payload):
+            if endpoint=='/verify':
+                return {'accepted':False,'error':True,'evidence':'Verifier crashed: platform fault, ask SL'}
+            return {'instance_id':payload['uid']+'-test','target_ip':'172.24.1.20','profile':'personal','expires_at':(instant+timedelta(minutes=90)).isoformat()}
+        monkeypatch.setattr(api,'runner',runner)
+        tokens = {}
+        for uid in ('alice','bob','leader','xo','demo','guest'):
+            response = client.post('/internal/login',json={'uid':uid,'source_ip':'172.31.1.99','key_fp':'SHA256:test','session_id':uid},headers=host)
+            assert response.status_code==200,response.text
+            tokens[uid] = {'Authorization':'Bearer '+response.json()['token']}
+        yield client,host,tokens,test_db,exercise,cadets
+    finally:
+        with psycopg.connect(url,autocommit=True) as conn:
+            conn.execute(sql.SQL('DROP SCHEMA {} CASCADE').format(sql.Identifier(schema)))
+
+def test_four_verifiers_attendance_and_scope(platform):
+    client,host,tokens,test_db,exercise,cadets = platform
+    base = {'exercise_id':exercise['id']}
+    for uid in ('alice','bob'):
+        assert client.post('/v1/start',json=base,headers=tokens[uid]).status_code==200
+    with test_db() as conn:
+        assert conn.execute('SELECT count(*) count FROM attendance').fetchone()['count']==0
+    roster = client.get('/v1/roster',params=base,headers=tokens['leader']).json()['roster']
+    assert {r['uid'] for r in roster}=={'alice','leader','guest'}
+    assert client.post('/v1/roster/confirm',json={**base,'statuses':{'bob':{'status':'present'}}},headers=tokens['leader']).status_code==403
+    assert client.post('/v1/roster/confirm',json={**base,'statuses':{'alice':{'status':'excused','reason':'SAMI'}}},headers=tokens['leader']).status_code==200
+    assert client.post('/v1/submit',json={**base,'task_id':1,'flag':common.flag('alice',exercise['id'],1)},headers=tokens['bob']).json()['accepted'] is False
+    assert client.post('/v1/submit',json={**base,'task_id':1,'flag':common.flag('alice',exercise['id'],1)},headers=tokens['alice']).json()['accepted'] is True
+    check = client.post('/v1/check',json={**base,'task_id':2},headers=tokens['alice']).json()
+    assert check['verifier_error'] and not check['accepted']
+    artifact = base64.b64encode(b'#!/bin/sh\necho done\n').decode()
+    uploaded = client.post('/v1/upload',json={**base,'task_id':3,'data':artifact},headers=tokens['alice']).json()
+    assert uploaded['accepted']
+    download = client.get('/v1/artifact',params={'artifact_hash':uploaded['artifact_hash']},headers=tokens['leader'])
+    assert download.status_code==200 and download.json()['data']==artifact
+    assert client.get('/v1/artifact',params={'artifact_hash':uploaded['artifact_hash']},headers=tokens['bob']).status_code==403
+    assert not client.post('/v1/upload',json={**base,'task_id':4,'data':artifact},headers=tokens['alice']).json()['accepted']
+    for task in (2,4):
+        assert client.post('/v1/review',json={**base,'uid':'alice','task_id':task,'accepted':True,'evidence':'Reviewed work and method'},headers=tokens['leader']).json()['accepted']
+    assert client.post('/v1/review',json={**base,'uid':'bob','task_id':4,'accepted':True,'evidence':'Out of scope'},headers=tokens['leader']).status_code==403
+    status = client.get('/v1/status',params=base,headers=tokens['alice']).json()
+    assert status['progress']['tier_minimum'] and not status['progress']['released']
+    assert client.post('/v1/notes',json={**base,'body':'My method and findings.'},headers=tokens['alice']).status_code==200
+    assert client.get('/v1/status',params=base,headers=tokens['alice']).json()['progress']['released']
+    assert client.post('/v1/review',json={**base,'uid':'alice','task_id':4,'accepted':False,'evidence':'Correction: evidence insufficient'},headers=tokens['leader']).status_code==200
+    assert not client.get('/v1/status',params=base,headers=tokens['alice']).json()['progress']['tier_minimum']
+    report = client.get('/internal/report',params={'week':'true'},headers=host)
+    assert report.status_code==200,report.text
+    assert 'UNCONFIRMED' in report.json()['text'] and 'Median time' in report.json()['text']
+    assert 'demo' not in report.json()['text']
+
+def test_async_provenance_revocation_and_single_use_web(platform):
+    client,host,tokens,test_db,exercise,cadets = platform
+    today = common.local_date()
+    seed = {'windows':[{'id':'test-window','opens':str(today-timedelta(days=10)),'closes':str(today+timedelta(days=3))}],
+            'assignments':[{'window_id':'test-window','section':s,'machine':'Training box','ai_allowed':False} for s in common.SECTIONS],
+            'targets':[{'window_id':'test-window','section':'gold','path':'WEBEX','percent':42}]}
+    assert client.post('/internal/async-load',json=seed,headers=host).status_code==200
+    no_notes = client.post('/v1/htb/root',json={},headers=tokens['alice'])
+    assert no_notes.status_code==422 and 'writeup' in no_notes.text
+    assert client.post('/v1/htb/root',json={'writeup':'Method and findings'},headers=tokens['alice']).json()['source']=='self'
+    assert client.post('/v1/htb/review',json={'uid':'alice','accepted':True},headers=tokens['leader']).status_code==200
+    row = client.get('/v1/htb',headers=tokens['alice']).json()['cadets'][0]
+    assert row['source']=='section_leader'
+    assert client.post('/v1/thm',json={'uid':'bob','percent':55},headers=tokens['leader']).status_code==403
+    assert client.post('/v1/thm',json={'uid':'alice','percent':55},headers=tokens['leader']).json()['source']=='section_leader'
+    minted = client.post('/v1/web',json={},headers=tokens['alice']).json()['url'].rsplit('/',1)[1]
+    web_key = {'Authorization':'Bearer '+Path(os.environ['C3T_WEB_KEY_FILE']).read_text()}
+    exchanged = client.post('/internal/web-exchange',json={'token':minted},headers=web_key)
+    assert exchanged.status_code==200
+    assert client.post('/internal/web-exchange',json={'token':minted},headers=web_key).status_code==401
+    expired = client.post('/v1/web',json={},headers=tokens['alice']).json()['url'].rsplit('/',1)[1]
+    with test_db() as conn:
+        conn.execute('UPDATE web_tokens SET expires_at=now()-interval \'1 second\' WHERE digest=%s',(common.digest(expired),))
+    assert client.post('/internal/web-exchange',json={'token':expired},headers=web_key).status_code==401
+    browser = TestClient(web.app,base_url='https://172.31.1.2')
+    browser.cookies.set('c3t_session',exchanged.json()['session'])
+    own = browser.get('/cadet/alice')
+    assert own.status_code==200,own.text
+    assert 'STALE' in own.text  # API stopped; direct read-only database still works.
+    assert browser.get('/cadet/bob').status_code==403
+    public = browser.get('/')
+    assert public.status_code==200
+    assert 'alice' not in public.text and 'bob' not in public.text and 'Attendance</h2>' not in public.text
+    cadets[0]['key_digest']='rotated'
+    assert client.post('/internal/roster',json={'cadets':cadets},headers=host).status_code==200
+    assert client.get('/v1/status',headers=tokens['alice']).status_code==401
+    assert browser.get('/cadet/alice').status_code==401
+
+def test_assessment_gates_and_immutability(platform):
+    client,host,tokens,test_db,exercise,cadets = platform
+    exercise['id']='assessment-test'; exercise['mode']='assessment'; exercise['tasks'][-1]['points']=15
+    assert client.post('/internal/exercises',json={'definition':exercise},headers=host).status_code==200
+    base = {'exercise_id':exercise['id']}
+    assert client.post('/v1/start',json=base,headers=tokens['alice']).status_code==403
+    assert client.post('/v1/attest',json={**base,'statement':api.ATTESTATION},headers=tokens['alice']).status_code==200
+    assert client.post('/v1/start',json=base,headers=tokens['alice']).status_code==200
+    assert client.post('/v1/hint',json={**base,'hint_id':1},headers=tokens['alice']).status_code==403
+    exercise['source_commit']='new-main-commit-same-instrument'
+    assert client.post('/internal/exercises',json={'definition':exercise},headers=host).status_code==200
+    exercise['title']='Changed in place'
+    assert client.post('/internal/exercises',json={'definition':exercise},headers=host).status_code==409
+
+def test_database_constraints_prevent_invalid_records(platform):
+    _,_,_,test_db,_,_ = platform
+    with pytest.raises(psycopg.errors.CheckViolation):
+        with test_db() as conn:
+            conn.execute("INSERT INTO thm_progress(uid,path,percent,source) VALUES('alice','WEBEX',101,'self')")
+    with pytest.raises(psycopg.errors.CheckViolation):
+        with test_db() as conn:
+            conn.execute("INSERT INTO attendance(practice_id,uid,section,status,reason,confirmed_by) VALUES('test-exercise','alice','gold','excused','','leader')")
+    with pytest.raises(psycopg.errors.CheckViolation):
+        with test_db() as conn:
+            conn.execute("INSERT INTO attendance(practice_id,uid,section,status,confirmed_by) VALUES('test-exercise','alice','gold','excused','leader')")
+
+def test_all_dashboard_views_render_with_api_down_and_readonly_db(platform,monkeypatch):
+    client,host,tokens,test_db,exercise,cadets = platform
+    @contextmanager
+    def readonly_db():
+        with test_db() as conn:
+            conn.execute('SET TRANSACTION READ ONLY')
+            yield conn
+    monkeypatch.setattr(web,'db',readonly_db)
+    browser = TestClient(web.app,base_url='https://172.31.1.2')
+    browser.cookies.set('c3t_session',common.sign_session('xo',1,int((common.now()+timedelta(hours=1)).timestamp())))
+    for path in ('/','/section/gold','/cadet/alice','/async','/season','/range','/exercises','/detail/'):
+        response = browser.get(path)
+        assert response.status_code==200,(path,response.text)
+        assert 'STALE' in response.text
+
+def test_exercise_window_and_teardown_callback(platform):
+    client,host,tokens,test_db,exercise,cadets = platform
+    body = {'exercise_id':exercise['id']}
+    assert client.post('/v1/start',json=body,headers=tokens['alice']).status_code==200
+    assert client.post('/internal/instances-destroyed',json={},headers=host).status_code==422
+    assert client.post('/internal/instances-destroyed',json={**body,'uid':'alice'},headers=host).json()['destroyed']==1
+    assert client.post('/v1/extend',json=body,headers=tokens['alice']).status_code==409
+    with test_db() as conn:
+        conn.execute("UPDATE practices SET definition=jsonb_set(definition,'{closes}',to_jsonb((now()-interval '1 second')::text)) WHERE id=%s",(exercise['id'],))
+    assert client.post('/v1/start',json=body,headers=tokens['alice']).status_code==409

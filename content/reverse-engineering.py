@@ -192,11 +192,11 @@ LESSON = {
         ],
         "gold": [
             "Reverse a client-side WebAssembly or minified JS check and reimplement it as a Python solver",
-            "Analyze a PE that pulls a URL from .rodata, then confirm the request path with strace or a proxy",
+            "Recover an ELF's input check in Ghidra, confirm it in gdb, and write a solver that handles an edge case",
             "Use Ghidra to find how a binary builds an auth header, then forge that header with curl",
         ],
         "grey": [
-            "Run a crackme under strace and write the detection rule an EDR would use on its syscall pattern",
+            "Find a supplied crackme's comparison in Ghidra and verify one accepted input and one rejected input",
             "Extract IOCs from a sample statically only: strings, imports, and section entropy, no execution",
             "Diff a patched and unpatched binary with radiff2 and describe what a defender would see change",
         ],

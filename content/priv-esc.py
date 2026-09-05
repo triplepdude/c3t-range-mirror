@@ -194,12 +194,12 @@ LESSON = {
         ],
         "gold": [
             "From a webshell as www-data, escalate via a sudo NOPASSWD entry found through the web app config",
-            "Find database credentials in a web app config and reuse them for a local service account",
+            "Find a lab sudo misconfiguration, prove its escalation path, then apply and test a least-privilege fix",
             "Abuse a writable web root owned by root's cron backup script to get a root shell",
         ],
         "grey": [
             "Escalate on a lab box, then find every log line and auditd event your actions generated",
-            "Write a detection for SUID abuse: what does execve of /bin/sh -p look like in auditd?",
+            "Run sudo -l on the lab host, inspect the allowed binary, and demonstrate its approved escalation path",
             "Reconstruct an escalation from artifacts only: bash_history, /var/log/auth.log, and file mtimes",
         ],
         "red": [

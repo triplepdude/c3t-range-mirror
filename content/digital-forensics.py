@@ -198,12 +198,12 @@ LESSON = {
         ],
         "gold": [
             "From a web server image, reconstruct the webshell upload using access.log plus file MACB times",
-            "Carve deleted PHP from unallocated space with foremost and diff it against the live app",
+            "Correlate file MACB times with shell history, test an alternative timeline, and explain uncertainty",
             "Correlate a session cookie found in memory with the matching request in the access log",
         ],
         "grey": [
             "Build a mactime timeline of a provided image and mark the first and last attacker action",
-            "Map three evtx event IDs to the MITRE ATT&CK techniques they evidence, with sample rows",
+            "Recover one deleted file from the supplied image with fls and icat, then verify its type and hash",
             "Run Volatility netscan on a memory sample and identify the C2 IP, port, and owning process",
         ],
         "red": [

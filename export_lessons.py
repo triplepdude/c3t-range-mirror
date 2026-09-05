@@ -1,0 +1,154 @@
+"""Export the deck's PE text and calendar for the separately authored range repository.
+
+Exports are drafts until the XO supplies and rehearses targets, verification and
+offline assets. No target or completion claim is fabricated from lesson prose.
+"""
+import argparse
+from datetime import date, datetime, time
+import json
+from pathlib import Path
+import re
+from zoneinfo import ZoneInfo
+
+import yaml
+
+from lessondata import day_content
+from schedule import DAYS, HTB_WINDOWS
+
+ROOT = Path(__file__).resolve().parent
+MONTHS = {name: i for i, name in enumerate(
+    ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"), 1)}
+
+
+def window_dates(label, year):
+    start, end = label.split("-")
+    opens = date(year, MONTHS[start[2:]], int(start[:2]))
+    closes = date(year, MONTHS[end[2:]], int(end[:2]))
+    if closes < opens:
+        closes = closes.replace(year=year + 1)
+    return opens, closes
+
+
+def timestamp(iso_date, hour, minute):
+    return datetime.combine(date.fromisoformat(iso_date), time(hour, minute),
+                            ZoneInfo("America/New_York")).isoformat()
+
+
+def exercise_id(day):
+    slug = day.get("slug") or re.sub(r"[^a-z0-9]+", "-", day["topic"].lower()).strip("-")
+    return f"{day['date']}-{slug}"
+
+
+def exercise_metadata(day):
+    content = day_content(day)
+    if "pe" not in content:
+        return None
+    pe = content["pe"]
+    _, closes = window_dates(HTB_WINDOWS[day["htb"]][0], int(day["date"][:4]))
+    return {
+        "id": exercise_id(day), "date": day["date"], "lesson": day["topic"],
+        "lead": day.get("leader") or content.get("lead"),
+        **{key: pe[key] for key in ("title", "scenario", "deliverable", "stretch")},
+        "mode": "assessment" if day["kind"] == "reassessment" else
+                "review" if day["kind"] == "review" else "practice",
+        "opens": timestamp(day["date"], 17, 50),
+        "closes": timestamp(closes.isoformat(), 23, 59),
+        "draft": True,
+        "target": {"profile": "none", "ttl_minutes": 130},
+        "tasks": [{"id": i, "text": text, "tier": "all", "verify": "manual", "points": 10}
+                  for i, text in enumerate(pe["tasks"], 1)],
+    }
+
+
+def platform_seed():
+    years = {int(day["date"][:4]) for day in DAYS}
+    if len(years) != 1:
+        raise ValueError("HTB window labels need explicit years before exporting a multi-year schedule")
+    year = next(iter(years))
+    windows, assignments = [], []
+    for label, sections in HTB_WINDOWS:
+        opens, closes = window_dates(label, year)
+        windows.append({"id": label, "opens": opens.isoformat(), "closes": closes.isoformat()})
+        for section, (machine, category, difficulty, ai_allowed) in sections.items():
+            if ai_allowed not in ("Yes", "No"):
+                raise ValueError(f"{label}/{section}: AI permission must be Yes or No")
+            assignments.append({"window_id": label, "section": section, "machine": machine,
+                                "category": category, "difficulty": difficulty,
+                                "ai_allowed": ai_allowed == "Yes"})
+    return {
+        "practices": [{"id": exercise_id(day), "date": day["date"], "lesson": day["topic"],
+                       "lead": day.get("leader") or day_content(day).get("lead"),
+                       "kind": day["kind"], "window_start": timestamp(day["date"], 16, 30),
+                       "window_end": timestamp(day["date"], 18, 20)} for day in DAYS],
+        "windows": windows, "assignments": assignments,
+        "targets": [],  # THM target percentages are not in the repository's source data.
+    }
+
+
+def verify_exercises(directory):
+    """Catch divergence between the merged range definitions and the slides."""
+    errors = []
+    for day in DAYS:
+        expected = exercise_metadata(day)
+        if expected is None:
+            continue
+        path = Path(directory) / expected["id"] / "exercise.yml"
+        try:
+            actual = yaml.safe_load(path.read_text(encoding="utf-8"))
+            for field in ("id", "date", "lesson", "title", "scenario", "deliverable", "stretch"):
+                if str(actual.get(field)) != str(expected[field]):
+                    errors.append(f"{path}: {field} differs from the deck source")
+            if [task.get("text") for task in actual.get("tasks", [])] != [task["text"] for task in expected["tasks"]]:
+                errors.append(f"{path}: task text or task order differs from the deck source")
+        except (OSError, ValueError, AttributeError, TypeError, yaml.YAMLError) as exc:
+            errors.append(f"{path}: {exc}")
+    return errors
+
+
+def export(directory):
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "platform-seed.json").write_text(json.dumps(platform_seed(), indent=2) + "\n", encoding="utf-8")
+    count = 0
+    for day in DAYS:
+        metadata = exercise_metadata(day)
+        if metadata is None:
+            continue
+        target = directory / "exercises" / metadata["id"]
+        target.mkdir(parents=True, exist_ok=True)
+        path = target / "exercise.yml"
+        path.write_text("# AUTHORING DRAFT: complete and rehearse before setting draft: false.\n" +
+                        yaml.safe_dump(metadata, sort_keys=False, allow_unicode=False, width=110), encoding="utf-8")
+        (target / "README.md").write_text(
+            f"# {metadata['title']}\n\n"
+            "This draft preserves the exact PE text from the practice deck. It is not deployable.\n\n"
+            "Before XO approval, author and rehearse the target, assign task tiers on the cumulative "
+            "Red -> Grey -> Gold -> Black ladder, and replace manual checks where machine verification "
+            "is appropriate. Set points deliberately. Add offline/ assets and instructions sufficient "
+            "to run this PE without BFE-Server. Document the solve path and run c3tctl doctor. "
+            "Only then set draft: false and merge.\n\n"
+            "Keep all task text synchronized with the deck source. Run export_lessons.py --verify "
+            "against this exercises checkout before deployment.\n", encoding="utf-8")
+        count += 1
+    return count
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=ROOT / "out" / "range")
+    parser.add_argument("--verify", type=Path, help="compare an exercises directory to the deck's exact PE text")
+    args = parser.parse_args(argv)
+    if args.verify:
+        errors = verify_exercises(args.verify)
+        for error in errors:
+            print(f"FAIL {error}")
+        if not errors:
+            print("All exercise task text matches the practice decks.")
+        return int(bool(errors))
+    count = export(args.out)
+    print(f"Exported {count} authoring drafts and platform-seed.json to {args.out}.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
