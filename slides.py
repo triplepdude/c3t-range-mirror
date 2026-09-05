@@ -350,7 +350,7 @@ def breakout_board(d, htb_row, note=None):
     return s
 
 
-def section_slide(d, key, drills, htb_row, topic):
+def section_slide(d, key, drills, htb_row, topic, plan=None):
     meta = {m[0]: m for m in SECTION_META}[key]
     _, num, name, lead, path, level = meta
     col = SECTION_COLORS[key]
@@ -359,7 +359,12 @@ def section_slide(d, key, drills, htb_row, topic):
            f"TEAM {num}  -  {name.upper()}      SL: {lead}      {level}      THM: {path}",
            fill=col, size=13.5)
     y = TOP + 0.80
-    d.eyebrow(s, ML, y, 8.0, f"Section drills - {topic}")
+    focus = (plan or {}).get("focus")
+    d.eyebrow(s, ML, y, 9.5,
+              f"Section drills - {focus}" if focus else f"Section drills - {topic}")
+    d.eyebrow(s, ML + 8.55, y, 3.7,
+              "SUBMITTED PLAN" if plan else "DEFAULT - NOT YET SUBMITTED",
+              color=DKGOLD if plan else RGBColor(0x9B, 0x1B, 0x1B), size=9)
     yy = y + 0.32
     for i, dr in enumerate(drills):
         d.card(s, ML, yy, 8.25, 1.26, fill=WHITE)
@@ -381,9 +386,10 @@ def section_slide(d, key, drills, htb_row, topic):
           RGBColor(0x9B, 0x1B, 0x1B) if ai == "No" else NAVY, bold=True, space_after=0)
 
     d.note_card(s, ML + 8.55, y + 2.50, 3.68, 1.92, "Section leader",
-                "Own the whole 35 minutes. Everyone works, nobody watches. "
-                "Note who is ahead and who is behind - that feeds your weekly "
-                "nomination and the reassessment.", size=11.5)
+                (plan.get("notes") if plan and plan.get("notes") else
+                 "Own the whole 35 minutes. Everyone works, nobody watches. "
+                 "Note who is ahead and who is behind - that feeds your weekly "
+                 "nomination and the reassessment."), size=11.5)
     return s
 
 

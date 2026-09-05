@@ -102,34 +102,73 @@ Notes on the pull request itself:
 
 ---
 
-## The exercise file
+## Your plan file
 
-**This part is provisional.** The shape below is roughly right; the field names may change as
-BFE-Server is built. Write plain text content and expect the wrapper around it to shift.
+One file, per section, per practice date:
 
-Today your drills live in the lesson file for that date, under your section:
-
-```yaml
-section_drills:
-  black:
-    - "..."
-    - "..."
-    - "..."
+```
+sections/2026-10-14/black.yml
 ```
 
-Three strings, each about 105 characters — one line on the slide. Plain ASCII, no markdown.
-That is genuinely all that is required of you right now.
+Separate files on purpose — four Section Leaders opening four pull requests in the same week
+never touch the same file, so you never hit a merge conflict.
 
-When BFE-Server can host section-specific targets, this will grow — probably something like a
-per-drill target and a way for the server to check completion. **Do not wait for that.** A
-drill written as one clear sentence today will survive the format change; a drill you did not
-write because you were waiting for the schema will not.
+Copy `sections/TEMPLATE.yml` and fill it in:
 
-If you want something the current format cannot express — a target of your own, a file to hand
-out, a scored check — write it in the PR description and talk to the XO. That is how the
-format learns what it needs to support.
+```yaml
+drills:
+  - "Scan the target three ways and say which scan the defender's logs would show"
+  - "Write an nmap wrapper that saves -oA output and diffs it against last week"
+  - "Find one service nmap fingerprints wrongly, then prove the real version by hand"
 
----
+focus: "Nmap - what the defender sees"          # optional
+
+notes: "Everyone runs their own scans. Split anyone sharing a screen."   # optional
+
+submitted_by: LeaderA                            # optional
+```
+
+Three drills, each one line, at most 105 characters, plain ASCII. `focus` replaces the topic
+in your slide heading when your angle differs from the main lesson's title. `notes` replaces
+the standing reminder in the Section leader box on your slide — use it for something specific
+to that night. Everything except `drills` is optional.
+
+**Check it before you open the PR:**
+
+```
+make check                     # validates every plan and tells you exactly what is wrong
+make one DATE=2026-10-14       # build that date's deck and look at your slide
+```
+
+`make check` catches the things that would otherwise be found at 1700 on the day: wrong number
+of drills, a line too long for the slide, smart quotes pasted from a document, a date that is
+not a practice day, a filename that is not one of `black gold grey red`.
+
+### What happens on the day
+
+The XO runs `git pull` and rebuilds. Your slide is generated from your file — it is not
+retyped by anyone, and there is no separate step where your plan gets copied into the deck.
+
+Two things follow from that:
+
+- **Submitted plans are marked.** Your slide says `SUBMITTED PLAN` when it came from your
+  file, and `DEFAULT - NOT YET SUBMITTED` when it did not. The XO can see who has submitted
+  without asking.
+- **A missing plan never breaks the build.** The deck falls back to the default drills for
+  that section. So does a malformed file — the build warns loudly and carries on rather than
+  taking down the whole run at 1700. That is a safety net, not a plan: an unsubmitted section
+  is a section teaching last term's defaults.
+
+### This will grow
+
+Right now a plan is three drills and two optional lines, because that is what the slide can
+show. When BFE-Server can host section-specific targets, plans will likely gain a target and a
+completion check.
+
+**Do not wait for that.** A drill written as one clear sentence today survives the format
+change. If you want something the current format cannot express — your own target, a file to
+hand out, a scored check — write it in the pull request description and talk to the XO. That is
+how the format learns what it needs to support.
 
 ## Where Section Leaders go wrong
 

@@ -18,10 +18,14 @@ approves it by merge. This repository is the programme; Gitea is the challenges.
 pip install -r requirements.txt
 make                       # all 25 decks into out/
 make one DATE=2026-09-21   # just one
+make check                 # validate submitted section plans
 make clean
 ```
 
-Requires `python-pptx`. No network access needed.
+Requires `python-pptx` and `PyYAML`. No network access needed.
+
+**On a practice day the XO runs `git pull` then `make`** — every section plan merged since the
+last build lands in that night's deck automatically.
 
 ## Layout
 
@@ -31,6 +35,8 @@ Requires `python-pptx`. No network access needed.
 | `content/<slug>.py` | One lesson's content — objectives, concepts, demo, cheat sheet, section drills, practical exercise. One file per topic. |
 | `content/SCHEMA.md` | The contract every lesson file must satisfy, including the character limits that keep text inside the slides. Read before writing a new lesson. |
 | `specials.py` | The non-lesson days: intro, review Saturdays, reassessment, and the guest RF workshop. |
+| `sections/<date>/<section>.yml` | Section training plans, submitted by Section Leaders. Override the default drills in `content/`. |
+| `sectionplans.py` | Loads, validates and overlays those plans. `make check` runs its strict mode. |
 | `slides.py` | Slide builders — one function per slide type. |
 | `deckgen.py` | Drawing primitives, palette, and the West Point / C3T theme wiring. |
 | `build.py` | Assembles decks from all of the above. |
@@ -59,6 +65,11 @@ Two structural rules the content must honour:
 links recompute themselves.
 
 **A lesson's content** — edit `content/<slug>.py` against `SCHEMA.md`, rebuild that one date.
+
+**Your section's drills, as a Section Leader** — add `sections/<date>/<section>.yml` and open a
+pull request. See [`docs/Section-Leader-Guide.md`](docs/Section-Leader-Guide.md). A submitted
+plan overrides the defaults and the slide is marked as submitted; a missing or malformed one
+falls back to the defaults and never breaks the build.
 
 **A new lesson** — add the file to `content/`, add a `DAYS` entry in `schedule.py` with its
 `slug`, rebuild.

@@ -1,0 +1,27 @@
+# Section training plan - 1715 to 1750, your section only.
+#
+# Copy this to  sections/<date>/<your-section>.yml   e.g.
+#   sections/2026-10-14/black.yml
+#
+# Section is one of: black gold grey red
+# Date must match a practice date in schedule.py.
+#
+# Run `make check` before you open the pull request.
+
+drills:
+  # Exactly three. Each one line, at most 105 characters, plain ASCII.
+  # A drill is a task with an outcome you can see from across the room.
+  - ""
+  - ""
+  - ""
+
+# OPTIONAL. Replaces the topic on your section's slide heading. <= 70 chars.
+# Use it when your angle differs from the main lesson's title.
+focus:
+
+# OPTIONAL. Printed in the Section leader box on your slide, replacing the
+# standing reminder. Use it for something specific to this night.
+notes:
+
+# OPTIONAL. Your name, for the record.
+submitted_by:

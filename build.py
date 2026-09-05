@@ -3,6 +3,7 @@ from deckgen import Deck
 from slides import *
 from schedule import DAYS, HTB_WINDOWS, SECTIONS
 from specials import SPECIALS
+import sectionplans
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(ROOT, "out")
@@ -40,6 +41,10 @@ def flags():
 
 
 FLAGS = flags()
+
+# Section Leaders submit their 1715-1750 drills as YAML under sections/<date>/.
+# A submitted plan overrides the default drills shipped in content/.
+PLANS, PLAN_PROBLEMS = sectionplans.load_all()
 
 
 def next_line(i):
@@ -80,8 +85,11 @@ def build_lesson(i, day):
     cheatsheet_slide(d, L["cheatsheet"], L["pitfalls"])
     check_slide(d, L["checks"], L["resources"])
     breakout_board(d, htb_row)
+    drills, plan_meta = sectionplans.apply(day["date"], L["section_drills"],
+                                           PLANS, PLAN_PROBLEMS)
     for key, _, _, _, _, _ in SECTION_META:
-        section_slide(d, key, L["section_drills"][key], htb_row, L["topic"])
+        section_slide(d, key, drills[key], htb_row, L["topic"],
+                      plan=plan_meta.get(key))
     pe_slide(d, L["pe"])
     status_slide(d, win_label, htb_row,
                  f"Window closes {win_label.split('-')[1]}. Section LDRs verify completion "
@@ -204,8 +212,11 @@ def build_special(i, day):
         breakout_board(d, htb_row,
                        "Section Leaders run their own section through the block below. "
                        "The XO must have approved today's section plan before 1715.")
+        drills, plan_meta = sectionplans.apply(day["date"], S["drills"],
+                                               PLANS, PLAN_PROBLEMS)
         for skey, _, _, _, _, _ in SECTION_META:
-            section_slide(d, skey, S["drills"][skey], htb_row, day["topic"])
+            section_slide(d, skey, drills[skey], htb_row, day["topic"],
+                          plan=plan_meta.get(skey))
     if S.get("pe"):
         pe_slide(d, S["pe"], S.get("range_strip"))
     status_slide(d, win_label, htb_row,
@@ -230,6 +241,9 @@ def build_special(i, day):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
+    sectionplans.warn(PLAN_PROBLEMS)
+    if PLANS:
+        print(f"{len(PLANS)} section plan(s) loaded from sections/")
     only = sys.argv[1] if len(sys.argv) > 1 else None
     for i, day in enumerate(DAYS):
         if only and only not in day["date"]:

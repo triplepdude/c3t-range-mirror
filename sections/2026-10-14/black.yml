@@ -1,0 +1,13 @@
+# Worked example. Black section, 14OCT, main lesson is Nmap.
+# Delete this file once real plans start landing.
+
+drills:
+  - "Scan the target three ways and say which scan the defender's logs would actually show"
+  - "Write an nmap wrapper that saves -oA output and diffs it against last week's scan"
+  - "Find one service nmap fingerprints wrongly, then prove the real version by hand"
+
+focus: "Nmap - what the defender sees"
+
+notes: "Everyone runs their own scans. If two cadets are sharing a screen, split them up."
+
+submitted_by: LeaderA

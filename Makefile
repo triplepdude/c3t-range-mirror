@@ -1,20 +1,20 @@
 PY  ?= python3
 OUT ?= out
 
-.PHONY: all one clean check
+.PHONY: all one check clean
 
 ## Build every practice deck into out/
 all:
 	$(PY) build.py
 
-## Build a single date:  make one DATE=2026-09-21
+## Build a single date:  make one DATE=2026-10-14
 one:
-	@test -n "$(DATE)" || { echo "usage: make one DATE=2026-09-21"; exit 1; }
+	@test -n "$(DATE)" || { echo "usage: make one DATE=2026-10-14"; exit 1; }
 	$(PY) build.py $(DATE)
 
-## Open every built deck and print its slide count
+## Validate every submitted section plan. Run before opening a pull request.
 check:
-	@$(PY) -c "import glob; from pptx import Presentation; [print(len(Presentation(f).slides._sldIdLst), f) for f in sorted(glob.glob('$(OUT)/*.pptx'))]"
+	@$(PY) sectionplans.py
 
 clean:
 	rm -rf $(OUT)
