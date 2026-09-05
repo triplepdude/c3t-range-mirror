@@ -11,20 +11,12 @@ qa*/
 # Python
 __pycache__/
 *.pyc
+
+# Virtualenvs. Create one with `python -m venv .venv`, never `python -m venv .`
+# -- venv writes its own .gitignore containing `*`, and in the repo root that
+# silently ignores the entire repository.
 .venv/
 venv/
-
-# A venv created in the repo root. Prefer `python -m venv .venv` instead --
-# `python -m venv .` writes its own .gitignore containing `*` over this file
-# and silently ignores the whole repository.
-/pyvenv.cfg
-/bin/
-/include/
-/lib/
-/lib64
-/lib64/
-/Scripts/
-/share/
 
 # Scratch pending manual deletion
 _to_delete/
