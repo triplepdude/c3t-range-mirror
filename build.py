@@ -88,7 +88,7 @@ def build_lesson(i, day):
         awards_slide(d, fl["weekly"], fl["monthly"], fl["semester"])
     closeout_slide(
         d,
-        ([ "BOTH laptops at every practice - issued and team. Charge them tonight" ]
+        ([ "BOTH laptops at every practice - issued and team. Charge them today" ]
          if day.get("equipment") else []) +
         ["Log your HTB progress with your Section Leader",
          "Section LDRs: AAR to the XO for anything since last week",
@@ -188,6 +188,8 @@ def build_special(i, day):
     for n, c in enumerate(S["blocks"]):
         concept_slide(d, c, n + 1, len(S["blocks"]),
                       "Host brief" if S.get("host_only") else "Main lesson")
+    if S.get("demo"):
+        demo_slide(d, S["demo"])
     if S.get("cheatsheet"):
         cheatsheet_slide(d, S["cheatsheet"], S["pitfalls"])
     if S.get("checks"):
@@ -195,7 +197,7 @@ def build_special(i, day):
     if S.get("drills"):
         breakout_board(d, htb_row,
                        "Section Leaders run their own section through the block below. "
-                       "The XO must have approved tonight's section plan before 1715.")
+                       "The XO must have approved today's section plan before 1715.")
         for skey, _, _, _, _, _ in SECTION_META:
             section_slide(d, skey, S["drills"][skey], htb_row, day["topic"])
     if S.get("pe"):

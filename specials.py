@@ -35,7 +35,7 @@ SPECIALS = {
                  "We are a competition team. We measure ourselves against other schools, not against last year",
                  "Fall season: weekend CTFs, NCL individual and team, CPTC, and the AI competition over winter",
                  "Everyone competes. There is no bench and no spectator role on this team",
-                 "You were selected out of tryouts. From tonight the standard is consistency, not talent",
+                 "You were selected out of tryouts. From today the standard is consistency, not talent",
              ],
              depth="Returning members: your job this season is to make the cadet next to you better. Coaching is a graded task, not a favour."),
         dict(title="Introductions & Icebreaker",
@@ -43,7 +43,7 @@ SPECIALS = {
                  "Name, class year, company, and one thing you already know how to break or defend",
                  "Two truths and a lie, cyber edition - the team guesses which claim is the lie",
                  "Section Leaders go last and give a one minute pitch for their section's focus",
-                 "Write down three names you did not know before tonight. You will be asked for them",
+                 "Write down three names you did not know before today. You will be asked for them",
              ],
              depth="Team performance in CTFs tracks communication, not raw skill. Knowing who to ask is a competitive advantage."),
         dict(title="The Daily Rhythm",
@@ -58,7 +58,7 @@ SPECIALS = {
         dict(title="BFE-Server: Where Practice Happens",
              bullets=[
                  "BFE-Server - BitsForEveryone - is our own server at 172.31.1.2, reached by SSH",
-                 "No website, no password. Generate a key pair tonight and submit the public half",
+                 "No website, no password. Generate a key pair today and submit the public half",
                  "You get a Kali shell of your own on it. Everything 1750-1820 runs there",
                  "Your login on a practice day is the draft roll. Your Section Leader confirms it",
              ],
@@ -66,6 +66,62 @@ SPECIALS = {
                    "that worked for someone else will simply be rejected and logged.",
              callout="No login means no attendance and no completion record. SSH in when you sit down, "
                      "before anything else."),
+        dict(title="SSH Keys: What You Are Making",
+             bullets=[
+                 "A key pair is two files. The PRIVATE half stays on your laptop forever",
+                 "The PUBLIC half ends in .pub, is safe to share, and is what you hand us",
+                 "We put your public half on BFE-Server. Your laptop proves it holds the private half",
+                 "Nobody types a password. There is no password to guess, phish, or reuse",
+             ],
+             depth="The server never sees your private key. Authentication is a signature challenge: "
+                   "the server sends a nonce, your client signs it, the server verifies with your public half.",
+             callout="Never send, paste, or upload the file WITHOUT .pub on the end. If you do, "
+                     "delete the pair and generate a new one - say so, nobody is angry."),
+        dict(title="Generating Your Key Pair",
+             bullets=[
+                 "Run the command on the right on your TEAM laptop, in a terminal",
+                 "Press Enter to accept the default path. Do not invent a filename",
+                 "Set a passphrase. It encrypts the private key on disk if your laptop is lost",
+                 "ed25519 is the algorithm we use. Short, fast, and modern - not RSA",
+             ],
+             code=[
+                 "ssh-keygen -t ed25519 -C \"l.sabetta@c3t\"",
+                 "",
+                 "# Enter file (press Enter for default):",
+                 "#   /home/you/.ssh/id_ed25519",
+                 "# Enter passphrase: <type one>",
+                 "",
+                 "ls -l ~/.ssh/id_ed25519*",
+                 "# id_ed25519      <- PRIVATE, never leaves",
+                 "# id_ed25519.pub  <- PUBLIC, this is what you send",
+             ],
+             depth="ssh-agent holds the decrypted key for a session so you type the passphrase once: "
+                   "eval $(ssh-agent) then ssh-add ~/.ssh/id_ed25519.",
+             callout="Already have a key from another class? You may reuse it, but generate a fresh "
+                     "one for C3T if you are unsure where the old private half has been."),
+        dict(title="Submitting It and Logging In",
+             bullets=[
+                 "Print the PUBLIC half and give that text to your Section Leader",
+                 "It is one line starting ssh-ed25519 and ending with your comment",
+                 "Once your key is loaded on BFE-Server, log in with your assigned username",
+                 "Add the config block and you can just type ssh bfe from then on",
+             ],
+             code=[
+                 "cat ~/.ssh/id_ed25519.pub",
+                 "ssh-ed25519 AAAAC3Nza...8Kq l.sabetta@c3t",
+                 "",
+                 "ssh l.sabetta@172.31.1.2",
+                 "",
+                 "# ~/.ssh/config - then just: ssh bfe",
+                 "Host bfe",
+                 "    HostName 172.31.1.2",
+                 "    User l.sabetta",
+                 "    IdentityFile ~/.ssh/id_ed25519",
+             ],
+             depth="First connect prints a host fingerprint. Read it against the one your SL shows you, "
+                   "then accept. Blindly typing yes is the habit that gets people machine-in-the-middled.",
+             callout="Permission denied (publickey)? Check chmod 700 ~/.ssh and chmod 600 the private "
+                     "key, then run ssh -v to see which key was offered."),
         dict(title="The Weekly Rhythm",
              bullets=[
                  "Each section is assigned a Hack The Box machine at its assessed level, worked individually",
@@ -95,7 +151,7 @@ SPECIALS = {
              bullets=[
                  "Four sections by assessed skill: Black, Gold, Grey and Red. Your Section Leader owns your training",
                  "Each section runs a different TryHackMe path: CPTC, WEBEX, FORENSICS and NCL",
-                 "Your HTB machine for this window is on the status slide - start it tonight",
+                 "Your HTB machine for this window is on the status slide - start it today",
                  "THM progress is tracked against a target percentage that rises with each two week window",
              ],
              depth="The paths converge: every path includes an Active Directory module, because every competition we enter has an AD component."),
@@ -113,13 +169,13 @@ SPECIALS = {
         ("ssh-keygen -t ed25519", "Generate your key pair on the team laptop"),
         ("cat ~/.ssh/id_ed25519.pub", "Your PUBLIC key - this is what you submit"),
         ("ssh you@172.31.1.2", "Log in to BFE-Server; this is also the roll"),
-        ("c3t status", "Your section, your tier, tonight's exercise"),
-        ("c3t start / c3t tasks", "Spin up your target, then list tonight's tasks"),
+        ("c3t status", "Your section, your tier, today's exercise"),
+        ("c3t start / c3t tasks", "Spin up your target, then list today's tasks"),
         ("c3t submit N flag / c3t notes", "Submit a task, then write your deliverable"),
+        ("chmod 700 ~/.ssh; chmod 600 key", "Fixes most Permission denied errors"),
+        ("ssh -v bfe", "Verbose connect - shows which key was offered"),
         ("tryhackme.com", "Register, then join your assigned path"),
         ("app.hackthebox.com", "Register, then download your lab VPN profile"),
-        ("ctftime.org", "Event calendar, ratings and team registration"),
-        ("1820", "Latest release from any practice"),
     ],
     pitfalls=[
         "Sending your PRIVATE key. You submit the .pub file and nothing else, ever",
@@ -164,12 +220,33 @@ SPECIALS = {
             "Open HTB Starting Point Meow and get the flag. Ask questions out loud - that is the point",
         ],
     },
+    demo=dict(title="Zero to a BFE-Server Prompt",
+              setup="Projector on a clean Kali terminal. Every cadet follows along on their own team laptop.",
+              steps=[
+                  "Show an empty ~/.ssh, so everyone sees what a fresh machine looks like",
+                  "Run ssh-keygen -t ed25519 and narrate every prompt as it appears",
+                  "List the two files and say out loud which one never leaves the laptop",
+                  "cat the .pub file and show that it is one line of harmless text",
+                  "Log in to BFE-Server, read the fingerprint aloud, and accept it deliberately",
+                  "Show the banner, run c3t status, and point out section and tier",
+                  "Break it on purpose: chmod 644 the private key, retry, read the error, fix it",
+              ],
+              code=[
+                  "ls -la ~/.ssh",
+                  "ssh-keygen -t ed25519 -C \"demo@c3t\"",
+                  "ls -l ~/.ssh/id_ed25519*",
+                  "cat ~/.ssh/id_ed25519.pub",
+                  "ssh demo@172.31.1.2",
+                  "c3t status",
+                  "chmod 644 ~/.ssh/id_ed25519   # now watch it fail",
+                  "chmod 600 ~/.ssh/id_ed25519   # and fixed",
+              ]),
     range_strip=("ssh you@172.31.1.2  >  c3t status",
-                 "First login tonight - the full c3t workflow starts 21SEP"),
+                 "First login today - the full c3t workflow starts 21SEP"),
     pe=dict(title="SSH Keys and Accounts",
-            scenario="Nobody leaves tonight without a working range login and both platform accounts. Every "
+            scenario="Nobody leaves today without a working range login and both platform accounts. Every "
                      "practice from 21SEP forward starts with an SSH login, so if your laptop is going to fight "
-                     "you, it fights you tonight and not at 1750 on a lesson night.",
+                     "you, it fights you today and not at 1750 on a lesson night.",
             tasks=[
                 "On your team laptop run ssh-keygen -t ed25519 and accept the defaults",
                 "Submit the contents of id_ed25519.pub to your Section Leader - the .pub file only",
@@ -180,9 +257,9 @@ SPECIALS = {
             ],
             deliverable="Show your Section Leader: a successful BFE-Server login, your c3t status output, and both "
                         "platform accounts live.",
-            stretch="Start your section's HTB box tonight and write the first three lines of your notes."),
+            stretch="Start your section's HTB box today and write the first three lines of your notes."),
     closeout=[
-        "Section Leaders: confirm every cadet has a key loaded and can log in tonight",
+        "Section Leaders: confirm every cadet has a key loaded and can log in today",
         "From 21SEP, SSH to BFE-Server when you sit down - that login is the roll",
         "Put the practice schedule in your calendar now - 1630 to 1820 on every practice day",
         "Check the master calendar for this weekend's CTF and whether it needs an ETP",
@@ -307,7 +384,7 @@ SPECIALS = {
             stretch="Author a challenge for the next review day and hand the solution to your Section Leader."),
     closeout=[
         "Give your Section Leader your two named gaps before you leave",
-        "Section LDRs: consolidated gap list to the XO tonight - it drives the next block",
+        "Section LDRs: consolidated gap list to the XO today - it drives the next block",
         "Finish your HTB box for this window if it is still open",
         "Check your THM path against the target percentage for this window",
         "Look ahead on the calendar - note the next event that needs an ETP",
@@ -421,7 +498,7 @@ SPECIALS = {
         "Do not discuss assessment content with cadets who have not tested yet",
         "Day 2 tomorrow: practical continuation and results",
         "Keep working your HTB box - the window is still open",
-        "Note your own honest weak point tonight while it is fresh",
+        "Note your own honest weak point today while it is fresh",
     ],
 ),
 
@@ -461,19 +538,19 @@ SPECIALS = {
              depth="Consistent HTB completion is the strongest predictor of an upward move. It beats prior experience within one semester."),
         dict(title="After the Re-sort",
              bullets=[
-                 "New Section Leaders meet their sections tonight before release",
+                 "New Section Leaders meet their sections today before release",
                  "Your THM path may change with your section - register for the new one this week",
                  "Your HTB assignment changes with your section at the next window",
                  "Moving down means the right level of instruction, not a demotion. Use it",
              ],
              depth="Cadets who move up and then stall usually skipped the fundamentals their old section was still drilling. Keep the reps.",
-             callout="If your path changes, register before you leave tonight. Do not lose a week to admin."),
+             callout="If your path changes, register before you leave today. Do not lose a week to admin."),
     ],
     cheatsheet=[
         ("Baseline vs today", "The delta is your real result"),
         ("Category breakdown", "Tells you what to train next"),
         ("One limiter", "Name it, then plan the rep that fixes it"),
-        ("New section", "Meet your Section Leader tonight"),
+        ("New section", "Meet your Section Leader today"),
         ("New THM path", "Register before you leave"),
         ("New HTB box", "Changes at the next window"),
         ("Training plan", "Written, agreed, and specific"),
@@ -496,7 +573,7 @@ SPECIALS = {
     checks=[
         ("What matters more, your raw score or your delta from September?",
          "The delta. It shows whether the training is working for you."),
-        ("Your section changed. What must you do before you leave tonight?",
+        ("Your section changed. What must you do before you leave today?",
          "Meet your new Section Leader and register for your section's TryHackMe path."),
         ("What makes a training plan usable?",
          "Specific reps with a deadline, agreed with your Section Leader, not a topic list."),
@@ -530,7 +607,7 @@ SPECIALS = {
             stretch="Draft a section lesson on your strongest topic and offer it to your Section Leader for the spring."),
     closeout=[
         "Submit your command log and answer sheet",
-        "New sections: meet your Section Leader before you leave tonight",
+        "New sections: meet your Section Leader before you leave today",
         "Register for your new THM path this week if it changed",
         "Section LDRs: consolidated results and placement rationale to the XO",
         "Thanksgiving leave follows - keep your HTB window moving",
@@ -543,7 +620,7 @@ SPECIALS = {
 "RF": dict(
     host_only=True,
     lead="Guest Instructor (external)",
-    tagline="An outside instructor runs tonight. Our job is to host well and get full value from it.",
+    tagline="An outside instructor runs today. Our job is to host well and get full value from it.",
     timeline=[
         ("1630-1635", "Accountability & Welcome", "Section LDRs report to XO; CIC introduces the guest"),
         ("1635-1800", "Guest Instruction", "External instructor runs the RF / SDR workshop"),
@@ -551,10 +628,10 @@ SPECIALS = {
         ("1815-1820", "Team Admin", "XO passes HTB, THM and calendar notes. Release NLT 1820"),
     ],
     blocks=[
-        dict(title="Tonight Is a Guest Session",
+        dict(title="Today Is a Guest Session",
              bullets=[
                  "An external instructor is delivering the RF and SDR workshop - not a C3T lesson",
-                 "There is no section breakout and no C3T practical exercise tonight",
+                 "There is no section breakout and no C3T practical exercise today",
                  "The guest owns the room from 1635. The CIC introduces and closes",
                  "Bring a laptop. Follow whatever setup instructions the instructor gives",
              ],
@@ -579,7 +656,7 @@ SPECIALS = {
     ],
     closeout=[
         "Thank the instructor before you leave",
-        "Note any tools or hardware named tonight and give the list to the XO",
+        "Note any tools or hardware named today and give the list to the XO",
         "Section LDRs: AARs and next section training plans to the XO this week",
         "Finish your HTB box - the window closes 01DEC",
         "Digital Forensics tomorrow, 24NOV - normal practice format",

@@ -58,7 +58,7 @@ def title_slide(d, kicker, topic, datestr, lead, htb_label, subtitle=None):
 
 # ---------------------------------------------------------------- timeline
 def timeline_slide(d, note=None):
-    s = d._new(title="Tonight's Sequence")
+    s = d._new(title="Today's Sequence")
     d.eyebrow(s, ML, TOP, 6.0, "Practice schedule")
     y = TOP + 0.34
     rows = list(TIMELINE)
@@ -79,7 +79,7 @@ def timeline_slide(d, note=None):
         _para(tf, who, 11.5, MUTED, space_after=0, line_spacing=0.95)
         y += h + 0.12
     if note:
-        d.note_card(s, ML, BOT - 0.74, CW, 0.74, "Tonight", note, size=12.5)
+        d.note_card(s, ML, BOT - 0.74, CW, 0.74, "Today", note, size=12.5)
     return s
 
 
@@ -102,8 +102,11 @@ def accountability_slide(d, extras=None):
         x += cw + 0.22
     y += 1.85
 
-    strip_h = 0.92
-    body_bot = BOT - strip_h - 0.16
+    # One bottom element only. The note, when present, becomes a third line of the
+    # dark strip rather than a separate card that can land on the agenda column.
+    strip_h = 1.34 if extras else 0.92
+    body_bot = BOT - strip_h - 0.18
+    col_h = body_bot - y - 0.32
 
     left = ["Confirm the draft roster in c3t - absences and excusals by name",
             "Uniform and equipment status; anyone missing either laptop",
@@ -111,23 +114,22 @@ def accountability_slide(d, extras=None):
             "Section training plan submitted to XO - approved or denied",
             "Weekly award nomination forwarded to the XO"]
     d.eyebrow(s, ML, y, 7.0, "Section leader report - confirm all five")
-    d.bullets(s, ML, y + 0.32, 7.3, body_bot - y - 0.32, left, size=14.5, gap=12,
-              middle=True)
+    d.bullets(s, ML, y + 0.32, 7.3, col_h, left, size=14, gap=10, middle=True)
 
     d.eyebrow(s, ML + 7.75, y, 4.4, "CIC agenda update")
-    d.bullets(s, ML + 7.75, y + 0.32, 4.45, body_bot - y - 0.32,
-              ["Changes to tonight's plan", "Upcoming competitions and deadlines",
+    d.bullets(s, ML + 7.75, y + 0.32, 4.45, col_h,
+              ["Changes to today's plan", "Upcoming competitions and deadlines",
                "Admin, ETPs, and transport", "Questions to the XO"],
-              size=14.5, gap=12, middle=True)
+              size=14, gap=10, middle=True)
 
     # BFE-Server takes the roll; the Section Leader still owns the report.
     d.card(s, ML, BOT - strip_h, CW, strip_h, fill=CODEBG, line=None)
-    b, tf = d.text(s, ML + 0.22, BOT - strip_h + 0.09, CW - 0.44, strip_h - 0.18)
+    b, tf = d.text(s, ML + 0.22, BOT - strip_h + 0.10, CW - 0.44, strip_h - 0.20)
     tf.margin_left = 0
     _para(tf, "YOUR LOGIN IS THE ROLL CALL", 9.5, CODEAC, bold=True, first=True,
           space_after=4)
     p = tf.add_paragraph()
-    p.space_after = Pt(0)
+    p.space_after = Pt(6 if extras else 0)
     p.line_spacing = 0.95
     r = p.add_run()
     r.text = "ssh you@172.31.1.2"
@@ -139,7 +141,17 @@ def accountability_slide(d, extras=None):
                "until your Section Leader confirms it.")
     r2.font.size = Pt(12); r2.font.name = BODY; r2.font.color.rgb = CODEFG
     if extras:
-        d.note_card(s, ML, body_bot - 0.72, CW, 0.72, "Note", extras)
+        p2 = tf.add_paragraph()
+        p2.space_before = Pt(0)
+        p2.space_after = Pt(0)
+        p2.line_spacing = 0.95
+        r3 = p2.add_run()
+        r3.text = "ALSO:  "
+        r3.font.size = Pt(11); r3.font.bold = True; r3.font.name = BODY
+        r3.font.color.rgb = RGBColor(0xE0, 0x8A, 0x8A)
+        r4 = p2.add_run()
+        r4.text = extras
+        r4.font.size = Pt(12); r4.font.name = BODY; r4.font.color.rgb = CODEFG
     return s
 
 
@@ -149,7 +161,7 @@ def objectives_slide(d, topic, tagline, objectives, key_terms):
     d.note_card(s, ML, TOP, CW, 0.80, "Why this matters", tagline, size=14)
 
     y = TOP + 0.98
-    d.eyebrow(s, ML, y, 6.0, "By the end of tonight you can")
+    d.eyebrow(s, ML, y, 6.0, "By the end of today you can")
     d.bullets(s, ML, y + 0.32, 6.05, BOT - y - 0.32, objectives, size=15.5, gap=16,
               marker=False, numbered=True, middle=True)
 
@@ -318,7 +330,7 @@ def breakout_board(d, htb_row, note=None):
         x += cw + 0.20
     d.note_card(s, ML, y + 3.04, CW, min(1.30, BOT - (y + 3.04)), "Standard",
                 note or "Section LDRs teach their own developed lesson. The XO must have "
-                        "approved tonight's section plan before 1715.", size=14)
+                        "approved today's section plan before 1715.", size=14)
     return s
 
 
@@ -547,7 +559,7 @@ def closeout_slide(d, items, next_line, extra_label=None, extra=None):
 def equipment_slide(d):
     """Two-laptop rule. Deliberately blunt - this is the season's most common failure."""
     s = d._new(title="Equipment - Both Laptops")
-    d.eyebrow(s, ML, TOP, 10.0, "Non-negotiable for every practice from tonight forward")
+    d.eyebrow(s, ML, TOP, 10.0, "Non-negotiable for every practice from today forward")
 
     RED = RGBColor(0x9B, 0x1B, 0x1B)
     d.band(s, ML, TOP + 0.32, CW, 0.78,
