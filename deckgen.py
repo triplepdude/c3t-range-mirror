@@ -1,0 +1,237 @@
+"""Drawing engine for C3T practice decks, built on the West Point / C3T theme."""
+from pptx import Presentation
+from pptx.util import Inches, Pt, Emu
+from pptx.dml.color import RGBColor
+from pptx.enum.text import PP_ALIGN, MSO_ANCHOR, MSO_AUTO_SIZE
+from pptx.enum.shapes import MSO_SHAPE
+import copy
+
+# ---------------------------------------------------------------- palette
+NAVY   = RGBColor(0x0B, 0x25, 0x45)
+INK    = RGBColor(0x1A, 0x1A, 0x1A)
+GOLD   = RGBColor(0xBF, 0x9A, 0x6A)   # theme rule colour
+DKGOLD = RGBColor(0x8A, 0x6A, 0x3C)
+WHITE  = RGBColor(0xFF, 0xFF, 0xFF)
+PAPER  = RGBColor(0xF4, 0xF2, 0xEE)
+MUTED  = RGBColor(0x5F, 0x5F, 0x5F)
+LINE   = RGBColor(0xD8, 0xD3, 0xCA)
+CODEBG = RGBColor(0x1C, 0x20, 0x26)
+CODEFG = RGBColor(0xE6, 0xE6, 0xE6)
+CODEAC = RGBColor(0xC9, 0xB4, 0x7E)
+
+SECTION_COLORS = {
+    "black": RGBColor(0x1A, 0x1A, 0x1A),
+    "gold":  RGBColor(0xB8, 0x86, 0x0B),
+    "grey":  RGBColor(0x5A, 0x65, 0x70),
+    "red":   RGBColor(0x9B, 0x1B, 0x1B),
+}
+
+BODY = "Arial"
+HEAD = "Arial"
+MONO = "Courier New"
+
+SW, SH = 13.333, 7.5
+ML, MR = 0.55, 0.55
+CW = SW - ML - MR          # 12.233 content width
+TOP = 1.46                 # below the black header bar
+BOT = 6.92                 # above the footer strip
+
+
+# ---------------------------------------------------------------- helpers
+def _hang(p, marL=0.20):
+    """Hanging indent so wrapped lines align under the text, not the marker."""
+    pPr = p._p.get_or_add_pPr()
+    pPr.set("marL", str(int(marL * 914400)))
+    pPr.set("indent", str(-int(marL * 914400)))
+
+
+def _tf(shape):
+    tf = shape.text_frame
+    tf.word_wrap = True
+    tf.auto_size = MSO_AUTO_SIZE.NONE
+    tf.margin_left = tf.margin_right = Inches(0.10)
+    tf.margin_top = tf.margin_bottom = Inches(0.06)
+    return tf
+
+
+def _para(tf, text, size, color, bold=False, italic=False, font=BODY,
+          space_before=0, space_after=4, align=PP_ALIGN.LEFT, first=False,
+          line_spacing=None):
+    p = tf.paragraphs[0] if first else tf.add_paragraph()
+    p.alignment = align
+    p.space_before = Pt(space_before)
+    p.space_after = Pt(space_after)
+    if line_spacing:
+        p.line_spacing = line_spacing
+    r = p.add_run()
+    r.text = text
+    f = r.font
+    f.size = Pt(size)
+    f.bold = bold
+    f.italic = italic
+    f.name = font
+    f.color.rgb = color
+    return p
+
+
+class Deck:
+    def __init__(self, template, footer_left):
+        self.prs = Presentation(template)
+        self.master = self.prs.slide_masters[1]      # master with the Cyber Team mark
+        self.L = {l.name: l for l in self.master.slide_layouts}
+        self.footer_left = footer_left
+        self.n = 0
+
+    # -- slide scaffolding -------------------------------------------------
+    def _new(self, layout_name="Title Only", title=None, numbered=True):
+        s = self.prs.slides.add_slide(self.L[layout_name])
+        # strip inherited footer/date/number placeholders; we draw our own
+        for ph in list(s.placeholders):
+            if ph.placeholder_format.idx != 0:
+                ph._element.getparent().remove(ph._element)
+        if title is not None and 0 in [p.placeholder_format.idx for p in s.placeholders]:
+            t = s.placeholders[0]
+            t.left, t.top = Inches(6.45), Inches(0.06)
+            t.width, t.height = Inches(5.32), Inches(1.10)
+            tf = t.text_frame
+            tf.word_wrap = True
+            tf.auto_size = MSO_AUTO_SIZE.NONE
+            tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+            p = tf.paragraphs[0]
+            p.alignment = PP_ALIGN.RIGHT
+            r = p.add_run()
+            r.text = title
+            n = len(title)
+            r.font.size = Pt(21 if n <= 24 else (18 if n <= 33 else 15.5))
+            r.font.bold = True
+            r.font.italic = True
+            r.font.name = HEAD
+            r.font.color.rgb = WHITE
+        elif title is None and 0 in [p.placeholder_format.idx for p in s.placeholders]:
+            ph = s.placeholders[0]
+            ph._element.getparent().remove(ph._element)
+        if numbered:
+            self.n += 1
+            self._footer(s, self.n)
+        return s
+
+    def _footer(self, s, num):
+        b = s.shapes.add_textbox(Inches(ML), Inches(7.02), Inches(9.0), Inches(0.34))
+        tf = _tf(b)
+        tf.margin_left = 0
+        _para(tf, self.footer_left, 9, MUTED, first=True, space_after=0)
+        b2 = s.shapes.add_textbox(Inches(11.7), Inches(7.02), Inches(1.1), Inches(0.34))
+        tf2 = _tf(b2)
+        tf2.margin_right = 0
+        _para(tf2, str(num), 9, MUTED, bold=True, align=PP_ALIGN.RIGHT, first=True,
+              space_after=0)
+
+    # -- primitives --------------------------------------------------------
+    def card(self, s, x, y, w, h, fill=PAPER, line=LINE, radius=True, line_w=0.75):
+        shp = s.shapes.add_shape(
+            MSO_SHAPE.ROUNDED_RECTANGLE if radius else MSO_SHAPE.RECTANGLE,
+            Inches(x), Inches(y), Inches(w), Inches(h))
+        if radius:
+            shp.adjustments[0] = 0.06
+        if fill is None:
+            shp.fill.background()
+        else:
+            shp.fill.solid()
+            shp.fill.fore_color.rgb = fill
+        if line is None:
+            shp.line.fill.background()
+        else:
+            shp.line.color.rgb = line
+            shp.line.width = Pt(line_w)
+        shp.shadow.inherit = False
+        tf = shp.text_frame
+        tf.word_wrap = True
+        tf.auto_size = MSO_AUTO_SIZE.NONE
+        return shp
+
+    def text(self, s, x, y, w, h):
+        b = s.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+        return b, _tf(b)
+
+    def eyebrow(self, s, x, y, w, label, color=DKGOLD, size=10.5):
+        b, tf = self.text(s, x, y, w, 0.26)
+        tf.margin_left = 0
+        _para(tf, label.upper(), size, color, bold=True, first=True, space_after=0)
+        return b
+
+    def bullets(self, s, x, y, w, h, items, size=15, color=INK, gap=7, marker=True,
+                mcolor=None, middle=False, numbered=False, hang=None):
+        b, tf = self.text(s, x, y, w, h)
+        tf.margin_left = 0
+        if middle:
+            tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+        mcolor = mcolor or DKGOLD
+        if hang is None:
+            hang = 0.34 if numbered else 0.20
+        for i, it in enumerate(items):
+            p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+            p.space_before = Pt(0)
+            p.space_after = Pt(gap)
+            p.line_spacing = 0.95
+            if marker or numbered:
+                r0 = p.add_run()
+                r0.text = f"{i+1}.  " if numbered else "-  "
+                r0.font.size = Pt(size)
+                r0.font.bold = True
+                r0.font.name = MONO if numbered else BODY
+                r0.font.color.rgb = mcolor
+                _hang(p, hang)
+            r = p.add_run()
+            r.text = it
+            r.font.size = Pt(size)
+            r.font.name = BODY
+            r.font.color.rgb = color
+        return b
+
+    def codeblock(self, s, x, y, w, lines, size=11.5, title=None):
+        lh = 0.245 if size >= 12 else (0.215 if size >= 11 else 0.19)
+        h = len(lines) * lh + 0.46 + (0.28 if title else 0)
+        shp = self.card(s, x, y, w, h, fill=CODEBG, line=None)
+        tf = shp.text_frame
+        tf.margin_left = Inches(0.16)
+        tf.margin_right = Inches(0.10)
+        tf.margin_top = Inches(0.14)
+        tf.margin_bottom = Inches(0.12)
+        first = True
+        if title:
+            _para(tf, title.upper(), 9.5, CODEAC, bold=True, font=BODY, first=True,
+                  space_after=5)
+            first = False
+        for ln in lines:
+            _para(tf, ln, size, CODEFG, font=MONO, first=first, space_after=1,
+                  line_spacing=0.92)
+            first = False
+        return shp, h
+
+    def note_card(self, s, x, y, w, h, label, body, accent=DKGOLD,
+                  fill=RGBColor(0xF7, 0xF1, 0xE4), size=12.5):
+        shp = self.card(s, x, y, w, h, fill=fill, line=RGBColor(0xE2, 0xD6, 0xBB))
+        tf = shp.text_frame
+        tf.margin_left = Inches(0.16)
+        tf.margin_right = Inches(0.14)
+        tf.margin_top = Inches(0.10)
+        tf.margin_bottom = Inches(0.08)
+        tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+        _para(tf, label.upper(), 9.5, accent, bold=True, first=True, space_after=3)
+        _para(tf, body, size, INK, space_after=0, line_spacing=0.95)
+        return shp
+
+    def band(self, s, x, y, w, h, text, fill=NAVY, color=WHITE, size=13, bold=True):
+        shp = self.card(s, x, y, w, h, fill=fill, line=None)
+        tf = shp.text_frame
+        tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+        tf.margin_left = Inches(0.18)
+        tf.margin_right = Inches(0.14)
+        _para(tf, text, size, color, bold=bold, first=True, space_after=0)
+        return shp
+
+    def notes(self, s, text):
+        s.notes_slide.notes_text_frame.text = text
+
+    def save(self, path):
+        self.prs.save(path)

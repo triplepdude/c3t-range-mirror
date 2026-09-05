@@ -1,0 +1,228 @@
+import os, sys, datetime
+from deckgen import Deck
+from slides import *
+from schedule import DAYS, HTB_WINDOWS, SECTIONS
+from specials import SPECIALS
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(ROOT, "out")
+TEMPLATE = os.path.join(ROOT, "base.pptx")
+MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
+
+
+def load(slug):
+    d = {}
+    with open(os.path.join(ROOT, "content", f"{slug}.py"), encoding="utf-8") as fh:
+        exec(fh.read(), d)
+    return d["LESSON"]
+
+
+def dstr(iso):
+    dt = datetime.date.fromisoformat(iso)
+    return f"{dt.strftime('%a')}, {dt.day:02d} {MONTHS[dt.month-1]} {dt.year}"
+
+
+def flags():
+    """Mark the final practice of each week / month / semester."""
+    parsed = [datetime.date.fromisoformat(d["date"]) for d in DAYS]
+    last_wk, last_mo = {}, {}
+    for i, dt in enumerate(parsed):
+        last_wk[dt.isocalendar()[:2]] = i
+        last_mo[(dt.year, dt.month)] = i
+    out = []
+    for i, dt in enumerate(parsed):
+        out.append(dict(
+            weekly=last_wk[dt.isocalendar()[:2]] == i,
+            monthly=last_mo[(dt.year, dt.month)] == i,
+            semester=i == len(parsed) - 1,
+        ))
+    return out
+
+
+FLAGS = flags()
+
+
+def next_line(i):
+    if i + 1 >= len(DAYS):
+        return "Final practice of the semester. Enjoy leave - see you in January."
+    nx = DAYS[i + 1]
+    return f"{dstr(nx['date'])}\n{nx['topic']}" + (
+        f"\nLead: {nx['leader']}" if nx.get("leader") else "")
+
+
+def build_lesson(i, day):
+    L = load(day["slug"])
+    win_label, htb_row = HTB_WINDOWS[day["htb"]]
+    fl = FLAGS[i]
+    footer = f"C3T Practice  |  {dstr(day['date'])}  |  {L['topic']}"
+    d = Deck(TEMPLATE, footer)
+
+    title_slide(d, "C3T Synchronous Practice", L["topic"], dstr(day["date"]),
+                day["leader"], win_label, L["tagline"])
+    timeline_slide(d, ("EQUIPMENT: bring BOTH your issued laptop and your team laptop to every "
+                       "practice. The practical exercise runs on the team laptop."
+                       if day.get("equipment") else
+                       f"Main lesson: {L['topic']}, taught by {day['leader']}. "
+                       "Section training and the practical exercise follow."))
+    accountability_slide(
+        d,
+        "Section LDRs: report anyone missing either laptop by name. Both the issued laptop "
+        "and the team laptop are required at every practice."
+        if day.get("equipment") else None)
+    if day.get("equipment"):
+        equipment_slide(d)
+    objectives_slide(d, L["topic"], L["tagline"], L["objectives"], L["key_terms"])
+    for n, c in enumerate(L["concepts"]):
+        concept_slide(d, c, n + 1, len(L["concepts"]))
+    demo_slide(d, L["demo"])
+    cheatsheet_slide(d, L["cheatsheet"], L["pitfalls"])
+    check_slide(d, L["checks"], L["resources"])
+    breakout_board(d, htb_row)
+    for key, _, _, _, _, _ in SECTION_META:
+        section_slide(d, key, L["section_drills"][key], htb_row, L["topic"])
+    pe_slide(d, L["pe"])
+    status_slide(d, win_label, htb_row,
+                 f"Window closes {win_label.split('-')[1]}. Section LDRs verify completion "
+                 "and review notes before the window ends.")
+    if fl["weekly"] or fl["monthly"] or fl["semester"]:
+        awards_slide(d, fl["weekly"], fl["monthly"], fl["semester"])
+    closeout_slide(
+        d,
+        ([ "BOTH laptops at every practice - issued and team. Charge them tonight" ]
+         if day.get("equipment") else []) +
+        ["Log your HTB progress with your Section Leader",
+         "Section LDRs: AAR to the XO for anything since last week",
+         "Section LDRs: next section training plan to the XO for approval",
+         "Keep working your assigned TryHackMe path - check your target percentage",
+         "Check the calendar for this weekend's CTF and whether it is an AI event"],
+        next_line(i),
+        "Weekly nominations" if fl["weekly"] else "Standing requirement",
+        "Section LDRs send weekly award nominations to the XO before release."
+        if fl["weekly"] else
+        "XO submits the PT practice schedule NLT recall. PT incorporates informal "
+        "competition by section to build stronger teams.")
+
+    fn = f"{day['date']} C3T Practice - {L['topic'].replace('/', '-')}.pptx"
+    d.save(os.path.join(OUT, fn))
+    return fn, len(d.prs.slides._sldIdLst)
+
+
+SPECIAL_KEY = {"intro": None, "review": "REVIEW", "reassessment": None, "workshop": "RF"}
+
+
+def covered_before(i):
+    """Lesson topics taught since the previous review/reassessment day."""
+    out = []
+    for day in DAYS[:i]:
+        if day["kind"] == "lesson":
+            out.append((day["date"], day["topic"], day["leader"]))
+        elif day["kind"] in ("review", "reassessment"):
+            out = []
+    return out
+
+
+def block_review_slide(d, items):
+    from deckgen import ML, TOP, BOT, CW, WHITE, NAVY, MUTED, DKGOLD, PAPER, INK, Pt, Inches
+    s = d._new(title="This Block at a Glance")
+    d.eyebrow(s, ML, TOP, 9.0, "Every lesson since the last review - recall one technique from each")
+    n = len(items) or 1
+    cols = 2 if n > 6 else 1
+    per = (n + cols - 1) // cols
+    cw = (CW - 0.24) / cols if cols == 2 else CW
+    avail = BOT - (TOP + 0.34)
+    h = min(1.00, (avail - (per - 1) * 0.10) / max(per, 1))
+    for k, (dt, topic, leader) in enumerate(items):
+        col, row = k // per, k % per
+        x = ML + col * (cw + 0.24)
+        y = TOP + 0.34 + row * (h + 0.10)
+        d.card(s, x, y, cw, h, fill=WHITE)
+        b, tf = d.text(s, x + 0.10, y + 0.06, cw - 0.20, h - 0.12)
+        from deckgen import MSO_ANCHOR
+        tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+        p = tf.paragraphs[0]
+        p.space_after = Pt(0)
+        p.line_spacing = 0.95
+        r = p.add_run(); r.text = dt[8:10] + " " + ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"][int(dt[5:7])-1] + "    "
+        r.font.size = Pt(11); r.font.bold = True; r.font.name = "Courier New"
+        r.font.color.rgb = DKGOLD
+        r2 = p.add_run(); r2.text = topic
+        r2.font.size = Pt(14); r2.font.bold = True; r2.font.name = "Arial"
+        r2.font.color.rgb = INK
+        if leader:
+            r3 = p.add_run(); r3.text = "    " + leader
+            r3.font.size = Pt(11); r3.font.name = "Arial"; r3.font.color.rgb = MUTED
+    return s
+
+
+def build_special(i, day):
+    key = day.get("special") or {
+        "intro": day["date"], "review": "REVIEW",
+        "workshop": "RF",
+    }.get(day["kind"])
+    if day["kind"] == "reassessment":
+        key = "REASSESS1" if day["date"] == "2026-11-17" else "REASSESS2"
+    S = SPECIALS[key]
+    win_label, htb_row = HTB_WINDOWS[day["htb"]]
+    fl = FLAGS[i]
+    footer = f"C3T Practice  |  {dstr(day['date'])}  |  {day['topic']}"
+    d = Deck(TEMPLATE, footer)
+
+    title_slide(d, "C3T Synchronous Practice", day["topic"], dstr(day["date"]),
+                S["lead"], win_label, S["tagline"])
+
+    tl = S.get("timeline")
+    if tl:
+        import slides
+        saved = slides.TIMELINE
+        slides.TIMELINE = tl
+        timeline_slide(d, S["tagline"])
+        slides.TIMELINE = saved
+    else:
+        timeline_slide(d, S["tagline"])
+
+    accountability_slide(d, S.get("accountability_note"))
+    if S.get("objectives"):
+        objectives_slide(d, day["topic"], S["tagline"], S["objectives"], S["key_terms"])
+    if day["kind"] == "review":
+        block_review_slide(d, covered_before(i))
+    for n, c in enumerate(S["blocks"]):
+        concept_slide(d, c, n + 1, len(S["blocks"]),
+                      "Host brief" if S.get("host_only") else "Main lesson")
+    if S.get("cheatsheet"):
+        cheatsheet_slide(d, S["cheatsheet"], S["pitfalls"])
+    if S.get("checks"):
+        check_slide(d, S["checks"], S["resources"])
+    if S.get("drills"):
+        breakout_board(d, htb_row,
+                       "Section Leaders run their own section through the block below. "
+                       "The XO must have approved tonight's section plan before 1715.")
+        for skey, _, _, _, _, _ in SECTION_META:
+            section_slide(d, skey, S["drills"][skey], htb_row, day["topic"])
+    if S.get("pe"):
+        pe_slide(d, S["pe"], S.get("range_strip"))
+    status_slide(d, win_label, htb_row,
+                 f"Window closes {win_label.split('-')[1]}. Section LDRs verify completion "
+                 "and review notes before the window ends.")
+    if fl["weekly"] or fl["monthly"] or fl["semester"]:
+        awards_slide(d, fl["weekly"], fl["monthly"], fl["semester"])
+    closeout_slide(
+        d, S["closeout"], next_line(i),
+        "Weekly nominations" if fl["weekly"] else "Standing requirement",
+        "Section LDRs send weekly award nominations to the XO before release."
+        if fl["weekly"] else
+        "XO submits the PT practice schedule NLT recall. PT incorporates informal "
+        "competition by section to build stronger teams.")
+
+    fn = f"{day['date']} C3T Practice - {day['topic'].replace('/', '-')}.pptx"
+    d.save(os.path.join(OUT, fn))
+    return fn, len(d.prs.slides._sldIdLst)
+
+
+if __name__ == "__main__":
+    os.makedirs(OUT, exist_ok=True)
+    only = sys.argv[1] if len(sys.argv) > 1 else None
+    for i, day in enumerate(DAYS):
+        if only and only not in day["date"]:
+            continue
+        fn, n = (build_lesson if day["kind"] == "lesson" else build_special)(i, day)
+        print(f"{n:3d} slides  {fn}")

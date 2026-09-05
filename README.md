@@ -1,0 +1,139 @@
+# ay27-practical-lessons
+
+Everything behind C3T's AY27 training programme, in one repository:
+
+1. **The slide deck generator** — source for all 25 synchronous practice decks. The decks are
+   build artifacts and are not tracked; edit the content here and rebuild.
+2. **The design documentation** for **BFE-Server** (BitsForEveryone, `172.31.1.2`) — the
+   attendance and practical-exercise platform, in [`docs/`](docs/).
+3. **The deployment scripts** for BFE-Server itself, in [`deploy/`](deploy/).
+
+Challenge content — the per-practice exercise definitions and their targets — does **not**
+live here. It lives in the BFE Gitea instance, where Section Leaders author it and the XO
+approves it by merge. This repository is the programme; Gitea is the challenges.
+
+## Build
+
+```bash
+pip install -r requirements.txt
+make                       # all 25 decks into out/
+make one DATE=2026-09-21   # just one
+make clean
+```
+
+Requires `python-pptx`. No network access needed.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `schedule.py` | The practice calendar: every practice day, its lesson, lead, HTB window and section assignments. **Start here** to change dates or leaders. |
+| `content/<slug>.py` | One lesson's content — objectives, concepts, demo, cheat sheet, section drills, practical exercise. One file per topic. |
+| `content/SCHEMA.md` | The contract every lesson file must satisfy, including the character limits that keep text inside the slides. Read before writing a new lesson. |
+| `specials.py` | The non-lesson days: intro, review Saturdays, reassessment, and the guest RF workshop. |
+| `slides.py` | Slide builders — one function per slide type. |
+| `deckgen.py` | Drawing primitives, palette, and the West Point / C3T theme wiring. |
+| `build.py` | Assembles decks from all of the above. |
+| `base.pptx` | The C3T theme repackaged as a template. Derived from `C3T.thmx` with the seal downsampled; changes rarely. |
+| `docs/BFE-Server.md` | Design and build specification for BFE-Server. |
+| `deploy/` | Deployment scripts and compose files for BFE-Server. |
+
+## How a deck is assembled
+
+Title, tonight's sequence, accountability, objectives and vocabulary, 5–6 main-lesson slides,
+live demo, cheat sheet and pitfalls, check on learning, section breakout board, one slide per
+section, practical exercise, HTB/THM status, awards (only on the last practice of a week,
+month or semester), closeout.
+
+Two structural rules the content must honour:
+
+- **The main lesson serves the whole team at once.** Each concept teaches from zero in its
+  `bullets` and gives the experienced end of the room something new in its `depth` line.
+- **Section drills are not interchangeable.** Black is advanced, Gold intermediate/web, Grey
+  intermediate/defense, Red developing. A drill that would work for any section is wrong.
+
+## Changing things
+
+**A date or a lead moved** — edit `schedule.py`, rebuild. Awards slides and "next practice"
+links recompute themselves.
+
+**A lesson's content** — edit `content/<slug>.py` against `SCHEMA.md`, rebuild that one date.
+
+**A new lesson** — add the file to `content/`, add a `DAYS` entry in `schedule.py` with its
+`slug`, rebuild.
+
+**Slide layout** — `slides.py`. After any layout change, render and look at the result:
+
+```bash
+soffice --headless --convert-to pdf out/*.pptx && pdftoppm -jpeg -r 100 <file>.pdf slide
+```
+
+Overflowing text is the defect to check for first, and it is always at the bottom edge of a
+card.
+
+## The playbook
+
+Who does what, and where it lives. `c3t` commands run on BFE-Server (`ssh you@172.31.1.2`);
+`c3tctl` runs on the server host. The full platform design is in
+[`docs/BFE-Server.md`](docs/BFE-Server.md).
+
+### CIC — owns the programme
+
+| When | What |
+|---|---|
+| Daily, 1630 | Agenda update to the team: changes to tonight, upcoming competitions, admin |
+| Daily | Introduce the lesson and close the night. On a guest night, host the visitor |
+| Weekly | Read the XO's consolidated report. Decide what the next block of lessons has to fix |
+| Monthly | With the XO, select the Cyber Excellence Coin — **or withhold it.** It is not a participation award |
+| Per event | Approve CTF participation, submit ETPs early, own the competition calendar |
+| Semesterly | Own the reassessment: the instrument, the placement decisions, and the spring lesson plan that follows from them |
+
+The CIC's real job is the `/season` dashboard view: which lessons landed, which sections are
+drifting, and what next term should look like. Nobody else is looking at that.
+
+### XO — owns the machine that runs the programme
+
+| When | What |
+|---|---|
+| Daily, 1630 | Take the confirmed rosters from the four Section Leaders |
+| Weekly | Approve or deny each section's training plan — **this means merging the pull request** in the exercise repo |
+| Weekly | Collect AARs; produce the consolidated report for the CIC |
+| Weekly | Collect award nominations from Section Leaders |
+| Weekly | Submit the PT practice schedule NLT recall, built around section-vs-section competition |
+| Monthly | With the CIC, select the coin |
+| Per practice day | `c3tctl doctor` at 1700. Deploy tonight's exercise. This is five minutes that prevents the most common failure |
+
+The XO is the approval authority for exercises. An exercise that has not passed CI and been
+merged does not run — no exceptions on the night, because a broken verifier at 1755 costs the
+whole block.
+
+### Section Leader — owns their section's training and their section's record
+
+| When | What |
+|---|---|
+| Daily, 1630 | `c3t roster`, then `c3t roster confirm` — with absences and excusals by name. **You are not confirming a screen, you are signing for your people** |
+| Daily, 1630 | Report to the XO: roster, uniform and equipment, AAR status, plan status, award nomination |
+| Daily, 1715–1750 | Teach your own section at your own section's level. Everyone works, nobody watches |
+| Daily, 1750–1820 | Circulate during the PE. `c3t progress` shows who has not started — that cadet is your job tonight |
+| Daily, before release | `c3t review <cadet>` for anything needing judgement. Mark `manual` tasks honestly |
+| Weekly | Write next week's section exercise in Gitea, run `make test`, open the pull request |
+| Weekly | AAR to the XO for any practice or competition since last week |
+| Weekly | `c3t htb review <cadet>` — read the writeups, confirm or reject the claims |
+| Weekly | Award nomination to the XO before release |
+| Per window | Watch `c3t async` for stalled cadets. A cadet who has not started by day ten is a conversation, not a statistic |
+
+Two things a Section Leader should not delegate to the system: **confirming the roster**, and
+**judging a `manual` task**. Everything else the range will do for you.
+
+### The cadence, at a glance
+
+- **Daily** — log in (that is the roll), lesson, section training, practical exercise, release NLT 1820
+- **Weekly** — HTB box worked individually, alternating AI-allowed and not; AARs, section plans and nominations to the XO; Goldie awarded at the last practice of the week
+- **Monthly** — MVP selected; the coin awarded at the last practice of the month, or withheld
+- **Semesterly** — skill assessment re-sorts the sections; superlatives at the final practice
+
+## Why the decks are not tracked
+
+Each deck is ~1.15 MB and every rebuild rewrites the whole binary, so tracking them adds
+~29 MB to history per regeneration. The generator is a few hundred kilobytes of text that
+diffs cleanly. Build the decks, hand them out, don't commit them.

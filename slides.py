@@ -1,0 +1,596 @@
+"""Slide builders shared by lesson decks and special-day decks."""
+from deckgen import *
+from deckgen import _para, _tf, _hang
+from datetime import date
+
+SECTION_META = [
+    ("black", "1", "Black", "LeaderA", "CPTC", "Advanced"),
+    ("gold",  "2", "Gold",  "LeaderB", "WEBEX", "Intermediate / Web"),
+    ("grey",  "3", "Grey",  "LeaderC",    "FORENSICS", "Intermediate / Defense"),
+    ("red",   "4", "Red",   "LeaderD", "NCL", "Developing"),
+]
+
+TIMELINE = [
+    ("1630-1635", "Accountability & Agenda", "SSH to BFE-Server; Section LDRs confirm the roster to the XO"),
+    ("1635-1715", "Main Lesson", "Champion / Section LDR teaches the whole team"),
+    ("1715-1750", "Section Training", "Each Section LDR teaches their own section"),
+    ("1750-1820", "Practical Exercise", "Mandatory; developed by Section LDRs. NLT 1820 release"),
+]
+
+
+# ---------------------------------------------------------------- title
+def title_slide(d, kicker, topic, datestr, lead, htb_label, subtitle=None):
+    s = d._new("1_Blank", numbered=False)
+    b, tf = d.text(s, ML, 1.72, 9.6, 0.4)
+    tf.margin_left = 0
+    _para(tf, kicker.upper(), 13, DKGOLD, bold=True, first=True, space_after=0)
+
+    b, tf = d.text(s, ML, 2.12, 11.4, 1.5)
+    tf.margin_left = 0
+    _para(tf, topic, 44 if len(topic) <= 30 else 36, NAVY, bold=True, first=True,
+          space_after=0, line_spacing=0.92)
+
+    if subtitle:
+        b, tf = d.text(s, ML, 3.62, 11.2, 0.7)
+        tf.margin_left = 0
+        _para(tf, subtitle, 16, MUTED, italic=True, first=True, space_after=0,
+              line_spacing=0.95)
+
+    d.card(s, ML, 4.60, 0.075, 0.92, fill=GOLD, line=None, radius=False)
+
+    rows = [("DATE", datestr), ("MAIN LESSON LEAD", lead), ("HTB WINDOW", htb_label)]
+    x = ML + 0.30
+    for label, val in rows:
+        b, tf = d.text(s, x, 4.62, 3.5, 0.9)
+        tf.margin_left = 0
+        _para(tf, label, 9.5, DKGOLD, bold=True, first=True, space_after=3)
+        _para(tf, val, 14.5, INK, bold=True, space_after=0, line_spacing=0.95)
+        x += 3.75
+
+    d.card(s, ML, 5.80, CW, 0.02, fill=LINE, line=None, radius=False)
+    b, tf = d.text(s, ML, 5.95, CW, 0.4)
+    tf.margin_left = 0
+    _para(tf, "C3T  |  West Point Cyber Competition Team  |  1630-1820  |  "
+              "Attendance is mandatory - release NLT 1820",
+          11, MUTED, first=True, space_after=0)
+    return s
+
+
+# ---------------------------------------------------------------- timeline
+def timeline_slide(d, note=None):
+    s = d._new(title="Tonight's Sequence")
+    d.eyebrow(s, ML, TOP, 6.0, "Practice schedule")
+    y = TOP + 0.34
+    rows = list(TIMELINE)
+    note_h = 0.74 if note else 0.0
+    avail = BOT - y - (note_h + 0.14 if note else 0.0)
+    h = min(1.02, (avail - (len(rows) - 1) * 0.12) / len(rows))
+    for i, (t, what, who) in enumerate(rows):
+        d.card(s, ML, y, CW, h, fill=PAPER if i % 2 == 0 else WHITE)
+        d.card(s, ML, y, 0.10, h, fill=NAVY if i != 3 else DKGOLD, line=None, radius=False)
+        b, tf = d.text(s, ML + 0.28, y + (h - 0.30) / 2, 2.0, 0.34)
+        tf.margin_left = 0
+        _para(tf, t, 16 if h < 0.95 else 17, NAVY, bold=True, font=MONO, first=True,
+              space_after=0)
+        b, tf = d.text(s, ML + 2.45, y + 0.06, 9.4, h - 0.12)
+        tf.margin_left = 0
+        tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+        _para(tf, what, 15, INK, bold=True, first=True, space_after=2)
+        _para(tf, who, 11.5, MUTED, space_after=0, line_spacing=0.95)
+        y += h + 0.12
+    if note:
+        d.note_card(s, ML, BOT - 0.74, CW, 0.74, "Tonight", note, size=12.5)
+    return s
+
+
+# ---------------------------------------------------------------- accountability
+def accountability_slide(d, extras=None):
+    s = d._new(title="Accountability & Reports")
+    d.eyebrow(s, ML, TOP, 10.0,
+              "1630-1635  |  SSH to BFE-Server on arrival  |  Section LDRs confirm to the XO")
+    y = TOP + 0.34
+    cw = (CW - 3 * 0.22) / 4
+    x = ML
+    for key, num, name, lead, path, level in SECTION_META:
+        col = SECTION_COLORS[key]
+        d.card(s, x, y, cw, 1.62, fill=WHITE)
+        d.band(s, x, y, cw, 0.44, f"TEAM {num}  -  {name.upper()}", fill=col, size=11.5)
+        b, tf = d.text(s, x + 0.02, y + 0.50, cw - 0.04, 1.05)
+        _para(tf, lead, 15, INK, bold=True, first=True, space_after=2)
+        _para(tf, "Section Leader", 10, MUTED, space_after=4)
+        _para(tf, f"THM path: {path}", 10.5, NAVY, bold=True, space_after=0)
+        x += cw + 0.22
+    y += 1.85
+
+    strip_h = 0.92
+    body_bot = BOT - strip_h - 0.16
+
+    left = ["Confirm the draft roster in c3t - absences and excusals by name",
+            "Uniform and equipment status; anyone missing either laptop",
+            "AAR submitted for any practice or competition since last week",
+            "Section training plan submitted to XO - approved or denied",
+            "Weekly award nomination forwarded to the XO"]
+    d.eyebrow(s, ML, y, 7.0, "Section leader report - confirm all five")
+    d.bullets(s, ML, y + 0.32, 7.3, body_bot - y - 0.32, left, size=14.5, gap=12,
+              middle=True)
+
+    d.eyebrow(s, ML + 7.75, y, 4.4, "CIC agenda update")
+    d.bullets(s, ML + 7.75, y + 0.32, 4.45, body_bot - y - 0.32,
+              ["Changes to tonight's plan", "Upcoming competitions and deadlines",
+               "Admin, ETPs, and transport", "Questions to the XO"],
+              size=14.5, gap=12, middle=True)
+
+    # BFE-Server takes the roll; the Section Leader still owns the report.
+    d.card(s, ML, BOT - strip_h, CW, strip_h, fill=CODEBG, line=None)
+    b, tf = d.text(s, ML + 0.22, BOT - strip_h + 0.09, CW - 0.44, strip_h - 0.18)
+    tf.margin_left = 0
+    _para(tf, "YOUR LOGIN IS THE ROLL CALL", 9.5, CODEAC, bold=True, first=True,
+          space_after=4)
+    p = tf.add_paragraph()
+    p.space_after = Pt(0)
+    p.line_spacing = 0.95
+    r = p.add_run()
+    r.text = "ssh you@172.31.1.2"
+    r.font.size = Pt(12.5); r.font.name = MONO; r.font.bold = True
+    r.font.color.rgb = CODEAC
+    r2 = p.add_run()
+    r2.text = ("   on arrival - that is the draft roster.  Section LDRs: "
+               "c3t roster, then c3t roster confirm.  You are not present "
+               "until your Section Leader confirms it.")
+    r2.font.size = Pt(12); r2.font.name = BODY; r2.font.color.rgb = CODEFG
+    if extras:
+        d.note_card(s, ML, body_bot - 0.72, CW, 0.72, "Note", extras)
+    return s
+
+
+# ---------------------------------------------------------------- objectives
+def objectives_slide(d, topic, tagline, objectives, key_terms):
+    s = d._new(title="Objectives & Vocabulary")
+    d.note_card(s, ML, TOP, CW, 0.80, "Why this matters", tagline, size=14)
+
+    y = TOP + 0.98
+    d.eyebrow(s, ML, y, 6.0, "By the end of tonight you can")
+    d.bullets(s, ML, y + 0.32, 6.05, BOT - y - 0.32, objectives, size=15.5, gap=16,
+              marker=False, numbered=True, middle=True)
+
+    d.eyebrow(s, ML + 6.40, y, 5.9, "Key terms")
+    yy = y + 0.34
+    step = (BOT - yy) / max(len(key_terms), 1)
+    ch = step - 0.06
+    for term, definition in key_terms:
+        d.card(s, ML + 6.40, yy, 5.83, ch, fill=WHITE)
+        b, tf = d.text(s, ML + 6.46, yy + 0.04, 5.72, ch - 0.08)
+        tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+        p = tf.paragraphs[0]
+        p.space_after = Pt(0)
+        p.line_spacing = 0.95
+        r = p.add_run(); r.text = term + "   "
+        r.font.size = Pt(13); r.font.bold = True; r.font.name = BODY
+        r.font.color.rgb = NAVY
+        r2 = p.add_run(); r2.text = definition
+        r2.font.size = Pt(11.5); r2.font.name = BODY; r2.font.color.rgb = MUTED
+        yy += step
+    return s
+
+
+# ---------------------------------------------------------------- concept
+def concept_slide(d, c, idx, total, label="Main lesson"):
+    s = d._new(title=c["title"])
+    d.eyebrow(s, ML, TOP, 7.0, f"{label}  |  {idx} of {total}")
+
+    code = c.get("code")
+    has_callout = "callout" in c and c["callout"]
+    bottom_h = 1.06
+    body_top = TOP + 0.34
+    body_h = BOT - bottom_h - 0.16 - body_top
+
+    if code:
+        d.bullets(s, ML, body_top, 7.05, body_h, c["bullets"], size=16, gap=15,
+                  middle=True)
+        ch = len(code) * 0.245 + 0.46 + 0.28
+        cy = body_top + max(0.0, (body_h - ch) / 2)
+        d.codeblock(s, ML + 7.35, cy, 4.88, code, size=12.5, title="Terminal")
+    else:
+        d.bullets(s, ML, body_top, CW, body_h, c["bullets"], size=18, gap=20,
+                  middle=True)
+
+    ytop = BOT - bottom_h
+    if has_callout:
+        w = (CW - 0.22) / 2
+        d.note_card(s, ML, ytop, w, bottom_h, "Going deeper", c["depth"], size=11.5)
+        d.note_card(s, ML + w + 0.22, ytop, w, bottom_h, "Watch out", c["callout"],
+                    accent=RGBColor(0x9B, 0x1B, 0x1B),
+                    fill=RGBColor(0xFA, 0xF0, 0xEF),
+                    size=11.5)
+    else:
+        d.note_card(s, ML, ytop, CW, bottom_h, "Going deeper - for the experienced end of the room",
+                    c["depth"], size=12.5)
+    d.notes(s, "Floor: make sure the newest cadets can restate the bullets. "
+               "Ceiling: the 'going deeper' line is the payoff for cadets who already knew this.")
+    return s
+
+
+# ---------------------------------------------------------------- demo
+def demo_slide(d, demo):
+    s = d._new(title="Live Demo")
+    d.eyebrow(s, ML, TOP, 8.0, demo["title"])
+    d.note_card(s, ML, TOP + 0.30, CW, 0.66, "Setup", demo["setup"], size=13)
+
+    y = TOP + 1.10
+    ns = len(demo["steps"])
+    d.bullets(s, ML, y, 6.55, BOT - y, demo["steps"],
+              size=15 if ns <= 5 else (14 if ns == 6 else 13),
+              gap=16 if ns <= 5 else (11 if ns == 6 else 8),
+              marker=False, numbered=True, middle=True)
+    ch = len(demo["code"]) * 0.245 + 0.74
+    d.codeblock(s, ML + 6.90, y + max(0.0, (BOT - y - ch) / 2), 5.33, demo["code"],
+                size=12.5, title="Follow along")
+    d.notes(s, "Run this live. Narrate what you are thinking, not just what you are typing. "
+               "Pause after each step and ask a newer cadet to predict the next command.")
+    return s
+
+
+# ---------------------------------------------------------------- cheatsheet
+def cheatsheet_slide(d, rows, pitfalls):
+    s = d._new(title="Cheat Sheet & Pitfalls")
+    d.eyebrow(s, ML, TOP, 6.0, "Commands worth memorising")
+    half = (len(rows) + 1) // 2
+    cols = [rows[:half], rows[half:]]
+    pit_h = 1.90
+    step = min(0.655, (BOT - pit_h - (TOP + 0.32)) / half)
+    x = ML
+    for col in cols:
+        y = TOP + 0.32
+        for cmd, desc in col:
+            d.card(s, x, y, 5.95, step - 0.055, fill=WHITE)
+            b, tf = d.text(s, x + 0.05, y + 0.03, 5.85, step - 0.115)
+            tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+            p = tf.paragraphs[0]
+            p.space_after = Pt(0)
+            r = p.add_run(); r.text = cmd + "   "
+            r.font.size = Pt(12); r.font.name = MONO; r.font.bold = True
+            r.font.color.rgb = NAVY
+            r2 = p.add_run(); r2.text = desc
+            r2.font.size = Pt(11.5); r2.font.name = BODY; r2.font.color.rgb = MUTED
+            y += step
+        x += 6.28
+
+    yb = TOP + 0.32 + half * step + 0.16
+    d.eyebrow(s, ML, yb, 6.0, "Where cadets lose points", color=RGBColor(0x9B, 0x1B, 0x1B))
+    d.bullets(s, ML, yb + 0.30, CW, BOT - yb - 0.30, pitfalls, size=14, gap=10,
+              mcolor=RGBColor(0x9B, 0x1B, 0x1B), middle=True)
+    return s
+
+
+# ---------------------------------------------------------------- check
+def check_slide(d, checks, resources):
+    s = d._new(title="Check on Learning")
+    d.eyebrow(s, ML, TOP, 7.0, "Cold call - answer before the section break")
+    y = TOP + 0.32
+    qstep = (BOT - y) / max(len(checks), 1)
+    for i, (q, a) in enumerate(checks):
+        d.card(s, ML, y, 7.35, qstep - 0.16, fill=WHITE)
+        b, tf = d.text(s, ML + 0.05, y + 0.10, 7.25, qstep - 0.30)
+        tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+        _para(tf, f"Q{i+1}", 10, DKGOLD, bold=True, first=True, space_after=4)
+        _para(tf, q, 15, INK, space_after=0, line_spacing=0.95)
+        y += qstep
+
+    d.eyebrow(s, ML + 7.70, TOP, 4.6, "Take it further")
+    yy = TOP + 0.32
+    rstep = min(1.05, (BOT - yy) / max(len(resources), 1))
+    for name, url in resources:
+        d.card(s, ML + 7.70, yy, 4.53, rstep - 0.08, fill=PAPER)
+        b, tf = d.text(s, ML + 7.75, yy + 0.06, 4.43, rstep - 0.20)
+        tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+        _para(tf, name, 12.5, NAVY, bold=True, first=True, space_after=3,
+              line_spacing=0.92)
+        _para(tf, url, 10, MUTED, font=MONO, space_after=0, line_spacing=0.92)
+        yy += rstep
+    d.notes(s, "ANSWERS:\n" + "\n".join(f"Q{i+1}: {a}" for i, (q, a) in enumerate(checks)))
+    return s
+
+
+# ---------------------------------------------------------------- breakout board
+def breakout_board(d, htb_row, note=None):
+    s = d._new(title="Section Training - Breakout")
+    d.eyebrow(s, ML, TOP, 9.0,
+              "1715-1750  |  Section LDRs take their own section - level-matched training")
+    y = TOP + 0.34
+    cw = (CW - 3 * 0.20) / 4
+    x = ML
+    for key, num, name, lead, path, level in SECTION_META:
+        col = SECTION_COLORS[key]
+        mach, cat, diff, ai = htb_row[key]
+        d.card(s, x, y, cw, 2.88, fill=WHITE)
+        d.band(s, x, y, cw, 0.48, f"TEAM {num}  -  {name.upper()}", fill=col, size=12)
+        b, tf = d.text(s, x + 0.03, y + 0.54, cw - 0.06, 2.26)
+        _para(tf, lead, 15, INK, bold=True, first=True, space_after=1)
+        _para(tf, level, 10.5, MUTED, italic=True, space_after=8)
+        _para(tf, "THM PATH", 9, DKGOLD, bold=True, space_after=2)
+        _para(tf, path, 12, NAVY, bold=True, space_after=8)
+        _para(tf, "HTB MACHINE", 9, DKGOLD, bold=True, space_after=2)
+        _para(tf, mach, 11.5 if len(mach) < 34 else 9.5, INK, bold=True,
+              space_after=2, line_spacing=0.92)
+        _para(tf, cat, 10, MUTED, space_after=6, line_spacing=0.92)
+        _para(tf, f"{diff}   |   AI: {ai}", 10.5,
+              RGBColor(0x9B, 0x1B, 0x1B) if ai == "No" else NAVY, bold=True, space_after=0)
+        x += cw + 0.20
+    d.note_card(s, ML, y + 3.04, CW, min(1.30, BOT - (y + 3.04)), "Standard",
+                note or "Section LDRs teach their own developed lesson. The XO must have "
+                        "approved tonight's section plan before 1715.", size=14)
+    return s
+
+
+def section_slide(d, key, drills, htb_row, topic):
+    meta = {m[0]: m for m in SECTION_META}[key]
+    _, num, name, lead, path, level = meta
+    col = SECTION_COLORS[key]
+    s = d._new(title=f"Section Training - {name}")
+    d.band(s, ML, TOP, CW, 0.62,
+           f"TEAM {num}  -  {name.upper()}      SL: {lead}      {level}      THM: {path}",
+           fill=col, size=13.5)
+    y = TOP + 0.80
+    d.eyebrow(s, ML, y, 8.0, f"Section drills - {topic}")
+    yy = y + 0.32
+    for i, dr in enumerate(drills):
+        d.card(s, ML, yy, 8.25, 1.26, fill=WHITE)
+        d.card(s, ML, yy, 0.09, 1.26, fill=col, line=None, radius=False)
+        b, tf = d.text(s, ML + 0.24, yy + 0.16, 7.95, 1.00)
+        tf.margin_left = 0
+        _para(tf, f"DRILL {i+1}", 9.5, DKGOLD, bold=True, first=True, space_after=4)
+        _para(tf, dr, 15, INK, space_after=0, line_spacing=0.95)
+        yy += 1.38
+
+    mach, cat, diff, ai = htb_row[key]
+    d.card(s, ML + 8.55, y + 0.32, 3.68, 2.02, fill=PAPER)
+    b, tf = d.text(s, ML + 8.62, y + 0.44, 3.54, 1.82)
+    _para(tf, "THIS WINDOW'S HTB", 9, DKGOLD, bold=True, first=True, space_after=4)
+    _para(tf, mach, 13 if len(mach) < 30 else 10.5, INK, bold=True, space_after=4,
+          line_spacing=0.92)
+    _para(tf, cat, 10.5, MUTED, space_after=5, line_spacing=0.92)
+    _para(tf, f"{diff}   |   AI allowed: {ai}", 11,
+          RGBColor(0x9B, 0x1B, 0x1B) if ai == "No" else NAVY, bold=True, space_after=0)
+
+    d.note_card(s, ML + 8.55, y + 2.50, 3.68, 1.92, "Section leader",
+                "Own the whole 35 minutes. Everyone works, nobody watches. "
+                "Note who is ahead and who is behind - that feeds your weekly "
+                "nomination and the reassessment.", size=11.5)
+    return s
+
+
+# ---------------------------------------------------------------- PE
+def pe_slide(d, pe, range_strip=None):
+    s = d._new(title="Practical Exercise")
+    d.eyebrow(s, ML, TOP, 9.0, "1750-1820  |  Mandatory  |  Worked inside your section")
+    d.note_card(s, ML, TOP + 0.30, CW, 0.82, pe["title"], pe["scenario"], size=13)
+
+    y = TOP + 1.24
+    d.eyebrow(s, ML, y, 7.0, "Tasks - in order, easiest first")
+    yy = y + 0.30
+    tstep = min(0.72, (BOT - yy) / max(len(pe["tasks"]), 1))
+    for i, t in enumerate(pe["tasks"]):
+        d.card(s, ML, yy, 7.55, tstep - 0.07, fill=WHITE)
+        b, tf = d.text(s, ML + 0.06, yy + 0.03, 7.45, tstep - 0.13)
+        tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+        p = tf.paragraphs[0]
+        p.space_after = Pt(0)
+        p.line_spacing = 0.92
+        _hang(p, 0.36)
+        r = p.add_run(); r.text = f"{i+1}    "
+        r.font.size = Pt(12); r.font.bold = True; r.font.name = MONO
+        r.font.color.rgb = DKGOLD
+        r2 = p.add_run(); r2.text = t
+        r2.font.size = Pt(12); r2.font.name = BODY; r2.font.color.rgb = INK
+        yy += tstep
+
+    rh = (BOT - 1.02 - (y + 0.30) - 0.16) / 2
+    d.note_card(s, ML + 7.85, y + 0.30, 4.38, rh, "Show your section leader",
+                pe["deliverable"], size=12)
+    d.note_card(s, ML + 7.85, y + 0.30 + rh + 0.16, 4.38, rh, "Finished early",
+                pe["stretch"], accent=NAVY,
+                fill=RGBColor(0xEE, 0xF2, 0xF7),
+                size=12)
+    d.card(s, ML + 7.85, BOT - 0.94, 4.38, 0.94, fill=NAVY, line=None)
+    b, tf = d.text(s, ML + 7.94, BOT - 0.86, 4.20, 0.78)
+    tf.margin_left = 0
+    _para(tf, "ON BFE-SERVER", 9, RGBColor(0xC9, 0xB4, 0x7E), bold=True, first=True,
+          space_after=3)
+    cmd, sub = range_strip or ("c3t start  >  c3t tasks  >  c3t submit",
+                               "c3t notes before release - NLT 1820")
+    _para(tf, cmd, 11.5, WHITE, bold=True, font=MONO, space_after=3)
+    _para(tf, sub, 11.5, WHITE, space_after=0)
+    return s
+
+
+# ---------------------------------------------------------------- HTB / THM board
+def status_slide(d, window_label, htb_row, due_note):
+    s = d._new(title="HTB & THM Status")
+    d.eyebrow(s, ML, TOP, 9.0, f"Asynchronous requirement  |  Window {window_label}")
+    y = TOP + 0.34
+    cw = (CW - 3 * 0.20) / 4
+    x = ML
+    for key, num, name, lead, path, level in SECTION_META:
+        col = SECTION_COLORS[key]
+        mach, cat, diff, ai = htb_row[key]
+        d.card(s, x, y, cw, 2.06, fill=WHITE)
+        d.band(s, x, y, cw, 0.44, f"{name.upper()}  -  TEAM {num}", fill=col, size=11.5)
+        b, tf = d.text(s, x + 0.03, y + 0.50, cw - 0.06, 1.52)
+        _para(tf, mach, 12.5 if len(mach) < 30 else 9.5, INK, bold=True, first=True,
+              space_after=3, line_spacing=0.92)
+        _para(tf, cat, 10, MUTED, space_after=6, line_spacing=0.92)
+        _para(tf, f"Difficulty: {diff}", 10.5, INK, space_after=3)
+        _para(tf, f"AI allowed: {ai}", 11,
+              RGBColor(0x9B, 0x1B, 0x1B) if ai == "No" else NAVY, bold=True, space_after=6)
+        _para(tf, f"THM: {path}", 10.5, NAVY, bold=True, space_after=0)
+        x += cw + 0.20
+
+    y += 2.28
+    d.eyebrow(s, ML, y, 7.0, "The rules")
+    d.bullets(s, ML, y + 0.30, 7.35, 2.0,
+              ["Individual work. Your Section LDR checks completion and reviews your notes.",
+               "AI-allowed weeks alternate: harder box with AI, then easier box without.",
+               "On a no-AI box, no AI at all - that is the point of the rep.",
+               "Keep a short writeup for every box. It is your CPTC/NCL revision material."],
+              size=14, gap=13, middle=True)
+    d.note_card(s, ML + 7.70, y + 0.32, 4.53, min(1.80, BOT - y - 0.32), "Due",
+                due_note, size=13.5)
+    return s
+
+
+# ---------------------------------------------------------------- awards
+def awards_slide(d, weekly, monthly, semester):
+    s = d._new(title="Awards & Recognition")
+    tags = [t for t, on in [("week", weekly), ("month", monthly),
+                            ("semester", semester)] if on]
+    if len(tags) == 1:
+        label = tags[0]
+    elif len(tags) == 2:
+        label = tags[0] + " and " + tags[1]
+    else:
+        label = ", ".join(tags[:-1]) + " and " + tags[-1]
+    d.eyebrow(s, ML, TOP, 11.0, "This is the final practice of the " + label)
+    y = TOP + 0.34
+    cards = []
+    if weekly:
+        cards.append((
+            "Goldie the Dog", "WEEKLY",
+            "Ownership of the team mascot for the coming week.",
+            "Highest technical and physical excellence this week, as determined by the "
+            "Section LDRs and the XO. Nominations are due from Section LDRs before release.",
+            GOLD))
+    if monthly:
+        cards.append((
+            "C3T Cyber Excellence Coin", "MONTHLY",
+            "Presented by the XO and CIC.",
+            "Highest technical and physical excellence, plus the most contribution to the "
+            "betterment of the team - above and beyond expected commitment. Not awarded if "
+            "the XO and CIC cannot agree on an individual.",
+            NAVY))
+    if semester:
+        cards.append((
+            "Semester Superlatives", "SEMESTER",
+            "One for every cadet on the team.",
+            "Nominated by the team. Read out at the final practice of the semester.",
+            RGBColor(0x9B, 0x1B, 0x1B)))
+
+    nc = len(cards)
+    avail = BOT - y
+    h = min((avail - 0.20 * (nc - 1)) / nc, 2.60 if nc == 1 else 2.05)
+    nsz, bsz = (24, 14) if nc == 1 else ((21, 13) if nc == 2 else (19, 12))
+    used = h * nc + 0.20 * (nc - 1)
+    for name, cadence, sub, body, col in cards:
+        d.card(s, ML, y, CW, h, fill=WHITE)
+        d.card(s, ML, y, 0.11, h, fill=col, line=None, radius=False)
+        b, tf = d.text(s, ML + 0.28, y + 0.12, 11.7, h - 0.24)
+        tf.margin_left = 0
+        tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+        _para(tf, cadence, 9.5, DKGOLD, bold=True, first=True, space_after=3)
+        _para(tf, name, nsz, NAVY, bold=True, space_after=5)
+        _para(tf, sub, bsz, INK, bold=True, space_after=6)
+        _para(tf, body, bsz, MUTED, space_after=0, line_spacing=0.98)
+        y += h + 0.20
+
+    # Fill any remaining space with the standing award cycle, so the slide reads complete.
+    rest = BOT - y
+    if rest > 1.10:
+        d.card(s, ML, y, CW, rest, fill=PAPER)
+        b, tf = d.text(s, ML + 0.28, y + 0.10, 11.7, rest - 0.20)
+        tf.margin_left = 0
+        tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+        _para(tf, "THE STANDING AWARD CYCLE", 9.5, DKGOLD, bold=True, first=True,
+              space_after=6)
+        for line in [
+            "Weekly - Goldie the dog, to the highest technical and physical excellence. "
+            "Section LDRs nominate to the XO before release.",
+            "Monthly - the C3T Cyber Excellence Coin, decided by the XO and CIC. Withheld "
+            "if they cannot agree on an individual.",
+            "Semesterly - superlatives for every cadet, nominated by the team at the final "
+            "practice of the semester.",
+        ]:
+            p2 = tf.add_paragraph()
+            p2.space_before = Pt(0)
+            p2.space_after = Pt(7)
+            p2.line_spacing = 0.95
+            _hang(p2, 0.20)
+            r0 = p2.add_run(); r0.text = "-  "
+            r0.font.size = Pt(13); r0.font.bold = True; r0.font.name = BODY
+            r0.font.color.rgb = DKGOLD
+            r1 = p2.add_run(); r1.text = line
+            r1.font.size = Pt(13); r1.font.name = BODY; r1.font.color.rgb = INK
+    return s
+
+
+# ---------------------------------------------------------------- closeout
+def closeout_slide(d, items, next_line, extra_label=None, extra=None):
+    s = d._new(title="Closeout")
+    d.eyebrow(s, ML, TOP, 7.0, "Before you are released")
+    d.bullets(s, ML, TOP + 0.32, 7.5, BOT - 0.80 - TOP - 0.32, items, size=16,
+              gap=18, middle=True)
+    d.card(s, ML + 7.85, TOP, 4.38, 0.02, fill=LINE, line=None, radius=False)
+    d.eyebrow(s, ML + 7.85, TOP, 4.4, "Next practice")
+    b, tf = d.text(s, ML + 7.85, TOP + 0.32, 4.4, 1.4)
+    tf.margin_left = 0
+    _para(tf, next_line, 15, NAVY, bold=True, first=True, space_after=0, line_spacing=0.95)
+    if extra:
+        d.note_card(s, ML + 7.85, TOP + 1.62, 4.38,
+                    min(1.95, BOT - 0.80 - TOP - 1.62),
+                    extra_label or "Reminder", extra, size=13.5)
+    d.card(s, ML, BOT - 0.62, CW, 0.62, fill=NAVY, line=None)
+    b, tf = d.text(s, ML + 0.20, BOT - 0.54, CW - 0.4, 0.5)
+    _para(tf, "Release NLT 1820   |   AARs to the XO   |   Next section plan to the XO for approval",
+          13, WHITE, bold=True, first=True, space_after=0)
+    return s
+
+
+# ---------------------------------------------------------------- equipment
+def equipment_slide(d):
+    """Two-laptop rule. Deliberately blunt - this is the season's most common failure."""
+    s = d._new(title="Equipment - Both Laptops")
+    d.eyebrow(s, ML, TOP, 10.0, "Non-negotiable for every practice from tonight forward")
+
+    RED = RGBColor(0x9B, 0x1B, 0x1B)
+    d.band(s, ML, TOP + 0.32, CW, 0.78,
+           "BRING BOTH LAPTOPS TO EVERY PRACTICE - ISSUED AND TEAM",
+           fill=RED, size=20)
+
+    y = TOP + 1.30
+    w = (CW - 0.26) / 2
+    for x, label, name, lines in [
+        (ML, "LAPTOP 1", "Your issued laptop", [
+            "Coursework, the master calendar, email, ETPs and anything on the academy network",
+            "Where you read the practice deck, take notes, and submit administrative traffic",
+            "Stays compliant - you do not install competition tooling on it",
+        ]),
+        (ML + w + 0.26, "LAPTOP 2", "Your team laptop", [
+            "Kali and every competition tool: Burp, Wireshark, Ghidra, hashcat, Docker",
+            "Where the HTB VPN, TryHackMe work and every practical exercise happens",
+            "Bring it charged, updated, and with the tools from last lesson still installed",
+        ]),
+    ]:
+        d.card(s, x, y, w, 2.62, fill=WHITE)
+        d.card(s, x, y, 0.10, 2.62, fill=NAVY, line=None, radius=False)
+        b, tf = d.text(s, x + 0.28, y + 0.14, w - 0.44, 2.34)
+        tf.margin_left = 0
+        _para(tf, label, 9.5, DKGOLD, bold=True, first=True, space_after=3)
+        _para(tf, name, 20, NAVY, bold=True, space_after=9)
+        for ln in lines:
+            p = tf.add_paragraph()
+            p.space_before = Pt(0)
+            p.space_after = Pt(8)
+            p.line_spacing = 0.95
+            _hang(p, 0.20)
+            r0 = p.add_run(); r0.text = "-  "
+            r0.font.size = Pt(13); r0.font.bold = True
+            r0.font.name = BODY; r0.font.color.rgb = DKGOLD
+            r1 = p.add_run(); r1.text = ln
+            r1.font.size = Pt(13); r1.font.name = BODY; r1.font.color.rgb = INK
+
+    d.note_card(s, ML, y + 2.78, CW, BOT - (y + 2.78), "Why this is not negotiable",
+                "One laptop means you spend the practical exercise watching somebody else's screen. "
+                "Section Leaders report missing equipment to the XO at 1630 with everything else, and "
+                "it counts against your section. Charge both the night before.",
+                accent=RED, fill=RGBColor(0xFA, 0xF0, 0xEF), size=13.5)
+    d.notes(s, "Say this out loud and do not rush it. The single biggest recurring problem is "
+               "cadets arriving with only one machine and losing the whole practical exercise block.")
+    return s
