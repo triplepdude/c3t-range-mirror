@@ -2,6 +2,8 @@
 import datetime as dt
 import importlib.util
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 import unittest
 
@@ -111,3 +113,52 @@ class ComposeBoundaryTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class SshdDropInTests(unittest.TestCase):
+    """bootstrap.sh installs sshd.conf and then runs `sshd -t`, so a file OpenSSH will not
+    parse aborts the installer with the bad drop-in already in /etc/ssh/sshd_config.d/ -
+    and the host stops accepting logins at its next restart. That happened once: OpenSSH
+    refuses PermitUserEnvironment inside a Match block, and it was inside one."""
+
+    CONF = ROOT / 'deploy/host/sshd.conf'
+
+    # Keywords OpenSSH rejects outright inside a Match block. Not the full list - just the
+    # ones this file is plausibly tempted to set per-group.
+    MATCH_FORBIDDEN = frozenset((
+        'permituserenvironment', 'usedns', 'listenaddress', 'port', 'hostkey',
+        'pidfile', 'strictmodes', 'subsystem', 'loglevel', 'compression',
+        'kbdinteractiveauthentication', 'exposeauthinfo',
+    ))
+
+    def directives_by_block(self):
+        """Yield (in_match, keyword) for every directive in the drop-in."""
+        in_match = False
+        for line in self.CONF.read_text().splitlines():
+            stripped = line.strip()
+            if not stripped or stripped.startswith('#'):
+                continue
+            keyword = stripped.split()[0].lower()
+            if keyword == 'match':
+                in_match = stripped.lower() != 'match all'
+                continue
+            yield in_match, keyword
+
+    def test_no_match_only_keyword_sits_inside_a_match_block(self):
+        offenders = sorted({k for inside, k in self.directives_by_block()
+                            if inside and k in self.MATCH_FORBIDDEN})
+        self.assertEqual(offenders, [], 'OpenSSH rejects these inside Match: %s' % offenders)
+
+    @unittest.skipUnless(shutil.which('sshd') or Path('/usr/sbin/sshd').exists(),
+                         'sshd is not installed here')
+    def test_openssh_itself_parses_the_drop_in(self):
+        """The real check. Parsed standalone, so 'no hostkeys available' is the expected
+        success case - it means OpenSSH got all the way past the directives."""
+        sshd = shutil.which('sshd') or '/usr/sbin/sshd'
+        result = subprocess.run([sshd, '-t', '-f', str(self.CONF)],
+                                text=True, capture_output=True)
+        combined = result.stdout + result.stderr
+        self.assertNotIn('not allowed within a Match block', combined)
+        self.assertNotIn('Bad configuration option', combined)
+        if result.returncode not in (0, 1):
+            self.fail('sshd -t rejected %s:\n%s' % (self.CONF, combined))

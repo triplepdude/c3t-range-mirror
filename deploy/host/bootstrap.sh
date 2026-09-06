@@ -79,7 +79,17 @@ chmod 0755 /usr/local/libexec/c3t-login
 visudo -cf /opt/c3t/deploy/host/sudoers
 install -m 0440 /opt/c3t/deploy/host/sudoers /etc/sudoers.d/c3t
 install -m 0644 /opt/c3t/deploy/host/sshd.conf /etc/ssh/sshd_config.d/00-c3t.conf
-sshd -t
+# Leaving a config sshd will not parse is how a headless box at 172.31.1.2 stops accepting
+# logins at its next reboot, long after whoever ran this has gone home. If the effective
+# config does not validate, put the host back the way we found it and stop. sshd -t checks
+# the whole file set, so the fault is not necessarily ours - but ours is the part we added.
+if ! sshd -t; then
+    rm -f /etc/ssh/sshd_config.d/00-c3t.conf
+    echo 'sshd rejected the effective configuration (output above). The C3T drop-in has been' >&2
+    echo 'removed and sshd was NOT reloaded; the running server is untouched. Fix the reported' >&2
+    echo 'line, then re-run this installer.' >&2
+    exit 1
+fi
 # Validate actual effective directives, since OpenSSH uses first-value-wins.
 sshd -T | grep -q '^passwordauthentication no$'
 sshd -T | grep -q '^permitrootlogin no$'

@@ -1,6 +1,8 @@
 """Exercise CI admission and receipt checks without a production Gitea server."""
+import functools
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -9,6 +11,13 @@ from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+@functools.lru_cache(maxsize=1)
+def has_git_hook_run():
+    """`git hook run` is git 2.36 and later. Older git still has to test the hook."""
+    result = subprocess.run(['git', 'hook', '--help'], capture_output=True, text=True)
+    return result.returncode == 0
 
 
 def module(name, path):
@@ -120,10 +129,20 @@ class GitBlobHookTests(unittest.TestCase):
             hook.chmod(0o755)
             updates = root / 'updates'
             updates.write_text(f"{'0' * 40} {commit} refs/heads/main\n", newline='\n')
-            # Git's hook runner locates /bin/sh correctly on both Linux and Git for Windows.
-            result = subprocess.run(['git', '-c', 'core.hooksPath=' + str(hooks), '--git-dir', str(repo),
-                                     'hook', 'run', '--to-stdin=' + str(updates), 'pre-receive'],
-                                    text=True, capture_output=True)
+            # `git hook run` locates /bin/sh correctly on both Linux and Git for Windows, but
+            # it only arrived in git 2.36; Ubuntu 22.04 ships 2.34, where this test used to
+            # fail for the environment rather than for the hook. Fall back to running the
+            # hook the way a real receive-pack does - stdin, from inside the repository.
+            if has_git_hook_run():
+                result = subprocess.run(
+                    ['git', '-c', 'core.hooksPath=' + str(hooks), '--git-dir', str(repo),
+                     'hook', 'run', '--to-stdin=' + str(updates), 'pre-receive'],
+                    text=True, capture_output=True)
+            else:
+                with updates.open('rb') as stream:
+                    result = subprocess.run(
+                        ['/bin/sh', str(hook)], stdin=stream, text=True, capture_output=True,
+                        cwd=str(repo), env={**os.environ, 'GIT_DIR': str(repo)})
             self.assertNotEqual(result.returncode, 0)
             self.assertIn('Rejected blob', result.stderr)
 
