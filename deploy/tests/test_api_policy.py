@@ -129,3 +129,24 @@ def test_unauthenticated_detail_fails_closed(keys,monkeypatch):
     assert response.status_code==401
     assert 'STALE' in response.text
     assert 'Run c3t web' in response.text
+
+
+def test_parse_time_accepts_what_postgres_and_authors_actually_write():
+    """Postgres renders timestamptz with a two-digit offset, and Python 3.10 -
+    what Ubuntu 22.04 ships and what this platform runs on - rejects that from
+    fromisoformat. Reading a stored window back used to raise ValueError, which
+    the API turns into a 422 blaming the caller for the platform's own value."""
+    for text in ('2026-09-21 17:50:00+00',            # Postgres timestamptz::text
+                 '2026-09-21 17:50:00.123456+00',     # ... with microseconds
+                 '2026-09-21T17:50:00Z',              # hand-authored YAML
+                 '2026-09-21T17:50:00+00:00',
+                 '2026-09-21 17:50:00-0400'):
+        assert common.parse_time(text).utcoffset() is not None, text
+    assert common.parse_time('2026-09-21 17:50:00+00') == \
+           common.parse_time('2026-09-21T17:50:00+00:00')
+    assert common.parse_time('2026-09-21T17:50:00-04:00').utcoffset() == timedelta(hours=-4)
+
+def test_parse_time_still_refuses_a_timestamp_with_no_offset():
+    for text in ('2026-09-21T17:50:00', '2026-09-21', 'not a time', ''):
+        with pytest.raises(ValueError):
+            common.parse_time(text)

@@ -3,7 +3,7 @@ from datetime import timedelta
 from statistics import median
 
 from fastapi import HTTPException
-from .common import SECTIONS, can_view, get_cadet, is_admin, is_staff, local_date, now, required
+from .common import SECTIONS, can_view, get_cadet, is_admin, is_staff, local_date, now, parse_time, required
 
 def practice(conn, exercise_id=None, require_open=False):
     if exercise_id:
@@ -18,8 +18,10 @@ def practice(conn, exercise_id=None, require_open=False):
         definition = row['definition']
         if not definition:
             raise HTTPException(409, 'This practice has no approved exercise deployed yet.')
-        from datetime import datetime
-        if not datetime.fromisoformat(definition['opens']) <= now() < datetime.fromisoformat(definition['closes']):
+        # parse_time, not fromisoformat: these values come back out of Postgres, and a
+        # bare fromisoformat both rejects its offset format on 3.10 and would silently
+        # accept a timestamp with no offset at all.
+        if not parse_time(definition['opens']) <= now() < parse_time(definition['closes']):
             raise HTTPException(409, 'The exercise is not open.')
     return row
 

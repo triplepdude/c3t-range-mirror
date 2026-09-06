@@ -6,6 +6,7 @@ import hmac
 import json
 import os
 from pathlib import Path
+import re
 from zoneinfo import ZoneInfo
 
 import psycopg
@@ -20,6 +21,28 @@ TIERS = {'all': set(SECTIONS), 'gold+': {'gold', 'black'}, 'grey+': {'grey', 'go
 
 def now():
     return datetime.now(timezone.utc)
+
+# Postgres renders timestamptz as "2026-09-21 17:50:00+00" - a two-digit offset. Python
+# 3.10, which is what Ubuntu 22.04 ships and therefore what this platform runs on, only
+# accepts +HH:MM from fromisoformat; the tolerant parser arrived in 3.11. A timestamp read
+# back out of the database would raise ValueError, which the API turns into a 422 "bad
+# request" - blaming the caller for the platform's own stored value. Hand-authored YAML
+# also tends to use "Z". Normalise both before parsing.
+_OFFSET = re.compile(r'([+-])(\d{2})(:?)(\d{2})?$')
+
+def parse_time(value):
+    """An ISO-8601 timestamp that must carry an explicit UTC offset."""
+    text = str(value).strip()
+    if text.endswith(('Z', 'z')):
+        text = text[:-1] + '+00:00'
+    match = _OFFSET.search(text)
+    if match and not match.group(3):
+        sign, hours, _, minutes = match.groups()
+        text = text[:match.start()] + f'{sign}{hours}:{minutes or "00"}'
+    parsed = datetime.fromisoformat(text)
+    if parsed.tzinfo is None:
+        raise ValueError('All timestamps require an explicit timezone offset')
+    return parsed
 
 def local_date():
     return now().astimezone(ZoneInfo(os.getenv('C3T_TIMEZONE', 'America/New_York'))).date()

@@ -16,7 +16,7 @@ import httpx
 from psycopg.types.json import Jsonb
 
 from .common import (SECTIONS, TIERS, audit, can_view, db, digest, flag, get_cadet, is_admin,
-                     is_staff, local_date, now, require_staff, secret, sign_session)
+                     is_staff, local_date, now, parse_time, require_staff, secret, sign_session)
 from . import queries
 
 app = FastAPI(title='C3T range API', docs_url=None, redoc_url=None, openapi_url=None)
@@ -52,10 +52,7 @@ def actor(authorization: str | None = Header(default=None)):
     return row
 
 def validate_time(value):
-    parsed = datetime.fromisoformat(str(value))
-    if parsed.tzinfo is None:
-        raise ValueError('All timestamps require an explicit timezone offset')
-    return parsed
+    return parse_time(value)
 
 def add_attendance(conn, uid, source_ip=None, key_fp=None, session_id=None):
     if source_ip:

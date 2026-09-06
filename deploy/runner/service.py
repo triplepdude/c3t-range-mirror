@@ -60,8 +60,22 @@ def now():
     return dt.datetime.now(UTC)
 
 
+# Postgres writes a two-digit offset ("...+00") and Python 3.10's fromisoformat only
+# accepts +HH:MM. The runner image is 3.12, where this is moot, but these values arrive
+# from the API having been through the database, and a parser that depends on which
+# interpreter happens to host it is a trap for whoever runs the tests elsewhere.
+OFFSET = re.compile(r"([+-])(\d{2})(:?)(\d{2})?$")
+
+
 def timestamp(value):
-    result = dt.datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    text = str(value).strip()
+    if text.endswith(("Z", "z")):
+        text = text[:-1] + "+00:00"
+    match = OFFSET.search(text)
+    if match and not match.group(3):
+        sign, hours, _, minutes = match.groups()
+        text = text[: match.start()] + f"{sign}{hours}:{minutes or '00'}"
+    result = dt.datetime.fromisoformat(text)
     if result.tzinfo is None:
         raise RunnerError("Timestamp must include a UTC offset")
     return result.astimezone(UTC)
