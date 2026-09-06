@@ -23,6 +23,12 @@ operator choice (`immediate` or `pr`) recorded in config or selected at command 
 
 ## Install
 
+`../deploy.sh` runs steps 2, 5 and the two `c3tctl` commands in step 7 in order, pausing
+after the installer until you confirm a second SSH session works. Use `--dry-run` first.
+The numbered steps below are what it does and what it deliberately leaves to you; read
+them before running it. `../teardown.sh` reverses it, with `--keep-data` or
+`--destroy-data` naming the data decision explicitly.
+
 1. Confirm the clean baseline with `docker ps -a`, `virsh list --all`, and `ss -tulpn`.
    Verify that the supported EECSNet VPN routes to `172.31.1.2`. Keep an administrative
    SSH session open while testing the new key-only configuration.
@@ -107,6 +113,24 @@ targets; shared/VM tasks use script/artifact/manual checks. VM goldens must be v
 standalone qcow2 with DHCP and qemu-guest-agent; CI needs matching goldens in its sealed base.
 Verifier containers receive only approved checker files and read-only user work/artifacts,
 with a 30-second deadline. Errors/timeouts are recorded distinctly for SL manual override.
+
+## Removal
+
+`sudo ../teardown.sh --keep-data` stops and removes the compose stack, the systemd units,
+the C3T firewall chains, the sshd drop-in, the sudoers entry and `/opt/c3t`, and leaves
+`/srv/c3t`, `/etc/c3t` and `/var/lib/c3t/backups` untouched — re-running `deploy.sh` brings
+the same range back with the same secrets, so previously issued flags still verify.
+
+`sudo ../teardown.sh --destroy-data` additionally deletes the data. Postgres and Gitea are
+bind mounts under `/srv/c3t`, not named volumes, so that directory *is* the database and
+the repositories. It takes a backup first unless you pass `--no-backup`, prints a keep and
+destroy plan, and requires the phrase `destroy c3t data` before proceeding. Per-dataset
+`--keep-db`, `--keep-gitea`, `--keep-workspaces`, `--keep-artifacts`, `--keep-exercises`,
+`--keep-roster`, `--keep-golden`, `--keep-secrets`, `--keep-tls` and `--keep-backups` cut
+finer. Unix accounts survive unless you ask for `--remove-accounts`.
+
+Neither mode touches `/etc/fstab`; `bootstrap.sh` leaves the original at
+`/etc/fstab.pre-c3t` if you want to undo the quota options.
 
 ## Persistent Samba lab
 

@@ -44,6 +44,8 @@ last build lands in that night's deck automatically.
 | `docs/BFE-Server.md` | Design and build specification for BFE-Server. |
 | `docs/Section-Leader-Guide.md` | What a Section Leader submits each week, and the standard it is held to. |
 | `deploy/` | Deployment scripts and compose files for BFE-Server. |
+| `deploy.sh` | One command to stand the server up: the installer plus the follow-ups. |
+| `teardown.sh` | Take it down, choosing explicitly whether the records survive. |
 
 ## How a deck is assembled
 
@@ -62,10 +64,36 @@ Two structural rules the content must honour:
 
 ## Deploy BFE-Server
 
-Start with the [deployment runbook](deploy/README.md). The platform includes the API,
-CLI, read-only dashboard, PostgreSQL, Gitea, isolated target runner, Kali workspaces,
-host provisioning, KVM/AD tooling and a separate CI worker. Installation targets the
-confirmed Ubuntu 22.04 host at `172.31.1.2`.
+On the server, from a checkout of this repository:
+
+```sh
+sudo ./deploy.sh --dry-run   # print every command, run none of them
+sudo ./deploy.sh             # install, provision Gitea, seed the schedule, run doctor
+```
+
+`deploy.sh` is a driver over `deploy/host/bootstrap.sh` and the three follow-ups the
+runbook lists. It stops after the installer to make you confirm a second SSH session still
+works, because the installer has just rewritten sshd's configuration. It does not sync the
+roster (`c3t-roster.path` does that within five minutes of the XO merging one) and it does
+not invent the operator inputs — Gitea approvers, real cadet keys, golden image digests —
+that it prints at the end.
+
+Taking it down is a separate, explicit decision:
+
+```sh
+sudo ./teardown.sh --instances      # tonight's containers and VMs only
+sudo ./teardown.sh --keep-data      # remove the platform, keep every record
+sudo ./teardown.sh --destroy-data   # remove the records too (types a phrase to confirm)
+```
+
+`--destroy-data` takes per-dataset `--keep-*` flags, prints what it will keep and destroy
+before asking, and backs up first unless told not to. Both scripts support `--dry-run`.
+
+Start with the [deployment runbook](deploy/README.md) for what the scripts are doing and
+for everything they deliberately leave to you. The platform includes the API, CLI,
+read-only dashboard, PostgreSQL, Gitea, isolated target runner, Kali workspaces, host
+provisioning, KVM/AD tooling and a separate CI worker. Installation targets the confirmed
+Ubuntu 22.04 host at `172.31.1.2`.
 
 `make export` produces the calendar/HTB seed and **authoring drafts** preserving each
 deck's exact PE text. It does not invent executable challenges or passing verifiers.

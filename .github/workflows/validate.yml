@@ -36,6 +36,24 @@ jobs:
       - run: make check all export
       - run: docker compose -f deploy/compose.yml config --quiet
       - run: |
-          for file in deploy/host/bootstrap.sh deploy/ci/*.sh deploy/ad/*.sh deploy/db-init.sh deploy/c3tctl deploy/host/c3t-shell deploy/host/c3t-admin-cli; do
+          for file in deploy.sh teardown.sh deploy/host/bootstrap.sh deploy/ci/*.sh deploy/ad/*.sh deploy/db-init.sh deploy/c3tctl deploy/host/c3t-shell deploy/host/c3t-admin-cli; do
             bash -n "$file"
           done
+      - name: teardown.sh --dry-run must execute nothing
+        run: |
+          # Every mode, against a PATH of binaries that log and refuse. An empty log is
+          # the assertion: --dry-run is a rehearsal, not a description of one.
+          shim=$(mktemp -d); log=$(mktemp)
+          for b in docker systemctl virsh iptables ip6tables userdel groupdel rm sshd c3tctl getent; do
+            printf '#!/bin/sh\necho "%s $*" >> %s\nexit 97\n' "$b" "$log" > "$shim/$b"
+            chmod +x "$shim/$b"
+          done
+          for mode in --instances --keep-data '--destroy-data --i-know'; do
+            PATH="$shim:$PATH" ./teardown.sh $mode --dry-run --yes > /dev/null
+          done
+          PATH="$shim:$PATH" ./deploy.sh --dry-run --yes > /dev/null
+          if [ -s "$log" ]; then echo 'dry run executed a real command:'; cat "$log"; exit 1; fi
+      - name: teardown.sh requires an explicit data decision
+        run: |
+          ! ./teardown.sh --dry-run
+          ! ./teardown.sh --keep-data --destroy-data --dry-run
