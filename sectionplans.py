@@ -16,12 +16,17 @@ run down at 1700 - it warns loudly and falls back. `make check` is the strict
 gate, and it runs before the pull request is merged.
 """
 import os
+import re
 import sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PLAN_DIR = os.path.join(ROOT, "sections")
 
 SECTION_KEYS = ("black", "gold", "grey", "red")
+
+# A plan is submitted days ahead and read off the slide at 1715. A leftover TODO is
+# the one thing a Section Leader cannot fix once it is on the projector.
+PLACEHOLDER = re.compile(r"\b(todo|lorem|fixme|tbd|xxx+)\b", re.I)
 
 # Slide limits. A drill is one line on the section slide.
 MAX_DRILLS = 3
@@ -62,6 +67,9 @@ def _validate(path, data):
                 f"- it has to fit one line on the slide")
         if not dr.isascii() or any(ord(c) < 32 or ord(c) == 127 for c in dr):
             raise PlanError(f"drill {i} contains non-ASCII characters (smart quotes?)")
+        hit = PLACEHOLDER.search(dr)
+        if hit:
+            raise PlanError(f"drill {i} still contains placeholder text {hit.group(0)!r}")
         out.append(dr)
 
     plan = {"drills": out}
@@ -76,6 +84,9 @@ def _validate(path, data):
                 raise PlanError(f"'{field}:' must contain printable ASCII only")
             if len(value) > limit:
                 raise PlanError(f"'{field}:' is {len(value)} characters, limit is {limit}")
+            hit = PLACEHOLDER.search(value)
+            if hit:
+                raise PlanError(f"'{field}:' still contains placeholder text {hit.group(0)!r}")
         plan[field] = value
     return plan
 

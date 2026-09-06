@@ -1,9 +1,14 @@
 """Read lesson data without executing it, and enforce the published slide contract."""
 import ast
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 SECTIONS = ("black", "gold", "grey", "red")
+
+# content/SCHEMA.md: "No placeholders (no TODO, no lorem, no xxx)". A draft line that
+# reaches the deck is read out loud to the whole team before anyone notices it.
+PLACEHOLDER = re.compile(r"\b(todo|lorem|fixme|tbd|xxx+)\b", re.I)
 
 
 class LessonError(ValueError):
@@ -53,6 +58,11 @@ def validate_lesson(lesson, slug):
             fail(where, "must be printable ASCII on one line")
         elif len(value) > limit:
             fail(where, f"{len(value)} characters exceeds {limit}")
+        # A separate if, not another elif: an over-long line is very often the draft one.
+        if isinstance(value, str):
+            hit = PLACEHOLDER.search(value)
+            if hit:
+                fail(where, f"placeholder text {hit.group(0)!r} - SCHEMA.md forbids drafts")
 
     def sequence(value, where, low, high):
         if not isinstance(value, (list, tuple)):
@@ -162,6 +172,13 @@ def main():
             day_content(day)
         except (LessonError, ValueError, KeyError) as exc:
             problems.append(f"{day['date']}: {exc}")
+    # The other direction: a lesson file nothing schedules. Renaming a slug in schedule.py
+    # leaves the old content/<slug>.py behind, and nothing else in the tree looks for it.
+    scheduled = {day["slug"] for day in DAYS if day["kind"] == "lesson"}
+    for path in sorted((ROOT / "content").glob("*.py")):
+        if path.stem not in scheduled:
+            problems.append(f"content/{path.name}: no schedule.py entry uses this slug")
+
     for problem in problems:
         print(f"FAIL {problem}")
     if problems:
