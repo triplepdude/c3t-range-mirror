@@ -125,11 +125,18 @@ def validate_lesson(lesson, slug):
 
 
 def special_key(day):
-    if day.get("special"):
-        return day["special"]
-    if day["kind"] == "reassessment":
-        return "REASSESS1" if day["date"] == "2026-11-17" else "REASSESS2"
-    return {"intro": day["date"], "review": "REVIEW", "workshop": "RF"}[day["kind"]]
+    """Which specials.py entry a non-lesson day uses.
+
+    Days whose kind does not name exactly one entry - intro, and the two reassessment
+    days - carry `special=` in schedule.py. Keying off the date instead, as this did,
+    meant moving a practice silently shipped the wrong deck.
+    """
+    key = day.get("special") or {"review": "REVIEW", "workshop": "RF"}.get(day["kind"])
+    if key is None:
+        raise LessonError(
+            "%s: kind %r names no specials.py entry; add special=\"...\" to its "
+            "schedule.py entry" % (day["date"], day["kind"]))
+    return key
 
 
 def day_content(day):

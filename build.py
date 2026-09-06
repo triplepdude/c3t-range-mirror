@@ -23,17 +23,25 @@ def dstr(iso):
 
 
 def flags():
-    """Mark the final practice of each week / month / semester."""
+    """Mark the final practice of each week / month / semester.
+
+    The intro meeting is not a practice - nobody has trained yet, so there is no week of
+    performance to award - and it is the only day in its week, so it would otherwise be
+    marked the last practice of that week and carry an award slide.
+    """
     parsed = [datetime.date.fromisoformat(d["date"]) for d in DAYS]
     last_wk, last_mo = {}, {}
     for i, dt in enumerate(parsed):
+        if DAYS[i]["kind"] == "intro":
+            continue
         last_wk[dt.isocalendar()[:2]] = i
         last_mo[(dt.year, dt.month)] = i
     out = []
     for i, dt in enumerate(parsed):
+        # .get, not [], because a skipped week is never recorded above.
         out.append(dict(
-            weekly=last_wk[dt.isocalendar()[:2]] == i,
-            monthly=last_mo[(dt.year, dt.month)] == i,
+            weekly=last_wk.get(dt.isocalendar()[:2]) == i,
+            monthly=last_mo.get((dt.year, dt.month)) == i,
             semester=i == len(parsed) - 1,
         ))
     return out
@@ -50,8 +58,11 @@ def next_line(i):
     if i + 1 >= len(DAYS):
         return "Final practice of the semester. Enjoy leave - see you in January."
     nx = DAYS[i + 1]
-    return f"{dstr(nx['date'])}\n{nx['topic']}" + (
-        f"\nLead: {nx['leader']}" if nx.get("leader") else "")
+    # A non-lesson day carries no leader in DAYS; its lead lives in the specials entry.
+    lead = nx.get("leader")
+    if not lead and nx["kind"] != "lesson":
+        lead = SPECIALS.get(special_key(nx), {}).get("lead")
+    return f"{dstr(nx['date'])}\n{nx['topic']}" + (f"\nLead: {lead}" if lead else "")
 
 
 def build_lesson(i, day):
@@ -117,16 +128,18 @@ def build_lesson(i, day):
     return fn, len(d.prs.slides._sldIdLst)
 
 
-SPECIAL_KEY = {"intro": None, "review": "REVIEW", "reassessment": None, "workshop": "RF"}
-
-
 def covered_before(i):
-    """Lesson topics taught since the previous review/reassessment day."""
+    """Lesson topics taught since the previous review day.
+
+    A reassessment tests what has been taught; it does not review it, so it must not close
+    the block. It used to, which is why the 21 NOV review deck - the one that follows the
+    17-18 NOV reassessment - shipped a "This Block at a Glance" slide with nothing on it.
+    """
     out = []
     for day in DAYS[:i]:
         if day["kind"] == "lesson":
             out.append((day["date"], day["topic"], day["leader"]))
-        elif day["kind"] in ("review", "reassessment"):
+        elif day["kind"] == "review":
             out = []
     return out
 

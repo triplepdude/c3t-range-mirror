@@ -3,7 +3,7 @@
 SPECIALS = {
 
 # ------------------------------------------------------------------ 10 SEP
-"2026-09-10": dict(
+"INTRO": dict(
     lead="CIC / XO",
     no_awards=True,
     tagline="First practice of the season. Who we are, how we train, and what happens next.",

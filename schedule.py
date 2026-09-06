@@ -51,9 +51,11 @@ HTB_WINDOWS = [
 ]
 
 # Practice days. kind: intro | lesson | reassessment | review | workshop
+# special names the specials.py entry for a non-lesson day; review and workshop derive it
+# from kind alone. Set it wherever kind is ambiguous, so a date can move without editing code.
 # date is ISO. htb_window indexes HTB_WINDOWS. lesson_slug maps to content/<slug>.py for kind==lesson.
 DAYS = [
-    dict(date="2026-09-10", kind="intro", day="Thu", topic="Intro Meeting", leader=None, htb=0),
+    dict(date="2026-09-10", kind="intro", day="Thu", topic="Intro Meeting", leader=None, htb=0, special="INTRO"),
     dict(date="2026-09-21", kind="lesson", day="Mon", topic="Networking & Linux CLI", leader="LeaderB", slug="linux-cli-networking", htb=1, equipment=True),
     dict(date="2026-09-23", kind="lesson", day="Wed", topic="HTTP Requests & Web", leader="LeaderD", slug="http-web", htb=1),
     dict(date="2026-09-29", kind="lesson", day="Tue", topic="Encoding & Data Representation", leader="LeaderC", slug="encoding", htb=1),
@@ -72,8 +74,8 @@ DAYS = [
     dict(date="2026-11-10", kind="lesson", day="Tue", topic="Git & Version Control", leader="LeaderC", slug="git-version-control", htb=4),
     dict(date="2026-11-12", kind="lesson", day="Thu", topic="Privilege Escalation", leader="LeaderA", slug="priv-esc", htb=4),
     dict(date="2026-11-16", kind="lesson", day="Mon", topic="Password Cracking", leader="LeaderB", slug="password-cracking", htb=5),
-    dict(date="2026-11-17", kind="reassessment", day="Tue", topic="Skill Reassessment - Day 1", leader=None, htb=5),
-    dict(date="2026-11-18", kind="reassessment", day="Wed", topic="Skill Reassessment - Day 2", leader=None, htb=5),
+    dict(date="2026-11-17", kind="reassessment", day="Tue", topic="Skill Reassessment - Day 1", leader=None, htb=5, special="REASSESS1"),
+    dict(date="2026-11-18", kind="reassessment", day="Wed", topic="Skill Reassessment - Day 2", leader=None, htb=5, special="REASSESS2"),
     dict(date="2026-11-21", kind="review", day="Sat", topic="Review & Team CTF", leader=None, htb=5),
     dict(date="2026-11-23", kind="workshop", day="Mon", topic="RF / SDR Workshop", leader=None, htb=5),
     dict(date="2026-11-24", kind="lesson", day="Tue", topic="Digital Forensics", leader="LeaderB", slug="digital-forensics", htb=5),

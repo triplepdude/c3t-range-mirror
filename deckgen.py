@@ -74,6 +74,63 @@ def _para(tf, text, size, color, bold=False, italic=False, font=BODY,
     return p
 
 
+CODE_STEPS = (11.5, 10.5, 9.5)   # sizes codeblock falls back to, largest first
+
+
+def code_cols(w, size):
+    """Characters per rendered line in a codeblock of width w.
+
+    Courier New advances 0.6 em. The frame loses codeblock's 0.16 + 0.10 side margins plus
+    the roundRect preset text inset (about 0.05 a side at adj=0.06), and rounding down keeps
+    the estimate on the safe side.
+    """
+    return max(8, int((w - 0.26 - 0.10) / (0.6 * size / 72.0)))
+
+
+def _wrapped(lines, cols):
+    """Rendered line count. card() word-wraps and never clips, so the card has to be sized
+    from this rather than from len(lines). PowerPoint breaks at spaces, so ceil(len/cols)
+    undercounts; this is the same greedy fill it does."""
+    n = 0
+    for ln in lines:
+        cur, cnt = 0, 1
+        for word in ln.split(" "):
+            add = len(word) if cur == 0 else len(word) + 1
+            if cur + add <= cols:
+                cur += add
+            else:
+                if cur:
+                    cnt += 1
+                    cur = 0
+                while len(word) > cols:
+                    cnt += 1
+                    word = word[cols:]
+                cur = len(word)
+        n += cnt
+    return n
+
+
+def code_height(w, lines, size=11.5, title=None):
+    """Card height codeblock will use at this size."""
+    lh = 0.245 if size >= 12 else (0.215 if size >= 11 else 0.19)
+    return _wrapped(lines, code_cols(w, size)) * lh + 0.46 + (0.28 if title else 0)
+
+
+def code_fit(w, lines, size=11.5, title=None, max_h=None):
+    """(size, height) for a codeblock: the largest size that fits max_h.
+
+    Stepping the size down also widens the line in characters, so it removes wrapped lines
+    as well as shortening them. Callers that position the block must measure with this and
+    never with a line-height formula of their own - two formulas is how the card and its
+    contents end up disagreeing.
+    """
+    for z in (size,) + tuple(x for x in CODE_STEPS if x < size):
+        h = code_height(w, lines, z, title)
+        if max_h is None or h <= max_h:
+            return z, h
+    return z, h
+
+
 class Deck:
     def __init__(self, template, footer_left):
         self.prs = Presentation(template)
@@ -188,9 +245,8 @@ class Deck:
             r.font.color.rgb = color
         return b
 
-    def codeblock(self, s, x, y, w, lines, size=11.5, title=None):
-        lh = 0.245 if size >= 12 else (0.215 if size >= 11 else 0.19)
-        h = len(lines) * lh + 0.46 + (0.28 if title else 0)
+    def codeblock(self, s, x, y, w, lines, size=11.5, title=None, max_h=None):
+        size, h = code_fit(w, lines, size, title, max_h)
         shp = self.card(s, x, y, w, h, fill=CODEBG, line=None)
         tf = shp.text_frame
         tf.margin_left = Inches(0.16)

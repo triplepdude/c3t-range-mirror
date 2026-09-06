@@ -2,13 +2,20 @@
 from deckgen import *
 from deckgen import _para, _tf, _hang
 from datetime import date
+from schedule import SECTIONS
 
-SECTION_META = [
-    ("black", "1", "Black", "LeaderA", "CPTC", "Advanced"),
-    ("gold",  "2", "Gold",  "LeaderB", "WEBEX", "Upper intermediate"),
-    ("grey",  "3", "Grey",  "LeaderC",    "FORENSICS", "Intermediate"),
-    ("red",   "4", "Red",   "LeaderD", "NCL", "Developing"),
-]
+# The tier line is presentation only, so it lives here. Identity - key, team number, name,
+# leader, THM path - comes from schedule.py, which is the file the README tells a maintainer
+# to edit. Keeping a second copy here is how a section leader changes in one place only.
+SECTION_LEVELS = {
+    "black": "Advanced",
+    "gold":  "Upper intermediate",
+    "grey":  "Intermediate",
+    "red":   "Developing",
+}
+
+SECTION_META = [(key, str(num), name, lead, path, SECTION_LEVELS[key])
+                for key, num, name, lead, path in SECTIONS]
 
 TIMELINE = [
     ("1630-1635", "Accountability & Agenda", "SSH to BFE-Server; Section LDRs confirm the roster to the XO"),
@@ -67,7 +74,10 @@ def timeline_slide(d, note=None):
     h = min(1.02, (avail - (len(rows) - 1) * 0.12) / len(rows))
     for i, (t, what, who) in enumerate(rows):
         d.card(s, ML, y, CW, h, fill=PAPER if i % 2 == 0 else WHITE)
-        d.card(s, ML, y, 0.10, h, fill=NAVY if i != 3 else DKGOLD, line=None, radius=False)
+        # Gold marks the block that ends the practice; a special day has its own
+        # timeline with a different number of rows, so index 3 is not always it.
+        d.card(s, ML, y, 0.10, h, fill=DKGOLD if i == len(rows) - 1 else NAVY,
+               line=None, radius=False)
         b, tf = d.text(s, ML + 0.28, y + (h - 0.30) / 2, 2.0, 0.34)
         tf.margin_left = 0
         _para(tf, t, 16 if h < 0.95 else 17, NAVY, bold=True, font=MONO, first=True,
@@ -215,9 +225,10 @@ def concept_slide(d, c, idx, total, label="Main lesson"):
     if code:
         d.bullets(s, ML, body_top, 7.05, body_h, c["bullets"], size=16, gap=15,
                   middle=True)
-        ch = len(code) * 0.245 + 0.46 + 0.28
+        _, ch = code_fit(4.88, code, 12.5, "Terminal", body_h)
         cy = body_top + max(0.0, (body_h - ch) / 2)
-        d.codeblock(s, ML + 7.35, cy, 4.88, code, size=12.5, title="Terminal")
+        d.codeblock(s, ML + 7.35, cy, 4.88, code, size=12.5, title="Terminal",
+                    max_h=body_h)
     else:
         d.bullets(s, ML, body_top, CW, body_h, c["bullets"], size=18, gap=20,
                   middle=True)
@@ -250,9 +261,9 @@ def demo_slide(d, demo):
               size=15 if ns <= 5 else (14 if ns == 6 else 13),
               gap=16 if ns <= 5 else (11 if ns == 6 else 8),
               marker=False, numbered=True, middle=True)
-    ch = len(demo["code"]) * 0.245 + 0.74
+    _, ch = code_fit(5.33, demo["code"], 12.5, "Follow along", BOT - y)
     d.codeblock(s, ML + 6.90, y + max(0.0, (BOT - y - ch) / 2), 5.33, demo["code"],
-                size=12.5, title="Follow along")
+                size=12.5, title="Follow along", max_h=BOT - y)
     d.notes(s, "Run this live. Narrate what you are thinking, not just what you are typing. "
                "Pause after each step and ask a newer cadet to predict the next command.")
     return s
