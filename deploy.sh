@@ -77,6 +77,10 @@ USAGE
 
 # The only thing in this file that executes anything. One command per call, so --dry-run
 # is a property of the script's shape rather than a claim about its 500 branches.
+#
+# It returns the command's status, and every caller pairs it with "|| return 1": these
+# phases run with set -e disabled, so without that a failed installer still prints the
+# green line that says it worked.
 run() {
     if [ "$DRY_RUN" -eq 1 ]; then
         printf '    %sdry%s %s\n' "$C_DIM" "$C_OFF" "$(printf '%q ' "$@")"
@@ -148,7 +152,7 @@ confirm_login_still_works() {
 phase_bootstrap() {
     head1 bootstrap
     step "this is the installer; everything else in this script is a follow-up"
-    run "$REPO/deploy/host/bootstrap.sh"
+    run "$REPO/deploy/host/bootstrap.sh" || return 1
     ok "packages, /opt/c3t, secrets, TLS, quotas, sshd, sudoers, timers and the compose stack"
     confirm_login_still_works
 }
@@ -158,7 +162,7 @@ phase_gitea() {
     if [ "$DRY_RUN" -eq 0 ] && [ ! -x "$VENV_PYTHON" ]; then
         die "$VENV_PYTHON is missing; run the bootstrap phase first"
     fi
-    run "$VENV_PYTHON" "$INSTALL_DIR/deploy/gitea/bootstrap.py"
+    run "$VENV_PYTHON" "$INSTALL_DIR/deploy/gitea/bootstrap.py" || return 1
     ok "org c3t, repos c3t-exercises and c3t-roster, branch protection, pre-receive hook"
     step "the initial admin credential is in /etc/c3t/gitea-initial-admin.txt"
     step "Section Leaders push exercise YAML to c3t-exercises; the XO merges it"
@@ -166,7 +170,7 @@ phase_gitea() {
 
 phase_schedule() {
     head1 schedule
-    run c3tctl schedule sync
+    run c3tctl schedule sync || return 1
     ok "25 practice dates and their HTB windows are in the database"
 }
 
@@ -212,12 +216,25 @@ main() {
     preflight
     local phase failed=0
     for phase in $ALL_PHASES; do
-        if wanted "$phase"; then
-            "phase_$phase" || failed=1
-        else
+        if ! wanted "$phase"; then
             head1 "$phase"
             step "skipped"
+            continue
         fi
+        if "phase_$phase"; then
+            continue
+        fi
+        # Everything after bootstrap needs /opt/c3t and the venv it creates, so carrying on
+        # would bury the real reason under three more failures. The likeliest reason by far
+        # is the installer's own refusal to touch a host that still has containers or VMs
+        # on it, which is a thing to go and fix, not to push past.
+        if [ "$phase" = bootstrap ]; then
+            say ""
+            die "the installer stopped (above). Nothing after it can run, so neither did it.
+     If it refused because containers or VMs are present, retire them first - the
+     installer deletes nothing itself. Then re-run this script."
+        fi
+        failed=1
     done
     next_steps
     if [ "$DRY_RUN" -eq 1 ]; then
