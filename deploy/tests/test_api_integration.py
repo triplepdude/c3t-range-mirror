@@ -110,6 +110,35 @@ def test_four_verifiers_attendance_and_scope(platform):
     assert 'UNCONFIRMED' in report.json()['text'] and 'Median time' in report.json()['text']
     assert 'demo' not in report.json()['text']
 
+def test_join_date_is_the_local_practice_date_not_the_database_servers(platform, monkeypatch):
+    """A cadet added on a practice evening must still appear in that night's AAR.
+
+    The cadets.joined default is CURRENT_DATE, which is the database server's date - UTC.
+    Between 2000 local and midnight UTC those differ, so a roster sync in that window
+    stamped a cadet with tomorrow, and queries.report drops anyone whose joined date is
+    after the practice date. Roster sync runs within five minutes of an XO merge, which
+    is exactly when a visitor gets enabled.
+    """
+    client,host,tokens,test_db,exercise,cadets = platform
+    with test_db() as conn:
+        server_today = conn.execute('SELECT CURRENT_DATE AS d').fetchone()['d']
+    local = server_today - timedelta(days=1)
+    monkeypatch.setattr(api,'local_date',lambda: local)
+    newcomer = {'uid':'carol','full_name':'Carol','section':'grey','roles':[],'index':7,
+                'unix_uid':2007,'unix_gid':2007,'key_digest':'original'}
+    assert client.post('/internal/roster',json={'cadets':cadets+[newcomer]},headers=host).status_code==200
+    with test_db() as conn:
+        joined = conn.execute("SELECT joined FROM cadets WHERE uid='carol'").fetchone()['joined']
+    assert joined==local, 'joined must come from the platform clock, not the database server'
+    # ... and an existing cadet's join date is history: a later sync must not move it.
+    original = None
+    with test_db() as conn:
+        original = conn.execute("SELECT joined FROM cadets WHERE uid='alice'").fetchone()['joined']
+    monkeypatch.setattr(api,'local_date',lambda: local+timedelta(days=3))
+    assert client.post('/internal/roster',json={'cadets':cadets+[newcomer]},headers=host).status_code==200
+    with test_db() as conn:
+        assert conn.execute("SELECT joined FROM cadets WHERE uid='alice'").fetchone()['joined']==original
+
 def test_async_provenance_revocation_and_single_use_web(platform):
     client,host,tokens,test_db,exercise,cadets = platform
     today = common.local_date()

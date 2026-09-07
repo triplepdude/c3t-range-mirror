@@ -2,6 +2,9 @@
 CREATE TABLE IF NOT EXISTS cadets (
  uid text PRIMARY KEY, full_name text NOT NULL, section text NOT NULL CHECK(section IN ('black','gold','grey','red')),
  roles text[] NOT NULL DEFAULT '{}', active boolean NOT NULL DEFAULT true,
+ -- CURRENT_DATE is the database server's date, i.e. UTC; the platform's dates are local
+ -- practice dates. api.sync_roster always writes joined explicitly for that reason, and
+ -- this default is only a backstop for a row inserted by hand.
  joined date NOT NULL DEFAULT CURRENT_DATE, roster_index integer UNIQUE,
  unix_uid integer NOT NULL, unix_gid integer NOT NULL, auth_version integer NOT NULL DEFAULT 1,
  key_digest text NOT NULL DEFAULT '', CHECK(roster_index BETWEEN 1 AND 26)

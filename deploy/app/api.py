@@ -106,8 +106,16 @@ def sync_roster(body: dict):
             active = c.get('active',True)
             changed = old and (old['key_digest']!=key_digest or old['section']!=c['section'] or old['roles']!=roles or old['active']!=active)
             version = old['auth_version'] + int(bool(changed)) if old else 1
-            conn.execute('INSERT INTO cadets(uid,full_name,section,roles,active,roster_index,unix_uid,unix_gid,auth_version,key_digest) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(uid) DO UPDATE SET full_name=EXCLUDED.full_name,section=EXCLUDED.section,roles=EXCLUDED.roles,active=EXCLUDED.active,unix_uid=EXCLUDED.unix_uid,unix_gid=EXCLUDED.unix_gid,auth_version=EXCLUDED.auth_version,key_digest=EXCLUDED.key_digest',
-                         (c['uid'],c.get('full_name',c['uid']),c['section'],roles,active,c['index'],c['unix_uid'],c.get('unix_gid',c['unix_uid']),version,key_digest))
+            # joined is written here, not left to the column's CURRENT_DATE default: that
+            # default is the database server's date, which is UTC, while every date the
+            # platform reasons about is the local practice date. Between 2000 and midnight
+            # they differ, and the AAR drops any cadet whose joined date is already
+            # tomorrow (queries.report: joined <= practice date). Roster sync runs within
+            # five minutes of an XO merge, so a visitor enabled during a practice night is
+            # exactly the case that hit it. Never updated on conflict - a join date is
+            # history, not configuration.
+            conn.execute('INSERT INTO cadets(uid,full_name,section,roles,active,roster_index,unix_uid,unix_gid,auth_version,key_digest,joined) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(uid) DO UPDATE SET full_name=EXCLUDED.full_name,section=EXCLUDED.section,roles=EXCLUDED.roles,active=EXCLUDED.active,unix_uid=EXCLUDED.unix_uid,unix_gid=EXCLUDED.unix_gid,auth_version=EXCLUDED.auth_version,key_digest=EXCLUDED.key_digest',
+                         (c['uid'],c.get('full_name',c['uid']),c['section'],roles,active,c['index'],c['unix_uid'],c.get('unix_gid',c['unix_uid']),version,key_digest,local_date()))
             if not old or old['section'] != c['section']:
                 conn.execute('INSERT INTO section_history(uid,section,reason) VALUES(%s,%s,%s)', (c['uid'],c['section'],'roster sync' if old else 'initial'))
         conn.execute('UPDATE cadets SET active=false,auth_version=auth_version+1 WHERE active AND NOT(uid=ANY(%s))', (list(seen),))
