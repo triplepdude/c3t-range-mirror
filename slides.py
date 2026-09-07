@@ -362,7 +362,7 @@ def breakout_board(d, htb_row, note=None):
     return s
 
 
-def section_slide(d, key, drills, htb_row, topic, plan=None):
+def section_slide(d, key, drills, htb_row, topic, plan=None, date=None):
     meta = {m[0]: m for m in SECTION_META}[key]
     _, num, name, lead, path, level = meta
     col = SECTION_COLORS[key]
@@ -386,6 +386,14 @@ def section_slide(d, key, drills, htb_row, topic, plan=None):
         _para(tf, f"DRILL {i+1}", 9.5, DKGOLD, bold=True, first=True, space_after=4)
         _para(tf, dr, 15, INK, space_after=0, line_spacing=0.95)
         yy += 1.38
+
+    # The board id is the only way a cadet reaches these three drills on the range, so it
+    # belongs on the projector rather than in a message the Section Leader has to relay.
+    if date and plan and plan.get("range"):
+        b, tf = d.text(s, ML, yy - 0.08, 8.25, 0.24)
+        tf.margin_left = tf.margin_top = 0
+        _para(tf, f"ON THE RANGE:   c3t --exercise section-{date}-{key} tasks",
+              11, DKGOLD, bold=True, first=True, space_after=0)
 
     mach, cat, diff, ai = htb_row[key]
     d.card(s, ML + 8.55, y + 0.32, 3.68, 2.02, fill=PAPER)

@@ -9,9 +9,13 @@ def practice(conn, exercise_id=None, require_open=False):
     if exercise_id:
         row = conn.execute('SELECT * FROM practices WHERE id=%s', (exercise_id,)).fetchone()
     else:
-        row = conn.execute('SELECT * FROM practices WHERE date=%s ORDER BY window_start DESC LIMIT 1', (local_date(),)).fetchone()
+        # A section Drill Board is reachable only by naming it with --exercise. Its window
+        # is inside the night's, so without the first ORDER BY term a bare `c3t status` at
+        # 1720 would answer about whichever board sorted last. The team practice is what
+        # the night is; the boards are four instruments inside it.
+        row = conn.execute("SELECT * FROM practices WHERE date=%s ORDER BY (definition->>'origin' IS DISTINCT FROM 'section-plan') DESC, window_start DESC, id LIMIT 1", (local_date(),)).fetchone()
         if not row:
-            row = conn.execute("SELECT * FROM practices WHERE definition IS NOT NULL AND (definition->>'opens')::timestamptz<=now() AND (definition->>'closes')::timestamptz>now() ORDER BY date DESC LIMIT 1").fetchone()
+            row = conn.execute("SELECT * FROM practices WHERE definition IS NOT NULL AND definition->>'origin' IS DISTINCT FROM 'section-plan' AND (definition->>'opens')::timestamptz<=now() AND (definition->>'closes')::timestamptz>now() ORDER BY date DESC LIMIT 1").fetchone()
     if not row:
         raise HTTPException(404, 'No scheduled practice. Select one with --exercise ID.')
     if require_open:

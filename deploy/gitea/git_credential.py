@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Git credential helper restricted to the two private local authoring repositories."""
+"""Git credential helper restricted to the three private local authoring repositories."""
 from pathlib import Path
 import sys
 
 
 def allowed(fields):
     return fields.get('protocol') == 'https' and fields.get('host') == '172.31.1.2' and fields.get('path') in (
-        'git/c3t/c3t-roster.git', 'git/c3t/c3t-exercises.git')
+        'git/c3t/c3t-roster.git', 'git/c3t/c3t-exercises.git', 'git/c3t/c3t-lessons.git')
 
 
 def main(argv=None, stream=None):

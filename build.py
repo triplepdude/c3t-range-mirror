@@ -99,7 +99,7 @@ def build_lesson(i, day):
                                            PLANS, PLAN_PROBLEMS)
     for key, _, _, _, _, _ in SECTION_META:
         section_slide(d, key, drills[key], htb_row, L["topic"],
-                      plan=plan_meta.get(key))
+                      plan=plan_meta.get(key), date=day["date"])
     pe_slide(d, L["pe"])
     status_slide(d, win_label, htb_row,
                  f"Window closes {win_label.split('-')[1]}. Section LDRs verify completion "
@@ -225,7 +225,7 @@ def build_special(i, day):
                                                PLANS, PLAN_PROBLEMS)
         for skey, _, _, _, _, _ in SECTION_META:
             section_slide(d, skey, drills[skey], htb_row, day["topic"],
-                          plan=plan_meta.get(skey))
+                          plan=plan_meta.get(skey), date=day["date"])
     if S.get("pe"):
         pe_slide(d, S["pe"], S.get("range_strip"))
     status_slide(d, win_label, htb_row,
@@ -259,7 +259,7 @@ def main(argv=None):
     os.makedirs(OUT, exist_ok=True)
     sectionplans.warn(PLAN_PROBLEMS)
     if PLANS:
-        print(f"{len(PLANS)} section plan(s) loaded from sections/")
+        print(f"{len(PLANS)} section plan(s) loaded from {sectionplans.plans_root()}")
     for i, day in enumerate(DAYS):
         if args.date and args.date != day["date"]:
             continue

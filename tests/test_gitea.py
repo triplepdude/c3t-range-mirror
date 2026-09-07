@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -36,9 +37,24 @@ class GiteaContractTests(unittest.TestCase):
     def test_credentials_only_go_to_local_https_authoring_repos(self):
         expected = {'protocol': 'https', 'host': '172.31.1.2', 'path': 'git/c3t/c3t-roster.git'}
         self.assertTrue(credential.allowed(expected))
+        for repository in ('c3t-exercises', 'c3t-lessons'):
+            self.assertTrue(credential.allowed({**expected, 'path': f'git/c3t/{repository}.git'}))
         for changed in ({'protocol': 'http'}, {'host': '172.31.1.2.attacker.test'},
-                        {'host': 'example.com'}, {'path': 'git/other/repo.git'}, {'path': ''}):
+                        {'host': 'example.com'}, {'path': 'git/other/repo.git'}, {'path': ''},
+                        {'path': 'git/c3t/c3t-lessons'}):
             self.assertFalse(credential.allowed({**expected, **changed}))
+
+    def test_every_repository_is_cloned_and_polled_by_ci(self):
+        # The two-repository era hardcoded these lists in four places. A name present in
+        # one and missing from another is silent: the repo exists, nothing ever posts
+        # c3t/exercise for it, and branch protection then blocks every merge into it.
+        self.assertEqual(set(bootstrap.CHECKOUTS), set(controller.REPOS))
+        self.assertEqual(set(bootstrap.CHECKOUTS), set(bootstrap.GUIDES))
+        for repository in bootstrap.CHECKOUTS:
+            self.assertTrue(credential.allowed({'protocol': 'https', 'host': '172.31.1.2',
+                                                'path': f'git/c3t/{repository}.git'}), repository)
+            self.assertTrue(bootstrap.GUIDES[repository].is_file(), repository)
+        self.assertEqual(len(set(bootstrap.CHECKOUTS.values())), len(bootstrap.CHECKOUTS))
 
     def test_candidate_images_must_be_preapproved_immutable_refs(self):
         image = 'example.test/training/base@sha256:' + 'a' * 64
@@ -103,6 +119,116 @@ class GiteaContractTests(unittest.TestCase):
         with patch.object(bootstrap, 'ensure_token'), patch.object(bootstrap, 'maybe_get', side_effect=get):
             with self.assertRaisesRegex(ValueError, 'public'):
                 bootstrap.bootstrap(['xo'])
+
+
+class LessonRepositoryTests(unittest.TestCase):
+    """c3t-lessons CI: a YAML parse, and provably nothing else."""
+
+    def repository(self, files):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name)
+        git = ['git', '-c', 'user.name=Test', '-c', 'user.email=test@localhost', '-C', str(root)]
+        subprocess.run(git[:-2] + ['init', '-q', str(root)], check=True, capture_output=True)
+        for name, body in files.items():
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(body if isinstance(body, bytes) else body.encode())
+        subprocess.run(git + ['add', '-A'], check=True, capture_output=True)
+        subprocess.run(git + ['commit', '-q', '-m', 'plans'], check=True, capture_output=True)
+        sha = subprocess.run(git + ['rev-parse', 'HEAD'], check=True, capture_output=True,
+                             text=True).stdout.strip()
+        return root / '.git', sha
+
+    def plan(self, **changes):
+        fields = {'drills': ['Scan the target three ways and say what the defender sees',
+                             'Write a wrapper that saves -oA output and diffs last week',
+                             'Find a service nmap fingerprints wrongly and prove it by hand'],
+                  'submitted_by': 'LeaderA', **changes}
+        lines = ['drills:'] + [f'  - "{d}"' for d in fields.pop('drills')]
+        lines += [f'{key}: {value}' for key, value in fields.items()]
+        return '\n'.join(lines) + '\n'
+
+    def test_a_valid_plan_passes_alongside_the_seeded_fixtures(self):
+        bare, sha = self.repository({
+            'sections/README.md': '# plans\n',
+            'sections/TEMPLATE.yml': (ROOT / 'sections/TEMPLATE.yml').read_text(),
+            'sections/EXAMPLE-black.yml': (ROOT / 'sections/EXAMPLE-black.yml').read_text(),
+            'sections/2026-10-14/black.yml': self.plan(),
+            'AUTHORING.md': '# guide\n',
+        })
+        controller.validate_lessons(bare, sha)
+
+    def test_a_broken_plan_names_the_field_on_the_pull_request(self):
+        bare, sha = self.repository({'sections/2026-10-14/gold.yml': self.plan(focus='"TODO"')})
+        with self.assertRaises(controller.PlanRejected) as caught:
+            controller.validate_lessons(bare, sha)
+        # PlanRejected is the one failure whose text is published; it has to be useful.
+        self.assertIn('gold.yml', str(caught.exception))
+        self.assertIn('placeholder', str(caught.exception))
+
+    def test_anything_that_is_not_a_plan_under_sections_is_refused(self):
+        for name in ('sections/notes.txt', 'sections/2026-10-14/purple.yml',
+                     'sections/october/black.yml', 'sections/2026-10-14/black.yml.bak'):
+            bare, sha = self.repository({name: self.plan()})
+            with self.assertRaises(controller.PlanRejected):
+                controller.validate_lessons(bare, sha)
+
+    def test_an_oversize_plan_is_refused_without_being_parsed(self):
+        bare, sha = self.repository(
+            {'sections/2026-10-14/red.yml': self.plan() + '# ' + 'x' * controller.MAX_PLAN_BYTES})
+        with self.assertRaisesRegex(controller.PlanRejected, 'bytes'):
+            controller.validate_lessons(bare, sha)
+
+    def test_a_lesson_commit_never_reaches_the_worker(self):
+        # The point of the whole design. If this assertion ever fails, a Section Leader's
+        # pull request has become code execution on the range host.
+        bare, sha = self.repository({'sections/2026-10-14/black.yml': self.plan()})
+        with patch.object(controller, 'bare_repository', return_value=bare):
+            for name in ('approved_images', 'validate_receipt', 'atomic_write'):
+                context = patch.object(controller, name,
+                                       side_effect=AssertionError(name + ' was called'))
+                context.start()
+                self.addCleanup(context.stop)
+            controller.test_commit('c3t-lessons', sha)
+
+
+class SeededLessonRepoTests(unittest.TestCase):
+    """What bootstrap writes into c3t-lessons, checked before it becomes write-once.
+
+    seed_file only writes an absent path and main is protected immediately afterwards, so
+    these files are effectively fixed at install time. Getting them wrong is not a bug you
+    fix with an edit; it is a bug you fix with a pull request against a protected branch.
+    """
+
+    SEEDED = ('sections/README.md', 'sections/TEMPLATE.yml', 'sections/EXAMPLE-black.yml')
+
+    def test_ci_recognises_exactly_the_files_bootstrap_seeds(self):
+        # A seeded file CI does not know about is rejected as "not a plan" on every pull
+        # request, forever, on a branch nobody can push to.
+        self.assertEqual(set(controller.PLAN_FIXTURES), set(self.SEEDED))
+        for name in self.SEEDED:
+            self.assertTrue((ROOT / name).is_file(), name)
+
+    def test_a_section_leader_can_validate_a_plan_with_only_the_seeded_files(self):
+        # c3t-lessons holds plans and check.py. It has no schedule.py, no Makefile and no
+        # rest of the platform, so the validator has to stand up on its own there.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'sections/2026-10-14').mkdir(parents=True)
+            (root / 'check.py').write_text((ROOT / 'sectionplans.py').read_text())
+            for name in self.SEEDED:
+                (root / name).write_text((ROOT / name).read_text())
+            good = root / 'sections/2026-10-14/black.yml'
+            good.write_text((ROOT / 'sections/EXAMPLE-black.yml').read_text())
+            ok = subprocess.run([sys.executable, 'check.py'], cwd=root, capture_output=True, text=True)
+            self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+            # It reports the board id, which is the string the section has to type at 1715.
+            self.assertIn('section-2026-10-14-black', ok.stdout)
+            good.write_text('drills:\n  - "one"\n  - "two"\n')
+            bad = subprocess.run([sys.executable, 'check.py'], cwd=root, capture_output=True, text=True)
+            self.assertEqual(bad.returncode, 1)
+            self.assertIn('black.yml', bad.stdout)
 
 
 class GitBlobHookTests(unittest.TestCase):

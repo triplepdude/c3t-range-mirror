@@ -34,6 +34,7 @@ UNITS="c3t.service c3t-firewall.service
        c3t-offhost-backup.service c3t-offhost-backup.timer
        c3t-reap.service c3t-reap.timer
        c3t-deploy.service c3t-deploy.timer
+       c3t-sections.service c3t-sections.timer
        c3t-monitor.service c3t-monitor.timer
        c3t-prune.service c3t-prune.timer
        c3t-ci.service c3t-ci.timer
@@ -66,6 +67,7 @@ INSTANCE_DATE=""
 
 KEEP_DB=0 KEEP_GITEA=0 KEEP_WORKSPACES=0 KEEP_ARTIFACTS=0 KEEP_EXERCISES=0
 KEEP_ROSTER=0 KEEP_GOLDEN=0 KEEP_SECRETS=0 KEEP_TLS=0 KEEP_BACKUPS=0
+KEEP_SOURCES=0
 
 C_OK=""; C_WARN=""; C_ERR=""; C_DIM=""; C_OFF=""
 if [ -t 1 ]; then
@@ -100,11 +102,13 @@ Modes (exactly one required):
 
 Keeping parts of the data (only meaningful with --destroy-data):
   --keep-db         keep /srv/c3t/postgres   (attendance, submissions, notes)
-  --keep-gitea      keep /srv/c3t/gitea      (exercise and roster repositories)
+  --keep-gitea      keep /srv/c3t/gitea      (the Gitea repositories themselves)
   --keep-workspaces keep /srv/c3t/workspaces (cadets' own work)
   --keep-artifacts  keep /srv/c3t/artifacts  (uploaded deliverables)
   --keep-exercises  keep /srv/c3t/exercises  (staged exercise definitions)
   --keep-roster     keep /srv/c3t/roster     (the approved roster checkout)
+  --keep-sources    keep /srv/c3t/exercise-source and /srv/c3t/lesson-source (the
+                    root-owned clones of the approved Gitea branches)
   --keep-golden     keep /srv/c3t/golden and /srv/c3t/overlays (VM images)
   --keep-secrets    keep /etc/c3t secrets and config.yml. Rotating the flag secret
                     invalidates every flag ever issued, so think before dropping this.
@@ -175,6 +179,7 @@ parse_args() {
             --keep-artifacts)  KEEP_ARTIFACTS=1 ;;
             --keep-exercises)  KEEP_EXERCISES=1 ;;
             --keep-roster)     KEEP_ROSTER=1 ;;
+            --keep-sources)    KEEP_SOURCES=1 ;;
             --keep-golden)     KEEP_GOLDEN=1 ;;
             --keep-secrets)    KEEP_SECRETS=1 ;;
             --keep-tls)        KEEP_TLS=1 ;;
@@ -227,11 +232,13 @@ print_plan() {
             destroying "compose stack, systemd units, C3T firewall chains, host files, $INSTALL_DIR"
             local d
             for d in "postgres:the attendance and submission record:$KEEP_DB" \
-                     "gitea:the exercise and roster repositories:$KEEP_GITEA" \
+                     "gitea:the Gitea repositories themselves:$KEEP_GITEA" \
                      "workspaces:every cadet's own work:$KEEP_WORKSPACES" \
                      "artifacts:uploaded deliverables:$KEEP_ARTIFACTS" \
                      "exercises:staged exercise definitions:$KEEP_EXERCISES" \
                      "roster:the approved roster checkout:$KEEP_ROSTER" \
+                     "exercise-source:the approved exercise checkout:$KEEP_SOURCES" \
+                     "lesson-source:the approved section-plan checkout:$KEEP_SOURCES" \
                      "golden:VM golden images:$KEEP_GOLDEN"; do
                 IFS=: read -r name what keep <<<"$d"
                 if [ "$keep" -eq 1 ]; then keeping "$DATA_DIR/$name - $what"
@@ -425,6 +432,7 @@ remove_data() {
     for name in "postgres:$KEEP_DB" "gitea:$KEEP_GITEA" "workspaces:$KEEP_WORKSPACES" \
                 "artifacts:$KEEP_ARTIFACTS" "exercises:$KEEP_EXERCISES" "roster:$KEEP_ROSTER" \
                 "golden:$KEEP_GOLDEN" "overlays:$KEEP_GOLDEN" \
+                "exercise-source:$KEEP_SOURCES" "lesson-source:$KEEP_SOURCES" \
                 "offline:0" "materials:0" "runner:0"; do
         IFS=: read -r name keep <<<"$name"
         [ "$keep" -eq 1 ] && { step "kept $DATA_DIR/$name"; continue; }

@@ -1,7 +1,8 @@
 # Section Leader Guide: Submitting Your Training
 
-The section plan format below is validated by `make check`. The separate BFE-Server
-exercise format covers the team PE. Section Leaders own the drills that prepare their people.
+This is the authoring guide for `c3t-lessons`. One file per section per practice date, in
+this repository, merged by the XO. A merged plan prints your section's slide **and**
+creates your Drill Board on the range.
 
 ---
 
@@ -34,12 +35,13 @@ your section attacks it, and what they need at 1715 to be ready for it at 1750.
    explain it afterwards. That is your input; the scoreboard is not.
 2. **Write next week's drills** — three of them, against the next lesson.
 3. **Open a pull request.** The XO reviews and merges. Merged means approved.
-4. **Deadline: the XO needs it before 1715 on the day.** In practice, submit by the night
-   before. An unapproved plan does not run, and you will be teaching something improvised in
-   front of five people who deserve better.
+4. **Deadline: merged before 1545 on the day.** Boards are created twice — at 0300 the day
+   before, and again at 1545 on the day for anything merged since. A plan merged after 1545
+   still prints on the slide, but the XO has to run one command to create its board, so do
+   not make that the normal case. In practice, submit by the night before.
 
 Your AAR, your award nomination, and your roster confirmation are separate obligations on the
-same weekly cycle — see the playbook in the repository README.
+same weekly cycle.
 
 ---
 
@@ -54,8 +56,8 @@ target three ways and explain which scan the defender's logs would show" is.
 Test each one against these:
 
 - **Could a cadet finish it in about ten minutes?** If not, it is homework, not a drill.
-- **Can you tell from across the room whether it worked?** If you have to ask them, it needs
-  a sharper outcome.
+- **Can you tell from across the room whether it worked?** You are the verifier. If you have
+  to ask them whether they did it, it needs a sharper outcome.
 - **Would it be wrong for another section?** This is the important one. If your drill would
   work unchanged for Red *and* for Black, it is pitched at nobody. Black should be chaining,
   automating, or going adversarial. Red should be running exact commands against a known-good
@@ -78,6 +80,60 @@ already do, nobody moved.
 This is one cumulative ladder: **Red -> Grey -> Gold -> Black**. Everyone trains across the
 full discipline, and each higher section meets all lower minimums. THM paths are assignment
 labels, not specialties. Vary the technical angle without assigning a permanent specialty.
+
+---
+
+## Your plan file
+
+One file, per section, per practice date:
+
+```
+sections/2026-10-14/black.yml
+```
+
+Separate files on purpose — four Section Leaders opening four pull requests in the same week
+never touch the same file, so you never hit a merge conflict.
+
+Copy `sections/TEMPLATE.yml` and fill it in. `sections/EXAMPLE-black.yml` is a worked example
+outside the live date directories; it never counts as a submitted plan until a Section Leader
+copies it to a practice date.
+
+```yaml
+drills:
+  - "Scan the target three ways and say which scan the defender's logs would show"
+  - "Write an nmap wrapper that saves -oA output and diffs it against last week"
+  - "Find one service nmap fingerprints wrongly, then prove the real version by hand"
+
+focus: "Nmap - what the defender sees"          # optional
+
+notes: "Everyone runs their own scans. Split anyone sharing a screen."   # optional
+
+submitted_by: LeaderA                            # optional
+
+range: true                                     # optional, default true
+```
+
+Three drills, each one line, at most 105 characters, plain ASCII. `focus` replaces the topic
+in your slide heading when your angle differs from the main lesson's title. `notes` replaces
+the standing reminder in the Section leader box on your slide — use it for something specific
+to that night. `range` is covered below. Everything except `drills` is optional. `focus`
+allows 70 characters, `notes` 180, and `submitted_by` 60. Every field uses plain ASCII. A
+duplicate field, unknown field, duplicate plan file, or a date without section training fails
+validation.
+
+**Check it before you open the PR:**
+
+```
+python3 check.py
+```
+
+That is the same validator the pull request runs, so if it passes locally it passes CI. It
+catches the things that would otherwise be found at 1700 on the day: wrong number of drills,
+a line too long for the slide, smart quotes pasted from a document, a filename that is not
+one of `black gold grey red`. It also prints the board id each plan will create.
+
+If CI fails on your pull request, the reason is written on the status itself — the field and
+what is wrong with it. You do not need the XO to read a log for you.
 
 ---
 
@@ -105,78 +161,81 @@ Notes on the pull request itself:
 
 ---
 
-## Your plan file
+## Your Drill Board
 
-One file, per section, per practice date:
-
-```
-sections/2026-10-14/black.yml
-```
-
-Separate files on purpose — four Section Leaders opening four pull requests in the same week
-never touch the same file, so you never hit a merge conflict.
-
-Copy `sections/TEMPLATE.yml` and fill it in:
-
-`sections/EXAMPLE-black.yml` is a worked example outside the live date directories. It never
-counts as a submitted plan until a Section Leader copies and submits it for a practice date.
-
-```yaml
-drills:
-  - "Scan the target three ways and say which scan the defender's logs would show"
-  - "Write an nmap wrapper that saves -oA output and diffs it against last week"
-  - "Find one service nmap fingerprints wrongly, then prove the real version by hand"
-
-focus: "Nmap - what the defender sees"          # optional
-
-notes: "Everyone runs their own scans. Split anyone sharing a screen."   # optional
-
-submitted_by: LeaderA                            # optional
-```
-
-Three drills, each one line, at most 105 characters, plain ASCII. `focus` replaces the topic
-in your slide heading when your angle differs from the main lesson's title. `notes` replaces
-the standing reminder in the Section leader box on your slide — use it for something specific
-to that night. Everything except `drills` is optional. `focus` allows 70 characters, `notes`
-180, and `submitted_by` 60. Every field uses plain ASCII. A duplicate field, unknown field,
-duplicate plan file, or a date without section training fails validation.
-
-**Check it before you open the PR:**
+Unless your plan says `range: false`, a merged plan also creates a **Drill Board** on
+BFE-Server: an exercise whose three tasks are your three drills, scoped to your section,
+open 1715–1750. Its id is on your section slide, and it is always:
 
 ```
-make check                     # validates every plan and tells you exactly what is wrong
-make one DATE=2026-10-14       # build that date's deck and look at your slide
+section-<date>-<your section>          e.g. section-2026-10-14-black
 ```
 
-`make check` catches the things that would otherwise be found at 1700 on the day: wrong number
-of drills, a line too long for the slide, smart quotes pasted from a document, a date that is
-not a practice day, a filename that is not one of `black gold grey red`.
+Your cadets see the drills with:
 
-### What happens on the day
+```
+c3t --exercise section-2026-10-14-black tasks
+```
 
-The XO runs `git pull` and rebuilds. Your slide is generated from your file — it is not
-retyped by anyone, and there is no separate step where your plan gets copied into the deck.
+**You sign each drill off.** Nothing on a board is machine-graded — there is no target to
+start, no flag to submit and no checker to run. `c3t start` on a board is refused, and that
+is the design, not a gap. The verifier is you, standing in the room:
 
-Two things follow from that:
+```
+c3t --exercise section-2026-10-14-black progress --section black
+c3t --exercise section-2026-10-14-black review c25smith --task 2 --accept --reason "explained the flags"
+```
+
+`--exercise` goes **before** the command, not after it. Set a shell variable at 1714 and stop
+thinking about it:
+
+```
+B=section-2026-10-14-black
+c3t --exercise $B review c25smith --task 2 --accept --reason "explained the flags"
+```
+
+If you type `c3t review ...` with no `--exercise` on a night that has boards, it is refused
+and told to name one. That refusal exists because task ids start at 1 on every instrument,
+so an unqualified review would have silently recorded your drill sign-off against the team
+PE — accepted, no warning, and wrong.
+
+Three things a board deliberately is not:
+
+- **It is not private.** Task text is not access-controlled anywhere on the platform: any
+  cadet who names your board id can read your three drills. What is enforced is grading —
+  you can only sign off your own cadets, and only on your own section's board.
+- **It is not a target.** Your section does not get its own box at 1715 this way. If you need
+  one, that is a real exercise in `c3t-exercises`, an XO merge and a CI cycle. Ask.
+- **It is not editable once used.** After the first sign-off the board is frozen; a merged
+  change to a plan is refused rather than moving the instrument under a cadet. Fix it before
+  1715 or run it the way it is.
+
+Set `range: false` for a whiteboard-only or off-range night. The slide is unchanged either
+way, and it needs no XO action.
+
+---
+
+## What happens on the day
+
+Your slide is generated from your file — it is not retyped by anyone, and there is no
+separate step where your plan gets copied into the deck. The XO builds the deck against a
+clone of this repository (`C3T_PLAN_DIR=.../c3t-lessons/sections make ...`), so the slide
+and the board come from the same merged commit.
+
+Three things follow from that:
 
 - **Submitted plans are marked.** Your slide says `SUBMITTED PLAN` when it came from your
   file, and `DEFAULT - NOT YET SUBMITTED` when it did not. The XO can see who has submitted
   without asking.
-- **A missing plan never breaks the build.** The deck falls back to the default drills for
-  that section. So does a malformed file — the build warns loudly and carries on rather than
-  taking down the whole run at 1700. That is a safety net, not a plan: an unsubmitted section
-  is a section teaching last term's defaults.
+- **A missing plan never breaks anything.** The deck falls back to the default drills for
+  that section and no board is created. So does a malformed file — the build warns loudly and
+  carries on rather than taking down the whole run at 1700. That is a safety net, not a plan:
+  an unsubmitted section is a section teaching last term's defaults.
+- **One bad plan never costs the other three sections their board.** Each is loaded, reported
+  and skipped on its own.
 
-### This will grow
-
-Right now a plan is three drills and two optional lines, because that is what the slide can
-show. When BFE-Server can host section-specific targets, plans will likely gain a target and a
-completion check.
-
-**Do not wait for that.** A drill written as one clear sentence today survives the format
-change. If you want something the current format cannot express — your own target, a file to
-hand out, a scored check — write it in the pull request description and talk to the XO. That is
-how the format learns what it needs to support.
+If the platform is down entirely at 1715, the block runs off the projector exactly as it
+would have before boards existed. Nothing about your night depends on the range being up.
 
 ## Where Section Leaders go wrong
 
@@ -190,6 +249,8 @@ how the format learns what it needs to support.
   reps, correction, and pitching to level.
 - **Watching instead of circulating.** The cadet who has not started is your job that night,
   and you will only find them by walking around.
+- **Signing off the whole section at 1748.** A sign-off you did not watch is worth nothing to
+  the reassessment, and the record is the thing that follows a cadet into November.
 
 ---
 
@@ -197,11 +258,12 @@ how the format learns what it needs to support.
 
 Deliberately open, so nobody builds around a guess:
 
-- Whether section drills eventually get their own targets on BFE-Server, or stay as tasks run
-  against the team PE environment.
-- Whether drill completion is tracked at all, or stays a Section Leader's judgement.
-- Whether a section can substitute its own PE. The mechanism will exist; whether it is used is
+- Whether a drill can name its own target, so a board becomes something a cadet can start.
+  This is the next thing to ask for if you want it, and it is a real piece of work.
+- Whether a section can substitute its own PE. The mechanism exists; whether it is used is
   the XO's call.
+- Whether drill sign-offs feed the reassessment directly, or stay context for your
+  nomination.
 - What the reassessment does to a section's drill history when cadets move in November.
 
 Raise these with the XO as they come up in practice. The format follows what the training

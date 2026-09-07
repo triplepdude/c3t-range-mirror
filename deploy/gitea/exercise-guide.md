@@ -1,6 +1,6 @@
 # Exercise authoring
 
-Export the authoritative PE text from the lesson repository with make export. Copy the
+Export the authoritative PE text from the platform source with make export. Copy the
 appropriate out/range/exercises/<date-slug> directory into exercises/ here. These exports
 start with draft: true and intentionally cannot deploy.
 
@@ -28,3 +28,8 @@ independent of files in this repository. A changed checker cannot redefine passi
 Keep large artifacts outside git and reference paths with SHA-256 hashes. Pushes containing
 new blobs larger than 10 MB fail. Keep the task text in sync with the practice deck using
 python export_lessons.py --verify /path/to/this/repository/exercises.
+
+This repository is for things that run. A pull request here is tested by executing its
+exact commit inside a disposable KVM guest, so write access to it is a real capability.
+Section training plans are not exercises: three drills, a slide and a manually signed-off
+Drill Board are text, and they belong in c3t-lessons, whose CI is a YAML parse.

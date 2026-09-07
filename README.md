@@ -12,6 +12,12 @@ Challenge content — the per-practice exercise definitions and their targets �
 live here. It lives in the BFE Gitea instance, where Section Leaders author it and the XO
 approves it by merge. This repository is the programme; Gitea is the challenges.
 
+Three Gitea repositories, in decreasing order of what a writer can cause: `c3t-exercises`
+(runnable targets and verifiers; a pull request executes in a sealed KVM worker),
+`c3t-lessons` (section training plans; a pull request causes a YAML parse), and `c3t-roster`
+(who exists and their public keys). The `sections/` tree here is the source of what is seeded
+into `c3t-lessons`; once tryouts are over, section plans are authored there and only there.
+
 ## Build
 
 ```bash
@@ -25,7 +31,19 @@ make clean
 Requires `python-pptx`, `PyYAML`, and timezone data. Deck builds need no network access.
 
 **On a practice day the XO runs `git pull` then `make`** — every section plan merged since the
-last build lands in that night's deck automatically.
+last build lands in that night's deck automatically. The same merged plans become that
+night's section **Drill Boards** on BFE-Server, created by `c3t-sections.timer` at 1545; see
+[`docs/Section-Leader-Guide.md`](docs/Section-Leader-Guide.md).
+
+Section plans are authored in Gitea, not here. Point the build at a clone of that
+repository so the projector and the range read the same files:
+
+```bash
+C3T_PLAN_DIR=~/c3t-lessons/sections make one DATE=2026-10-14
+```
+
+`sections/` in this repository holds the template and the worked example, which are what
+`c3t-lessons` is seeded with.
 
 ## Layout
 
@@ -35,8 +53,8 @@ last build lands in that night's deck automatically.
 | `content/<slug>.py` | One lesson's content — objectives, concepts, demo, cheat sheet, section drills, practical exercise. One file per topic. |
 | `content/SCHEMA.md` | The contract every lesson file must satisfy, including the character limits that keep text inside the slides. Read before writing a new lesson. |
 | `specials.py` | The non-lesson days: intro, review Saturdays, reassessment, and the guest RF workshop. |
-| `sections/<date>/<section>.yml` | Section training plans, submitted by Section Leaders. Override the default drills in `content/`. |
-| `sectionplans.py` | Loads, validates and overlays those plans. `make check` runs its strict mode. |
+| `sections/<date>/<section>.yml` | Section training plans, submitted by Section Leaders. Override the default drills in `content/` and become that section's 1715 Drill Board. |
+| `sectionplans.py` | Loads, validates and overlays those plans. `make check` runs its strict mode; Gitea CI and the host run the same validator. |
 | `slides.py` | Slide builders — one function per slide type. |
 | `deckgen.py` | Drawing primitives, palette, and the West Point / C3T theme wiring. |
 | `build.py` | Assembles decks from all of the above. |
@@ -113,9 +131,11 @@ links recompute themselves.
 **A lesson's content** — edit `content/<slug>.py` against `SCHEMA.md`, rebuild that one date.
 
 **Your section's drills, as a Section Leader** — add `sections/<date>/<section>.yml` and open a
-pull request. See [`docs/Section-Leader-Guide.md`](docs/Section-Leader-Guide.md). A submitted
-plan overrides the defaults and the slide is marked as submitted; a missing or malformed one
-falls back to the defaults and never breaks the build.
+pull request against `c3t-lessons`. See
+[`docs/Section-Leader-Guide.md`](docs/Section-Leader-Guide.md), which is seeded into that
+repository as its `AUTHORING.md`. A submitted plan overrides the defaults, the slide is
+marked as submitted, and the same three drills become the section's Drill Board; a missing or
+malformed one falls back to the defaults, creates no board, and never breaks the build.
 
 **A new lesson** — add the file to `content/`, add a `DAYS` entry in `schedule.py` with its
 `slug`, rebuild.

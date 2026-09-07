@@ -5,7 +5,9 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
+from unittest.mock import patch
 
 import yaml
 
@@ -22,6 +24,7 @@ def module(name, path):
 
 roster = module('host_roster_tests', ROOT / 'deploy/host/roster.py')
 quotas = module('host_quota_tests', ROOT / 'deploy/host/quotas.py')
+admin = module('host_admin_tests', ROOT / 'deploy/host/admin.py')
 
 
 class RosterAdmissionTests(unittest.TestCase):
@@ -111,10 +114,6 @@ class ComposeBoundaryTests(unittest.TestCase):
                 self.assertFalse(any('/var/run/docker.sock' in mount for mount in service.get('volumes', [])))
 
 
-if __name__ == '__main__':
-    unittest.main()
-
-
 class SshdDropInTests(unittest.TestCase):
     """bootstrap.sh installs sshd.conf and then runs `sshd -t`, so a file OpenSSH will not
     parse aborts the installer with the bad drop-in already in /etc/ssh/sshd_config.d/ -
@@ -162,3 +161,97 @@ class SshdDropInTests(unittest.TestCase):
         self.assertNotIn('Bad configuration option', combined)
         if result.returncode not in (0, 1):
             self.fail('sshd -t rejected %s:\n%s' % (self.CONF, combined))
+
+
+class InstalledUnitTests(unittest.TestCase):
+    def test_teardown_removes_exactly_the_units_bootstrap_installs(self):
+        # bootstrap.sh installs deploy/host/systemd/* wholesale; teardown.sh names each
+        # unit, because removing systemd units by glob is how you delete somebody else's.
+        installed = {path.name for path in (ROOT / 'deploy/host/systemd').iterdir()}
+        script = (ROOT / 'teardown.sh').read_text()
+        listed = set(script.split('UNITS="', 1)[1].split('"', 1)[0].split())
+        self.assertEqual(installed, listed)
+
+
+class SectionBoardTests(unittest.TestCase):
+    """c3tctl sections: merged plans become database rows and nothing on disk."""
+
+    PLAN = ('drills:\n'
+            '  - "Scan the target three ways and say what the defender would see"\n'
+            '  - "Write a wrapper that saves -oA output and diffs it against last week"\n'
+            '  - "Find a service nmap fingerprints wrongly and prove the version by hand"\n'
+            'submitted_by: LeaderA\n')
+
+    def checkout(self, plans):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        data = Path(directory.name)
+        (data / 'lesson-source/.git').mkdir(parents=True)
+        for name, body in plans.items():
+            path = data / 'lesson-source/sections' / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(body)
+        return data
+
+    def boards(self, data, day):
+        calls = []
+        def record(path, payload=None, runner=False):
+            calls.append((path, payload, runner))
+            return {}
+        with patch.object(admin, 'DATA', data), patch.object(admin, 'SOURCE', ROOT), \
+             patch.object(admin, 'approved_checkout', return_value='a' * 40), \
+             patch.object(admin, 'read_config',
+                          return_value={'lesson_branch': 'main', 'timezone': 'America/New_York'}), \
+             patch.object(admin, 'request', side_effect=record):
+            made = admin.section_boards(day)
+        return made, calls
+
+    def test_a_merged_plan_becomes_one_database_only_board(self):
+        data = self.checkout({'2026-09-21/black.yml': self.PLAN})
+        made, calls = self.boards(data, dt.date(2026, 9, 21))
+        self.assertEqual(made, ['section-2026-09-21-black'])
+        self.assertEqual(len(calls), 1)
+        path, payload, runner = calls[0]
+        # /stage is what puts an exercise where the runner can resolve and execute it.
+        self.assertEqual(path, '/internal/exercises')
+        self.assertFalse(runner)
+        definition = payload['definition']
+        self.assertEqual(definition['target'], {'profile': 'none'})
+        self.assertEqual(definition['section'], 'black')
+        self.assertEqual(definition['origin'], 'section-plan')
+        self.assertEqual([t['verify'] for t in definition['tasks']], ['manual'] * 3)
+        self.assertEqual([t['tier'] for t in definition['tasks']], ['all'] * 3)
+        self.assertTrue(all('check' not in t for t in definition['tasks']))
+        self.assertTrue(definition['opens'].startswith('2026-09-21T17:15:00'))
+        self.assertTrue(definition['closes'].startswith('2026-09-21T17:50:00'))
+        self.assertNotEqual(definition['opens'][-6:], definition['opens'][:6])  # carries an offset
+        # Nothing was written anywhere near the staged exercise tree.
+        self.assertFalse((data / 'exercises').exists())
+
+    def test_range_false_produces_a_slide_and_no_board(self):
+        data = self.checkout({'2026-09-21/gold.yml': self.PLAN + 'range: false\n'})
+        made, calls = self.boards(data, dt.date(2026, 9, 21))
+        self.assertEqual((made, calls), ([], []))
+
+    def test_one_bad_plan_never_costs_the_other_sections_their_board(self):
+        data = self.checkout({'2026-09-21/black.yml': self.PLAN,
+                              '2026-09-21/red.yml': 'drills: [1, 2\n',
+                              '2026-09-21/grey.yml': self.PLAN})
+        made, _ = self.boards(data, dt.date(2026, 9, 21))
+        self.assertEqual(made, ['section-2026-09-21-black', 'section-2026-09-21-grey'])
+
+    def test_a_plan_for_another_date_is_not_deployed_tonight(self):
+        data = self.checkout({'2026-09-21/black.yml': self.PLAN,
+                              '2026-09-28/black.yml': self.PLAN})
+        made, _ = self.boards(data, dt.date(2026, 9, 21))
+        self.assertEqual(made, ['section-2026-09-21-black'])
+
+    def test_a_missing_lesson_checkout_is_not_an_error_on_a_practice_night(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        made, calls = self.boards(Path(directory.name), dt.date(2026, 9, 21))
+        self.assertEqual((made, calls), ([], []))
+
+
+if __name__ == '__main__':
+    unittest.main()

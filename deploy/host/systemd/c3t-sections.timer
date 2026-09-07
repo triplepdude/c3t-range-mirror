@@ -1,0 +1,13 @@
+[Unit]
+Description=Create today's section Drill Boards from merged plans
+
+[Timer]
+# The 0300 c3t-deploy run stages tomorrow, so a plan merged on the day itself would
+# otherwise never get a board. This runs an hour and a half before the 1715 block, is a
+# no-op when nothing is merged, and refuses a board that already has a sign-off on it.
+OnCalendar=*-*-* 15:45:00
+Persistent=false
+RandomizedDelaySec=20
+
+[Install]
+WantedBy=timers.target

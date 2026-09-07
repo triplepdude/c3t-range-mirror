@@ -172,7 +172,7 @@ def main(argv=None):
     command = args.command
     if command=='help':
         if args.topic=='sl':
-            print('c3t roster [confirm] | progress | review USER --task N --accept/--reject --reason TEXT\nc3t htb review USER [--confirm/--reject] | thm set USER PERCENT | report --week')
+            print('c3t roster [confirm] | progress | review USER --task N --accept/--reject --reason TEXT\nc3t htb review USER [--confirm/--reject] | thm set USER PERCENT | report --week\n\nYour 1715 Drill Board is an exercise id, and --exercise goes before the command:\n  c3t --exercise section-YYYY-MM-DD-SECTION progress --section SECTION\n  c3t --exercise section-YYYY-MM-DD-SECTION review USER --task N --accept --reason TEXT\nThe id is on your section slide. Drills are signed off by you; there is nothing to start.')
         elif args.topic:
             p.parse_args([args.topic,'--help'])
         else:

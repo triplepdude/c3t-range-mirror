@@ -10,4 +10,4 @@ The empty initial roster intentionally grants nobody access to the range.
 
 The XO approves and merges main after c3t/exercise passes. Host roster sync reads only
 the merged main branch. Group membership follows the approved roster. A section plan
-belongs in the lesson repository, not this roster repository.
+belongs in c3t-lessons, not in this roster repository.

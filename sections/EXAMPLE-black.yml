@@ -11,3 +11,6 @@ focus: "Nmap - what the defender sees"
 notes: "Everyone runs their own scans. If two cadets are sharing a screen, split them up."
 
 submitted_by: LeaderA
+
+# Also runs as a Drill Board on the range: section-2026-10-14-black
+range: true

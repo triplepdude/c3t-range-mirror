@@ -61,8 +61,8 @@ Phases, in order:
               image digests, sshd and sudoers, systemd units, the libvirt range network,
               the compose stack and every timer. Refuses a host that still has containers
               or VMs on it, and deletes nothing if it does.
-  gitea       deploy/gitea/bootstrap.py - the c3t org, c3t-exercises and c3t-roster,
-              branch protection and the pre-receive hook.
+  gitea       deploy/gitea/bootstrap.py - the c3t org, c3t-roster, c3t-exercises and
+              c3t-lessons, branch protection and the pre-receive hook.
   schedule    c3tctl schedule sync - the 25 practice dates and their HTB windows.
   doctor      c3tctl doctor --network - live checks. Non-zero exit on any failure.
 
@@ -163,9 +163,11 @@ phase_gitea() {
         die "$VENV_PYTHON is missing; run the bootstrap phase first"
     fi
     run "$VENV_PYTHON" "$INSTALL_DIR/deploy/gitea/bootstrap.py" || return 1
-    ok "org c3t, repos c3t-exercises and c3t-roster, branch protection, pre-receive hook"
+    ok "org c3t, repos c3t-roster, c3t-exercises and c3t-lessons, protection, pre-receive hook"
     step "the initial admin credential is in /etc/c3t/gitea-initial-admin.txt"
-    step "Section Leaders push exercise YAML to c3t-exercises; the XO merges it"
+    step "Section Leaders push section plans to c3t-lessons; the XO merges, and a merged"
+    step "plan becomes both a slide and that section's 1715 Drill Board"
+    step "only exercise authors need write on c3t-exercises; that queue runs the KVM worker"
 }
 
 phase_schedule() {
@@ -198,7 +200,8 @@ next_steps() {
      and the off-host backup destination.
   2. In Gitea: create the named XO and CIC accounts, then re-run
      deploy/gitea/bootstrap.py --approver USER for each merge authority, and give the
-     Section Leaders write access to c3t-exercises.
+     Section Leaders write access to c3t-lessons (and c3t-exercises only if they are
+     also authoring runnable exercises - that repository runs the CI worker).
   3. Trust /etc/c3t/tls/server.crt on team laptops. It expires in a year.
   4. Have the Section Leaders open roster pull requests with real cadets and their public
      keys. Once the XO merges, c3t-roster.path syncs it within five minutes - you do not

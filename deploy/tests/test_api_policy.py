@@ -150,3 +150,102 @@ def test_parse_time_still_refuses_a_timestamp_with_no_offset():
     for text in ('2026-09-21T17:50:00', '2026-09-21', 'not a time', ''):
         with pytest.raises(ValueError):
             common.parse_time(text)
+
+
+# --------------------------------------------------------------- Drill Boards
+#
+# A board is a section plan compiled into a database-only practice. It must never be
+# startable, never be the answer to an unqualified command, and never grade across
+# sections. These are the three ways it could quietly corrupt a different instrument.
+
+def board(section='black',date='2026-10-14'):
+    return {'id':f'section-{date}-{section}','date':date,'lesson':'Nmap','lead':'LeaderA',
+            'title':f'{section.capitalize()} section drills - Nmap','mode':'practice',
+            'opens':f'{date}T17:15:00-04:00','closes':f'{date}T17:50:00-04:00',
+            'target':{'profile':'none'},
+            'tasks':[{'id':n,'tier':'all','text':f'Drill {n}','verify':'manual','points':10}
+                     for n in (1,2,3)],
+            'origin':'section-plan','section':section}
+
+class FakeCursor:
+    def __init__(self,rows): self.rows = rows
+    def fetchone(self): return self.rows[0] if self.rows else None
+    def fetchall(self): return self.rows
+
+class FakeConn:
+    """Answers only the queries a test names, and fails loudly on anything else."""
+    def __init__(self,answers): self.answers, self.seen = answers, []
+    def execute(self,sql,params=None):
+        self.seen.append(sql)
+        for fragment,rows in self.answers.items():
+            if fragment in sql:
+                return FakeCursor(rows)
+        raise AssertionError('unexpected query: '+sql)
+
+def test_a_board_definition_is_accepted_and_carries_no_executable_field():
+    api.validate_definition(board())
+    for task in board()['tasks']:
+        assert task['verify']=='manual' and 'check' not in task
+    assert board()['target']['profile']=='none'
+
+def test_a_board_cannot_be_started():
+    conn = FakeConn({})
+    with pytest.raises(HTTPException) as caught:
+        api.instance_action(conn,cadet(),{'id':board()['id'],'definition':board()},'start')
+    assert caught.value.status_code==409
+    assert 'Section Leader' in caught.value.detail
+    assert conn.seen==[]      # refused before the advisory lock, so before the runner
+
+def test_a_leader_cannot_grade_their_own_cadet_on_another_sections_board():
+    # require_staff already stops a Section Leader touching another section's cadet. The
+    # gap it does not close: a gold leader grading a gold cadet on the BLACK board, which
+    # can_view permits because the cadet is theirs. The board is the boundary here.
+    row = {'id':board('black')['id'],'definition':board('black'),'date':'2026-10-14'}
+    leader = cadet('sl','gold',['section_leader'])
+    body = {'uid':'c25smith','task_id':1,'accepted':True,'evidence':'signed off'}
+    conn = FakeConn({'FROM tasks':[{'task_id':1,'tier':'all','verify':'manual','definition':{}}],
+                     'FROM cadets':[cadet('c25smith','gold')]})
+    with pytest.raises(HTTPException) as caught:
+        api.submit(conn,leader,row,'review',body)
+    assert caught.value.status_code==403
+    assert 'black' in caught.value.detail and 'gold' in caught.value.detail
+    # ... and the same leader on their own board is not obstructed by it.
+    own = {'id':board('gold')['id'],'definition':board('gold'),'date':'2026-10-14'}
+    with pytest.raises(HTTPException) as caught:
+        api.submit(FakeConn({'FROM tasks':[],'FROM cadets':[cadet('c25smith','gold')]}),
+                   leader,own,'review',body)
+    assert caught.value.status_code==404      # unknown task, i.e. it got past the guard
+
+def test_attendance_never_counts_a_board_as_a_second_night():
+    # The board window sits inside the practice window, so the SELECT that finds "every
+    # open practice" would otherwise return five rows for one login.
+    assert "definition->>'origin' IS DISTINCT FROM 'section-plan'" in api.NOT_A_BOARD
+    conn = FakeConn({'INSERT INTO attendance_events':[]})
+    api.add_attendance(conn,'c25smith')
+    assert api.NOT_A_BOARD in conn.seen[0]
+
+def test_the_default_practice_is_the_night_not_a_board():
+    from app import queries
+    conn = FakeConn({'FROM practices WHERE date':[{'id':'2026-10-14-pe','definition':None}]})
+    assert queries.practice(conn)['id']=='2026-10-14-pe'
+    ordering = conn.seen[0]
+    assert "ORDER BY (definition->>'origin' IS DISTINCT FROM 'section-plan') DESC" in ordering
+
+def test_an_unnamed_review_on_a_board_night_is_refused_not_guessed():
+    # The failure this prevents: `c3t review c25smith --task 1 --accept` at 1720 resolves
+    # to the team practice, whose task 1 also exists, and is accepted against it.
+    night = {'id':'2026-10-14-pe','date':'2026-10-14','definition':{'id':'2026-10-14-pe'}}
+    leader = cadet('sl','gold',['section_leader'])
+    conn = FakeConn({"origin'='section-plan'":[{'id':'section-2026-10-14-black'},
+                                               {'id':'section-2026-10-14-gold'}]})
+    with pytest.raises(HTTPException) as caught:
+        api.require_named_instrument(conn,leader,night)
+    assert caught.value.status_code==409
+    # It has to name the leader's own board, not just complain.
+    assert 'section-2026-10-14-gold' in caught.value.detail
+    assert '2026-10-14-pe' in caught.value.detail
+
+def test_an_unnamed_review_is_untouched_on_a_night_with_no_boards():
+    night = {'id':'2026-10-14-pe','date':'2026-10-14','definition':{'id':'2026-10-14-pe'}}
+    conn = FakeConn({"origin'='section-plan'":[]})
+    assert api.require_named_instrument(conn,cadet('sl','gold',['section_leader']),night) is None

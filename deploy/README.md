@@ -108,6 +108,33 @@ under `/srv/c3t/exercises/exercises/ID`. Reusing an ID with different files is r
 version revised instruments. Offline bundles are written to `/srv/c3t/offline`; distribute
 them to SL laptops before practice.
 
+### Section Drill Boards
+
+Section Leaders do not author exercises. They push `sections/<date>/<section>.yml` to
+`c3t-lessons`; the XO merges, and the same three drills become that section's slide and its
+**Drill Board** for the 1715-1750 block.
+
+```sh
+sudo c3tctl sections --date today      # normally the c3t-sections.timer at 1545 does this
+```
+
+A board is a `practices` row and three `tasks` rows and nothing else. It is deliberately
+never staged under `/srv/c3t/exercises`, so `runner.manifest()` cannot resolve it: `c3t start`
+returns 409, `c3t check` has nothing to run, and no plan-derived string can become an
+argument to bash, docker or virsh. Every task is `verify: manual`, `tier: all`, profile
+`none`, and is signed off by the Section Leader in the room. Boards carry no offline bundle,
+because there is nothing to distribute.
+
+Boards are created twice - by `c3tctl deploy --date tomorrow` at 0300 and by
+`c3t-sections.timer` at 1545 - and are refused once a drill has been signed off, like any
+used instrument. They are section-scoped: a Section Leader can only record a completion on
+their own section's board. That is a grading boundary, not an access boundary - task text is
+readable by any cadet who names the id, here as everywhere else on the platform.
+
+They are reachable only with `--exercise`. A bare `c3t status` or `c3t start` at 1720 still
+answers about the night's team practice, and `c3t review` with no `--exercise` on a board
+night is refused rather than resolved, because task ids start at 1 on every instrument.
+
 Profiles: none/personal/shared/vm. Per-cadet flags are supported for personal/workspace
 targets; shared/VM tasks use script/artifact/manual checks. VM goldens must be verified
 standalone qcow2 with DHCP and qemu-guest-agent; CI needs matching goldens in its sealed base.

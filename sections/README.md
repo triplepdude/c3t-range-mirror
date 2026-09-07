@@ -7,11 +7,23 @@ One file per section per practice date:
 Separate files on purpose — four Section Leaders opening four pull requests in the same week
 never touch the same file, so they never conflict.
 
-Start from `TEMPLATE.yml`. Full instructions: [`../docs/Section-Leader-Guide.md`](../docs/Section-Leader-Guide.md).
+Start from `TEMPLATE.yml`. Full instructions: `AUTHORING.md`.
 
-    make check            # validate every plan - do this before you open the PR
-    make one DATE=2026-10-14   # build that date's deck and look at your slide
+A merged plan does two things with the same three drills:
 
-A plan overrides the default drills in `content/<slug>.py`. A date with no submitted plan
-still builds — the slide falls back to the defaults and is marked
-`DEFAULT - NOT YET SUBMITTED` so the XO can see at a glance who has not submitted.
+* it prints your section's slide for the 1715–1750 block, and
+* unless the plan says `range: false`, it creates your **Drill Board** on BFE-Server —
+  the exercise id `section-<date>-<section>`, three manually signed-off tasks.
+
+That is why there is one list and not two: the board and the projector cannot disagree.
+
+    python3 check.py            # validate every plan — do this before you open the PR
+
+The XO builds the deck against a clone of this repository, so the slide and the board come
+from the same merged commit:
+
+    C3T_PLAN_DIR=~/c3t-lessons/sections make one DATE=2026-10-14
+
+A plan overrides the default drills for that section. A date with no submitted plan still
+builds — the slide falls back to the defaults and is marked `DEFAULT - NOT YET SUBMITTED`
+so the XO can see at a glance who has not submitted, and no board is created.

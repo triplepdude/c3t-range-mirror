@@ -16,7 +16,18 @@ from common import CONFIG_DIR, DATA, atomic_write, compose, run
 from admin import gitea_api
 
 HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
 ADMIN = 'c3t-platform'
+
+# Three repositories, three trust levels, one place that says so. c3t-lessons is the
+# Section Leaders' repository: it holds slide-and-drill text and nothing executable, and
+# its CI is a YAML parse (ci_controller.validate_lessons), not the sealed KVM worker.
+# The checkout destination is here rather than at the call site because a name that is
+# not in this map is refused - a repository nobody clones is a repository the host can
+# never read, and branch protection would then block every merge into it forever.
+CHECKOUTS = {'c3t-roster': 'roster', 'c3t-exercises': 'exercise-source', 'c3t-lessons': 'lesson-source'}
+GUIDES = {'c3t-roster': HERE / 'roster-guide.md', 'c3t-exercises': HERE / 'exercise-guide.md',
+          'c3t-lessons': ROOT / 'docs/Section-Leader-Guide.md'}
 
 
 def maybe_get(path):
@@ -72,6 +83,29 @@ def seed_file(repository, name, body):
                         'content': base64.b64encode(body.encode()).decode()}, method='POST')
 
 
+def seed_repository(repository):
+    """Write the starting content of a freshly created repository.
+
+    seed_file only writes a path that is absent, and main is protected from the moment
+    the branch rule lands, so in practice these files are written once and thereafter
+    only change through a reviewed pull request. Get them right before the install.
+    """
+    if repository == 'c3t-roster':
+        seed_file(repository, 'roster.yml', 'cadets: []\nvisitors:\n' + ''.join(
+            f'  - user: visitor{n:02d}\n    index: {20+n}\n    enabled: false\n' for n in range(1, 6)))
+        seed_file(repository, 'keys/.gitkeep', '')
+    elif repository == 'c3t-exercises':
+        seed_file(repository, 'exercises/.gitkeep', '')
+    else:
+        for name in ('README.md', 'TEMPLATE.yml', 'EXAMPLE-black.yml'):
+            seed_file(repository, 'sections/' + name, (ROOT / 'sections' / name).read_text())
+        # The validator itself, so a Section Leader can check a plan before pushing it
+        # instead of waiting on CI. It is the same file the host and CI import, copied
+        # rather than imported because this repository holds nothing else of the platform.
+        seed_file(repository, 'check.py', (ROOT / 'sectionplans.py').read_text())
+    seed_file(repository, 'AUTHORING.md', GUIDES[repository].read_text())
+
+
 def install_hook(repository):
     bare = DATA / 'gitea/git/repositories/c3t' / (repository + '.git')
     if bare.is_symlink() or not (bare / 'HEAD').is_file():
@@ -82,9 +116,9 @@ def install_hook(repository):
 
 
 def clone_repository(repository):
-    destination = DATA / ('roster' if repository == 'c3t-roster' else 'exercise-source')
-    if repository not in ('c3t-roster', 'c3t-exercises'):
+    if repository not in CHECKOUTS:
         raise ValueError('repository is outside the checkout allowlist')
+    destination = DATA / CHECKOUTS[repository]
     if destination.is_symlink():
         raise ValueError(f'refusing symlink checkout: {destination}')
     if destination.exists() and destination.stat().st_uid != 0:
@@ -117,19 +151,13 @@ def bootstrap(approvers):
             raise ValueError(f'Create Gitea approver {name} before configuring merge permissions')
     if maybe_get('/orgs/c3t') is None:
         gitea_api('/orgs', {'username': 'c3t', 'full_name': 'C3T Training', 'visibility': 'private'}, method='POST')
-    for repository in ('c3t-roster', 'c3t-exercises'):
+    for repository in CHECKOUTS:
         base = f'/repos/c3t/{repository}'
         existing = maybe_get(base)
         if existing is None:
             gitea_api('/orgs/c3t/repos', {'name': repository, 'private': True,
                        'auto_init': True, 'default_branch': 'main'}, method='POST')
-            if repository == 'c3t-roster':
-                seed_file(repository, 'roster.yml', 'cadets: []\nvisitors:\n' + ''.join(
-                    f'  - user: visitor{n:02d}\n    index: {20+n}\n    enabled: false\n' for n in range(1, 6)))
-                seed_file(repository, 'keys/.gitkeep', '')
-            else:
-                seed_file(repository, 'exercises/.gitkeep', '')
-            seed_file(repository, 'AUTHORING.md', (HERE / ('roster-guide.md' if repository == 'c3t-roster' else 'exercise-guide.md')).read_text())
+            seed_repository(repository)
         elif not existing.get('private'):
             raise ValueError(f'{repository}: existing repository is public; make it private before continuing')
         install_hook(repository)
@@ -141,7 +169,8 @@ def bootstrap(approvers):
             gitea_api(base + '/collaborators/' + urllib.parse.quote(approver), {'permission': 'admin'}, method='PUT')
         clone_repository(repository)
     atomic_write(CONFIG_DIR / 'gitea-ci-identity.json', json.dumps({'login': ADMIN, 'context': 'c3t/exercise'}) + '\n')
-    print('Private c3t-roster and c3t-exercises initialized with protected main and 10 MB blob limits.')
+    print('Private ' + ', '.join(CHECKOUTS) + ' initialized with protected main and 10 MB blob limits.')
+    print('Section Leaders need write access to c3t-lessons; only exercise authors need c3t-exercises.')
     print('Credentials remain in /etc/c3t. Add named XO approvers before the first training PR.')
 
 

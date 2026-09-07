@@ -4,13 +4,17 @@
 #   sections/2026-10-14/black.yml
 #
 # Section is one of: black gold grey red
-# Date must match a practice date in schedule.py.
+# Date must be a practice date.
 #
-# Run `make check` before you open the pull request.
+# Run `python3 check.py` before you open the pull request.
 
 drills:
   # Exactly three. Each one line, at most 105 characters, plain ASCII.
   # A drill is a task with an outcome you can see from across the room.
+  #
+  # These three strings do two jobs: they are printed on your section's slide,
+  # and they become the three tasks of your Drill Board on the range. You sign
+  # each one off yourself; nothing here is machine-graded.
   - ""
   - ""
   - ""
@@ -25,3 +29,9 @@ notes:
 
 # OPTIONAL. Your name, for the record. <= 60 ASCII chars.
 submitted_by:
+
+# OPTIONAL, default true. Also create the Drill Board on the range, so your
+# cadets can see the three drills with  c3t --exercise section-<date>-<section> tasks
+# and you can sign them off with  c3t --exercise <that-id> review <uid> --task N --accept
+# Set false for a whiteboard-only or off-range night. The slide is unaffected.
+range: true

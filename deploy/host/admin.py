@@ -120,7 +120,89 @@ def promote_images(sha):
                 raise ValueError('Loaded image differs from tested image: ' + item['reference'])
 
 
+SECTION_OPENS, SECTION_CLOSES = dt.time(17, 15), dt.time(17, 50)
+
+
+def board_definition(day, section, plan, sha):
+    """One merged section plan as an exercise definition. Data only, by construction.
+
+    Every task is verify: manual and the target profile is none, so there is no checker
+    path, no image and no flag - nothing a Section Leader wrote can become an argument to
+    bash, docker or virsh even if the board were staged, and it never is.
+    """
+    zone = __import__('zoneinfo').ZoneInfo(read_config().get('timezone', 'America/New_York'))
+    sys.path.insert(0, str(SOURCE))
+    from schedule import DAYS
+    topic = next((d['topic'] for d in DAYS if d['date'] == str(day)), 'Section training')
+    focus = plan.get('focus') or topic
+    return {
+        'id': f'section-{day}-{section}',
+        'date': str(day),
+        'lesson': topic,
+        'lead': plan.get('submitted_by') or f'{section.capitalize()} Section Leader',
+        'title': f'{section.capitalize()} section drills - {focus}',
+        'mode': 'practice',
+        'opens': dt.datetime.combine(day, SECTION_OPENS, zone).isoformat(),
+        'closes': dt.datetime.combine(day, SECTION_CLOSES, zone).isoformat(),
+        'target': {'profile': 'none'},
+        'tasks': [{'id': index, 'text': drill, 'tier': 'all', 'verify': 'manual', 'points': 10}
+                  for index, drill in enumerate(plan['drills'], 1)],
+        'origin': 'section-plan',
+        'section': section,
+        'source_commit': sha,
+    }
+
+
+def section_boards(day):
+    """Compile the merged section plans for one date into Drill Boards.
+
+    A board is a practices row and three tasks in the database and nothing else. It is
+    deliberately never written under /srv/c3t/exercises, so runner.manifest() cannot
+    resolve it and c3t start refuses - the drills are signed off by the Section Leader
+    who is standing in the room, which is what the 1715 block already is.
+
+    Reads only sections/*.yml out of the XO-merged main branch of c3t-lessons. One bad
+    plan is reported and skipped; it never stops the other three sections.
+    """
+    checkout = DATA / 'lesson-source'
+    if not (checkout / '.git').is_dir():
+        print(f'No section-plan checkout at {checkout}; no Drill Boards for {day}.')
+        return []
+    sha = approved_checkout(checkout, read_config().get('lesson_branch', 'main'))
+    sys.path.insert(0, str(SOURCE))
+    import sectionplans
+    plans, problems = sectionplans.load_all(plan_dir=str(checkout / 'sections'))
+    for path, message in problems:
+        print(f'  !! {path}: {message}', file=sys.stderr)
+    made = []
+    for (date, section), plan in sorted(plans.items()):
+        if date != str(day):
+            continue
+        if not plan['range']:
+            print(f'  -- {section}: plan says range: false; slide only')
+            continue
+        definition = board_definition(day, section, plan, sha)
+        try:
+            request('/internal/exercises', {'definition': definition})
+        except Exception as exc:
+            # A 409 means a drill has already been signed off tonight and the instrument
+            # is closed. That is the correct refusal; the other three boards still land.
+            print(f'  !! {definition["id"]}: {exc}', file=sys.stderr)
+            continue
+        made.append(definition['id'])
+        print(f'  ++ {definition["id"]}  {len(definition["tasks"])} drills  {definition["lead"]}')
+    if not made:
+        print(f'No Drill Boards for {day}; the 1715 block runs off the projector.')
+    return made
+
+
 def deploy(day):
+    # Boards first and unconditionally: they are the 1715 block and they exist on nights
+    # with no team PE at all, so they must not sit behind the early return below.
+    try:
+        section_boards(day)
+    except Exception as exc:
+        print(f'Drill Boards skipped: {exc}', file=sys.stderr)
     checkout = DATA / 'exercise-source'
     sha = approved_checkout(checkout, read_config()['exercise_branch'])
     definitions = manifest_files(checkout, day)
@@ -308,6 +390,8 @@ def main():
     for cmd in ('deploy', 'teardown'):
         item = sub.add_parser(cmd)
         item.add_argument('--date', type=date_arg, required=True)
+    # Run by c3t-sections.timer at 1545, and by hand when a plan merges after that.
+    sub.add_parser('sections').add_argument('--date', type=date_arg, required=True)
     sub.add_parser('roster').add_argument('action', choices=['sync'])
     sub.add_parser('schedule').add_argument('action', choices=['sync'])
     sub.add_parser('reap').add_argument('--wipe-demo', action='store_true')
@@ -344,6 +428,8 @@ def main():
         p.error('c3tctl must run as root (sudo c3tctl ...)')
     if args.command == 'deploy':
         deploy(args.date)
+    elif args.command == 'sections':
+        section_boards(args.date)
     elif args.command == 'teardown':
         for _, doc in manifest_files(DATA / 'exercises', args.date):
             print(request('/teardown', {'exercise': doc['id']}, runner=True))

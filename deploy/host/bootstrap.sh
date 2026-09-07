@@ -122,7 +122,8 @@ systemctl enable --now c3t-firewall.service
 systemctl reload ssh
 systemctl enable --now unattended-upgrades
 systemctl enable --now c3t-backup.timer c3t-offhost-backup.timer c3t-reap.timer c3t-deploy.timer \
-    c3t-monitor.timer c3t-prune.timer c3t-roster.path c3t-roster.timer c3t-ci.timer c3t-demo-reset.timer
+    c3t-monitor.timer c3t-prune.timer c3t-roster.path c3t-roster.timer c3t-ci.timer c3t-demo-reset.timer \
+    c3t-sections.timer
 echo 'Platform started. Keep this SSH session open until a second administrator login succeeds.'
 echo 'Next: sudo /opt/c3t/.venv/bin/python /opt/c3t/deploy/gitea/bootstrap.py'
 echo 'Then seed approved roster keys, configure CI and run: c3tctl schedule sync; c3tctl doctor --network'

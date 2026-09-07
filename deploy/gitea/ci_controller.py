@@ -16,8 +16,25 @@ from admin import gitea_api
 
 CONTEXT = 'c3t/exercise'
 SHA = re.compile(r'^[0-9a-f]{40}$')
-REPOS = ('c3t-exercises', 'c3t-roster')
+REPOS = ('c3t-exercises', 'c3t-roster', 'c3t-lessons')
 IMAGE = re.compile(r'^[a-zA-Z0-9][a-zA-Z0-9._:/-]*@sha256:[0-9a-f]{64}$')
+PLAN_PATH = re.compile(r'sections/(\d{4}-\d{2}-\d{2})/(black|gold|grey|red)\.ya?ml')
+# Seeded by bootstrap.seed_repository and not themselves submitted plans; TEMPLATE.yml in
+# particular has empty drills on purpose and must never be validated as one.
+PLAN_FIXTURES = ('sections/README.md', 'sections/TEMPLATE.yml', 'sections/EXAMPLE-black.yml')
+MAX_PLAN_BYTES = 16 * 1024
+MAX_PLANS = 200
+
+
+class PlanRejected(Exception):
+    """A validation failure whose message may be published on the pull request.
+
+    Every other failure here is reported to Gitea as one opaque sentence, because a
+    worker log can contain the intended solve path for an exercise. A section plan has no
+    such content - it is text a Section Leader wrote to read off a projector at 1715 - so
+    naming the broken field on their own pull request leaks nothing, and it is the
+    difference between them fixing it themselves and asking the XO to read a host log.
+    """
 
 
 def checked_sha(value):
@@ -101,6 +118,39 @@ def validate_roster(bare, sha):
             key_text(path)
 
 
+def validate_lessons(bare, sha):
+    """Parse bounded YAML; never extract or execute repository files.
+
+    Deliberately the same shape as validate_roster: git_show on named blobs and nothing
+    else. No git archive, no tempdir extraction, no ci/images.lock, no worker VM. A push
+    to c3t-lessons can cause a YAML parse and nothing more.
+    """
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    import sectionplans
+    listing = run(['git', '-c', f'safe.directory={bare}', '--git-dir', bare,
+                   'ls-tree', '-r', '--name-only', '-z', sha, 'sections/'], capture_output=True).stdout
+    names = sorted(name for name in listing.split('\0') if name)
+    if len(names) > MAX_PLANS:
+        raise PlanRejected(f'sections/ holds {len(names)} files; the limit is {MAX_PLANS}')
+    problems = []
+    for name in names:
+        if name in PLAN_FIXTURES:
+            continue
+        if not PLAN_PATH.fullmatch(name):
+            problems.append(f'{name}: plans are sections/<date>/<black|gold|grey|red>.yml and nothing else')
+            continue
+        text = git_show(bare, sha, name)
+        if len(text.encode()) > MAX_PLAN_BYTES:
+            problems.append(f'{name}: is over {MAX_PLAN_BYTES} bytes; a plan is three lines of drills')
+            continue
+        try:
+            sectionplans.validate_blob(name, text)
+        except sectionplans.PlanError as exc:
+            problems.append(f'{name}: {exc}')
+    if problems:
+        raise PlanRejected('; '.join(problems))
+
+
 def validate_receipt(path, sha):
     path = Path(path)
     if path.is_symlink() or not path.is_file() or path.stat().st_size > 1024 * 1024:
@@ -142,6 +192,10 @@ def test_commit(repository, sha):
     if repository == 'c3t-roster':
         validate_roster(bare, sha)
         return
+    # Before the worker path, not after it: a section plan must never reach run-job.sh.
+    if repository == 'c3t-lessons':
+        validate_lessons(bare, sha)
+        return
     job = DATA / 'ci/jobs' / repository / sha
     job.mkdir(parents=True, exist_ok=True, mode=0o700)
     images = approved_images(bare, sha)
@@ -173,8 +227,11 @@ def poll(force=False):
                 print(f'PASS {repository} {sha} {source}')
             except Exception as exc:
                 failures += 1
-                # No exception/worker output reaches Gitea: it may contain private solve paths.
-                post_status(repository, sha, 'failure', 'Validation failed; platform owner can inspect the local job log')
+                # No exception/worker output reaches Gitea: it may contain private solve
+                # paths. PlanRejected is the one exception, and says why on its own class.
+                detail = str(exc) if isinstance(exc, PlanRejected) else \
+                    'Validation failed; platform owner can inspect the local job log'
+                post_status(repository, sha, 'failure', detail)
                 print(f'FAIL {repository} {sha}: {type(exc).__name__}', file=sys.stderr)
     return int(bool(failures))
 

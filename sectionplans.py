@@ -11,6 +11,12 @@ A plan overrides the default drills that ship in content/<slug>.py. Anything a
 Section Leader has not submitted falls back to those defaults, so the deck for
 a date always builds.
 
+A merged plan is read twice. The deck generator turns the three drills into the
+section's slide, and (unless the plan says `range: false`) the host turns the same
+three strings into a Drill Board: a database-only practice for that section's
+1715-1750 block whose three tasks are manually signed off by the Section Leader.
+One list, two consumers - so the board and the projector can never disagree.
+
 Loading NEVER raises. A malformed plan on a practice day must not take the deck
 run down at 1700 - it warns loudly and falls back. `make check` is the strict
 gate, and it runs before the pull request is merged.
@@ -21,6 +27,19 @@ import sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PLAN_DIR = os.path.join(ROOT, "sections")
+
+
+def plans_root():
+    """Where submitted plans live.
+
+    Plans are authored in the Gitea repository c3t-lessons, and the deck generator is not
+    in that repository. So the XO points the build at their clone of it rather than
+    copying files between two trees and hoping the projector and the range agree:
+
+        C3T_PLAN_DIR=~/c3t-lessons/sections  make one DATE=2026-10-14
+    """
+    return os.environ.get("C3T_PLAN_DIR") or PLAN_DIR
+
 
 SECTION_KEYS = ("black", "gold", "grey", "red")
 
@@ -35,6 +54,16 @@ MAX_FOCUS_LEN = 70
 MAX_NOTES_LEN = 180
 MAX_NAME_LEN = 60
 
+# A plan with range: true also becomes a Drill Board on BFE-Server. Default true, because
+# a Section Leader who writes three drills means to run them; range: false is the opt-out
+# for a whiteboard-only or off-range night and needs no XO action to use.
+FIELDS = ("drills", "focus", "notes", "submitted_by", "range")
+
+
+def board_id(date, section):
+    """The exercise id a plan compiles to. Cadets type this, so it has to be guessable."""
+    return f"section-{date}-{section}"
+
 
 class PlanError(Exception):
     pass
@@ -44,7 +73,7 @@ def _validate(path, data):
     """Return a normalised plan dict, or raise PlanError with a message an SL can act on."""
     if not isinstance(data, dict):
         raise PlanError("file must be a YAML mapping (key: value), not a list or a bare string")
-    unknown = set(data) - {"drills", "focus", "notes", "submitted_by"}
+    unknown = set(data) - set(FIELDS)
     if unknown:
         raise PlanError(f"unknown field(s): {', '.join(map(str, sorted(unknown, key=str)))}")
 
@@ -88,22 +117,21 @@ def _validate(path, data):
             if hit:
                 raise PlanError(f"'{field}:' still contains placeholder text {hit.group(0)!r}")
         plan[field] = value
+
+    on_range = data.get("range", True)
+    if not isinstance(on_range, bool):
+        raise PlanError("'range:' must be true or false, with no quotes around it")
+    plan["range"] = on_range
     return plan
 
 
-def load_all(strict=False, plan_dir=None):
-    """Every submitted plan, keyed (date, section). Warns and skips bad files unless strict."""
-    plans, problems = {}, []
-    plan_dir = PLAN_DIR if plan_dir is None else plan_dir
-    if not os.path.isdir(plan_dir):
-        return plans, problems
-    try:
-        import yaml
-    except ImportError:
-        problems.append(("<pyyaml>", "PyYAML is not installed - run: pip install -r requirements.txt"))
-        if strict:
-            raise PlanError(problems[0][1])
-        return plans, problems
+def _loader():
+    """SafeLoader that also refuses duplicate keys, so a pasted-over field is an error.
+
+    Built on demand rather than at import, because PyYAML is a requirement of the deck
+    build and not of every caller - `import sectionplans` must not fail without it.
+    """
+    import yaml
 
     class UniqueLoader(yaml.SafeLoader):
         pass
@@ -118,14 +146,55 @@ def load_all(strict=False, plan_dir=None):
         return mapping
 
     UniqueLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, unique_mapping)
-    from schedule import DAYS
-    from lessondata import special_key
-    from specials import SPECIALS
-    valid_dates = {day["date"] for day in DAYS if day["kind"] == "lesson"
-                   or SPECIALS[special_key(day)].get("drills")}
+    return UniqueLoader
+
+
+def validate_blob(rel, text):
+    """Validate one plan held in memory. Raises PlanError; never touches the filesystem.
+
+    This is what Gitea CI calls on a pushed blob, so a Section Leader sees the same
+    message from the pull request that `make check` would have given them, and so the
+    only parser a submitted plan ever meets is the one in _loader().
+    """
+    import yaml
+    try:
+        data = yaml.load(text, Loader=_loader())
+    except PlanError:
+        raise
+    except Exception as exc:
+        raise PlanError(f"could not be read: {exc}")
+    return _validate(rel, data)
+
+
+def load_all(strict=False, plan_dir=None):
+    """Every submitted plan, keyed (date, section). Warns and skips bad files unless strict."""
+    plans, problems = {}, []
+    directory = plans_root() if plan_dir is None else plan_dir
+    if not os.path.isdir(directory):
+        return plans, problems
+    try:
+        import yaml
+        UniqueLoader = _loader()
+    except ImportError:
+        problems.append(("<pyyaml>", "PyYAML is not installed - run: pip install -r requirements.txt"))
+        if strict:
+            raise PlanError(problems[0][1])
+        return plans, problems
+
+    try:
+        from schedule import DAYS
+        from lessondata import special_key
+        from specials import SPECIALS
+        valid_dates = {day["date"] for day in DAYS if day["kind"] == "lesson"
+                       or SPECIALS[special_key(day)].get("drills")}
+    except ImportError:
+        # Running as check.py inside a bare c3t-lessons checkout, which holds plans and
+        # nothing else. Everything except "is this a practice day" still applies; that one
+        # check needs schedule.py and is made again by CI on the host before merge.
+        valid_dates = None
     seen = set()
-    for date in sorted(os.listdir(plan_dir)):
-        ddir = os.path.join(plan_dir, date)
+    for date in sorted(os.listdir(directory)):
+        ddir = os.path.join(directory, date)
         if not os.path.isdir(ddir) or date.startswith("."):
             continue
         for fn in sorted(os.listdir(ddir)):
@@ -133,7 +202,11 @@ def load_all(strict=False, plan_dir=None):
                 continue
             section = fn.rsplit(".", 1)[0]
             rel = os.path.join("sections", date, fn)
-            if date not in valid_dates:
+            if valid_dates is None:
+                if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+                    problems.append((rel, "directory must be a practice date, as 2026-10-14"))
+                    continue
+            elif date not in valid_dates:
                 problems.append((rel, "date is not a practice day with section training in schedule.py"))
                 continue
             if section not in SECTION_KEYS:
@@ -180,20 +253,29 @@ def warn(problems):
 
 
 def main():
-    """`make check` - strict validation with a report a Section Leader can act on."""
-    plans, problems = load_all()
-    from schedule import DAYS
-    valid_dates = {d["date"] for d in DAYS}
+    """`make check`, and `python3 check.py` in a c3t-lessons checkout.
 
-    for (date, section) in sorted(plans):
-        if date not in valid_dates:
-            problems.append((f"sections/{date}/{section}.yml",
-                             "date is not a practice day in schedule.py"))
+    Strict validation with a report a Section Leader can act on, plus the board id each
+    plan will create - which is the string their cadets have to type at 1715.
+    """
+    plans, problems = load_all()
+    try:
+        from schedule import DAYS
+        valid_dates = {d["date"] for d in DAYS}
+    except ImportError:
+        valid_dates = None
+
+    if valid_dates is not None:
+        for (date, section) in sorted(plans):
+            if date not in valid_dates:
+                problems.append((f"sections/{date}/{section}.yml",
+                                 "date is not a practice day in schedule.py"))
 
     for (date, section), plan in sorted(plans.items()):
-        mark = "ok" if date in valid_dates else "!!"
+        mark = "ok" if valid_dates is None or date in valid_dates else "!!"
         who = plan.get("submitted_by") or "-"
-        print(f"  {mark}  {date}  {section:<6} {who}")
+        board = board_id(date, section) if plan["range"] else "no board (range: false)"
+        print(f"  {mark}  {date}  {section:<6} {who:<20} {board}")
 
     if problems:
         print()

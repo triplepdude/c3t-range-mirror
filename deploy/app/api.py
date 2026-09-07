@@ -54,10 +54,15 @@ def actor(authorization: str | None = Header(default=None)):
 def validate_time(value):
     return parse_time(value)
 
+# A Drill Board is a scoring instrument, not a night. Its 1715-1750 window sits inside the
+# team practice's, so without this every login between those times would record attendance
+# once for the night and once more for each section board deployed that day.
+NOT_A_BOARD = "(definition IS NULL OR definition->>'origin' IS DISTINCT FROM 'section-plan')"
+
 def add_attendance(conn, uid, source_ip=None, key_fp=None, session_id=None):
     if source_ip:
         ipaddress.ip_address(source_ip)
-    conn.execute('INSERT INTO attendance_events(practice_id,uid,source_ip,key_fp,session_id) SELECT id,%s,%s,%s,%s FROM practices WHERE window_start<=now() AND window_end>=now()', (uid, source_ip, key_fp, session_id))
+    conn.execute('INSERT INTO attendance_events(practice_id,uid,source_ip,key_fp,session_id) SELECT id,%s,%s,%s,%s FROM practices WHERE window_start<=now() AND window_end>=now() AND ' + NOT_A_BOARD, (uid, source_ip, key_fp, session_id))
 
 def runner(endpoint, payload=None):
     try:
@@ -170,8 +175,12 @@ def deploy_exercise(body: dict):
             if used or previous['definition'].get('mode')=='assessment':
                 raise HTTPException(409,'A used or assessment exercise is immutable. Copy it forward to a new ID.')
         zone = __import__('zoneinfo').ZoneInfo(os.getenv('C3T_TIMEZONE','America/New_York'))
-        begin = datetime.fromisoformat(str(d['date'])+'T16:30:00').replace(tzinfo=zone)
-        end = begin.replace(hour=18,minute=20)
+        if d.get('origin')=='section-plan':
+            # 1715-1750, the block it belongs to, so attendance and the AAR stay honest.
+            begin,end = validate_time(d['opens']),validate_time(d['closes'])
+        else:
+            begin = datetime.fromisoformat(str(d['date'])+'T16:30:00').replace(tzinfo=zone)
+            end = begin.replace(hour=18,minute=20)
         conn.execute('INSERT INTO practices(id,date,lesson,lead,kind,window_start,window_end,definition,deployed_at) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,now()) ON CONFLICT(id) DO UPDATE SET definition=EXCLUDED.definition,deployed_at=now()', (d['id'],str(d['date']),d['lesson'],d.get('lead'),d['mode'],begin,end,Jsonb(d)))
         conn.execute('DELETE FROM tasks WHERE practice_id=%s AND NOT(task_id=ANY(%s))', (d['id'],[t['id'] for t in d['tasks']]))
         for task in d['tasks']:
@@ -363,6 +372,8 @@ def write_command(command: str, body: dict, a: dict = Depends(actor)):
         if command.startswith('htb/'):
             return htb_write(conn,a,command[4:],body)
         p = queries.practice(conn,body.get('exercise_id'),require_open=command not in ('roster/confirm','review','attest'))
+        if command=='review' and not body.get('exercise_id'):
+            require_named_instrument(conn,a,p)
         if command=='roster/confirm':
             require_staff(a)
             rows = queries.roster(conn,p,a,body.get('section'))['roster']
@@ -409,7 +420,24 @@ def write_command(command: str, body: dict, a: dict = Depends(actor)):
             return submit(conn,a,p,command,body)
         raise HTTPException(404,'Unknown command')
 
+def require_named_instrument(conn,a,p):
+    """Refuse `c3t review` with no --exercise on a night that also has Drill Boards.
+
+    review is the one write exempt from require_open, and its task ids start at 1 on
+    every instrument. So on a board night an unqualified review resolves to the team
+    practice and records the sign-off against that practice's task of the same number:
+    HTTP 200, no warning, the board still reading 0/3, and the assessment record quietly
+    wrong. There is no safe default here - only a question the caller has to answer.
+    """
+    boards = conn.execute("SELECT id FROM practices WHERE date=%s AND definition->>'origin'='section-plan' ORDER BY id",(p['date'],)).fetchall()
+    if not boards:
+        return
+    mine = next((b['id'] for b in boards if b['id'].endswith('-'+a['section'])),boards[0]['id'])
+    raise HTTPException(409,f"This date has section Drill Boards as well as the team practice, so name the one you mean. Your board: c3t --exercise {mine} review UID --task N --accept --reason \"...\" - the team practice is --exercise {p['id']}.")
+
 def instance_action(conn,a,p,command):
+    if p['definition'].get('origin')=='section-plan':
+        raise HTTPException(409,f"Section drills are signed off by your Section Leader; there is no range target to start. See them with: c3t --exercise {p['id']} tasks")
     if p['definition']['mode']=='assessment' and not conn.execute('SELECT 1 FROM attestations WHERE practice_id=%s AND uid=%s',(p['id'],a['uid'])).fetchone():
         raise HTTPException(403,'Run c3t attest --agree before starting this assessment.')
     # One advisory lock serializes each account/exercise across concurrent API requests.
@@ -441,7 +469,11 @@ def submit(conn,a,p,command,body):
     uid, reviewed, sha, error = a['uid'],None,None,False
     if command=='review':
         uid = body['uid']
-        require_staff(a,get_cadet(conn,uid))
+        target = get_cadet(conn,uid)
+        require_staff(a,target)
+        section = (p['definition'] or {}).get('section')
+        if section and target['section']!=section and not is_admin(a):
+            raise HTTPException(403,f"{p['id']} is the {section} section's Drill Board and {uid} is in {target['section']}.")
         reviewed = a['uid']
         evidence = body.get('evidence','').strip()
         if not evidence or type(body.get('accepted')) is not bool:

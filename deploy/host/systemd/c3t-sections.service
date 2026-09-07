@@ -1,0 +1,10 @@
+[Unit]
+Description=Create today's section Drill Boards from merged plans
+Requires=c3t.service
+After=c3t.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/flock -n /run/c3t-sections.lock /usr/local/sbin/c3tctl sections --date today
+TimeoutStartSec=300

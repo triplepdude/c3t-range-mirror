@@ -238,8 +238,9 @@ Then add two cheap guards:
                                      ▲
                                      │ deploys from
                         ┌──────────────────────────┐
-                        │ Gitea: c3t-exercises repo│  ← Section Leaders author here,
-                        │ one directory per date   │    XO approves by merging
+                        │ Gitea: c3t-exercises repo│  ← runnable targets; XO approves
+                        │ one directory per date   │    by merging. Section plans go to
+                        │                          │    c3t-lessons, a separate queue.
                         └──────────────────────────┘
 ```
 
@@ -742,8 +743,16 @@ they SSH in, which is the only place they reliably look.
 
 ## 10. The exercise repository
 
-One git repository, `c3t-exercises`, hosted in Gitea. One directory per practice date, named
-`YYYY-MM-DD-<slug>` matching the deck.
+Three git repositories in Gitea, split by what a writer can cause. `c3t-exercises` holds
+runnable targets and verifiers, and a pull request against it executes that exact commit in
+the sealed KVM worker. `c3t-lessons` holds section training plans - `sections/<date>/<section>.yml`,
+three drills of at most 105 ASCII characters each - and a pull request against it causes a
+YAML parse and nothing else; that is the repository Section Leaders are given write on.
+`c3t-roster` holds who exists. All three post the same `c3t/exercise` status context, so a
+repository can never end up with a required status nobody produces.
+
+`c3t-exercises` has one directory per practice date, named `YYYY-MM-DD-<slug>` matching the
+deck.
 
 ```
 c3t-exercises/
@@ -896,9 +905,17 @@ the whole team can be scored against the same thing and a cadet who moves sectio
 is measured on a comparable instrument. Section Leaders shape *how their section attacks it*
 during the 1715 block; they do not each write their own PE.
 
-If a Section Leader wants a different PE for their section on a given date, that is a pull
-request against `exercise.yml` like anything else, and the XO decides. The mechanism exists;
-it is just not the default.
+What a section plan *does* produce is a **Drill Board**: the same three drills, compiled by
+the host into a database-only practice for that section's 1715-1750 block, with every task
+manually signed off by the Section Leader. It is never staged under `/srv/c3t/exercises`, so
+the runner cannot resolve it and nothing a Section Leader wrote can reach bash, docker or
+virsh - a plan is text, and a board is a scoring and sign-off record, not an environment.
+
+If a Section Leader wants a different PE for their section on a given date, or a target their
+section can actually start at 1715, that is a pull request against `exercise.yml` like
+anything else: `c3t-exercises`, the sealed CI worker and an XO merge. The mechanism exists;
+it is just not the default, and it is deliberately a different queue from the one that
+carries slide text.
 
 ### The authoring and approval workflow
 
@@ -1520,8 +1537,10 @@ Uses `/srv/c3t` on the existing root filesystem; a second volume is not required
 ```
 /opt/c3t/               platform source, compose.yml
 /srv/c3t/
-  exercises/            deployed checkout of c3t-exercises
-  roster/               deployed checkout of c3t-roster
+  exercises/            staged, immutable exercise trees
+  exercise-source/      root-owned checkout of approved c3t-exercises main
+  lesson-source/        root-owned checkout of approved c3t-lessons main
+  roster/               root-owned checkout of approved c3t-roster main
   workspaces/<uid>/     persistent cadet home, bind-mounted
   golden/               golden qcow2 images
   overlays/             per-cadet VM overlays
