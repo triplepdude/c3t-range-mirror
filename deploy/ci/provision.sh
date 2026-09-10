@@ -41,7 +41,14 @@ printf 'instance-id: c3t-ci\nlocal-hostname: c3t-ci\n' >/srv/c3t/ci/meta-data
 cloud-localds /srv/c3t/ci/seed.iso /srv/c3t/ci/user-data /srv/c3t/ci/meta-data
 setfacl -m u:libvirt-qemu:rw /srv/c3t/ci/base.qcow2
 setfacl -m u:libvirt-qemu:r /srv/c3t/ci/seed.iso
-virt-install --name c3t-ci --memory 4096 --vcpus 2 --cpu host-passthrough --import --noautoconsole \
+# Defaults are deploy/ci/README.md's 2 vCPU / 4 GiB, which sizes the worker for one
+# small container target. A VM exercise runs a nested guest inside this one and the
+# AD lab runs three, so those milestones need a deliberate increase - made here
+# rather than by editing this line, so the default stays the documented one.
+memory_mib=${C3T_CI_MEMORY_MIB:-4096}
+vcpus=${C3T_CI_VCPUS:-2}
+[[ $memory_mib =~ ^[0-9]+$ && $vcpus =~ ^[0-9]+$ ]] || { echo 'C3T_CI_MEMORY_MIB and C3T_CI_VCPUS must be integers.' >&2; exit 2; }
+virt-install --name c3t-ci --memory "$memory_mib" --vcpus "$vcpus" --cpu host-passthrough --import --noautoconsole \
     --os-variant ubuntu22.04 --disk path=/srv/c3t/ci/base.qcow2,format=qcow2,bus=virtio \
     --disk path=/srv/c3t/ci/seed.iso,device=cdrom --network network=default,model=virtio,mac=52:54:00:c3:70:01 \
     --graphics none --channel unix,target_type=virtio,name=org.qemu.guest_agent.0
@@ -73,6 +80,11 @@ for _ in $(seq 1 60); do
 done
 [[ $(virsh domstate c3t-ci) == 'shut off' ]] || { echo 'Guest must shut down before sealing its image.' >&2; exit 1; }
 virsh undefine c3t-ci
+# Undefine first, so the shipped XML is authoritative on a re-provision. Without it a
+# second run dies on "filter 'c3t-ci' already exists with uuid", which is exactly
+# the path README.md sends you down to seal a new base containing VM goldens - and
+# it would also mean a corrected filter never reaching an already-provisioned host.
+virsh nwfilter-undefine c3t-ci >/dev/null 2>&1 || true
 virsh nwfilter-define /opt/c3t/deploy/ci/worker-filter.xml
 touch /srv/c3t/ci/base-sealed
 printf '%s\n' "$address" >/srv/c3t/ci/address
