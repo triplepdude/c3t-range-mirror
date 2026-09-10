@@ -1,3 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# The venv is root-only by design, so running this without sudo failed with a bare
+# "/opt/c3t/.venv/bin/python: Permission denied" - a path that tells the reader nothing
+# about what they did wrong. Say the actual requirement instead.
+if [[ $EUID -ne 0 ]]; then
+    echo 'c3tctl administers the platform and must run as root: sudo c3tctl ...' >&2
+    exit 1
+fi
 exec /opt/c3t/.venv/bin/python /opt/c3t/deploy/host/admin.py "$@"

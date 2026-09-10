@@ -8,6 +8,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -57,12 +58,37 @@ def ci_passed(repository, sha):
     return latest
 
 
+MONTHS = {name: number for number, name in enumerate(
+    ('jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'), 1)}
+DAY_MONTH_YEAR = re.compile(r'(\d{1,2})([a-z]{3})(\d{2}|\d{4})?')
+
+
 def date_arg(value):
-    if value == 'tomorrow':
-        return dt.date.today() + dt.timedelta(days=1)
-    if value == 'today':
-        return dt.date.today()
-    return dt.date.fromisoformat(value)
+    """Accept ISO dates and the way the team actually writes them.
+
+    today, tomorrow and yesterday; 2026-09-11; and 11SEP2026, 11sep26 or 11SEP, in any
+    case and with spaces, hyphens, slashes, commas and dots ignored. A missing year means
+    the current one. ISO is tried first, so nothing that used to parse stops parsing.
+    """
+    text = value.strip()
+    relative = {'today': 0, 'tomorrow': 1, 'yesterday': -1}.get(text.lower())
+    if relative is not None:
+        return dt.date.today() + dt.timedelta(days=relative)
+    try:
+        return dt.date.fromisoformat(text)
+    except ValueError:
+        pass
+    match = DAY_MONTH_YEAR.fullmatch(re.sub(r'[\s\-/,.]', '', text.lower()))
+    if match and match.group(2) in MONTHS:
+        day, month, year = match.groups()
+        year = dt.date.today().year if year is None else int(year)
+        try:
+            return dt.date(year + 2000 if year < 100 else year, MONTHS[month], int(day))
+        except ValueError as exc:
+            raise argparse.ArgumentTypeError(f'{value!r}: {exc}') from None
+    raise argparse.ArgumentTypeError(
+        f'{value!r} is not a date. Use 2026-09-11, 11SEP2026, 11sep26, 11SEP, '
+        'today, tomorrow or yesterday.')
 
 
 def manifest_files(checkout, day):
