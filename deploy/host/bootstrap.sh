@@ -134,9 +134,18 @@ systemctl enable --now c3t.service
 systemctl enable --now c3t-firewall.service
 systemctl reload ssh
 systemctl enable --now unattended-upgrades
-systemctl enable --now c3t-backup.timer c3t-offhost-backup.timer c3t-reap.timer c3t-deploy.timer \
+systemctl enable --now c3t-backup.timer c3t-reap.timer c3t-deploy.timer \
     c3t-monitor.timer c3t-prune.timer c3t-roster.path c3t-roster.timer c3t-ci.timer c3t-demo-reset.timer \
     c3t-sections.timer
+# The off-host copy is the one timer that is not enabled unconditionally. With no
+# destination it fails every week by design, to say the copies do not exist; but once an
+# operator has decided not to keep any, re-enabling that on every install just leaves a
+# permanently red unit for people to learn to ignore.
+if [[ $(python3 -c "import yaml;print(yaml.safe_load(open('/etc/c3t/config.yml')).get('offhost_backup'))") == disabled ]]; then
+    systemctl disable --now c3t-offhost-backup.timer 2>/dev/null || true
+else
+    systemctl enable --now c3t-offhost-backup.timer
+fi
 echo 'Platform started. Keep this SSH session open until a second administrator login succeeds.'
 echo 'Next: sudo /opt/c3t/.venv/bin/python /opt/c3t/deploy/gitea/bootstrap.py'
 echo 'Then seed approved roster keys, configure CI and run: c3tctl schedule sync; c3tctl doctor --network'

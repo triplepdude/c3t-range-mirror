@@ -13,6 +13,10 @@ lesson_branch: main
 backup_retention_days: 30
 # Set to an rsync destination, e.g. backupuser@backuphost:/backup/bfe/.
 # Provision its SSH key and known_hosts for root separately; no passwords here.
+# null means not configured yet, and the weekly copy fails loudly until it is. Set it to
+# the string 'disabled' to record a decision not to keep off-host copies at all; the
+# installer then leaves c3t-offhost-backup.timer switched off instead of enabling a unit
+# that can only fail. Local backups at 0200 are unaffected either way.
 offhost_backup: null
 platform_admins: []
 # Explicit policy choice required before enabling visitors: immediate or pr.

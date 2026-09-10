@@ -281,6 +281,13 @@ def backup(offhost=False):
         if created < cutoff and old.is_dir() and not old.is_symlink() and old.resolve().parent == base.resolve():
             shutil.rmtree(old)
     if offhost:
+        # Three states, not two. null means "nobody has set this up yet" and still fails
+        # loudly, because a range that believes it has off-host copies and does not is the
+        # failure this check exists to prevent. 'disabled' is a decision someone made and
+        # wrote down, and it exits cleanly.
+        if cfg.get('offhost_backup') == 'disabled':
+            print('Off-host copy is disabled in config.yml; local backup only.')
+            return
         if not cfg.get('offhost_backup'):
             raise ValueError('offhost_backup is not configured; local backup succeeded but off-host copy is required')
         run(['rsync', '-a', '-e', 'ssh -o BatchMode=yes -o StrictHostKeyChecking=yes', str(complete), cfg['offhost_backup']])
