@@ -303,7 +303,12 @@ def doctor(network=False):
     failures = []
     def quota_check():
         import re
-        output = run(['quotaon', '-p', read_config()['quota_mount']], capture_output=True).stdout
+        # check=False: `quotaon -p` reports all three quota types and exits non-zero if any
+        # one of them is off, so on any filesystem without ext4 project quotas - which
+        # bootstrap never enables and the design never asks for - it exits 2 while user and
+        # group quotas are both on. The line below is the actual verdict.
+        output = run(['quotaon', '-p', read_config()['quota_mount']],
+                     capture_output=True, check=False).stdout
         if not re.search(r'user quota on .+ is on', output):
             raise ValueError('User quotas are not enabled')
     checks = [('compose', lambda: compose('ps', '--all')),

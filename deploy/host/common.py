@@ -12,7 +12,10 @@ SOURCE = Path('/opt/c3t')
 
 
 def run(args, **kwargs):
-    return subprocess.run([str(a) for a in args], check=True, text=True, **kwargs)
+    # check defaults to True but stays overridable: a caller that reads a command's output
+    # to decide the verdict should not also be forced to accept its exit status as one.
+    kwargs.setdefault('check', True)
+    return subprocess.run([str(a) for a in args], text=True, **kwargs)
 
 
 def read_config():
