@@ -138,7 +138,13 @@ services:
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - /etc/c3t/tls:/etc/c3t/tls:ro
     ports: ['172.31.1.2:80:80', '172.31.1.2:443:443']
-    networks: {control: {ipv4_address: 172.21.0.50}}
+    # Two networks, because a container attached only to an `internal` network gets no
+    # port binding at all - Docker creates no DNAT and no proxy, and the publish above is
+    # silently ignored. `publish` exists solely to carry that ingress; it has no
+    # masquerade, so the edge still cannot originate traffic off this host.
+    networks:
+      control: {ipv4_address: 172.21.0.50}
+      publish: {ipv4_address: 172.20.0.50}
     depends_on: [c3t-web, c3t-gitea]
     logging: *logging
     mem_limit: 128m
@@ -148,3 +154,11 @@ networks:
     internal: true
     driver_opts: {com.docker.network.bridge.name: c3t-control}
     ipam: {config: [{subnet: 172.21.0.0/24, gateway: 172.21.0.1}]}
+  # Ingress only, and only for c3t-edge. Not internal, because that is the whole point;
+  # masquerade off, so nothing on it can reach campus or the internet on its own.
+  publish:
+    name: c3t-publish
+    driver_opts:
+      com.docker.network.bridge.name: c3t-pub
+      com.docker.network.bridge.enable_ip_masquerade: 'false'
+    ipam: {config: [{subnet: 172.20.0.0/24, gateway: 172.20.0.1}]}
