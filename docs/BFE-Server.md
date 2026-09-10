@@ -1455,9 +1455,14 @@ kali@ws-l.sabetta:~$ c3t web
 ```
 
 The CLI mints a short-lived single-use token bound to the caller's UID; the browser exchanges
-it for a session cookie. No passwords exist anywhere in the system, revocation is removing an
-SSH key, and there is no second credential for a cadet to forget or a departing member to
-retain.
+it for a session cookie. The dashboard holds no password of its own, and revoking dashboard
+access is removing an SSH key.
+
+Gitea is the exception, and the only one. It authenticates with a password issued when the
+account is created, and roster sync never touches it: taking somebody off the roster closes
+their shell and their dashboard and leaves their Gitea login working. Deleting the Gitea
+account is a deliberate manual step, because deleting it destroys that person's pull requests
+and reviews and there is no unattended job that should be making that decision at 0300.
 
 Role gating follows the roster: a cadet sees themselves; a Section Leader sees their own
 section; the XO, CIC and platform owner see everything; a `guest` sees only themselves.

@@ -17,9 +17,9 @@ Nothing reaches the range without the XO merging it. `main` is protected in all 
 direct push, no force push, one approval from a named merge authority, and CI must pass on
 that exact commit. Administrator override is switched off, so there is no way round it.
 
-Sign in at **https://172.31.1.2/git/** from the EECSNet VPN. The certificate is self-signed
-for 172.31.1.2, so expect the browser warning unless your laptop has been given
-`/etc/c3t/tls/server.crt`.
+Sign in at **https://172.31.1.2/git/** from the EECSNet VPN. Two things stop a first clone
+before you reach any of this, and both are dealt with in
+[Before your first clone](#before-your-first-clone) below.
 
 ## What this repository does to the system
 
@@ -34,9 +34,16 @@ merging, `c3tctl roster sync` makes the host match it:
 - records the section that sets a cadet's tier minimum, and the roles that decide who may
   confirm a roster or sign off a task
 
-It also takes things away. Remove somebody and their account is expired and their key file
-emptied. Change a key, a role, a section or the `enabled` flag and every outstanding token is
-revoked and their workspace destroyed, on the next sync.
+It also takes things away, on this host. Remove somebody and their Unix account is expired,
+their key file emptied and their `c3t-*` group membership dropped. Change a key, a role, a
+section or the `enabled` flag and every outstanding token is revoked and their workspace
+destroyed, on the next sync.
+
+**It does not touch Gitea.** Nothing in the sync reaches the account you sign in to this
+repository with, so taking somebody off the roster still leaves them a working Gitea login and
+write access to it. Closing that is a separate manual step: the platform owner deletes the
+Gitea account and drops its row from the credential list on the host. Removing a person is not
+finished until both have happened.
 
 **Nothing here executes.** A push causes a YAML parse and an `ssh-keygen -l` on each key
 inside a temporary directory. No key material is ever run, and a key carrying
@@ -45,6 +52,95 @@ inside a temporary directory. No key material is ever run, and a key carrying
 An entry with `enabled: false` still gets its permanent index, its account and its quota, and
 an empty `authorized_keys` file. It grants nobody anything. That is the normal state for
 somebody who has not sent a key yet.
+
+## Before your first clone
+
+### Trust the range certificate
+
+Nothing on your laptop trusts BFE-Server yet. Its certificate is self-signed, so git gives up
+before it even asks for a password:
+
+```
+fatal: unable to access 'https://172.31.1.2/git/c3t/c3t-roster.git/':
+SSL certificate verification failed: certificate signer not trusted.
+```
+
+Install it once and every clone, fetch and push afterwards works normally. On Linux, or inside
+WSL on a Windows laptop:
+
+```sh
+sudo tee /usr/local/share/ca-certificates/c3t-bfe.crt >/dev/null <<'CERT'
+-----BEGIN CERTIFICATE-----
+MIIEGjCCAoKgAwIBAgIUdBuNurC5rROkcne2q/cYAvihxu0wDQYJKoZIhvcNAQEL
+BQAwFDESMBAGA1UEAwwJMTAuMTguMS4yMB4XDTI2MDkxMDAyNDQwOFoXDTI3MDkx
+MDAyNDQwOFowFDESMBAGA1UEAwwJMTAuMTguMS4yMIIBojANBgkqhkiG9w0BAQEF
+AAOCAY8AMIIBigKCAYEAt9di6vagVzYCqahVdV8HBX7hPJfzPz98Mo8Tg3afsREI
+onlrtN+uZSE8Z/hwrT1JqBwbjHTlx1gzBvcxTJRVv703mBPxW/+qfUCLGnOgh2yN
+mYA94/Fr2nLHjqHsSZeUy3nYv/eoOlTfzg27jUDigf7FfbOZwpL0UpT78/oz1Gr8
+wdsMc2mlk3z3kYilsPqi1puIct+udZjrm55BKfNSpyQb943KzW9Pxhbm+WKB/8Ll
+SjRn/c0P4jrbieS9nbLrycDEw/sTaTbVHE+UeMoMLvEgsy0HV+OG0WTWlPN8jhlI
+8J/Hbotb9zABRwxsPDlbiyPPN/ir0wHDY8KZ6DfJIlcWJ+SAsRNsMwtgs/peC+4z
+Lsj456K7b9LRhtTvFecUOM80h/2NSh9mz19B1ddfxy4oADukW8ge/hh4Ev7HyD4A
+2laQwHtrxr+lyY0HJTZrHi8GV29h6ZjvzksF+6Zyj4QwnUqM5poNj+IterJUNlmX
++rUWokgecmD7vmSZ4I89AgMBAAGjZDBiMB0GA1UdDgQWBBQk00po+/y+JxKAsMn2
+xFVNbOWsiDAfBgNVHSMEGDAWgBQk00po+/y+JxKAsMn2xFVNbOWsiDAPBgNVHRMB
+Af8EBTADAQH/MA8GA1UdEQQIMAaHBAoSAQIwDQYJKoZIhvcNAQELBQADggGBAGQE
+w8zqfprKWFgn+gynayHVvMJ/jBAgWfgXLEOkTPMKM1UEsMYEEc8A8IsWaTvNrXAP
+/qtuaGerVFDEpc+BGt/xApH/TdBy8nL79728sYYfVXiGhFCqQ8rlDixM8ouws3e2
+QwzBluRpnmujP+DJqQMX6aCG8VItqFFTqJzrNKIUgCAVOr0+6Qzt9iXX5hB9CZAj
+t16hKI1HoceFyzW4KMmGLKwzSOJEeHKYNDQZj2hIGaB+6u2V7Xn/9oJvkd203/ZI
+l0OucE3S0rdL+ZjqR7U0PycEwAOxAWG8P2J612YgwBbK5oID82E5Vqcbn5YFcUCs
+6mCbGgEVGRV7Nbq1t8Ht0jGrsY5lRr3WXDm77TCZLaP5eJpvVgGLDU2yAUvMP2tC
+6GnI8hTEAUSdndyjZDop7CjScgnO21fI5Ee/yGTz76lr+Q9oLqgQAUbf5Of8nqPp
+Ho+NyPN2MZej4rpe8XOZ6ZGE+h36+4u4kxvu4pUO1Ey7LvHu8L5N1WUw1g3t0A==
+-----END CERTIFICATE-----
+CERT
+sudo update-ca-certificates
+```
+
+Check you installed the real one before you rely on it. This has to print the fingerprint
+underneath, which is the certificate BFE-Server actually serves:
+
+```sh
+openssl x509 -in /usr/local/share/ca-certificates/c3t-bfe.crt -noout -fingerprint -sha256
+```
+
+```
+D7:75:CA:B4:E6:81:56:2D:E7:C9:B7:A8:4B:29:9D:E8:78:86:97:EE:9D:23:EB:F6:1B:0E:FE:2D:AD:60:0B:CF
+```
+
+**Do not reach for `GIT_SSL_NO_VERIFY`.** It gets you past this in one command and then
+silently accepts any certificate at all, for good, on a VPN where this certificate is the only
+thing proving you reached the range rather than something sitting in front of it. If the
+fingerprint does not match, stop and tell the platform owner.
+
+WSL and Windows keep separate trust stores and the steps above only fix git inside WSL. To
+stop the browser warning as well, copy the same file out to your Windows user directory,
+double-click it, choose Local Machine, and place it in Trusted Root Certification Authorities.
+
+The certificate expires 10 September 2027.
+
+### The password git asks for
+
+Git prompts for a username and password on every clone. That is your Gitea account, not your
+West Point credential, and it is **not** the first-login password from your handout: Gitea made
+you replace that the first time you opened the web interface. Typing the old one gives you
+
+```
+remote: Failed to authenticate user
+fatal: Authentication failed for 'https://172.31.1.2/git/c3t/c3t-roster.git/'
+```
+
+Use the password you set. Better, keep your account password out of git altogether. Open
+**Settings, Applications** in the web interface, generate a token with read and write on
+repositories, and give git the token where it asks for a password. A token can be revoked on
+its own; revoking a password means locking yourself out of everything.
+
+```sh
+git config --global credential.helper 'cache --timeout=86400'
+```
+
+caches whichever you use for a day, so you type it once rather than once per push.
 
 ## Adding your public key
 
@@ -105,6 +201,8 @@ hold no staff authority whatever a roster entry claims.
 | Symptom | Where |
 |---|---|
 | the pull request will not go green | the `c3t/exercise` check on the pull request itself |
+| `SSL certificate verification failed` | the range certificate is not installed. [Before your first clone](#before-your-first-clone) |
+| `Failed to authenticate user` | the handout password is stale. Use the one you set at first login, or a token |
 | merged, but you still cannot log in | give it five minutes, then ask for `journalctl -u c3t-roster -n 50` |
 | `Permission denied (publickey)` | the key in `keys/<user>.pub` is not the one your client is offering |
 | you land somewhere unexpected | only `xo`, `cic` and `platform_owner` get a host shell. Everyone else, Section Leaders included, gets the workspace |

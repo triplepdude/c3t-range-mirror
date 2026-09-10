@@ -17,9 +17,12 @@ Nothing reaches the range without the XO merging it. `main` is protected in all 
 direct push, no force push, one approval from a named merge authority, and CI must pass on
 that exact commit. Administrator override is switched off, so there is no way round it.
 
-Sign in at **https://172.31.1.2/git/** from the EECSNet VPN. The certificate is self-signed
-for 172.31.1.2, so expect the browser warning unless your laptop has been given
-`/etc/c3t/tls/server.crt`.
+Sign in at **https://172.31.1.2/git/** from the EECSNet VPN. Your laptop has to trust the range
+certificate before git will clone anything, and the password git asks for is your Gitea one
+rather than the first-login password from your handout. Both are covered once, under **Before
+your first clone** in
+[c3t-roster's README](https://172.31.1.2/git/c3t/c3t-roster#before-your-first-clone). Everybody
+clones that repository first to submit a public key, so deal with it there.
 
 ## What this repository does to the system
 
