@@ -131,7 +131,25 @@ def seed_practices(body: dict):
                 raise ValueError('Practice window ends before it starts')
             conn.execute('INSERT INTO practices(id,date,lesson,lead,kind,window_start,window_end) VALUES(%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(id) DO UPDATE SET date=EXCLUDED.date,lesson=EXCLUDED.lesson,lead=EXCLUDED.lead,kind=EXCLUDED.kind,window_start=EXCLUDED.window_start,window_end=EXCLUDED.window_end',
                          (p['id'],p['date'],p['lesson'],p.get('lead'),p['kind'],begin,end))
-    return {'seeded':len(body['practices'])}
+        # Retire schedule rows the calendar no longer contains. Without this, moving a date
+        # in schedule.py adds the new practice and leaves the old one behind with its window
+        # still open, so the night has two practices and `c3t status` answers about whichever
+        # the query happens to order first.
+        #
+        # Only ever rows this endpoint could have created and that record nothing: definition
+        # IS NULL excludes every deployed exercise and every section Drill Board, which are
+        # practices rows too and are deliberately absent from the calendar seed. A stale row
+        # carrying any attendance, task, instance, note or attestation is kept and named in
+        # the response instead, because that is a record and not a scheduling mistake.
+        seeded = [p['id'] for p in body['practices']]
+        unseeded = 'p.definition IS NULL AND NOT (p.id = ANY(%s))'
+        referenced = ' OR '.join(f'EXISTS(SELECT 1 FROM {t} r WHERE r.practice_id=p.id)'
+                                 for t in ('attendance_events','attendance','tasks','instances','notes','attestations'))
+        kept = [r['id'] for r in conn.execute(
+            f'SELECT p.id FROM practices p WHERE {unseeded} AND ({referenced}) ORDER BY p.date', (seeded,)).fetchall()]
+        retired = [r['id'] for r in conn.execute(
+            f'DELETE FROM practices p WHERE {unseeded} AND NOT ({referenced}) RETURNING p.id', (seeded,)).fetchall()]
+    return {'seeded':len(body['practices']),'retired':retired,'kept_with_records':kept}
 
 def validate_definition(d):
     for field in ('id','date','lesson','title','mode','opens','closes','target','tasks'):

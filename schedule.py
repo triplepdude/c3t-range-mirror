@@ -55,7 +55,7 @@ HTB_WINDOWS = [
 # from kind alone. Set it wherever kind is ambiguous, so a date can move without editing code.
 # date is ISO. htb_window indexes HTB_WINDOWS. lesson_slug maps to content/<slug>.py for kind==lesson.
 DAYS = [
-    dict(date="2026-09-10", kind="intro", day="Thu", topic="Intro Meeting", leader=None, htb=0, special="INTRO"),
+    dict(date="2026-09-11", kind="intro", day="Fri", topic="Intro Meeting", leader=None, htb=0, special="INTRO"),
     dict(date="2026-09-21", kind="lesson", day="Mon", topic="Networking & Linux CLI", leader="LeaderB", slug="linux-cli-networking", htb=1, equipment=True),
     dict(date="2026-09-23", kind="lesson", day="Wed", topic="HTTP Requests & Web", leader="LeaderD", slug="http-web", htb=1),
     dict(date="2026-09-29", kind="lesson", day="Tue", topic="Encoding & Data Representation", leader="LeaderC", slug="encoding", htb=1),
