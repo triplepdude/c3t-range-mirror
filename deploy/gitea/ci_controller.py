@@ -61,14 +61,25 @@ def candidates(repository):
 
 
 def newest_owned_status(repository, sha, identity):
+    """The highest-id c3t/exercise status this account posted on that commit.
+
+    By id, not by list position. Gitea orders statuses by creation time and breaks a tie on
+    equal created_unix by ascending id, so a job that starts and finishes inside the same
+    second lists its `pending` ahead of its `success`. Taking the first match then reads the
+    commit as still running, and the next poll tests it again - forever, two minutes apart,
+    on `main` and on every open pull request whose validation is a YAML parse. Twenty-six
+    statuses had accumulated on one roster commit before this was found.
+    """
+    newest = None
     for page in range(1, 21):
         statuses = gitea_api(f'/repos/c3t/{repository}/commits/{sha}/statuses?limit=50&page={page}')
         for status in statuses:
             if status.get('context') == CONTEXT and status.get('creator', {}).get('login') == identity:
-                return status
+                if newest is None or int(status['id']) > int(newest['id']):
+                    newest = status
         if len(statuses) < 50:
             break
-    return None
+    return newest
 
 
 def post_status(repository, sha, state, description):

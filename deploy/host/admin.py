@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import urllib.parse
 import urllib.request
 import ssl
@@ -78,7 +79,8 @@ def approve(repository=None, number=None, listing=False):
     if listing or repository is None:
         for repo in AUTHORED:
             for pull in gitea_api(f'/repos/c3t/{repo}/pulls?state=open'):
-                state = gitea_api(f"/repos/c3t/{repo}/commits/{pull['head']['sha']}/status").get('state')
+                owned = platform_status(repo, pull['head']['sha'])
+                state = owned['status'] if owned else None
                 reviews = gitea_api(f"/repos/c3t/{repo}/pulls/{pull['number']}/reviews")
                 approvals = sum(1 for r in reviews if r['state'] == 'APPROVED')
                 print(f"  {repo:14s} #{pull['number']:<4} {state or 'none':8s} "
@@ -97,10 +99,15 @@ def approve(repository=None, number=None, listing=False):
     if not pull['head'].get('repo') or pull['head']['ref'].startswith('refs/'):
         raise ValueError(f'{repository} #{number} has lost its head branch. Recreate the branch '
                          'and open a fresh pull request; this one cannot be merged.')
-    state = gitea_api(f"/repos/c3t/{repository}/commits/{pull['head']['sha']}/status").get('state')
-    if state != 'success':
-        raise ValueError(f'CI is {state} on {pull["head"]["sha"][:12]}. Approval cannot merge it '
-                         'while the required check is unmet; fix the check first.')
+    # Not the aggregate /status endpoint: that reports the newest status from anybody, and
+    # every cadet has write access here, so a collaborator can post their own c3t/exercise
+    # success and turn it green. ci_passed demands one the platform account posted.
+    status = platform_status(repository, pull['head']['sha'])
+    if not status or status['status'] != 'success':
+        reported = status['status'] if status else 'absent'
+        raise ValueError(f'The platform has not passed {pull["head"]["sha"][:12]}: its own '
+                         f'c3t/exercise status is {reported}. A green tick from any other '
+                         'account is not the sealed worker; fix the check first.')
     who = gitea_api('/user', token_file=APPROVER_TOKEN)['login']
     # The token is one person's personal credential, and this file is readable only by root.
     # But sudoers grants every c3t-admin member NOPASSWD c3tctl with no argument restriction,
@@ -134,10 +141,31 @@ def approve(repository=None, number=None, listing=False):
               'sudo c3tctl sections --date <date> does it now')
 
 
+def platform_status(repository, sha):
+    """The newest c3t/exercise status posted by the platform account, or None.
+
+    Gitea lets any collaborator post any context on any commit they can push to, and the
+    aggregate /status endpoint reports whatever is newest regardless of who wrote it. So a
+    green tick is not by itself evidence the sealed worker ran: every cadet has write access
+    to c3t-roster and could post a c3t/exercise success on their own commit. Only a status
+    whose creator is the platform account means anything, and only the newest one, because
+    ids break the tie when a run starts and finishes in the same second.
+    """
+    newest = None
+    for page in range(1, 21):
+        statuses = gitea_api(f'/repos/c3t/{repository}/commits/{sha}/statuses?limit=50&page={page}')
+        for status in statuses:
+            if status.get('context') == 'c3t/exercise' and status.get('creator', {}).get('login') == 'c3t-platform':
+                if newest is None or int(status['id']) > int(newest['id']):
+                    newest = status
+        if len(statuses) < 50:
+            break
+    return newest
+
+
 def ci_passed(repository, sha):
-    statuses = gitea_api(f'/repos/c3t/{repository}/commits/{sha}/statuses')
-    latest = next((s for s in statuses if s['context'] == 'c3t/exercise'), None)
-    if not latest or latest['status'] != 'success' or latest.get('creator', {}).get('login') != 'c3t-platform':
+    latest = platform_status(repository, sha)
+    if not latest or latest['status'] != 'success':
         raise ValueError(f'{sha}: Gitea c3t/exercise CI has not passed for this exact commit')
     return latest
 
@@ -315,7 +343,28 @@ def deploy(day):
         print(f'Drill Boards skipped: {exc}', file=sys.stderr)
     checkout = DATA / 'exercise-source'
     sha = approved_checkout(checkout, read_config()['exercise_branch'])
-    definitions = manifest_files(checkout, day)
+    # Stage the bytes CI tested, not the working tree. ci_controller ships the sealed worker
+    # a `git archive` of the commit, and git archive honours .gitattributes export-ignore
+    # while reading the checked-out tree does not. Reading the checkout here let a pull
+    # request add `exercises/<id> export-ignore`, hide the exercise from the worker entirely,
+    # and still have it staged on the range on the strength of a green check that never saw
+    # it. Materialising the same archive makes the tested tree and the deployed tree
+    # identical by construction, so an export-ignored path is simply not deployed either.
+    with tempfile.TemporaryDirectory(prefix='c3t-deploy-') as workdir:
+        tested = Path(workdir) / 'tree'
+        tested.mkdir()
+        archive = Path(workdir) / 'source.tar'
+        run(['git', '-C', str(checkout), 'archive', '--format=tar', '--output', str(archive), sha],
+            capture_output=True)
+        # The tar binary, not tarfile.extractall: Python 3.10 has no `filter=` and this
+        # archive is built from pull-request content. GNU tar refuses absolute and ..
+        # member names on its own.
+        run(['tar', '-C', str(tested), '-xf', str(archive)], capture_output=True)
+        deploy_tested(tested, sha, day)
+
+
+def deploy_tested(tested, sha, day):
+    definitions = manifest_files(tested, day)
     if not definitions:
         print(f'No exercise for {day}; calendar attendance remains available.')
         return
