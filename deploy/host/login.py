@@ -48,8 +48,14 @@ def main():
     term = os.environ.get('TERM', 'xterm-256color')
     if not term.replace('-', '').replace('_', '').isalnum():
         term = 'xterm-256color'
+    # The token is deliberately NOT passed here. This process runs as root through the
+    # NOPASSWD sudoers rule, and its argv is world-readable in /proc for the life of the
+    # session, so every cadet logged in at the same time could read everyone else's live
+    # bearer token. The runner has already written it to a 0400 cadet-owned file and bind
+    # mounts it read-only at /run/c3t/token; the workspace image and cli.py both default
+    # to that path, so nothing else has to change.
     args = ['docker', 'exec', '-it', '--user', f'{record["unix_uid"]}:{record["unix_gid"]}',
-            '-e', 'C3T_TOKEN=' + token, '-e', 'C3T_API_URL=http://172.21.0.10:8000',
+            '-e', 'C3T_API_URL=http://172.21.0.10:8000',
             '-e', 'TERM=' + term, '-e', 'HOME=/home/cadet', '-w', '/home/cadet', container,
             '/bin/bash', '-lc', 'c3t status; exec /bin/bash -i']
     os.execvp(args[0], args)
