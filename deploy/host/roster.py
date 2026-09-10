@@ -188,7 +188,13 @@ def _sync():
             raise ValueError(f'{home}: refusing symlink workspace')
         os.chown(home, account.pw_uid, account.pw_gid)
         os.chmod(home, 0o700)
-        run(['setquota', '-u', user, str(cfg['quota_soft_kib']), str(cfg['quota_hard_kib']), '0', '0', cfg['quota_mount']])
+        # Inodes as well as blocks. Zero means unlimited, so a block quota alone leaves one
+        # cadet able to exhaust the filesystem's inode table with small files long before
+        # they reach their size limit, which takes the whole platform down and shows as a
+        # disk that is not full.
+        run(['setquota', '-u', user, str(cfg['quota_soft_kib']), str(cfg['quota_hard_kib']),
+             str(cfg.get('quota_soft_inodes', 400000)), str(cfg.get('quota_hard_inodes', 500000)),
+             cfg['quota_mount']])
         records.append(dict(uid=user, full_name=entry.get('name', user), section=entry.get('section', 'red'),
                             roles=entry['roles'], active=entry['enabled'], index=entry['index'],
                             unix_uid=account.pw_uid, unix_gid=account.pw_gid,
@@ -215,7 +221,13 @@ def _sync():
     for record in records:
         old = prior_records.get(record['uid'])
         changed = old and any(old.get(k) != record.get(k) for k in ('key_digest', 'roles', 'section', 'active'))
-        if not record['active'] or changed:
+        # On a transition, not on a state. `not record['active']` alone has no memory, and
+        # every account is enabled:false until its owner submits a key, so this fired for the
+        # whole roster on every sync: a runner /disable that rebuilds the firewall and an
+        # audit_log row each, eighteen times an hour, against the table that is supposed to
+        # be the year-end record. `changed` already covers the active->inactive transition;
+        # the second arm is only for an account seen here for the first time.
+        if changed or (not old and not record['active']):
             request('/disable', {'uid': record['uid'], 'wipe_home': not record['active'] and record['uid'].startswith('visitor')}, runner=True)
             request('/internal/instances-destroyed', {'uid': record['uid'], 'reason': 'roster change or disabled'})
     # Against the previous roster-state, not against append-only managed-users.json. Keyed

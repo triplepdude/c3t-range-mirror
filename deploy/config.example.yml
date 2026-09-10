@@ -7,6 +7,8 @@ source_root: /opt/c3t
 quota_mount: /
 quota_soft_kib: 3600000
 quota_hard_kib: 4000000
+quota_soft_inodes: 400000
+quota_hard_inodes: 500000
 exercise_branch: main
 roster_branch: main
 lesson_branch: main
