@@ -292,7 +292,8 @@ c3t-roster/
 `roster.yml`:
 
 ```yaml
-# Indices are permanent and drive network allocation (section 12). 1-20 team, 21-25 visitors.
+# Indices are permanent and drive network allocation (section 12). 1-20 and 27-46 are
+# cadets, 21-25 the visitor slots, 26 the shared demo account.
 # Never reuse an index within an academic year, even after someone departs.
 cadets:
   - user: l.sabetta
@@ -1070,13 +1071,14 @@ document assumes it.
 ## 13. Network design
 
 ```
-172.24.<n>.0/24      per-user network, n = index from roster.yml (1-20 team, 21-25 visitor)
+172.24.<n>.0/24      per-user network, n = index from roster.yml
+                    (1-20 and 27-46 cadets, 21-25 visitors, 26 demo)
                       .1  gateway (host)
                       .10 workspace container
                       .20 personal target
 172.23.0.0/24        shared targets
 172.22.0.0/24        libvirt VM range (attack/defend, AD lab)
-                    (only 25 of 254 possible per-user /24s are in use - room to grow)
+                    (46 of 254 possible per-user /24s are allocated - room to grow)
 192.168.122.0/24    existing libvirt default — leave alone
 ```
 

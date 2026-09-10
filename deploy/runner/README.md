@@ -41,7 +41,8 @@ host root credentials. Do not place them in a workspace or verifier image.
 
 Account indices and Unix UIDs are permanently recorded in
 `/srv/c3t/runner/state.json`. Reusing either for another account is refused. Cadet
-indices are 1–25; the operator-approved demo index is 26. Each bridge is named
+indices are 1–20 and 27–46; 21–25 are the visitor slots and the
+operator-approved demo index is 26. Each bridge is named
 `c3t-u<index>`, with subnet `172.24.<index>.0/24`, workspace `.10`, personal target
 services `.20` through `.27`, and a temporary verifier `.30`. Only one personal
 exercise target runs per account at a time; multiple shared or workspace exercises
@@ -174,7 +175,7 @@ target:
 
 The host must provide isolated libvirt network `c3t-range`, bridge `c3t-range`,
 subnet `172.22.0.0/24`, DHCP, and the `clean-traffic` nwfilter. The existing libvirt
-default network is untouched. Personal addresses are `.21`–`.46` (index + 20);
+default network is untouched. Personal addresses are `.21`–`.66` (index + 20);
 section addresses are `.200`–`.203` in black/gold/grey/red order. MAC addresses are
 `52:54:00:c3:00:<last IPv4 octet in hex>`. The runner creates DHCP reservations,
 qcow2 overlays, persistent domains and per-VM anti-spoof filters. It destroys
