@@ -71,8 +71,18 @@ git commit -m "Nmap practical exercise for 14 OCT"
 git push -u origin nmap-2026-10-14
 ```
 
-Open the pull request. The worker picks it up within two minutes; a run takes several, since
-it ships the workspace image in. Read the result on the pull request.
+**Then open the pull request.** The push above uploads your branch and stops there; opening
+the pull request is what sends the commit to the worker, and nothing on the platform does it
+for you. Follow the link git prints, or go straight to the compare page and press New Pull
+Request:
+
+```
+https://172.31.1.2/git/c3t/c3t-exercises/compare/main...nmap-2026-10-14
+```
+
+The worker picks it up within two minutes; a run takes several, since it ships the workspace
+image in. Read the result on the pull request. Nothing after that is automatic: no job opens
+pull requests and no job merges them, and a merge is still not a deployment.
 
 ## The rules that will actually bite you
 
@@ -114,6 +124,7 @@ has. Nothing in this repository is needed for the 1715 block.
 
 | Symptom | Where |
 |---|---|
+| you pushed and nothing happened | a push is not a submission. Open the pull request |
 | CI says "Validation failed" and no more | by design. Ask for `journalctl -u c3t-ci -n 50` on the host |
 | the check never appears | `systemctl list-timers c3t-ci.timer`; the broker runs every two minutes |
 | merged, but cadets cannot start it | it still needs `sudo c3tctl deploy --date <date>` |

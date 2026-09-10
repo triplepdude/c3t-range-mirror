@@ -142,17 +142,32 @@ git config --global credential.helper 'cache --timeout=86400'
 
 caches whichever you use for a day, so you type it once rather than once per push.
 
+### Tell git who you are
+
+A laptop that has never used git has no identity configured, and commits on your behalf as
+`Your Name <you@example.com>`. Gitea cannot link a commit like that to your account, and the
+roster is a record of who asked for access. Set it once per machine, before your first commit:
+
+```sh
+git config --global user.name "Alan Cadet"
+git config --global user.email a.cadet@westpoint.edu
+```
+
 ## Adding your public key
 
-Generate a key pair on the machine you will actually sit at, and never put the private half
-anywhere near this repository:
+**Pushing a branch submits nothing.** The push in step 2 uploads your work and stops there.
+Opening the pull request in step 3 is what puts it in front of the XO, and nothing on the
+platform does that step for you. It is where people stop without realising they have stopped.
+
+**1. Generate a key pair** on the machine you will actually sit at, and never put the private
+half anywhere near this repository.
 
 ```sh
 ssh-keygen -t ed25519 -C "your.name@westpoint.edu"
 cat ~/.ssh/id_ed25519.pub          # this is the half that goes in
 ```
 
-Then:
+**2. Commit the key and enable yourself,** both on the same branch.
 
 ```sh
 git clone https://172.31.1.2/git/c3t/c3t-roster.git ~/c3t-roster
@@ -167,8 +182,22 @@ git commit -m "Add public key for a.cadet"
 git push -u origin key-a.cadet
 ```
 
-Open the pull request against `main`. CI parses the roster and reads every key within two
-minutes. Once the XO merges, you can log in within five more:
+If you already had a clone, run `git switch main && git pull` before you branch. A branch
+built on a stale `main` is refused as out of date.
+
+**3. Open the pull request.** Follow the link git prints when it creates the branch, or go
+straight to the compare page and press New Pull Request:
+
+```
+https://172.31.1.2/git/c3t/c3t-roster/compare/main...key-a.cadet
+```
+
+**4. Wait for the check, then ask the XO to merge.** CI parses the roster and reads every key
+within two minutes, and reports `c3t/exercise` on the pull request. Nothing after that is
+automatic: no job opens pull requests and no job merges them. Somebody on the approvals
+allowlist has to read it and press Merge.
+
+Once it is merged you can log in within five more minutes:
 
 ```sh
 ssh a.cadet@172.31.1.2
@@ -200,6 +229,7 @@ hold no staff authority whatever a roster entry claims.
 
 | Symptom | Where |
 |---|---|
+| you pushed and nothing happened | a push is not a submission. Open the pull request, step 3 above |
 | the pull request will not go green | the `c3t/exercise` check on the pull request itself |
 | `SSL certificate verification failed` | the range certificate is not installed. [Before your first clone](#before-your-first-clone) |
 | `Failed to authenticate user` | the handout password is stale. Use the one you set at first login, or a token |

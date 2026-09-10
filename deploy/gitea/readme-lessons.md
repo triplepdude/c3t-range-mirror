@@ -75,9 +75,18 @@ git commit -m "Black section drills for 14 OCT"
 git push -u origin black-2026-10-14
 ```
 
-Open the pull request against `main` in the web interface. CI parses it within two minutes
-and reports `c3t/exercise`. The XO reviews and merges, and from that moment the plan is
-tonight's slide and tonight's board.
+**Then open the pull request.** The push above uploads your branch and stops there; opening
+the pull request is what puts the plan in front of the XO, and nothing on the platform does it
+for you. Follow the link git prints, or go straight to the compare page and press New Pull
+Request:
+
+```
+https://172.31.1.2/git/c3t/c3t-lessons/compare/main...black-2026-10-14
+```
+
+CI parses it within two minutes and reports `c3t/exercise`. Nothing after that is automatic:
+no job opens pull requests and no job merges them. The XO reviews and merges, and from that
+moment the plan is tonight's slide and tonight's board.
 
 `check.py` is the validator itself, copied in here so you can fail fast rather than wait on
 CI. It enforces exactly three drills, at most 105 printable ASCII characters each, a `focus`
@@ -115,6 +124,7 @@ after 1545, ask the XO for `sudo c3tctl sections --date today`.
 
 | Symptom | Where |
 |---|---|
+| you pushed and nothing happened | a push is not a submission. Open the pull request |
 | the pull request will not go green | the `c3t/exercise` check on the pull request itself |
 | the slide shows defaults | was it merged before the deck was built, and was `C3T_PLAN_DIR` set |
 | `c3t start` on the board is a 409 | that is deliberate. A board is text; use `c3t --exercise <id> tasks` |
