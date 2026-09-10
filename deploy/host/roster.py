@@ -1,5 +1,7 @@
 """Render approved roster state into Unix identity, keys, quotas and API records."""
+import contextlib
 import datetime as dt
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -85,7 +87,35 @@ def key_text(path):
     return '\n'.join('restrict,pty ' + line for line in lines) + '\n'
 
 
+@contextlib.contextmanager
+def sync_lock():
+    """Serialise roster syncs across units, not just within one.
+
+    c3t-roster.service and c3t-reap.service both reach sync() - reap calls it after
+    reaping - and each holds its own flock, /run/c3t-roster.lock and /run/c3t-reap.lock.
+    Neither excludes the other, and their timers are *:0/5 and *:0/10, so they coincide on
+    the hour and every ten minutes after it. Two concurrent syncs then race on the files
+    atomic_write renames into /etc/ssh/authorized_keys.d, and the loser dies on a temporary
+    file the winner already renamed:
+
+        [Errno 2] No such file or directory:
+        '/etc/ssh/authorized_keys.d/visitor02.new' -> '/etc/ssh/authorized_keys.d/visitor02'
+
+    A third lock rather than sharing either existing one, because both callers hold theirs
+    for the whole run and this one is only wanted around the sync. It blocks instead of
+    failing: the second caller should do the work late, not skip it.
+    """
+    with open('/run/c3t-roster-sync.lock', 'w') as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
+
+
 def sync():
+    with sync_lock():
+        _sync()
+
+
+def _sync():
     import pwd
     import grp
     import yaml
