@@ -1,11 +1,22 @@
 <filter name="c3t-ci" chain="root">
+  <!-- Every rule here is expressed with <ip>, not <tcp>/<udp>, and that is load bearing.
+       libvirt implements <tcp>/<udp> rules in iptables but a bare catch-all drop in
+       ebtables, and ebtables is evaluated first for a bridged frame. The layer-4 accepts
+       were therefore unreachable: iptables held a correct ACCEPT for host-initiated SSH
+       while ebtables had already dropped the frame, so every job failed with "Connection
+       timed out" against a guest that was running fine. <ip> carries protocol and ports
+       and lands in ebtables beside the drop, so accepts and denies share one layer and
+       one evaluation order. -->
   <filterref filter="no-mac-spoofing"/>
   <filterref filter="no-arp-spoofing"/>
   <rule action="accept" direction="inout" priority="100"><arp/></rule>
-  <rule action="accept" direction="out" priority="110"><udp dstipaddr="255.255.255.255" srcportstart="68" dstportstart="67"/></rule>
-  <rule action="accept" direction="out" priority="110"><udp dstipaddr="192.168.122.1" srcportstart="68" dstportstart="67"/></rule>
-  <rule action="accept" direction="in" priority="110"><udp srcipaddr="192.168.122.1" srcportstart="67" dstportstart="68"/></rule>
-  <rule action="accept" direction="in" priority="120"><tcp srcipaddr="192.168.122.1" dstportstart="22"/></rule>
-  <rule action="accept" direction="out" priority="120"><tcp dstipaddr="192.168.122.1" srcportstart="22" state="ESTABLISHED"/></rule>
+  <rule action="accept" direction="out" priority="110"><ip protocol="udp" dstipaddr="255.255.255.255" srcportstart="68" dstportstart="67"/></rule>
+  <rule action="accept" direction="out" priority="110"><ip protocol="udp" dstipaddr="192.168.122.1" srcportstart="68" dstportstart="67"/></rule>
+  <rule action="accept" direction="in" priority="110"><ip protocol="udp" srcipaddr="192.168.122.1" srcportstart="67" dstportstart="68"/></rule>
+  <rule action="accept" direction="in" priority="120"><ip protocol="tcp" srcipaddr="192.168.122.1" dstportstart="22" dstportend="22"/></rule>
+  <!-- Reply traffic only. ebtables cannot match connection state, so the shape of a reply
+       is spelled out instead: source port 22, to the gateway, to an ephemeral port. The
+       guest cannot reach a listening service on the host this way. -->
+  <rule action="accept" direction="out" priority="120"><ip protocol="tcp" dstipaddr="192.168.122.1" srcportstart="22" srcportend="22" dstportstart="1024" dstportend="65535"/></rule>
   <rule action="drop" direction="inout" priority="1000"/>
 </filter>
