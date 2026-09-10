@@ -332,7 +332,7 @@ sshd configuration:
 PasswordAuthentication no
 PubkeyAuthentication yes
 AuthorizedKeysFile /etc/ssh/authorized_keys.d/%u
-PermitRootLogin no
+PermitRootLogin prohibit-password
 
 Match Group c3t-black,c3t-gold,c3t-grey,c3t-red
     ForceCommand /usr/local/bin/c3t-shell

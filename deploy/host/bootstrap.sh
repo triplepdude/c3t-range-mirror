@@ -105,7 +105,7 @@ fi
 # once, then match against what it said.
 effective_sshd=$(sshd -T)
 grep -q '^passwordauthentication no$' <<<"$effective_sshd"
-grep -q '^permitrootlogin no$' <<<"$effective_sshd"
+grep -q '^permitrootlogin prohibit-password$' <<<"$effective_sshd"
 timedatectl set-timezone America/New_York
 install -m 0644 /opt/c3t/deploy/host/systemd/* /etc/systemd/system/
 install -m 0644 /opt/c3t/deploy/host/sysctl.conf /etc/sysctl.d/90-c3t.conf
