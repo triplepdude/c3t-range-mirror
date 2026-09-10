@@ -4,10 +4,6 @@ x-logging: &logging
   options: {max-size: 10m, max-file: '5'}
 x-app: &app
   image: c3t-platform:local
-  build:
-    context: ..
-    dockerfile: deploy/app/Dockerfile
-    args: {PYTHON_IMAGE: '${PYTHON_IMAGE:?Run bootstrap to lock images}'}
   restart: unless-stopped
   init: true
   read_only: true
@@ -41,6 +37,14 @@ services:
     cpus: 1.0
   c3t-api:
     <<: *app
+    # The build lives here and not in the anchor. c3t-api and c3t-web are the same image
+    # under two entrypoints, so giving both a build section makes `docker compose build`
+    # export one tag from two concurrent jobs, and whichever loses fails the install with
+    # 'image c3t-platform:local: already exists'. Built once here, used by both.
+    build:
+      context: ..
+      dockerfile: deploy/app/Dockerfile
+      args: {PYTHON_IMAGE: '${PYTHON_IMAGE:?Run bootstrap to lock images}'}
     command: [uvicorn, app.api:app, --host, 0.0.0.0, --port, '8000', --no-access-log]
     environment:
       DATABASE_URL: postgresql://c3t_api:${API_DB_PASSWORD:?Run bootstrap}@c3t-db/c3t
