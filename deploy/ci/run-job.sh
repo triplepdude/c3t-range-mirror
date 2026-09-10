@@ -70,7 +70,15 @@ if [[ -z $address ]]; then
     address=$(virsh domifaddr c3t-ci --source lease 2>/dev/null | awk '/ipv4/ {split($4,a,"/"); print a[1]; exit}' || true)
 fi
 [[ -n $address ]] || exit 1
-ssh_args=(-i /etc/c3t/ci-key -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/etc/c3t/ci-known-hosts)
+# HostKeyAlias pins the worker's key under a name instead of under whatever address
+# libvirt's DHCP happened to hand it. The lease is not stable - it moved from .31 to
+# .32 across a re-seal and back again when the first lease expired - and a known_hosts
+# file keyed by address then rejects the guest on its own host key with "No ED25519
+# host key is known for 192.168.122.31", failing every job. The alternative, pinning
+# the address with a DHCP reservation, would mean editing libvirt's default network,
+# which deploy/ci/README.md says this must not do. Strict checking is unchanged.
+ssh_args=(-i /etc/c3t/ci-key -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=yes
+          -o HostKeyAlias=c3t-ci -o UserKnownHostsFile=/etc/c3t/ci-known-hosts)
 for _ in $(seq 1 60); do
     if ssh "${ssh_args[@]}" "c3tci@$address" true; then break; fi
     sleep 2

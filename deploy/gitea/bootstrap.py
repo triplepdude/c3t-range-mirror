@@ -101,6 +101,16 @@ def seed_repository(repository):
         seed_file(repository, 'keys/.gitkeep', '')
     elif repository == 'c3t-exercises':
         seed_file(repository, 'exercises/.gitkeep', '')
+        # Required, and required at the repository root rather than inside an exercise's
+        # own ci/ directory. Without it every pull request here - including one that only
+        # touches documentation - fails before it reaches the worker, on a repository that
+        # has never had the file to begin with. Empty is the correct starting value: it
+        # permits exercises that build on nothing but the Kali workspace.
+        seed_file(repository, 'ci/images.lock',
+                  '# Immutable image@sha256:... references this repository is allowed to\n'
+                  '# build on, one per line. Every one must already appear in the operator\n'
+                  '# allowlist at /etc/c3t/ci-images.lock; CI never pulls a reference chosen\n'
+                  '# by a pull request. Empty is valid and means workspace-only exercises.\n')
     else:
         for name in ('README.md', 'TEMPLATE.yml', 'EXAMPLE-black.yml'):
             seed_file(repository, 'sections/' + name, (ROOT / 'sections' / name).read_text())

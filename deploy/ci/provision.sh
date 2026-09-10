@@ -63,20 +63,20 @@ address=''
 for _ in $(seq 1 180); do
     address=$(virsh domifaddr c3t-ci --source lease | awk '/ipv4/ {split($4,a,"/"); print a[1]; exit}')
     if [[ -n $address ]] && ssh -i /etc/c3t/ci-key -o BatchMode=yes -o ConnectTimeout=3 \
-        -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/etc/c3t/ci-known-hosts \
+        -o StrictHostKeyChecking=accept-new -o HostKeyAlias=c3t-ci -o UserKnownHostsFile=/etc/c3t/ci-known-hosts \
         "c3tci@$address" 'test -f /var/lib/c3t-ci-ready'; then break; fi
     sleep 5
 done
 [[ -n $address ]] || { echo 'CI VM did not acquire an address; inspect cloud-init console.' >&2; exit 1; }
-ssh -i /etc/c3t/ci-key -o BatchMode=yes -o StrictHostKeyChecking=yes \
+ssh -i /etc/c3t/ci-key -o BatchMode=yes -o StrictHostKeyChecking=yes -o HostKeyAlias=c3t-ci \
     -o UserKnownHostsFile=/etc/c3t/ci-known-hosts "c3tci@$address" 'test -f /var/lib/c3t-ci-ready'
 if [[ -n ${3:-} ]]; then
     golden_directory=$(realpath -- "$3")
     [[ -d $golden_directory && $golden_directory == /srv/c3t/golden ]] || { echo 'Approved goldens must be in /srv/c3t/golden.' >&2; exit 1; }
-    ssh -i /etc/c3t/ci-key -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/etc/c3t/ci-known-hosts \
+    ssh -i /etc/c3t/ci-key -o BatchMode=yes -o StrictHostKeyChecking=yes -o HostKeyAlias=c3t-ci -o UserKnownHostsFile=/etc/c3t/ci-known-hosts \
         "c3tci@$address" 'sudo mkdir -p /srv/c3t/golden'
     tar -C "$golden_directory" -cf - . | ssh -i /etc/c3t/ci-key -o BatchMode=yes -o StrictHostKeyChecking=yes \
-        -o UserKnownHostsFile=/etc/c3t/ci-known-hosts "c3tci@$address" 'sudo tar -xf - -C /srv/c3t/golden; sudo chmod 755 /srv/c3t/golden; sudo chmod a+r /srv/c3t/golden/*'
+        -o HostKeyAlias=c3t-ci -o UserKnownHostsFile=/etc/c3t/ci-known-hosts "c3tci@$address" 'sudo tar -xf - -C /srv/c3t/golden; sudo chmod 755 /srv/c3t/golden; sudo chmod a+r /srv/c3t/golden/*'
 fi
 virsh dumpxml c3t-ci >/srv/c3t/ci/domain.xml
 virsh shutdown c3t-ci
