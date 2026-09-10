@@ -40,7 +40,10 @@ done
 setfacl -m u:libvirt-qemu:rx /srv/c3t/golden /srv/c3t/overlays
 setfacl -m d:u:libvirt-qemu:rwX /srv/c3t/overlays
 chown 10001:10001 /srv/c3t/artifacts
-chown 1000:1000 /srv/c3t/gitea
+# Gitea's own uid, matching USER_UID/USER_GID in compose.yml. Deliberately not 1000: on a
+# host where an administrator already holds uid 1000, that would hand Gitea's database -
+# password hashes, tokens, sessions - and every graded repository to a human login.
+chown 10002:10002 /srv/c3t/gitea
 for secret in secret host-token runner-token web-token web-session-key postgres-password api-db-password web-db-password; do
     if [[ ! -s /etc/c3t/$secret ]]; then openssl rand -hex 32 >"/etc/c3t/$secret"; fi
     chmod 0600 "/etc/c3t/$secret"
