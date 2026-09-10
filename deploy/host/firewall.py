@@ -30,7 +30,7 @@ def install():
     allow('-j', 'C3T-ACCESS')
     # The persistent AD DC and its two joined members must communicate internally.
     allow('-m', 'iprange', '--src-range', '172.22.0.10-172.22.0.12', '--dst-range', '172.22.0.10-172.22.0.12', '-j', 'ACCEPT')
-    for n in range(1, 27):
+    for n in range(1, 47):  # every permanent roster index, cadet, visitor and demo
         net = f'172.24.{n}.0/24'
         ws = f'172.24.{n}.10/32'
         allow('-s', ws, '-d', '172.21.0.10', '-p', 'tcp', '--dport', '8000', '-j', 'ACCEPT')

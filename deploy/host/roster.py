@@ -8,6 +8,14 @@ import re
 from common import DATA, CONFIG_DIR, atomic_write, read_config, request, run
 
 SECTIONS = ('red', 'grey', 'gold', 'black')
+# Permanent network identities. 21-25 and 26 were allocated to the visitor slots and
+# the demo account on the first sync and are recorded in the identity ledger, which
+# refuses to reuse an index - so additional cadet slots are added above them rather
+# than by reflowing the range. 172.24.<index>.0/24 is the cadet's network.
+VISITOR_INDICES = range(21, 26)
+DEMO_INDEX = 26
+MAX_INDEX = 46
+CADET_INDICES = tuple(range(1, 21)) + tuple(range(DEMO_INDEX + 1, MAX_INDEX + 1))
 ROLES = {'section_leader', 'xo', 'cic', 'platform_owner', 'guest'}
 USER = re.compile(r'^(?:[a-z][a-z0-9]*\.[a-z][a-z0-9-]*|visitor0[1-5]|demo)$')
 
@@ -27,7 +35,7 @@ def validate(document, ledger=None):
             user, index = row.get('user', ''), row.get('index')
             if not isinstance(user, str) or not USER.fullmatch(user) or user == 'demo':
                 raise ValueError(f'invalid account: {user!r}')
-            expected = range(21, 26) if kind == 'visitors' else range(1, 21)
+            expected = VISITOR_INDICES if kind == 'visitors' else CADET_INDICES
             if type(index) is not int or index not in expected:
                 raise ValueError(f'{user}: index outside reserved {kind} range')
             if kind == 'visitors' and user != f'visitor{index - 20:02d}':
@@ -93,11 +101,11 @@ def sync():
         document['visitors'] = [r for r in document.get('visitors', []) if r['user'] not in overrides] + list(overrides.values())
     entries = validate(document, ledger)
     present = {e['user'] for e in entries}
-    for index in range(21, 26):
+    for index in VISITOR_INDICES:
         user = f'visitor{index - 20:02d}'
         if user not in present:
             entries.append(dict(user=user, index=index, enabled=False, roles=['guest']))
-    entries.append(dict(user='demo', index=26, name='Shared demo account', section='red',
+    entries.append(dict(user='demo', index=DEMO_INDEX, name='Shared demo account', section='red',
                         enabled=(checkout / 'keys/demo.pub').is_file(), roles=['guest']))
     # Validate all key material before changing the first account.
     keys = {e['user']: key_text((CONFIG_DIR / 'visitor-keys' if e['user'] in overrides else checkout / 'keys') / (e['user'] + '.pub'))

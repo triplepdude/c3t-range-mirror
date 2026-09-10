@@ -9,7 +9,8 @@ The installer refuses an occupied first-install host; it never deletes the tryou
 
 - Red → Grey → Gold → Black is cumulative. THM paths are assignments, not specialties.
 - Only XO/CIC/platform-owner roles get host shells; Section Leaders use workspaces.
-- Demo uses index 26; team 1–20 and visitors 21–25 never reuse an academic-year index.
+- Demo uses index 26; visitors hold 21–25; cadets hold 1–20 and 27–46. No index is reused
+  within an academic year, so added cadets take slots above the demo index, not free ones.
 - `172.21.0.0/24` is a Docker bridge on this host only. No EECSNet/VLAN changes are made.
 - Gitea uses `https://172.31.1.2/git/`; detail pages use a self-signed IP certificate.
 - A separate local KVM CI worker tests PR/main commits; XO merge approval and trusted

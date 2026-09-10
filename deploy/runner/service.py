@@ -327,10 +327,13 @@ class Runner:
             raise RunnerError("A non-root host unix_uid is required")
         if not isinstance(unix_gid, int) or not 1000 <= unix_gid <= 60000:
             raise RunnerError("A non-root host unix_gid is required")
-        max_index = int(os.environ.get("C3T_DEMO_INDEX", "26"))
+        demo_index = int(os.environ.get("C3T_DEMO_INDEX", "26"))
+        max_index = int(os.environ.get("C3T_MAX_INDEX", "46"))
         if not isinstance(index, int) or not 1 <= index <= max_index:
             raise RunnerError("Account needs a permanent roster index")
-        if index > 25 and (user != "demo" or index != max_index):
+        if 21 <= index <= 25 and not user.startswith("visitor"):
+            raise RunnerError("Indices 21-25 are the reserved visitor slots")
+        if (index == demo_index) != (user == "demo"):
             raise RunnerError("Only demo may use the configured demo index")
         for account, prior in self.state["accounts"].items():
             if account != user and (prior["index"] == index or prior["unix_uid"] == unix_uid):

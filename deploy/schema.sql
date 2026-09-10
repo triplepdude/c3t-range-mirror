@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS cadets (
  -- this default is only a backstop for a row inserted by hand.
  joined date NOT NULL DEFAULT CURRENT_DATE, roster_index integer UNIQUE,
  unix_uid integer NOT NULL, unix_gid integer NOT NULL, auth_version integer NOT NULL DEFAULT 1,
- key_digest text NOT NULL DEFAULT '', CHECK(roster_index BETWEEN 1 AND 26)
+ key_digest text NOT NULL DEFAULT '', CHECK(roster_index BETWEEN 1 AND 46)
 );
 CREATE TABLE IF NOT EXISTS section_history (
  id bigserial PRIMARY KEY, uid text NOT NULL REFERENCES cadets(uid), section text NOT NULL,
