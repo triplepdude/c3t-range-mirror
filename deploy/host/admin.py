@@ -102,6 +102,20 @@ def approve(repository=None, number=None, listing=False):
         raise ValueError(f'CI is {state} on {pull["head"]["sha"][:12]}. Approval cannot merge it '
                          'while the required check is unmet; fix the check first.')
     who = gitea_api('/user', token_file=APPROVER_TOKEN)['login']
+    # The token is one person's personal credential, and this file is readable only by root.
+    # But sudoers grants every c3t-admin member NOPASSWD c3tctl with no argument restriction,
+    # and c3t-admin is xo, cic and platform_owner - the coaches. Without this check a coach
+    # runs `sudo c3tctl approve` and Gitea records a real approval by the XO, satisfying a
+    # merge whitelist that deliberately does not include coaches. sudo sets SUDO_USER itself
+    # and env_reset drops an inherited one, so it is trustworthy here. It is absent for a
+    # genuine root shell, which is allowed: anyone with root can read the token file anyway,
+    # and this is not a defence against root.
+    invoker = os.environ.get('SUDO_USER')
+    if invoker and invoker != who:
+        raise ValueError(
+            f'{APPROVER_TOKEN} is the personal token of {who}, and an approval made with it '
+            f'is recorded as {who} approving. You are {invoker}. Ask {who} to run this, or '
+            f'approve in Gitea with your own account.')
     gitea_api(base + '/reviews', {'event': 'APPROVED', 'body': f'Approved by {who} with c3tctl.'},
               method='POST', token_file=APPROVER_TOKEN)
     # delete_branch_after_merge stays off: a deleted branch is what breaks a reopened pull
