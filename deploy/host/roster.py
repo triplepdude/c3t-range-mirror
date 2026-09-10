@@ -194,7 +194,22 @@ def _sync():
                             unix_uid=account.pw_uid, unix_gid=account.pw_gid,
                             key_digest=__import__('hashlib').sha256(keys.get(user, '').encode()).hexdigest()))
     for user in set(previous) - {e['user'] for e in entries}:
+        # managed-users.json is append-only, so this runs for a departed account on every
+        # sync forever. That is deliberate - it is what keeps the account expired - but it
+        # means the loop has to tolerate the account being gone. An operator who finishes a
+        # removal with userdel, or a teardown --remove-accounts followed by a redeploy,
+        # would otherwise make usermod exit 6 here and wedge every future sync: this runs
+        # before the API push and before roster-state.json is written, so a new cadet's key
+        # would land on disk while login.py still refused them for a stale roster-state.
+        try:
+            pwd.getpwnam(user)
+        except KeyError:
+            continue
         run(['usermod', '--expiredate', '1970-01-02', user])
+        # Group membership too. An expired account cannot log in, but leaving a departed
+        # person in c3t-admin leaves the NOPASSWD c3tctl sudoers rule naming them.
+        keep = [g.gr_name for g in grp.getgrall() if user in g.gr_mem and not g.gr_name.startswith('c3t-')]
+        run(['usermod', '-G', ','.join(keep), user])
         atomic_write(Path('/etc/ssh/authorized_keys.d') / user, '', 0o644)
     result = request('/internal/roster', {'cadets': records})
     for record in records:
@@ -203,7 +218,12 @@ def _sync():
         if not record['active'] or changed:
             request('/disable', {'uid': record['uid'], 'wipe_home': not record['active'] and record['uid'].startswith('visitor')}, runner=True)
             request('/internal/instances-destroyed', {'uid': record['uid'], 'reason': 'roster change or disabled'})
-    for user in set(previous) - {r['uid'] for r in records}:
+    # Against the previous roster-state, not against append-only managed-users.json. Keyed
+    # off the latter this fires for every account ever removed, on every sync, forever: one
+    # runner /disable and one audit_log row each time, unbounded, against a table that is
+    # meant to be an evidentiary record. roster-state.json is rewritten from records just
+    # below, so a departed account appears in this difference exactly once.
+    for user in set(prior_records) - {r['uid'] for r in records}:
         request('/disable', {'uid': user, 'wipe_home': False}, runner=True)
         request('/internal/instances-destroyed', {'uid': user, 'reason': 'removed from roster'})
     atomic_write(DATA / 'roster-state.json', json.dumps(records, indent=2))
