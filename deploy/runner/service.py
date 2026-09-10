@@ -762,7 +762,13 @@ class Runner:
             else:
                 path = None
         name = "c3t-check-" + os.urandom(8).hex()
-        args = ["run", "--rm", "--name", name, "--label", "c3t.managed=true", "--label", "c3t.kind=checker",
+        # --init matters here, and not for tidiness. The entrypoint below is GNU timeout,
+        # and timeout as PID 1 cannot put itself in its own process group: it exits 125
+        # without writing a word to stderr, before the checker ever runs. Every script
+        # verifier then reported "Verifier infrastructure error (exit 125)" and every
+        # exercise failed CI on its own known-good fixture. tini takes PID 1, timeout runs
+        # as an ordinary child, and the deadline below behaves as written.
+        args = ["run", "--rm", "--init", "--name", name, "--label", "c3t.managed=true", "--label", "c3t.kind=checker",
                 "--network", f"c3t-u{info['index']}", "--ip", f"172.24.{info['index']}.30",
                 "--dns", f"172.24.{info['index']}.1", "--user", f"{info['unix_uid']}:{info['unix_gid']}",
                 "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true", "--read-only",
