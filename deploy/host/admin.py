@@ -422,48 +422,273 @@ def visitor(args):
     print('Visitor access is unchanged until review and merge: ' + pr['html_url'])
 
 
+class Helpful(argparse.ArgumentParser):
+    """An argument parser that answers a usage error with the whole page.
+
+    `c3tctl`, `c3tctl roster` and `c3tctl visitor` are what somebody types when they want to
+    find out what the options are, and argparse replies to each of them with two lines of
+    usage and an error. That is the least useful moment to be terse. It is usually 1700 on a
+    practice day, and the reader runs this twice a week.
+    """
+
+    def error(self, message):
+        self.print_help(sys.stderr)
+        sys.stderr.write(f'\n{self.prog}: error: {message}\n')
+        sys.exit(2)
+
+
+DATES = 'Takes today, tomorrow, yesterday, 2026-09-21, 21SEP2026, 21sep26 or 21SEP.'
+
+EPILOG = """\
+a practice day, and what runs each of these for you:
+
+  0005   c3t-demo-reset.timer   reap --wipe-demo      wipe the shared demo workspace
+  0200   c3t-backup.timer       backup                local snapshot, 30-day retention
+  0300   c3t-deploy.timer       deploy --date tomorrow
+  1545   c3t-sections.timer     sections --date today  merged plans become Drill Boards
+  1700   you, by hand           doctor --network       five minutes that saves the block
+  1750   the night's PE runs; targets carry a 130-minute TTL and die at 2000
+  every 5 min    c3t-roster.timer, c3t-monitor.timer   roster sync, monitor
+  every 10 min   c3t-reap.timer                        reap
+
+so running these by hand is for when the timer has not come round yet, or has failed.
+
+examples:
+  sudo c3tctl doctor --network
+  sudo c3tctl sections --date 11SEP
+  sudo c3tctl deploy --date 21SEP2026
+  sudo c3tctl report --week
+  sudo c3tctl thm set a.cadet 55 --path NCL
+  sudo c3tctl visitor enable visitor01 --name 'A Visitor' --section gold \\
+       --key /root/visitor.pub --expires 2026-10-15 --approval pr
+
+when something is wrong:
+  systemctl --failed                     which timer is unhappy
+  journalctl -u c3t-roster -n 50         and why
+  sudo c3tctl doctor                     the host checks, without the live probes
+"""
+
+
 def main():
-    p = argparse.ArgumentParser(description=__doc__)
-    sub = p.add_subparsers(dest='command', required=True)
-    for cmd in ('deploy', 'teardown'):
-        item = sub.add_parser(cmd)
-        item.add_argument('--date', type=date_arg, required=True)
+    p = Helpful(
+        prog='c3tctl',
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description="""\
+c3tctl - host-side administration for BFE-Server.
+
+Every platform write goes through the root-owned host token in /etc/c3t, so this runs as
+root and only on this machine. Cadets never touch it; they use `c3t` inside their
+workspace, which reaches the same API with their own credential and their own authority.""",
+        epilog=EPILOG)
+    sub = p.add_subparsers(dest='command', required=True, metavar='COMMAND')
+
+    def add(name, brief, detail, epilog=None):
+        return sub.add_parser(name, help=brief, description=detail, epilog=epilog,
+                              formatter_class=argparse.RawDescriptionHelpFormatter)
+
+    for cmd, brief, detail in (
+        ('deploy', 'stage an approved exercise for a date', """\
+Stage the approved exercise for a practice date so cadets can start it.
+
+Fetches the exercise repository's merged main, and refuses unless that exact commit
+carries a c3t/exercise success status posted by the c3t-platform account - the context
+name alone is forgeable by anyone with write access. It then re-reads the local CI
+receipt, re-hashes the tested image archive, loads those exact image IDs, and stages the
+files read-only under /srv/c3t/exercises. It never rebuilds a Dockerfile or pulls a tag
+after approval, and it refuses to reuse an exercise id with different files.
+
+Section Drill Boards for the date are compiled first, so a board-only night still works.
+c3t-deploy.timer does this at 0300 for the following day."""),
+        ('teardown', "destroy the running targets for a date's exercises", """\
+Destroy the range instances belonging to that date's exercises: containers, VM overlays
+and the firewall permissions that went with them.
+
+Records are untouched. Submissions, attendance and notes all survive; this only takes
+down what is running. Expired instances are collected by reap on their own anyway."""),
+    ):
+        add(cmd, brief, detail).add_argument(
+            '--date', type=date_arg, required=True, metavar='DATE',
+            help='practice date. ' + DATES)
+
     # Run by c3t-sections.timer at 1545, and by hand when a plan merges after that.
-    sub.add_parser('sections').add_argument('--date', type=date_arg, required=True)
-    sub.add_parser('roster').add_argument('action', choices=['sync'])
-    sub.add_parser('schedule').add_argument('action', choices=['sync'])
-    sub.add_parser('reap').add_argument('--wipe-demo', action='store_true')
-    sub.add_parser('monitor')
-    sub.add_parser('doctor').add_argument('--network', action='store_true')
-    sub.add_parser('backup').add_argument('--offhost', action='store_true')
-    sub.add_parser('export').add_argument('--semester', required=True)
-    report = sub.add_parser('report')
-    report.add_argument('--week', action='store_true')
-    report.add_argument('--date')
-    htb = sub.add_parser('htb')
-    htb.add_argument('action', choices=['load'])
-    htb.add_argument('sheet', type=Path)
-    thm = sub.add_parser('thm').add_subparsers(dest='action', required=True)
-    setter = thm.add_parser('set')
-    setter.add_argument('uid')
-    setter.add_argument('percent', type=int)
-    setter.add_argument('--path', required=True)
-    importer = thm.add_parser('import')
-    importer.add_argument('file', type=Path)
-    v = sub.add_parser('visitor').add_subparsers(dest='visitor_action', required=True)
-    v.add_parser('list')
+    add('sections', 'compile merged section plans into Drill Boards', """\
+Turn the section training plans the XO has merged into that night's Drill Boards.
+
+A board is one practices row and three tasks and nothing else. Every task is verify:
+manual, tier: all, target profile none, and the window is 1715 to 1750 rather than the
+team's 1630 to 1820. Nothing is staged under /srv/c3t/exercises, so `c3t start` on a
+board is a deliberate 409 and no text from a plan can become an argument to bash, docker
+or virsh. A board that already has a signed-off drill is frozen and will not be rewritten.
+
+c3t-sections.timer does this at 1545. Run it by hand when a plan is merged after that.
+A date with no merged plans is not an error - the 1715 block runs off the projector."""
+        ).add_argument('--date', type=date_arg, required=True, metavar='DATE',
+                       help='practice date. ' + DATES)
+
+    add('roster', 'apply the XO-merged roster to this host', """\
+Fetch the merged main of c3t-roster and make the host match it.
+
+Creates Unix accounts, home directories and disk quotas, writes each cadet's
+authorized_keys from the approved public key, and sets the c3t-* group membership that
+decides who gets a shell and who is force-shelled into c3t-shell. An account that leaves
+the roster is expired and its key file emptied; a changed key, role or section revokes
+every outstanding token and destroys the old workspace.
+
+Nothing here invents a cadet. An entry with enabled: false gets its permanent index, its
+account and its quota, and an empty authorized_keys - so it grants nobody anything.
+
+c3t-roster.timer runs this every five minutes and c3t-roster.path on any change, so a
+merged roster lands within five minutes without anyone typing this."""
+        ).add_argument('action', choices=['sync'], help='only sync is supported')
+
+    add('schedule', 'load the practice calendar into the database', """\
+Rebuild the calendar seed from schedule.py and load it.
+
+Seeds all 25 practice dates with their windows and leads, plus the HTB windows, section
+assignments and THM targets. Also writes the per-date authoring drafts under
+out/range, which preserve each deck's exact PE text and deliberately invent no targets,
+tiers or verifiers.
+
+Practices the calendar no longer contains are retired, so moving a date converges instead
+of leaving the old one live alongside the new. Only rows this command created and that
+hold no attendance, task, instance or note are removed; anything with a record is kept
+and named in the output, and deployed exercises and Drill Boards are never touched."""
+        ).add_argument('action', choices=['sync'], help='only sync is supported')
+
+    add('reap', 'destroy expired instances and expired visitors', """\
+Collect everything whose time is up.
+
+Destroys range instances past their TTL, expires visitor accounts past their date and
+wipes their homes, and rebuilds the C3T-ACCESS firewall chain from scratch so no network
+permission outlives the instance that justified it. Finishes with a roster sync.
+
+c3t-reap.timer runs this every ten minutes, and the runner sweeps its own expiries every
+thirty seconds as well."""
+        ).add_argument('--wipe-demo', action='store_true',
+                       help="also wipe the shared demo account's workspace, as c3t-demo-reset.timer does at 0005")
+
+    add('monitor', 'record range health for the dashboard', """\
+Take a health reading and store it for the dashboard.
+
+Records free disk and the runner's view of running instances. Below 20% free it also logs
+a warning naming the platform owner and exits non-zero; the runner independently refuses
+to start new targets below 15%.
+
+c3t-monitor.timer runs this every five minutes.""")
+
+    add('doctor', 'check the platform, and the range if asked', """\
+The 1700 check. Five minutes that prevents the most common failure.
+
+Without --network it checks the compose project, the runner, the API and its database,
+free disk, the sshd configuration, user quotas, the firewall hook and the workspace
+image, and reports each one pass or fail.
+
+--network additionally proves the isolation properties live: that two cadets cannot reach
+each other, that a workspace can reach the API and nothing else, and that a target has no
+route off this host. Those probes need at least one cadet workspace to exist, so they
+cannot pass on a host where nobody has logged in yet.
+
+It is not a substitute for the acceptance pass in the design: packet captures during a
+target's egress attempt, and a restore from backup, are still done by hand."""
+        ).add_argument('--network', action='store_true',
+                       help='also run the live isolation probes (needs a logged-in cadet workspace)')
+
+    add('backup', 'take a local snapshot of everything that matters', """\
+Snapshot the platform into /var/lib/c3t/backups.
+
+Contains a PostgreSQL custom-format dump, Gitea's supported live dump - not a copy of a
+running sqlite file - the artifacts, the exercise and roster checkouts and the permanent
+identity ledger. A directory is only labelled complete when it is, and finished snapshots
+carry SHA-256 manifests with 30-day retention.
+
+Protect the destination: a backup holds flag and session credentials as well as training
+records. c3t-backup.timer runs this at 0200."""
+        ).add_argument('--offhost', action='store_true',
+                       help='also rsync the finished snapshot to offhost_backup in config.yml')
+
+    add('export', "dump a semester's records as JSON", """\
+Write every record for a semester to stdout as JSON, for the CIC's end-of-term review.
+
+    sudo c3tctl export --semester fall26 > fall26.json"""
+        ).add_argument('--semester', required=True, metavar='NAME',
+                       help="semester label, for example fall26")
+
+    report = add('report', 'the consolidated report the CIC reads', """\
+Produce the consolidated report: who trained, who is behind, and the AAR skeleton the XO
+fills in for the CIC.
+
+Sections are replayed from the section a cadet was in on the night in question, not the
+one they are in today, so an old report does not change when the roster does.""")
+    report.add_argument('--week', action='store_true', help='the last seven days')
+    report.add_argument('--date', metavar='DATE', help='a single practice date instead')
+
+    htb = add('htb', 'load reviewed HTB claims', """\
+Load a reviewed HTB export into the platform.
+
+The file is the JSON produced by the platform's own export, holding windows, assignments
+and targets. A cadet's claim is not a completion: a Section Leader reads the writeup and
+confirms or rejects it with `c3t htb review`, and any new claim clears an existing
+sign-off.""")
+    htb.add_argument('action', choices=['load'], help='only load is supported')
+    htb.add_argument('sheet', type=Path, metavar='FILE', help='JSON export to load')
+
+    thm_parser = add('thm', 'record TryHackMe path progress', """\
+Record TryHackMe progress against a path.
+
+Paths are CPTC, WEBEX, FORENSICS and NCL, and percentages are 0 to 100. Progress is
+append-only: every report is a new row with its source, and the current figure is simply
+the newest one. Nothing here invents a number - import the real values.
+
+THM paths are an administrative assignment, not a specialty. Everyone trains the full
+skill set.""")
+    thm = thm_parser.add_subparsers(dest='action', required=True, metavar='ACTION')
+    setter = thm.add_parser('set', help='set one cadet on one path',
+                            description='Set one cadet\'s percentage on one path.')
+    setter.add_argument('uid', help='cadet account, for example a.cadet')
+    setter.add_argument('percent', type=int, help='0 to 100')
+    setter.add_argument('--path', required=True, choices=['CPTC', 'WEBEX', 'FORENSICS', 'NCL'],
+                        help='which path the percentage is against')
+    importer = thm.add_parser('import', help='load many from a CSV',
+                              description='Load many rows from a CSV with columns uid,path,percent.')
+    importer.add_argument('file', type=Path, metavar='FILE', help='CSV with columns uid,path,percent')
+
+    visitor_parser = add('visitor', 'manage the five visitor slots', """\
+Manage the five visitor accounts, indices 21 to 25.
+
+They are permanent slots, not people: a slot is enabled for a named guest until a date,
+then expires on its own, wiping the home and any running instance while leaving the
+training history intact. Visitors are always guests - they hold no staff authority
+whatever a roster claims.
+
+Enabling needs an approval route. --approval pr opens a roster pull request and changes
+nothing until the XO merges it. --approval immediate records a root-owned override and
+audit entry and takes effect at once. If neither is given, visitor_approval in config.yml
+decides, and an unset policy is an error rather than a guess.""")
+    v = visitor_parser.add_subparsers(dest='visitor_action', required=True, metavar='ACTION')
+    v.add_parser('list', help='show the five slots and their state',
+                 description='Show each visitor slot and whether it is enabled.')
     for cmd in ('enable', 'disable'):
-        item = v.add_parser(cmd)
-        item.add_argument('user', choices=[f'visitor{n:02d}' for n in range(1, 6)])
-        item.add_argument('--approval', choices=['immediate', 'pr'])
+        item = v.add_parser(
+            cmd, help=f'{cmd} one visitor slot',
+            description=('Enable a slot for a named guest until a date.'
+                         if cmd == 'enable' else
+                         'Disable a slot. Its home and any running instance go; history stays.'))
+        item.add_argument('user', choices=[f'visitor{n:02d}' for n in range(1, 6)],
+                          help='which of the five permanent slots')
+        item.add_argument('--approval', choices=['immediate', 'pr'],
+                          help='override visitor_approval from config.yml for this one change')
         if cmd == 'enable':
-            item.add_argument('--name', required=True)
-            item.add_argument('--section', choices=['black','gold','grey','red'], required=True)
-            item.add_argument('--key', type=Path, required=True)
-            item.add_argument('--expires', required=True)
+            item.add_argument('--name', required=True, help="the guest's real name, for the record")
+            item.add_argument('--section', choices=['black', 'gold', 'grey', 'red'], required=True,
+                              help='which section they sit with')
+            item.add_argument('--key', type=Path, required=True, metavar='FILE',
+                              help='absolute path to their bare SSH public key')
+            item.add_argument('--expires', required=True, metavar='DATE',
+                              help='ISO date; access ends at the start of that day')
+
     args = p.parse_args()
     if os.geteuid() != 0:
-        p.error('c3tctl must run as root (sudo c3tctl ...)')
+        sys.exit('c3tctl: must run as root (sudo c3tctl ...)')
     if args.command == 'deploy':
         deploy(args.date)
     elif args.command == 'sections':
