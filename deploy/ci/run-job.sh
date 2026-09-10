@@ -38,6 +38,15 @@ for disk in tree.findall('./devices/disk'):
     source = disk.find('source')
     if source is not None and source.get('file') == '/srv/c3t/ci/base.qcow2':
         source.set('file','/srv/c3t/ci/job.qcow2')
+        # domain.xml came from `virsh dumpxml` of the provisioning guest, whose disk was
+        # the base image with no backing chain, so it carries an empty <backingStore/>.
+        # Left in place that element is a positive assertion that this disk has no backing
+        # file either, and libvirt starts qemu with "backing":null - the overlay opens as a
+        # blank 40 GB disk, the guest boots nothing, and the job dies on "No route to host"
+        # with an empty console. Drop it and let libvirt read the overlay's own chain.
+        backing = disk.find('backingStore')
+        if backing is not None:
+            disk.remove(backing)
 tree.write('/srv/c3t/ci/job.xml')
 PY
 virsh create /srv/c3t/ci/job.xml
