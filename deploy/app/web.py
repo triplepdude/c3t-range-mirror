@@ -136,7 +136,9 @@ def detail(request: Request, path: str='', section: str | None=None, uid: str | 
             if route=='season':
                 if not is_staff(a):
                     raise HTTPException(403,'Season reporting is for Section Leaders and command staff.')
-                practices = conn.execute('SELECT date FROM practices ORDER BY date').fetchall()
+                # DISTINCT: a night with four Drill Boards is five rows and was five
+                # identical reports on the season page.
+                practices = conn.execute('SELECT DISTINCT date FROM practices ORDER BY date').fetchall()
                 # One report per practice date retains historic attendance and timing.
                 data = {'reports':[queries.report(conn,a,str(p['date'])) for p in practices]}
                 return render('Season',data,actor=a,stale=stale)

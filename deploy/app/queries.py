@@ -118,7 +118,14 @@ def report(conn, actor, day=None, week=False):
     from datetime import date
     end = date.fromisoformat(day) if day else local_date()
     begin = end-timedelta(days=6) if week else end
-    practices = conn.execute('SELECT * FROM practices WHERE date BETWEEN %s AND %s ORDER BY date', (begin,end)).fetchall()
+    # Drill Boards are not practice nights. Each night has one per section, and every board
+    # carries the whole scoped roster, so counting them here produced five copies of a single
+    # evening and reported every cadet as behind on the three other sections' drills, which
+    # they are not allowed to be graded on. Same predicate as api.NOT_A_BOARD, inlined
+    # because queries cannot import api without a cycle.
+    practices = conn.execute("SELECT * FROM practices WHERE date BETWEEN %s AND %s"
+                             " AND (definition IS NULL OR definition->>'origin' IS DISTINCT FROM 'section-plan')"
+                             " ORDER BY date", (begin,end)).fetchall()
     nights, timings, first_timings, behind = [], [], [], []
     lines = [f'C3T AAR | {begin} through {end}', 'Training observations / sustain / improve: [Section Leader adds judgement]', '']
     for p in practices:
