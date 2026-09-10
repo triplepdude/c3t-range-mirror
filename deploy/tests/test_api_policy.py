@@ -231,6 +231,77 @@ def test_a_leader_cannot_grade_their_own_cadet_on_another_sections_board():
                    leader,own,'review',body)
     assert caught.value.status_code==404      # unknown task, i.e. it got past the guard
 
+def test_nobody_signs_off_their_own_manual_task():
+    # require_staff(actor, target) passes when target IS the actor, because can_view's first
+    # clause is what lets anyone read their own record. On a grading route that let a Section
+    # Leader, XO or CIC accept their own drill and have it stored as a staff sign-off.
+    own = {'id':board('gold')['id'],'definition':board('gold'),'date':'2026-10-14'}
+    for who in (cadet('sl','gold',['section_leader']), cadet('r.ott','gold',['xo']),
+                cadet('l.sabetta','gold',['cic'])):
+        body = {'uid':who['uid'],'task_id':1,'accepted':True,'evidence':'I did it'}
+        conn = FakeConn({'FROM tasks':[{'task_id':1,'tier':'all','verify':'manual','definition':{}}],
+                         'FROM cadets':[who]})
+        with pytest.raises(HTTPException) as caught:
+            api.submit(conn,who,own,'review',body)
+        assert caught.value.status_code==403
+        assert 'somebody else' in caught.value.detail
+        assert not any('INSERT INTO submissions' in sql for sql in conn.seen)
+    # Grading somebody else on the same board is untouched.
+    leader = cadet('sl','gold',['section_leader'])
+    conn = FakeConn({'FROM tasks':[],'FROM cadets':[cadet('c25smith','gold')]})
+    with pytest.raises(HTTPException) as caught:
+        api.submit(conn,leader,own,'review',
+                   {'uid':'c25smith','task_id':1,'accepted':True,'evidence':'signed off'})
+    assert caught.value.status_code==404      # unknown task, i.e. it cleared the guard
+
+
+def test_confirming_a_roster_twice_keeps_the_first_human_decision(monkeypatch):
+    # The second run replaced every considered status, reason and signer with the
+    # login-evidence default, and the audit row did not record what it erased.
+    import contextlib
+    roster = {'roster':[
+        {'uid':'a.one','section':'gold','first_seen':None,
+         'confirmed':{'status':'excused','reason':'academic conflict','confirmed_by':'sl'}},
+        {'uid':'a.two','section':'gold','first_seen':'2026-10-14T17:20:00','confirmed':None},
+    ]}
+    conn = FakeConn({'INSERT INTO attendance':[], 'INSERT INTO audit_log':[]})
+    monkeypatch.setattr(api.queries,'roster',lambda *a,**k: roster)
+    monkeypatch.setattr(api.queries,'practice',lambda *a,**k: {'id':'2026-10-14-pe','definition':None})
+    monkeypatch.setattr(api,'db',lambda: contextlib.nullcontext(conn))
+
+    out = api.write_command('roster/confirm',{},cadet('sl','gold',['section_leader']))
+
+    writes = [sql for sql in conn.seen if 'INSERT INTO attendance' in sql]
+    assert len(writes)==1 and out['count']==1        # only the unconfirmed cadet is touched
+    # Naming the already-confirmed cadet explicitly is still how you correct a decision.
+    conn2 = FakeConn({'INSERT INTO attendance':[], 'INSERT INTO audit_log':[]})
+    monkeypatch.setattr(api,'db',lambda: contextlib.nullcontext(conn2))
+    out = api.write_command('roster/confirm',
+                            {'statuses':{'a.one':{'status':'present'}}},
+                            cadet('sl','gold',['section_leader']))
+    assert out['count']==2
+
+
+def test_an_htb_claim_belongs_inside_its_window(monkeypatch):
+    window = {'id':'w1','opens':__import__('datetime').date(2026,9,6),
+              'closes':__import__('datetime').date(2026,9,19)}
+    monkeypatch.setattr(api.queries,'async_rows',lambda *a,**k: {'window':window})
+    monkeypatch.setattr(api,'local_date',lambda: __import__('datetime').date(2026,9,30))
+    conn = FakeConn({})
+    with pytest.raises(HTTPException) as caught:
+        api.htb_write(conn,cadet('a.one','gold'),'evidence',{'writeup':'x'})
+    assert caught.value.status_code==409
+    assert '2026-09-06' in caught.value.detail and '2026-09-19' in caught.value.detail
+    assert conn.seen==[]      # refused before it touched htb_progress
+    # Staff review of a closed window still works: it returns before this check.
+    monkeypatch.setattr(api,'get_cadet',lambda conn,uid: cadet(uid,'gold'))
+    conn = FakeConn({'FROM htb_progress':[{'state':'complete'}],
+                     'UPDATE htb_progress':[], 'INSERT INTO audit_log':[]})
+    out = api.htb_write(conn,cadet('sl','gold',['section_leader']),'review',
+                        {'uid':'a.one','accepted':True})
+    assert out=={'reviewed':True,'accepted':True}
+
+
 def test_attendance_never_counts_a_board_as_a_second_night():
     # The board window sits inside the practice window, so the SELECT that finds "every
     # open practice" would otherwise return five rows for one login.

@@ -407,7 +407,15 @@ def write_command(command: str, body: dict, a: dict = Depends(actor)):
             allowed = {r['uid'] for r in rows}
             if set(changes)-allowed or 'demo' in changes:
                 raise HTTPException(403,'Roster changes must name cadets in your authorized section; demo never counts.')
+            written = 0
             for r in rows:
+                # A cadet already confirmed by a person keeps that decision unless this call
+                # names them. Without this, running roster confirm a second time replaces
+                # every considered status, reason and signer with the login-evidence default,
+                # and nothing records what it erased.
+                if r['uid'] not in changes and r['confirmed']:
+                    continue
+                written += 1
                 entry = changes.get(r['uid'],{'status':'present' if r['first_seen'] else 'absent'})
                 if entry.get('status') not in ('present','absent','excused'):
                     raise ValueError('Invalid attendance status')
@@ -415,7 +423,7 @@ def write_command(command: str, body: dict, a: dict = Depends(actor)):
                     raise ValueError('Excused attendance requires a reason')
                 conn.execute('INSERT INTO attendance(practice_id,uid,section,status,reason,confirmed_by) VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT(practice_id,uid) DO UPDATE SET section=EXCLUDED.section,status=EXCLUDED.status,reason=EXCLUDED.reason,confirmed_by=EXCLUDED.confirmed_by,confirmed_at=now()', (p['id'],r['uid'],r['section'],entry['status'],entry.get('reason'),a['uid']))
             audit(conn,a['uid'],'roster.confirm',{'practice':p['id'],'uids':sorted(allowed),'overrides':changes})
-            return {'confirmed_by':a['uid'],'practice':p['id'],'count':len(rows)}
+            return {'confirmed_by':a['uid'],'practice':p['id'],'count':written}
         if command=='attest':
             if body.get('statement') != ATTESTATION:
                 raise ValueError('Use c3t attest --agree to explicitly affirm: '+ATTESTATION)
@@ -496,6 +504,12 @@ def submit(conn,a,p,command,body):
     if command=='review':
         uid = body['uid']
         target = get_cadet(conn,uid)
+        # require_staff passes when the target is the actor, because can_view's first clause
+        # is what lets anybody read their own record. On a grading route that means a Section
+        # Leader, XO or CIC could accept their own manual task and have it recorded as a staff
+        # sign-off. A second person is the whole point of a manual decision.
+        if uid==a['uid']:
+            raise HTTPException(403,'A manual sign-off has to come from somebody else; ask your Section Leader, XO or CIC.')
         require_staff(a,target)
         section = (p['definition'] or {}).get('section')
         if section and target['section']!=section and not is_admin(a):
@@ -551,6 +565,8 @@ def htb_write(conn,a,action,body):
     if uid!=a['uid']:
         require_staff(a,get_cadet(conn,uid))
     if action=='review':
+        if uid==a['uid']:
+            raise HTTPException(403,'A manual sign-off has to come from somebody else; ask your Section Leader, XO or CIC.')
         require_staff(a,get_cadet(conn,uid))
         if type(body.get('accepted')) is not bool:
             raise ValueError('Specify an explicit accepted decision')
@@ -565,6 +581,12 @@ def htb_write(conn,a,action,body):
         return {'reviewed':True,'accepted':body['accepted']}
     if uid!=a['uid']:
         raise HTTPException(403,'Only the account owner makes HTB claims; staff review them.')
+    # A claim belongs inside its window, the way every exercise submission belongs inside its
+    # practice window. Checked here rather than in the read path so staff can still review a
+    # closed window and everyone can still read one.
+    if not rows['window']['opens'] <= local_date() <= rows['window']['closes']:
+        raise HTTPException(409,f"HTB window {window} runs {rows['window']['opens']} to "
+                                f"{rows['window']['closes']}; a claim is recorded inside its window.")
     existing = conn.execute('SELECT * FROM htb_progress WHERE window_id=%s AND uid=%s',(window,uid)).fetchone()
     if action=='evidence':
         sha,_ = store_artifact(body)
