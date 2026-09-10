@@ -28,6 +28,11 @@ ADMIN = 'c3t-platform'
 CHECKOUTS = {'c3t-roster': 'roster', 'c3t-exercises': 'exercise-source', 'c3t-lessons': 'lesson-source'}
 GUIDES = {'c3t-roster': HERE / 'roster-guide.md', 'c3t-exercises': HERE / 'exercise-guide.md',
           'c3t-lessons': ROOT / 'docs/Section-Leader-Guide.md'}
+# The front page of each repository. AUTHORING.md above is the full contract; this is the
+# page somebody actually lands on, and it has to answer "what does merging here change on
+# the range" before it answers anything else.
+READMES = {'c3t-roster': HERE / 'readme-roster.md', 'c3t-exercises': HERE / 'readme-exercises.md',
+           'c3t-lessons': HERE / 'readme-lessons.md'}
 
 
 def maybe_get(path):
@@ -104,6 +109,30 @@ def seed_repository(repository):
         # rather than imported because this repository holds nothing else of the platform.
         seed_file(repository, 'check.py', (ROOT / 'sectionplans.py').read_text())
     seed_file(repository, 'AUTHORING.md', GUIDES[repository].read_text())
+    seed_readme(repository)
+
+
+def seed_readme(repository):
+    """Replace the placeholder README that auto_init leaves behind.
+
+    seed_file will not write a path that already exists, and creating the repository with
+    auto_init means README.md always does - holding one line, the repository's own name.
+    That line is the first thing a Section Leader sees when they open the repository, and
+    it tells them nothing about what merging there does to the range. So this one path is
+    written over. A README somebody has since edited is left alone.
+    """
+    path = f'/repos/c3t/{repository}/contents/README.md'
+    body = READMES[repository].read_text()
+    current = maybe_get(path)
+    if current is None:
+        seed_file(repository, 'README.md', body)
+        return
+    existing = base64.b64decode(current.get('content', '')).decode('utf-8', 'replace')
+    if existing.strip() not in ('', '# ' + repository):
+        return
+    gitea_api(path, {'branch': 'main', 'message': 'Describe what this repository changes',
+                     'sha': current['sha'],
+                     'content': base64.b64encode(body.encode()).decode()}, method='PUT')
 
 
 def install_hook(repository):
