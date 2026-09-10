@@ -15,6 +15,9 @@ from psycopg.types.json import Jsonb
 from fastapi import HTTPException
 
 SECTIONS = ('black', 'gold', 'grey', 'red')
+# Tracks deploy/schema.sql's CHECK on roster_index and deploy/host/roster.py's
+# MAX_INDEX. Cadets hold 1-20 and 27-46, visitors 21-25, the demo account 26.
+MAX_ROSTER_INDEX = 46
 ADMIN_ROLES = {'xo', 'cic', 'platform_owner', 'admin'}
 # Generalist ladder: Red -> Grey -> Gold -> Black.
 TIERS = {'all': set(SECTIONS), 'gold+': {'gold', 'black'}, 'grey+': {'grey', 'gold', 'black'}, 'black': {'black'}}

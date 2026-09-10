@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 import httpx
 from psycopg.types.json import Jsonb
 
-from .common import (SECTIONS, TIERS, audit, can_view, db, digest, flag, get_cadet, is_admin,
+from .common import (MAX_ROSTER_INDEX, SECTIONS, TIERS, audit, can_view, db, digest, flag, get_cadet, is_admin,
                      is_staff, local_date, now, parse_time, require_staff, secret, sign_session)
 from . import queries
 
@@ -90,7 +90,7 @@ def sync_roster(body: dict):
         if not re.fullmatch(r'[a-z][a-z0-9_.-]{0,31}', uid) or uid in seen:
             raise ValueError('Invalid or duplicate account')
         c['uid'] = uid
-        if c['section'] not in SECTIONS or int(c['index']) not in range(1,27) or c['index'] in indices:
+        if c['section'] not in SECTIONS or not 1 <= int(c['index']) <= MAX_ROSTER_INDEX or c['index'] in indices:
             raise ValueError('Invalid section or duplicate permanent index')
         if int(c['unix_uid']) < 1000 or int(c.get('unix_gid',c['unix_uid'])) < 1000:
             raise ValueError('Workspace IDs must be non-system Unix accounts')
