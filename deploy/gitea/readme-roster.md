@@ -53,6 +53,56 @@ An entry with `enabled: false` still gets its permanent index, its account and i
 an empty `authorized_keys` file. It grants nobody anything. That is the normal state for
 somebody who has not sent a key yet.
 
+## What is automatic, and what is not
+
+Nothing on this platform opens a pull request, and nothing merges one. Those are the two steps
+people sit and wait on, so they are the two worth stating outright.
+
+| Step | Who does it | When |
+|---|---|---|
+| clone, commit, push | **you**, on your laptop | when you sit down to it |
+| open the pull request | **you**, in the web interface | it never happens by itself |
+| run the check | the platform | within two minutes of the push |
+| approve | **somebody else** on the allowlist | Gitea refuses your own |
+| merge | **a person** on the allowlist | never automatic |
+| apply the merged roster to the host | the platform | within five minutes of the merge |
+
+The platform's share is the two rows in plain type. It validates what you pushed, and it
+applies what somebody merged. Everything in bold is a person pressing something.
+
+### What the CIC has to do by hand
+
+Nothing will do these for you:
+
+- **Approve and merge other people's pull requests.** You and the XO are the only two accounts
+  on the allowlist. Gitea will not let anybody approve their own pull request, whatever their
+  admin rights, so your key goes in through the XO and his through you.
+- **Delete a Gitea account when somebody leaves.** Roster sync closes their shell and their
+  dashboard and never touches Gitea. Removal is not finished until you have deleted the account
+  and dropped its row from the credential list on the host.
+- **Stage an approved exercise.** A merge is not a deployment. `sudo c3tctl deploy --date
+  <date>` puts it on the range, and the nightly timer only ever does tomorrow.
+- **Enable a visitor slot.** `sudo c3tctl visitor enable` commits and opens the pull request for
+  you and then stops. Access is unchanged until somebody reviews and merges it.
+- **Rebuild a Drill Board for a plan merged after 1545.** `sudo c3tctl sections --date today`.
+
+### What runs without you
+
+| Job | Cadence | What it does |
+|---|---|---|
+| CI check | every 2 minutes | validates open pull requests and posts pass or fail |
+| roster sync | every 5 minutes | makes host accounts, keys and groups match merged `main` |
+| Drill Boards | 1545 daily | compiles merged section plans into that night's boards |
+| exercise staging | 0300 daily | stages tomorrow's approved exercise |
+| reap | every 10 minutes | destroys expired instances and expired visitor slots |
+| monitor | every 5 minutes | records platform health |
+| demo reset | 0005 daily | wipes the shared demo account |
+| backup | 0200 daily | snapshots the database, Gitea and the identity files |
+| prune | Sundays, 0430 | discards backups past the retention window |
+
+None of them opens a pull request. None of them merges one. None of them grants anybody access.
+
+
 ## Before your first clone
 
 ### Trust the range certificate

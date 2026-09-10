@@ -47,6 +47,23 @@ re-reads the local CI receipt, re-hashes the tested image archive and loads thos
 IDs. It never rebuilds a Dockerfile or pulls a tag after approval. Files are staged read-only,
 and reusing an exercise id with different files is refused.
 
+## What is automatic, and what is not
+
+Nothing on this platform opens a pull request, nothing merges one, and a merge is not a
+deployment.
+
+| Step | Who does it | When |
+|---|---|---|
+| author the exercise, commit, push | **you** | when you sit down to it |
+| open the pull request | **you**, in the web interface | it never happens by itself |
+| build and solve it in a sealed worker | the platform | picked up within two minutes, minutes to run |
+| approve and merge | **the XO or the CIC** | never automatic |
+| stage it on the range | **an operator**, `sudo c3tctl deploy --date <date>` | the nightly timer only does tomorrow |
+
+That last row is the one that catches people. A merged exercise is approved, not deployed, and
+cadets cannot start it until somebody stages it. The full timer list is in
+[c3t-roster's README](https://172.31.1.2/git/c3t/c3t-roster#what-runs-without-you).
+
 ## Starting an exercise
 
 Export the authoritative task text rather than retyping it, so the deck and the range cannot

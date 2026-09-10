@@ -50,6 +50,23 @@ Two things worth knowing before you rely on a change:
 - A Drill Board that already carries a signed-off drill is frozen. Merging a changed plan
   will not rewrite it. Version the instrument instead.
 
+## What is automatic, and what is not
+
+Nothing on this platform opens a pull request, and nothing merges one.
+
+| Step | Who does it | When |
+|---|---|---|
+| write the plan, commit, push | **you** | when you sit down to it |
+| open the pull request | **you**, in the web interface | it never happens by itself |
+| run the check | the platform | within two minutes of the push |
+| approve and merge | **the XO or the CIC** | never automatic |
+| compile the merged plan into that night's board | the platform | 1545 |
+| put the drills on your section's slide | the deck build | when somebody builds the deck |
+
+If a plan is merged after 1545 the board is not built, and the XO has to run
+`sudo c3tctl sections --date today`. The full timer list is in
+[c3t-roster's README](https://172.31.1.2/git/c3t/c3t-roster#what-runs-without-you).
+
 ## Submitting a plan
 
 Clone it once:
