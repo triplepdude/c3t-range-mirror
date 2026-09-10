@@ -161,12 +161,18 @@ def bootstrap(approvers):
         elif not existing.get('private'):
             raise ValueError(f'{repository}: existing repository is public; make it private before continuing')
         install_hook(repository)
+        # Collaborators before protection, and the order is the whole point. Gitea drops a
+        # username from a branch-protection whitelist if it is not already a collaborator
+        # on that repository, and says nothing. Setting protection first therefore stored
+        # enable_merge_whitelist true with an empty list - a rule that permits nobody to
+        # merge, on all three repositories, discovered only when the XO tries to approve
+        # the first pull request. A second run fixed it, which is what hid the ordering.
+        for approver in approvers:
+            gitea_api(base + '/collaborators/' + urllib.parse.quote(approver), {'permission': 'admin'}, method='PUT')
         path = base + '/branch_protections'
         rules = gitea_api(path)
         rule = next((r for r in rules if r.get('rule_name', r.get('branch_name')) == 'main'), None)
         gitea_api(path + ('/main' if rule else ''), protection(approvers), method='PATCH' if rule else 'POST')
-        for approver in approvers:
-            gitea_api(base + '/collaborators/' + urllib.parse.quote(approver), {'permission': 'admin'}, method='PUT')
         clone_repository(repository)
     atomic_write(CONFIG_DIR / 'gitea-ci-identity.json', json.dumps({'login': ADMIN, 'context': 'c3t/exercise'}) + '\n')
     print('Private ' + ', '.join(CHECKOUTS) + ' initialized with protected main and 10 MB blob limits.')
