@@ -39,8 +39,8 @@ def approved_checkout(path, branch, fetch=True):
     return head
 
 
-def gitea_api(path, data=None, method=None):
-    token = (CONFIG_DIR / 'gitea-token').read_text().strip()
+def gitea_api(path, data=None, method=None, token_file='gitea-token'):
+    token = (CONFIG_DIR / token_file).read_text().strip()
     req = urllib.request.Request('https://172.31.1.2/git/api/v1' + path,
             headers={'Authorization': 'token ' + token, 'Content-Type': 'application/json'},
             data=None if data is None else json.dumps(data).encode(), method=method)
@@ -48,6 +48,76 @@ def gitea_api(path, data=None, method=None):
     with urllib.request.urlopen(req, context=context, timeout=30) as response:
         raw = response.read()
         return json.loads(raw) if raw else None
+
+
+AUTHORED = ('c3t-roster', 'c3t-exercises', 'c3t-lessons')
+APPROVER_TOKEN = 'gitea-approver-token'
+NO_TOKEN = """No approver token. Gitea will only count an approval from a named merge
+authority, so this needs that person's own token, created once:
+
+  sudo docker compose --env-file /etc/c3t/compose.env -f /opt/c3t/deploy/compose.yml \\
+      exec -T --user git c3t-gitea gitea --config /data/gitea/conf/app.ini admin user \\
+      generate-access-token --username YOU --token-name c3t-approve --scopes all --raw \\
+    | sudo install -m 0600 /dev/stdin /etc/c3t/gitea-approver-token
+
+Every approval this command makes is recorded against that account, because it is that
+account approving. Delete the file to stop it."""
+
+
+def approve(repository=None, number=None, listing=False):
+    """Approve and merge a pull request from the host, as the named merge authority.
+
+    Gitea puts Approve behind the Files-changed tab and offers no way to move it, which
+    makes the one action the XO performs most often the least reachable thing in the
+    interface. This is that action where the XO already is.
+
+    It is not a way around the rule. The approval is a real review submitted by a real
+    account on the allowlist, recorded on the pull request under that name, and the merge
+    still needs green CI. What it removes is the tab hunting.
+    """
+    if listing or repository is None:
+        for repo in AUTHORED:
+            for pull in gitea_api(f'/repos/c3t/{repo}/pulls?state=open'):
+                state = gitea_api(f"/repos/c3t/{repo}/commits/{pull['head']['sha']}/status").get('state')
+                reviews = gitea_api(f"/repos/c3t/{repo}/pulls/{pull['number']}/reviews")
+                approvals = sum(1 for r in reviews if r['state'] == 'APPROVED')
+                print(f"  {repo:14s} #{pull['number']:<4} {state or 'none':8s} "
+                      f"approvals={approvals}  {pull['title'][:44]}")
+        return
+    if number is None:
+        raise ValueError('Name the pull request: c3tctl approve <repository> <number>')
+    if not (CONFIG_DIR / APPROVER_TOKEN).is_file():
+        raise ValueError(NO_TOKEN)
+    base = f'/repos/c3t/{repository}/pulls/{number}'
+    pull = gitea_api(base)
+    if pull['state'] != 'open':
+        raise ValueError(f'{repository} #{number} is {pull["state"]}, not open')
+    # A deleted head branch is what leaves a pull request unmergeable with "missing fork
+    # information" and no merge button, so say that rather than let the merge fail opaquely.
+    if not pull['head'].get('repo') or pull['head']['ref'].startswith('refs/'):
+        raise ValueError(f'{repository} #{number} has lost its head branch. Recreate the branch '
+                         'and open a fresh pull request; this one cannot be merged.')
+    state = gitea_api(f"/repos/c3t/{repository}/commits/{pull['head']['sha']}/status").get('state')
+    if state != 'success':
+        raise ValueError(f'CI is {state} on {pull["head"]["sha"][:12]}. Approval cannot merge it '
+                         'while the required check is unmet; fix the check first.')
+    who = gitea_api('/user', token_file=APPROVER_TOKEN)['login']
+    gitea_api(base + '/reviews', {'event': 'APPROVED', 'body': f'Approved by {who} with c3tctl.'},
+              method='POST', token_file=APPROVER_TOKEN)
+    # delete_branch_after_merge stays off: a deleted branch is what breaks a reopened pull
+    # request, and the branch costs nothing.
+    gitea_api(base + '/merge', {'Do': 'merge', 'delete_branch_after_merge': False},
+              method='POST', token_file=APPROVER_TOKEN)
+    merged = gitea_api(base)
+    print(f'  approved as {who}')
+    print(f'  merged      {repository} main <- {pull["head"]["ref"]} '
+          f'({(merged.get("merge_commit_sha") or "")[:12]})')
+    if repository == 'c3t-roster':
+        print('  c3t-roster.timer applies it within five minutes; '
+              'sudo c3tctl roster sync does it now')
+    elif repository == 'c3t-lessons':
+        print('  c3t-sections.timer builds the boards at 1545; '
+              'sudo c3tctl sections --date <date> does it now')
 
 
 def ci_passed(repository, sha):
@@ -567,6 +637,35 @@ thirty seconds as well."""
         ).add_argument('--wipe-demo', action='store_true',
                        help="also wipe the shared demo account's workspace, as c3t-demo-reset.timer does at 0005")
 
+    approver = add('approve', 'approve and merge a pull request from here', """\
+Approve a pull request and merge it, without leaving the host.
+
+Gitea puts Approve behind the Files-changed tab and offers no way to move it, so the
+action the XO performs most often is the least reachable thing in the interface. This
+is that action where the XO already is.
+
+It is not a way around the rule. The approval is a real review, submitted by a real
+account on the merge allowlist, recorded on the pull request under that name for anyone
+to read afterwards. CI must still be green: an unmet check is refused here exactly as it
+is in the web interface. What this removes is the tab hunting, not the gate.
+
+It needs that person's own Gitea token in /etc/c3t/gitea-approver-token, created once.
+Run it with no arguments and it tells you how.
+
+The merged branch is deliberately kept. Deleting it is what leaves a reopened pull
+request reporting "missing fork information" with no merge button and nothing to merge
+from.""", """\
+examples:
+  sudo c3tctl approve --list                 what is open, and whether CI is green
+  sudo c3tctl approve c3t-roster 3           approve it and merge it
+""")
+    approver.add_argument('repository', nargs='?', choices=AUTHORED, metavar='REPOSITORY',
+                          help='c3t-roster, c3t-exercises or c3t-lessons')
+    approver.add_argument('number', nargs='?', type=int, metavar='NUMBER',
+                          help='the pull request number')
+    approver.add_argument('--list', action='store_true', dest='listing',
+                          help='list every open pull request instead, with its CI state')
+
     add('monitor', 'record range health for the dashboard', """\
 Take a health reading and store it for the dashboard.
 
@@ -716,6 +815,8 @@ decides, and an unset policy is an error rather than a guess.""")
         backup(args.offhost)
     elif args.command == 'monitor':
         monitor()
+    elif args.command == 'approve':
+        approve(args.repository, args.number, args.listing)
     elif args.command == 'visitor':
         visitor(args)
     elif args.command == 'export':
