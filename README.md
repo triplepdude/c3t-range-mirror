@@ -60,6 +60,7 @@ C3T_PLAN_DIR=~/c3t-lessons/sections make one DATE=2026-10-14
 | `build.py` | Assembles decks from all of the above. |
 | `base.pptx` | The C3T theme repackaged as a template. Derived from `C3T.thmx` with the seal downsampled; changes rarely. |
 | `docs/BFE-Server.md` | Design and build specification for BFE-Server. |
+| `docs/architecture.svg` | The whole platform in one picture: who authors what, what the campus can reach, and what the range may touch. |
 | `docs/Section-Leader-Guide.md` | What a Section Leader submits each week, and the standard it is held to. |
 | `deploy/` | Deployment scripts and compose files for BFE-Server. |
 | `deploy.sh` | One command to stand the server up: the installer plus the follow-ups. |
@@ -81,6 +82,11 @@ Two structural rules the content must honour:
   skill set. THM path assignments are an administrative convenience, not specialties.
 
 ## Deploy BFE-Server
+
+[`docs/architecture.svg`](docs/architecture.svg) draws the whole thing on one page — the
+authoring repositories and their approval gates, the three ports the campus can reach, the
+control plane, the one privileged component, and the isolated range beneath it. Read that
+first if you have not run this before.
 
 On the server, from a checkout of this repository:
 

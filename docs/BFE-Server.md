@@ -27,6 +27,17 @@ and this document is authoritative for *how the server runs it*.
 
 ---
 
+## The platform at a glance
+
+![BFE-Server architecture](architecture.svg)
+
+Read it top to bottom: a person, what they are allowed to author, what that reaches, and
+what it may touch. The diagram is drawn from the deployment source in
+[`deploy/`](../deploy/), not from the prose below it, so where a detail here and a detail
+there disagree, the diagram follows the code.
+
+---
+
 ## 1. Purpose
 
 One server that runs the 1750–1820 Practical Exercise block for every practice day of the
