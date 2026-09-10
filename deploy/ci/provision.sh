@@ -16,6 +16,12 @@ install -d -m 0700 /srv/c3t/ci /srv/c3t/ci/jobs
 setfacl -m u:libvirt-qemu:rx /srv/c3t/ci
 [[ ! -e /srv/c3t/ci/base.qcow2 ]] || { echo 'CI base already exists; leave existing CI state intact.' >&2; exit 1; }
 if [[ ! -e /etc/c3t/ci-key ]]; then ssh-keygen -q -t ed25519 -N '' -f /etc/c3t/ci-key; fi
+# A new base is a new guest with a new host key, on the same address as the last one.
+# The pinned entry from a previous provision fails StrictHostKeyChecking, and because
+# the readiness test below is the loop's own condition, the run does not report the
+# rejection - it just spins for the full fifteen minutes and then blames cloud-init.
+# The client key in /etc/c3t/ci-key is kept; only the server's identity is re-learned.
+rm -f /etc/c3t/ci-known-hosts
 qemu-img info --output=json "$image" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["format"]=="qcow2" and not d.get("backing-filename"), "Use a standalone qcow2"'
 qemu-img convert -O qcow2 "$image" /srv/c3t/ci/base.qcow2
 qemu-img resize /srv/c3t/ci/base.qcow2 40G
