@@ -447,11 +447,18 @@ remove_data() {
     if [ "$KEEP_SECRETS" -eq 1 ]; then
         step "kept $ETC_DIR secrets and config.yml"
     else
+        # A sweep, not a list. The hand-written list predated the Gitea work and never
+        # grew with it, so --destroy-data reported "secrets removed" while leaving behind
+        # gitea-token (a full admin credential), ci-key (the CI worker's private SSH key),
+        # and gitea-cadet-users.txt and gitea-initial-users.txt, which hold a first-login
+        # password for every member of the team. Anything a later bootstrap step adds is
+        # now covered without anybody remembering to come back here. rm_tree confines every
+        # deletion to $ETC_DIR/*, and tls is skipped because the next line decides it.
         local secret
-        for secret in secret host-token runner-token web-token web-session-key \
-                      postgres-password api-db-password web-db-password \
-                      config.yml compose.env gitea-initial-admin.txt ci-images.lock; do
-            rm_tree "$ETC_DIR/$secret"
+        for secret in "$ETC_DIR"/* "$ETC_DIR"/.[!.]*; do
+            [ -e "$secret" ] || continue
+            [ "$secret" = "$ETC_DIR/tls" ] && continue
+            rm_tree "$secret"
         done
         ok "secrets and configuration removed"
     fi
