@@ -76,7 +76,15 @@ def is_staff(actor):
     return 'guest' not in actor['roles'] and (is_admin(actor) or 'section_leader' in actor['roles'])
 
 def can_view(actor, target):
-    return actor['uid'] == target['uid'] or is_admin(actor) or (is_staff(actor) and actor['section'] == target['section'])
+    # A Section Leader is a cadet, and their authority covers the cadets in their section.
+    # A coach carries a section only because an enabled roster entry needs one to set a tier
+    # minimum; they are not on that section's attendance roster and are not somebody a cadet
+    # grades, sets a THM percentage for, or reads the submission history of. Excluding
+    # platform_owner rather than every admin keeps the XO and the CIC visible: those two are
+    # black-section cadets who attend practice and have to appear on its roster.
+    if actor['uid'] == target['uid'] or is_admin(actor):
+        return True
+    return is_staff(actor) and actor['section'] == target['section'] and 'platform_owner' not in target['roles']
 
 def require_staff(actor, target=None):
     if not is_staff(actor) or (target and not can_view(actor, target)):

@@ -43,6 +43,21 @@ def test_section_scope_and_guest_role_override():
     assert not common.is_admin(guest)
     assert not common.can_view(guest,cadet('other','gold'))
 
+def test_section_leader_authority_stops_at_the_coaches():
+    leader = cadet('sl','gold',['section_leader'])
+    coach = cadet('coach','gold',['platform_owner'])
+    # A coach carries a section only because an enabled roster entry needs one to set a
+    # tier minimum. A cadet does not grade the coach who is standing behind them.
+    assert not common.can_view(leader,coach)
+    with pytest.raises(HTTPException):
+        common.require_staff(leader,coach)
+    # The XO and the CIC are cadets in a section and stay on its attendance roster.
+    assert common.can_view(leader,cadet('xo','gold',['xo']))
+    assert common.can_view(leader,cadet('cic','gold',['cic']))
+    # The coach loses nothing: admin authority is section-wide and covers themselves.
+    assert common.can_view(coach,coach)
+    assert common.can_view(coach,cadet('other','red'))
+
 def test_flags_bind_account_exercise_and_task(keys):
     flag = common.flag('alice','lesson-a',1)
     assert flag.startswith('flag{c3t_')
