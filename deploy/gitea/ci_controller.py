@@ -174,7 +174,14 @@ def image_refs(text):
 
 
 def approved_images(bare, sha):
-    requested = image_refs(git_show(bare, sha, 'ci/images.lock'))
+    try:
+        listed = git_show(bare, sha, 'ci/images.lock')
+    except subprocess.CalledProcessError:
+        # git exits non-zero for an absent path, which surfaced in the operator's journal
+        # as a bare CalledProcessError with no hint that a file was missing or which one.
+        raise ValueError('Commit has no ci/images.lock; add one, empty if the exercise '
+                         'needs no prebuilt image') from None
+    requested = image_refs(listed)
     allowlist = CONFIG_DIR / 'ci-images.lock'
     if allowlist.is_symlink() or not allowlist.is_file():
         raise ValueError('Operator must create /etc/c3t/ci-images.lock before exercise CI')
@@ -232,7 +239,10 @@ def poll(force=False):
                 detail = str(exc) if isinstance(exc, PlanRejected) else \
                     'Validation failed; platform owner can inspect the local job log'
                 post_status(repository, sha, 'failure', detail)
-                print(f'FAIL {repository} {sha}: {type(exc).__name__}', file=sys.stderr)
+                # stderr goes to the root-only journal, not to Gitea, and it is where
+                # deploy/gitea/README.md sends the platform owner to look. The type
+                # name alone told them nothing.
+                print(f'FAIL {repository} {sha}: {type(exc).__name__}: {exc}', file=sys.stderr)
     return int(bool(failures))
 
 
