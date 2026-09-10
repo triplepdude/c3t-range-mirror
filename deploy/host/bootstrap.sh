@@ -91,8 +91,13 @@ if ! sshd -t; then
     exit 1
 fi
 # Validate actual effective directives, since OpenSSH uses first-value-wins.
-sshd -T | grep -q '^passwordauthentication no$'
-sshd -T | grep -q '^permitrootlogin no$'
+# Not `sshd -T | grep -q ...`: grep -q exits at the first match while sshd is still
+# writing the rest of its 90-odd lines, sshd takes SIGPIPE, and `set -o pipefail`
+# turns that into a failed install two lines after the config was accepted. Ask sshd
+# once, then match against what it said.
+effective_sshd=$(sshd -T)
+grep -q '^passwordauthentication no$' <<<"$effective_sshd"
+grep -q '^permitrootlogin no$' <<<"$effective_sshd"
 timedatectl set-timezone America/New_York
 install -m 0644 /opt/c3t/deploy/host/systemd/* /etc/systemd/system/
 install -m 0644 /opt/c3t/deploy/host/sysctl.conf /etc/sysctl.d/90-c3t.conf
