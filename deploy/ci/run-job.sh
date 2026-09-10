@@ -52,11 +52,23 @@ PY
 virsh create /srv/c3t/ci/job.xml
 guest_started=true
 address=''
+# Ask the guest, not the lease file. libvirt keeps every lease it has ever handed the
+# worker's MAC and returns the first of them, so once a base has been re-sealed the retired
+# guest's address shadows the live one and every job talks to nothing for four minutes. The
+# agent answers for the machine that is actually running. It is polled for the whole window
+# rather than falling back on the first pass, because the lease is always there instantly
+# and would win every time. 127.* is skipped because the agent also reports loopback, and
+# `|| true` is inside the substitution because a probe failing while the guest boots is
+# expected and `set -o pipefail` would otherwise end the script one second in.
 for _ in $(seq 1 60); do
-    address=$(virsh domifaddr c3t-ci --source lease | awk '/ipv4/ {split($4,a,"/"); print a[1]; exit}')
+    address=$(virsh domifaddr c3t-ci --source agent 2>/dev/null | awk '/ipv4/ && $4 !~ /^127\./ {split($4,a,"/"); print a[1]; exit}' || true)
     [[ -n $address ]] && break
     sleep 2
 done
+if [[ -z $address ]]; then
+    echo 'CI guest agent reported no address; falling back to the DHCP lease.' >&2
+    address=$(virsh domifaddr c3t-ci --source lease 2>/dev/null | awk '/ipv4/ {split($4,a,"/"); print a[1]; exit}' || true)
+fi
 [[ -n $address ]] || exit 1
 ssh_args=(-i /etc/c3t/ci-key -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/etc/c3t/ci-known-hosts)
 for _ in $(seq 1 60); do
