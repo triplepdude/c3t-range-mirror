@@ -22,7 +22,12 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y \
 install -d -m 0755 /opt/c3t /usr/local/libexec /srv/c3t /etc/ssh/authorized_keys.d
 install -d -m 0700 /etc/c3t /etc/c3t/tls /var/lib/c3t/backups
 if [[ $repo != /opt/c3t ]]; then
-    rsync -a --exclude .git --exclude .venv --exclude out --exclude .env --exclude __pycache__ "$repo/" /opt/c3t/
+    # --chown/--chmod, not a bare -a: -a implies -o -g -p, so a plain copy would carry the
+    # checkout's own uid and its group-writable modes onto /opt/c3t. Root executes files from
+    # this tree - firewall.py at every boot from c3t.service, and login.py and admin.py from
+    # the two NOPASSWD sudoers rules - so whoever owns the checkout would own root.
+    rsync -a --chown=root:root --chmod=go-w \
+        --exclude .git --exclude .venv --exclude out --exclude .env --exclude __pycache__ "$repo/" /opt/c3t/
 fi
 python3 -m venv /opt/c3t/.venv
 /opt/c3t/.venv/bin/pip install -r /opt/c3t/requirements.txt -r /opt/c3t/deploy/app/requirements.txt
