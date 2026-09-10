@@ -65,7 +65,9 @@ services:
       - /etc/c3t/web-session-key:/etc/c3t/web-session-key:ro
       - /srv/c3t/artifacts:/srv/c3t/artifacts
     ports: ['127.0.0.1:8000:8000']
-    networks: {control: {ipv4_address: 172.21.0.10}}
+    networks:
+      control: {ipv4_address: 172.21.0.10}
+      publish: {ipv4_address: 172.20.0.10}
     depends_on: {c3t-db: {condition: service_healthy}}
     mem_limit: 1g
     cpus: 1.0
@@ -127,7 +129,9 @@ services:
       GITEA__log__LEVEL: Warn
       GITEA__database__DB_TYPE: sqlite3
     volumes: [/srv/c3t/gitea:/data]
-    networks: {control: {ipv4_address: 172.21.0.40}}
+    networks:
+      control: {ipv4_address: 172.21.0.40}
+      publish: {ipv4_address: 172.20.0.40}
     ports: ['127.0.0.1:3000:3000']
     logging: *logging
     mem_limit: 1g
@@ -138,7 +142,7 @@ services:
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - /etc/c3t/tls:/etc/c3t/tls:ro
     ports: ['172.31.1.2:80:80', '172.31.1.2:443:443']
-    # Two networks, because a container attached only to an `internal` network gets no
+    # A second network, because a container attached only to an `internal` network gets no
     # port binding at all - Docker creates no DNAT and no proxy, and the publish above is
     # silently ignored. `publish` exists solely to carry that ingress; it has no
     # masquerade, so the edge still cannot originate traffic off this host.
@@ -154,8 +158,10 @@ networks:
     internal: true
     driver_opts: {com.docker.network.bridge.name: c3t-control}
     ipam: {config: [{subnet: 172.21.0.0/24, gateway: 172.21.0.1}]}
-  # Ingress only, and only for c3t-edge. Not internal, because that is the whole point;
-  # masquerade off, so nothing on it can reach campus or the internet on its own.
+  # Carries published ports and nothing else, for the three services that have them:
+  # c3t-edge's 80/443 and the loopback maintenance ports of c3t-api and c3t-gitea. Not
+  # internal, because that is the whole point; masquerade off, so nothing on it can reach
+  # campus or the internet on its own.
   publish:
     name: c3t-publish
     driver_opts:
