@@ -69,6 +69,31 @@ def install():
     hook('DOCKER-USER', 'C3T-FORWARD')
     hook('FORWARD', 'C3T-FORWARD')
     hook('INPUT', 'C3T-INPUT')
+    # The one NAT rule on this host, and without it no cadet can use `c3t` at all.
+    #
+    # A workspace reaches the API at 172.21.0.10:8000 and the filter rules above permit it, so
+    # the request arrives. The reply never comes. c3t-control is an internal Docker network,
+    # which means Docker installs no default gateway through it, so the API container's only
+    # route back to 172.24.0.0/16 is its default route out the campus-facing publish bridge,
+    # and the reply to a request that arrived on the control interface is never emitted.
+    # Verified with tcpdump: the SYN is delivered inside the container's namespace and no
+    # SYN-ACK leaves on either interface.
+    #
+    # Rewriting the source to the control gateway makes the reply's destination an address on
+    # the API's own connected subnet, so it answers over the interface the request came in on
+    # and the path is symmetric. Chosen over the alternatives because it is one rule in the
+    # file that already owns this host's packet policy: giving the container a static route
+    # needs NET_ADMIN inside it, and making c3t-control routable would let the control plane
+    # reach the campus network, which is the property that network exists to remove.
+    #
+    # The API attributes a request to the bearer token rather than to its source address, and
+    # login source IPs are recorded by login.py on the host, so nothing loses attribution.
+    snat = ('-s', '172.24.0.0/16', '-d', '172.21.0.10', '-p', 'tcp', '--dport', '8000',
+            '-j', 'SNAT', '--to-source', '172.21.0.1')
+    if subprocess.run(['iptables', '-w', '10', '-t', 'nat', '-C', 'POSTROUTING', *snat],
+                      capture_output=True).returncode:
+        subprocess.run(['iptables', '-w', '10', '-t', 'nat', '-I', 'POSTROUTING', '1', *snat],
+                       check=True, capture_output=True)
     # No IPv6 service or allocation is part of this design. Block link-local IPv6 too.
     def ipv6(*args, check=True):
         return subprocess.run(['ip6tables', '-w', '10', *args], check=check, capture_output=True)
