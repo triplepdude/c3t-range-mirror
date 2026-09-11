@@ -1,5 +1,6 @@
 import argparse
 import os, sys, datetime
+import yaml
 from deckgen import Deck
 from slides import *
 from schedule import DAYS, HTB_WINDOWS, SECTIONS
@@ -100,7 +101,7 @@ def build_lesson(i, day):
     for key, _, _, _, _, _ in SECTION_META:
         section_slide(d, key, drills[key], htb_row, L["topic"],
                       plan=plan_meta.get(key), date=day["date"])
-    pe_slide(d, L["pe"])
+    pe_slide(d, authored_pe(day, L["pe"]))
     status_slide(d, win_label, htb_row,
                  f"Window closes {win_label.split('-')[1]}. Section LDRs verify completion "
                  "and review notes before the window ends.")
@@ -177,6 +178,38 @@ def block_review_slide(d, items):
     return s
 
 
+def authored_pe(day, pe):
+    """The floor of the authored exercise, when there is one, instead of the deck's own copy.
+
+    The practical exercise is authored in c3t-exercises and tiered across red, grey, gold and
+    black. The deck carried its own copy of the task text, written when the lesson was, and
+    the two drifted the moment anybody tiered a night: the projector promised six tasks the
+    range no longer had. The slide is the floor of the night, so it shows the tier: all tasks
+    from the merged manifest and the range is the single source of both.
+
+    Point C3T_EXERCISE_DIR at a checkout of c3t-exercises, the same way C3T_PLAN_DIR points at
+    c3t-lessons. Unset, or no manifest for that date, and the deck's own text is used exactly
+    as before, so a night nobody has authored still builds.
+    """
+    root = os.environ.get("C3T_EXERCISE_DIR")
+    if not root:
+        return pe
+    import glob
+    matches = sorted(glob.glob(os.path.join(root, f"{day['date']}-*", "exercise.yml")))
+    if not matches:
+        return pe
+    try:
+        with open(matches[0], encoding="utf-8") as handle:
+            manifest = yaml.safe_load(handle)
+        floor = [t["text"] for t in manifest["tasks"] if t.get("tier") == "all"]
+    except (OSError, KeyError, TypeError, yaml.YAMLError) as exc:
+        print(f"{matches[0]}: {exc}; slide falls back to the deck text", file=sys.stderr)
+        return pe
+    if not floor:
+        return pe
+    return {**pe, "tasks": floor}
+
+
 def build_special(i, day):
     key = special_key(day)
     S = SPECIALS[key]
@@ -232,7 +265,7 @@ def build_special(i, day):
             section_slide(d, skey, drills[skey], htb_row, day["topic"],
                           plan=plan_meta.get(skey), date=day["date"])
     if S.get("pe"):
-        pe_slide(d, S["pe"], S.get("range_strip"))
+        pe_slide(d, authored_pe(day, S["pe"]), S.get("range_strip"))
     status_slide(d, win_label, htb_row,
                  f"Window closes {win_label.split('-')[1]}. Section LDRs verify completion "
                  "and review notes before the window ends.")

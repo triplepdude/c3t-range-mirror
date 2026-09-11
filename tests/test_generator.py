@@ -116,10 +116,20 @@ class ExportTests(unittest.TestCase):
             path = root / "exercises" / "2026-09-21-linux-cli-networking" / "exercise.yml"
             data = yaml.safe_load(path.read_text())
             self.assertIs(data["draft"], True)
-            data["tasks"][0]["text"] = "Different from the deck"
+            # Rewording a task is no longer drift. An authored exercise tiers its tasks
+            # and the slide renders this manifest's floor, so the deck follows the range
+            # rather than carrying a copy that can fall out of step with it.
+            data["tasks"][0]["text"] = "Reworded while authoring"
+            path.write_text(yaml.safe_dump(data), encoding="utf-8")
+            self.assertEqual(export_lessons.verify_exercises(root / "exercises"), [])
+
+            # Losing the floor is. Tier every task above red and the slide would render an
+            # empty list in front of the team, with nothing for red section to do.
+            for task in data["tasks"]:
+                task["tier"] = "gold+"
             path.write_text(yaml.safe_dump(data), encoding="utf-8")
             errors = export_lessons.verify_exercises(root / "exercises")
-            self.assertTrue(any("task text" in error for error in errors))
+            self.assertTrue(any("tier: all" in error for error in errors), errors)
 
 
 class DeckIntegrationTests(unittest.TestCase):

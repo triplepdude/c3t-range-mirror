@@ -98,8 +98,20 @@ def verify_exercises(directory):
             for field in ("id", "date", "lesson", "title", "scenario", "deliverable", "stretch"):
                 if str(actual.get(field)) != str(expected[field]):
                     errors.append(f"{path}: {field} differs from the deck source")
-            if [task.get("text") for task in actual.get("tasks", [])] != [task["text"] for task in expected["tasks"]]:
-                errors.append(f"{path}: task text or task order differs from the deck source")
+            # Not a comparison against the deck's own copy of the task text any more. An
+            # authored exercise tiers its tasks across red, grey, gold and black, so equality
+            # with six slide lines rejected every tiered night on the calendar. The drift it
+            # was guarding against is closed at the source instead: build.py renders the
+            # slide from this manifest's tier: all tasks when C3T_EXERCISE_DIR points at a
+            # checkout, so the projector shows the range's own floor rather than a copy.
+            #
+            # What is still worth asserting is that the floor exists. A manifest whose tasks
+            # are all grey+ or above has nothing for a red cadet, and the slide would render
+            # an empty task list in front of the team.
+            floor = [t for t in actual.get("tasks", []) if t.get("tier") == "all"]
+            if not floor:
+                errors.append(f"{path}: no tier: all tasks, so red section has nothing to do "
+                              "and the practical exercise slide would be blank")
         except (OSError, ValueError, AttributeError, TypeError, yaml.YAMLError) as exc:
             errors.append(f"{path}: {exc}")
     return errors
