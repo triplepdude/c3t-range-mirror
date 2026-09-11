@@ -22,6 +22,9 @@ WHAT IT TOUCHES, in order, and every one of them has to move together:
   the Unix account       renamed with usermod, home directory moved with it
   /etc/ssh/authorized_keys.d   the old file removed; sync writes the new one
   the workspace container      destroyed, rebuilt from the image on their next login
+  the runner's account map     or the runner refuses their next workspace as a reassigned
+                               index, and they cannot log in at all while everything else
+                               looks correct
   Gitea                        the login renamed, so their pull requests stay theirs
   roster.yml                   through a pull request, which this prints for you
   the database                 NOT by this script, and it cannot be. cadets.roster_index is
@@ -114,6 +117,26 @@ def main():
     if old_home.exists() and not new_home.exists():
         shutil.move(str(old_home), str(new_home))
     (Path('/etc/ssh/authorized_keys.d') / args.old).unlink(missing_ok=True)
+
+    # The runner keeps its own account map and refuses an index or a host uid it has seen
+    # under another name: "Roster indices and host UIDs cannot be reassigned". That guard is
+    # right and has to stay, but a rename trips it, and the symptom is the worst kind - the
+    # roster, the ledger, the key and Gitea all agree, and the cadet simply cannot log in,
+    # because c3t-login asks for a workspace and the runner says no. It has to be stopped to
+    # edit: it holds this file and would write its own copy back over ours.
+    runner_state = DATA / 'runner/state.json'
+    if runner_state.exists():
+        compose = ['docker', 'compose', '--env-file', '/etc/c3t/compose.env',
+                   '-f', '/opt/c3t/deploy/compose.yml']
+        subprocess.run(compose + ['stop', 'c3t-runner'], capture_output=True)
+        state = json.loads(runner_state.read_text())
+        entry = state.get('accounts', {}).pop(args.old, None)
+        if entry is not None:
+            entry['user'] = args.new
+            state['accounts'][args.new] = entry
+            runner_state.write_text(json.dumps(state, indent=2))
+            print(f'  runner account map moved to {args.new}')
+        subprocess.run(compose + ['start', 'c3t-runner'], capture_output=True)
 
     ledger[index] = args.new
     ledger_path.write_text(json.dumps(ledger, indent=2))
