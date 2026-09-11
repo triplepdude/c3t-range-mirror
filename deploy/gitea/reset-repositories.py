@@ -41,6 +41,17 @@ import bootstrap
 DROP_KEYS = ('keys/l.sabetta.pub',)
 
 
+def collaborators_of(repository):
+    """Who can reach this repository today, and at what level."""
+    access = {}
+    for who in gitea_api(f'/repos/c3t/{repository}/collaborators'):
+        login = who['login']
+        permission = gitea_api(
+            f'/repos/c3t/{repository}/collaborators/{urllib.parse.quote(login)}/permission')
+        access[login] = permission.get('permission', 'read')
+    return access
+
+
 def tree(repository):
     """Every file on main, as {path: bytes}."""
     listing = gitea_api(f'/repos/c3t/{repository}/git/trees/main?recursive=true')
@@ -72,7 +83,7 @@ def disable_the_demonstrator(files):
     return dropped
 
 
-def reset(repository, files, approvers, required):
+def reset(repository, files, collaborators, approvers, required):
     gitea_api(f'/repos/c3t/{repository}', method='DELETE')
     gitea_api('/orgs/c3t/repos', {'name': repository, 'private': True,
                                   'auto_init': True, 'default_branch': 'main'}, method='POST')
@@ -90,6 +101,13 @@ def reset(repository, files, approvers, required):
             'sha': current['sha'],
             'content': base64.b64encode(files['README.md']).decode()}, method='PUT')
     bootstrap.install_hook(repository)
+    # Every collaborator the old repository had, at the level it had them, and only then the
+    # merge authorities on top. Adding back the authorities alone is what the first run of
+    # this script did, and it left every cadet unable to see c3t-roster at all: they could
+    # not read it, clone it, or open the pull request that submits their own public key.
+    for who, permission in sorted(collaborators.items()):
+        gitea_api(f'/repos/c3t/{repository}/collaborators/' + urllib.parse.quote(who),
+                  {'permission': permission}, method='PUT')
     for approver in approvers:
         gitea_api(f'/repos/c3t/{repository}/collaborators/' + urllib.parse.quote(approver),
                   {'permission': 'admin'}, method='PUT')
@@ -120,10 +138,12 @@ def main():
     approvers = list(config.get('merge_authorities') or ['c3t-platform'])
     required = int(config.get('merge_approvals', 1))
 
-    saved = {}
+    saved, access = {}, {}
     for repository in bootstrap.CHECKOUTS:
         saved[repository] = tree(repository)
-        print(f'  read {repository}: {len(saved[repository])} files')
+        access[repository] = collaborators_of(repository)
+        print(f'  read {repository}: {len(saved[repository])} files, '
+              f'{len(access[repository])} collaborators')
     backup = CONFIG_DIR / 'repo-reset-backup.json'
     backup.write_text(json.dumps(
         {r: {p: base64.b64encode(b).decode() for p, b in f.items()} for r, f in saved.items()}))
@@ -148,7 +168,7 @@ def main():
         print(f'  removed: {note}')
 
     for repository in bootstrap.CHECKOUTS:
-        reset(repository, saved[repository], approvers, required)
+        reset(repository, saved[repository], access[repository], approvers, required)
         rule = gitea_api(f'/repos/c3t/{repository}/branch_protections/main')
         pulls = gitea_api(f'/repos/c3t/{repository}/pulls?state=all')
         print(f"  {repository}: {len(saved[repository])} files, {len(pulls)} pull requests, "
