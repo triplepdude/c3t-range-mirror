@@ -42,8 +42,39 @@ from admin import gitea_api
 REPO = '/repos/c3t/c3t-roster'
 
 
-def conflicted():
-    return [p for p in gitea_api(f'{REPO}/pulls?state=open&limit=50') if p.get('mergeable') is False]
+def roster_of(ref=None):
+    query = f'?ref={urllib.parse.quote(ref)}' if ref else ''
+    body = gitea_api(f'{REPO}/contents/roster.yml{query}')['content']
+    return base64.b64decode(body).decode().splitlines()
+
+
+def would_disable(pull):
+    """Accounts this branch turns off that are switched on today.
+
+    The dangerous pull request is not the one that conflicts. It is the one that merges
+    cleanly while carrying a stale copy of everybody else's lines, because an editor wrote
+    the whole file back. That lands quietly and takes working cadets off the range five
+    minutes later, and its check passes, because a roster with six people disabled is
+    perfectly valid.
+    """
+    enabled_now = {line.split('user: ')[1].split(',')[0] for line in roster_of()
+                   if 'user: ' in line and 'enabled: true' in line}
+    turned_off = {line.split('user: ')[1].split(',')[0]
+                  for line in roster_of(pull['head']['ref'])
+                  if 'user: ' in line and 'enabled: false' in line}
+    return sorted(enabled_now & turned_off)
+
+
+def needs_rebuild():
+    out = []
+    for pull in gitea_api(f'{REPO}/pulls?state=open&limit=50'):
+        if pull.get('mergeable') is False:
+            out.append((pull, 'conflicts with main'))
+        else:
+            collateral = would_disable(pull)
+            if collateral:
+                out.append((pull, 'would disable ' + ', '.join(collateral)))
+    return out
 
 
 def rebuild(pull):
@@ -106,12 +137,15 @@ def main():
     args = parser.parse_args()
     if os.geteuid() != 0:
         parser.error('run as root')
-    pulls = ([gitea_api(f'{REPO}/pulls/{n}') for n in args.numbers] if args.numbers
-             else conflicted())
+    if args.numbers:
+        pulls = [(gitea_api(f'{REPO}/pulls/{n}'), 'named on the command line') for n in args.numbers]
+    else:
+        pulls = needs_rebuild()
     if not pulls:
-        print('No conflicted key pull requests.')
+        print('Every open key pull request is clean.')
         return
-    for pull in pulls:
+    for pull, why in pulls:
+        print(f"  #{pull['number']}: {why}")
         rebuild(pull)
 
 
