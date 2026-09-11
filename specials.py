@@ -6,6 +6,11 @@ SPECIALS = {
 "INTRO": dict(
     lead="CIC / XO",
     no_awards=True,
+    # The agenda below runs the whole-team brief to 1750 and then the practical exercise.
+    # There is no section breakout on the first night, so the breakout board and the four
+    # section slides are not built. The drills further down stay: they are the right
+    # onboarding work for the first night sections do break out.
+    no_breakout=True,
     tagline="First practice of the season. Who we are, how we train, and what happens next.",
     timeline=[
         ("1630-1635", "Accountability & Welcome", "CIC opens; Section LDRs take accountability by name"),

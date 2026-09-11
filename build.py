@@ -217,7 +217,12 @@ def build_special(i, day):
         cheatsheet_slide(d, S["cheatsheet"], S["pitfalls"])
     if S.get("checks"):
         check_slide(d, S["checks"], S["resources"])
-    if S.get("drills"):
+    # no_breakout, not a missing drills block. The intro's drills are real onboarding
+    # work and belong in the file for the night sections do break out; what the intro
+    # does not have is a block to run them in. Its agenda goes straight from the
+    # whole-team brief at 1730 into the practical exercise at 1750, so announcing a
+    # 1715-1750 section block on the slide contradicted the agenda two slides earlier.
+    if S.get("drills") and not S.get("no_breakout"):
         breakout_board(d, htb_row,
                        "Section Leaders run their own section through the block below. "
                        "The XO must have approved today's section plan before 1715.")
