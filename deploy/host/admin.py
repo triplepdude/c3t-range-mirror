@@ -109,20 +109,29 @@ def approve(repository=None, number=None, listing=False):
                          f'c3t/exercise status is {reported}. A green tick from any other '
                          'account is not the sealed worker; fix the check first.')
     who = gitea_api('/user', token_file=APPROVER_TOKEN)['login']
-    # The token is one person's personal credential, and this file is readable only by root.
-    # But sudoers grants every c3t-admin member NOPASSWD c3tctl with no argument restriction,
-    # and c3t-admin is xo, cic and platform_owner - the coaches. Without this check a coach
-    # runs `sudo c3tctl approve` and Gitea records a real approval by the XO, satisfying a
-    # merge whitelist that deliberately does not include coaches. sudo sets SUDO_USER itself
-    # and env_reset drops an inherited one, so it is trustworthy here. It is absent for a
-    # genuine root shell, which is allowed: anyone with root can read the token file anyway,
-    # and this is not a defence against root.
+    # The token is one person's personal credential, and an approval made with it is recorded
+    # as that person approving. sudoers grants every c3t-admin member NOPASSWD c3tctl with no
+    # argument restriction, and c3t-admin is xo, cic and platform_owner - the coaches. Without
+    # this, a coach runs `sudo c3tctl approve` and Gitea records a genuine approval by the XO,
+    # satisfying a merge whitelist that deliberately excludes coaches.
+    #
+    # Scoped to c3t-admin membership, because that rule is their whole route to this command.
+    # The platform owner's operator account is an ordinary sudoer holding root and sits
+    # outside every c3t group: it can read the token file directly, so refusing it here would
+    # block the person who installed the platform and prevent nothing. sudo sets SUDO_USER
+    # itself and env_reset drops an inherited one, so it is trustworthy.
     invoker = os.environ.get('SUDO_USER')
     if invoker and invoker != who:
-        raise ValueError(
-            f'{APPROVER_TOKEN} is the personal token of {who}, and an approval made with it '
-            f'is recorded as {who} approving. You are {invoker}. Ask {who} to run this, or '
-            f'approve in Gitea with your own account.')
+        import grp
+        try:
+            constrained = invoker in grp.getgrnam('c3t-admin').gr_mem
+        except KeyError:
+            constrained = False
+        if constrained:
+            raise ValueError(
+                f'{APPROVER_TOKEN} is the personal token of {who}, and an approval made with '
+                f'it is recorded as {who} approving. You are {invoker}. Ask {who} to run this, '
+                f'or approve in Gitea with your own account.')
     gitea_api(base + '/reviews', {'event': 'APPROVED', 'body': f'Approved by {who} with c3tctl.'},
               method='POST', token_file=APPROVER_TOKEN)
     # delete_branch_after_merge stays off: a deleted branch is what breaks a reopened pull
