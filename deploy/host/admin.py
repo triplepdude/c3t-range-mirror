@@ -53,13 +53,19 @@ def gitea_api(path, data=None, method=None, token_file='gitea-token'):
 
 AUTHORED = ('c3t-roster', 'c3t-exercises', 'c3t-lessons')
 APPROVER_TOKEN = 'gitea-approver-token'
-NO_TOKEN = """No approver token. Gitea will only count an approval from a named merge
-authority, so this needs that person's own token, created once:
+NO_TOKEN = """No usable approver token. Gitea will only count an approval from a named
+merge authority, so this needs that person's own token, created once:
 
   sudo docker compose --env-file /etc/c3t/compose.env -f /opt/c3t/deploy/compose.yml \\
       exec -T --user git c3t-gitea gitea --config /data/gitea/conf/app.ini admin user \\
-      generate-access-token --username YOU --token-name c3t-approve --scopes all --raw \\
+      generate-access-token --username YOU --token-name c3t-approve-$(date +%Y%m%d%H%M) \\
+      --scopes all --raw \\
     | sudo install -m 0600 /dev/stdin /etc/c3t/gitea-approver-token
+
+The token name has to be one that account has not used before, which is why the date is
+in it: Gitea answers a reused name with "access token name has been used already", and
+because that failure goes to stderr the pipe still writes an empty file over the target.
+Revoke any token you are replacing under Settings, Applications in the web interface.
 
 Every approval this command makes is recorded against that account, because it is that
 account approving. Delete the file to stop it."""
@@ -88,7 +94,13 @@ def approve(repository=None, number=None, listing=False):
         return
     if number is None:
         raise ValueError('Name the pull request: c3tctl approve <repository> <number>')
-    if not (CONFIG_DIR / APPROVER_TOKEN).is_file():
+    # Present is not the same as usable. The documented one-liner pipes Gitea's stdout
+    # straight into the file, so a failure on the Gitea side - a reused token name is the
+    # one people hit - leaves a zero-byte file behind, and an existence check then sends a
+    # blank credential to the API and reports a bare 401 on the approval instead of the
+    # thing that actually went wrong.
+    approver = CONFIG_DIR / APPROVER_TOKEN
+    if not approver.is_file() or not re.fullmatch(r'[a-fA-F0-9]{40,64}', approver.read_text().strip()):
         raise ValueError(NO_TOKEN)
     base = f'/repos/c3t/{repository}/pulls/{number}'
     pull = gitea_api(base)
