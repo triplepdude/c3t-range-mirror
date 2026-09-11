@@ -24,3 +24,12 @@ platform_admins: []
 # Explicit policy choice required before enabling visitors: immediate or pr.
 # immediate records a root-owned audit log; pr waits for XO review and CI.
 visitor_approval: null
+# Who may merge into main in the three Gitea repositories, and how many approvals a pull
+# request needs. Absent, the installer uses its --approver arguments and requires one
+# approval, which is two people on every change. Gitea has a single required_approvals per
+# branch rule and refuses to let anybody approve their own pull request at any privilege
+# level, so a site that wants its merge authorities to land their own work sets this to 0:
+# the merge whitelist below then becomes the whole gate, and a pull request from anybody
+# not on it still cannot land without one of them reading it and merging.
+# merge_authorities: [l.sabetta, b.allison]
+merge_approvals: 1

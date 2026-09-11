@@ -12,7 +12,7 @@ import urllib.error
 import urllib.parse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'host'))
-from common import CONFIG_DIR, DATA, atomic_write, compose, run
+from common import CONFIG_DIR, DATA, atomic_write, compose, read_config, run
 from admin import gitea_api
 
 HERE = Path(__file__).resolve().parent
@@ -68,12 +68,25 @@ def ensure_token():
     atomic_write(CONFIG_DIR / 'gitea-token', token + '\n')
 
 
-def protection(approvers):
+def protection(approvers, required):
+    """The branch rule for main.
+
+    `required` comes from config.yml rather than being fixed here, because a site that has
+    decided its merge authorities may land their own work has no way to say so otherwise:
+    Gitea has one required_approvals per branch rule and applies it to every pull request,
+    and it refuses to let anybody approve their own at any privilege level. Setting it to
+    zero moves the whole gate onto the merge whitelist, so a pull request from anybody not
+    on that list still cannot land without one of them reading it and merging. The default
+    stays 1, which is two people on every change.
+
+    Reading it here is what stops a later `deploy.sh --only gitea` quietly restoring the
+    shipped default over a deliberate local decision.
+    """
     return {
         'branch_name': 'main', 'rule_name': 'main',
         'enable_push': False, 'enable_force_push': False,
         'enable_merge_whitelist': True, 'merge_whitelist_usernames': approvers,
-        'required_approvals': 1, 'enable_approvals_whitelist': True,
+        'required_approvals': required, 'enable_approvals_whitelist': True,
         'approvals_whitelist_username': approvers,
         'dismiss_stale_approvals': True, 'block_on_rejected_reviews': True,
         'block_on_outdated_branch': True, 'block_admin_merge_override': True,
@@ -182,6 +195,14 @@ def clone_repository(repository):
 
 
 def bootstrap(approvers):
+    # config.yml wins over the command line for both, so re-running the installer cannot
+    # quietly undo a deliberate local policy. merge_authorities names who may merge into
+    # main; merge_approvals is how many approvals a pull request needs, and 0 means the
+    # merge whitelist is the whole gate. Absent, both fall back to the shipped default of
+    # the named approvers and one approval, which is two people on every change.
+    config = read_config()
+    approvers = list(config.get('merge_authorities') or approvers)
+    required = int(config.get('merge_approvals', 1))
     ensure_token()
     for name in approvers:
         if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,38}', name):
@@ -211,7 +232,8 @@ def bootstrap(approvers):
         path = base + '/branch_protections'
         rules = gitea_api(path)
         rule = next((r for r in rules if r.get('rule_name', r.get('branch_name')) == 'main'), None)
-        gitea_api(path + ('/main' if rule else ''), protection(approvers), method='PATCH' if rule else 'POST')
+        gitea_api(path + ('/main' if rule else ''), protection(approvers, required),
+                  method='PATCH' if rule else 'POST')
         clone_repository(repository)
     atomic_write(CONFIG_DIR / 'gitea-ci-identity.json', json.dumps({'login': ADMIN, 'context': 'c3t/exercise'}) + '\n')
     print('Private ' + ', '.join(CHECKOUTS) + ' initialized with protected main and 10 MB blob limits.')

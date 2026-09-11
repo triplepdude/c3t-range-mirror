@@ -11,11 +11,17 @@ access to them can cause.
 |---|---|---|---|
 | `c3t-roster` | who exists, and their public keys | a YAML parse and `ssh-keygen -l` | who can log in to the range at all |
 | `c3t-lessons` | section training plans | a YAML parse, and nothing else | tonight's slides and tonight's Drill Boards |
-| `c3t-exercises` | runnable targets and verifiers | a full build and solve/break run inside a sealed, disposable VM | what cadets attack, once the XO deploys it |
+| `c3t-exercises` | runnable targets and verifiers | a full build and solve/break run inside a sealed, disposable VM | what cadets attack, once an operator deploys it |
 
-Nothing reaches the range without the XO merging it. `main` is protected in all three: no
-direct push, no force push, one approval from a named merge authority, and CI must pass on
-that exact commit. Administrator override is switched off, so there is no way round it.
+Nothing reaches the range without a merge authority merging it. `main` is protected in all
+three: no direct push, no force push, and CI must pass on that exact commit. Administrator
+override is switched off, so there is no way round it.
+
+The merge authorities are the CIC, the XO and the three coaches. No approval is recorded;
+the merge is the decision. Everybody else, every cadet, can open a pull request here and
+cannot land it, so one of those five reading it and merging it is the second pair of eyes on
+every change. Repository admin, which is the power to rewrite this rule, is narrower still:
+the CIC and the coaches.
 
 Sign in at **https://172.31.1.2/git/** from the EECSNet VPN. Your laptop has to trust the range
 certificate before git will clone anything, and the password git asks for is your Gitea one
@@ -26,7 +32,7 @@ clones that repository first to submit a public key, so deal with it there.
 
 ## What this repository does to the system
 
-One file, `sections/<date>/<section>.yml`, holds three drills. Once the XO merges it, those
+One file, `sections/<date>/<section>.yml`, holds three drills. Once it is merged, those
 same three strings are used twice:
 
 - **On the projector.** The deck build prints them on your section's slide and stamps it
@@ -59,11 +65,11 @@ Nothing on this platform opens a pull request, and nothing merges one.
 | write the plan, commit, push | **you** | when you sit down to it |
 | open the pull request | **you**, in the web interface | it never happens by itself |
 | run the check | the platform | within two minutes of the push |
-| approve and merge | **the XO or the CIC** | never automatic |
+| merge | **a merge authority**: CIC, XO or a coach | never automatic |
 | compile the merged plan into that night's board | the platform | 1545 |
 | put the drills on your section's slide | the deck build | when somebody builds the deck |
 
-If a plan is merged after 1545 the board is not built, and the XO has to run
+If a plan is merged after 1545 the board is not built, and an operator has to run
 `sudo c3tctl sections --date today`. The full timer list is in
 [c3t-roster's README](https://172.31.1.2/git/c3t/c3t-roster#what-runs-without-you).
 
@@ -93,7 +99,7 @@ git push -u origin black-2026-10-14
 ```
 
 **Then open the pull request.** The push above uploads your branch and stops there; opening
-the pull request is what puts the plan in front of the XO, and nothing on the platform does it
+the pull request is what puts the plan in front of a merge authority, and nothing does it
 for you. Follow the link git prints, or go straight to the compare page and press New Pull
 Request:
 
@@ -102,7 +108,7 @@ https://172.31.1.2/git/c3t/c3t-lessons/compare/main...black-2026-10-14
 ```
 
 CI parses it within two minutes and reports `c3t/exercise`. Nothing after that is automatic:
-no job opens pull requests and no job merges them. The XO reviews and merges, and from that
+no job opens pull requests and no job merges them. A merge authority reviews and merges, and from that
 moment the plan is tonight's slide and tonight's board.
 
 `check.py` is the validator itself, copied in here so you can fail fast rather than wait on
@@ -135,7 +141,7 @@ not go there.
 On BFE-Server the same merged `main` is cloned to `/srv/c3t/lesson-source`, and
 `c3t-sections.timer` compiles that night's boards from it at 1545. `c3tctl deploy --date
 tomorrow` also creates them at 0300, so a board-only night still works. If a plan is merged
-after 1545, ask the XO for `sudo c3tctl sections --date today`.
+after 1545, ask an operator for `sudo c3tctl sections --date today`.
 
 ## Where to look when something is wrong
 

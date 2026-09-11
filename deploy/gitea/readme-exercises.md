@@ -11,11 +11,17 @@ access to them can cause.
 |---|---|---|---|
 | `c3t-roster` | who exists, and their public keys | a YAML parse and `ssh-keygen -l` | who can log in to the range at all |
 | `c3t-lessons` | section training plans | a YAML parse, and nothing else | tonight's slides and tonight's Drill Boards |
-| `c3t-exercises` | runnable targets and verifiers | a full build and solve/break run inside a sealed, disposable VM | what cadets attack, once the XO deploys it |
+| `c3t-exercises` | runnable targets and verifiers | a full build and solve/break run inside a sealed, disposable VM | what cadets attack, once an operator deploys it |
 
-Nothing reaches the range without the XO merging it. `main` is protected in all three: no
-direct push, no force push, one approval from a named merge authority, and CI must pass on
-that exact commit. Administrator override is switched off, so there is no way round it.
+Nothing reaches the range without a merge authority merging it. `main` is protected in all
+three: no direct push, no force push, and CI must pass on that exact commit. Administrator
+override is switched off, so there is no way round it.
+
+The merge authorities are the CIC, the XO and the three coaches. No approval is recorded;
+the merge is the decision. Everybody else, every cadet, can open a pull request here and
+cannot land it, so one of those five reading it and merging it is the second pair of eyes on
+every change. Repository admin, which is the power to rewrite this rule, is narrower still:
+the CIC and the coaches.
 
 Sign in at **https://172.31.1.2/git/** from the EECSNet VPN. Your laptop has to trust the range
 certificate before git will clone anything, and the password git asks for is your Gitea one
@@ -57,7 +63,7 @@ deployment.
 | author the exercise, commit, push | **you** | when you sit down to it |
 | open the pull request | **you**, in the web interface | it never happens by itself |
 | build and solve it in a sealed worker | the platform | picked up within two minutes, minutes to run |
-| approve and merge | **the XO or the CIC** | never automatic |
+| merge | **a merge authority**: CIC, XO or a coach | never automatic |
 | stage it on the range | **an operator**, `sudo c3tctl deploy --date <date>` | the nightly timer only does tomorrow |
 
 That last row is the one that catches people. A merged exercise is approved, not deployed, and

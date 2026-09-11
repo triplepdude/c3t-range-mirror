@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import urllib.error
 import urllib.parse
 import urllib.request
 import ssl
@@ -144,14 +145,27 @@ def approve(repository=None, number=None, listing=False):
                 f'{APPROVER_TOKEN} is the personal token of {who}, and an approval made with '
                 f'it is recorded as {who} approving. You are {invoker}. Ask {who} to run this, '
                 f'or approve in Gitea with your own account.')
-    gitea_api(base + '/reviews', {'event': 'APPROVED', 'body': f'Approved by {who} with c3tctl.'},
-              method='POST', token_file=APPROVER_TOKEN)
+    # Gitea refuses an approval on a pull request the same account opened, at every privilege
+    # level including a site administrator: it is compiled in, not a setting. That is not a
+    # reason to stop here. Whether an approval was needed at all is the branch rule's business,
+    # and the merge below asks it. If one was required, the merge fails and says so; if the
+    # rule requires none, the merge is the record of who landed it.
+    approved = True
+    try:
+        gitea_api(base + '/reviews', {'event': 'APPROVED', 'body': f'Approved by {who} with c3tctl.'},
+                  method='POST', token_file=APPROVER_TOKEN)
+    except urllib.error.HTTPError as exc:
+        if exc.code != 422:
+            raise
+        approved = False
     # delete_branch_after_merge stays off: a deleted branch is what breaks a reopened pull
     # request, and the branch costs nothing.
     gitea_api(base + '/merge', {'Do': 'merge', 'delete_branch_after_merge': False},
               method='POST', token_file=APPROVER_TOKEN)
     merged = gitea_api(base)
-    print(f'  approved as {who}')
+    print(f'  approved as {who}' if approved else
+          f'  no approval  {who} opened this one, and Gitea never lets an author approve '
+          f'their own; the branch rule required none')
     print(f'  merged      {repository} main <- {pull["head"]["ref"]} '
           f'({(merged.get("merge_commit_sha") or "")[:12]})')
     if repository == 'c3t-roster':

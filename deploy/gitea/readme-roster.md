@@ -11,11 +11,17 @@ access to them can cause.
 |---|---|---|---|
 | `c3t-roster` | who exists, and their public keys | a YAML parse and `ssh-keygen -l` | who can log in to the range at all |
 | `c3t-lessons` | section training plans | a YAML parse, and nothing else | tonight's slides and tonight's Drill Boards |
-| `c3t-exercises` | runnable targets and verifiers | a full build and solve/break run inside a sealed, disposable VM | what cadets attack, once the XO deploys it |
+| `c3t-exercises` | runnable targets and verifiers | a full build and solve/break run inside a sealed, disposable VM | what cadets attack, once an operator deploys it |
 
-Nothing reaches the range without the XO merging it. `main` is protected in all three: no
-direct push, no force push, one approval from a named merge authority, and CI must pass on
-that exact commit. Administrator override is switched off, so there is no way round it.
+Nothing reaches the range without a merge authority merging it. `main` is protected in all
+three: no direct push, no force push, and CI must pass on that exact commit. Administrator
+override is switched off, so there is no way round it.
+
+The merge authorities are the CIC, the XO and the three coaches. No approval is recorded;
+the merge is the decision. Everybody else, every cadet, can open a pull request here and
+cannot land it, so one of those five reading it and merging it is the second pair of eyes on
+every change. Repository admin, which is the power to rewrite this rule, is narrower still:
+the CIC and the coaches.
 
 Sign in at **https://172.31.1.2/git/** from the EECSNet VPN. Two things stop a first clone
 before you reach any of this, and both are dealt with in
@@ -23,8 +29,7 @@ before you reach any of this, and both are dealt with in
 
 ## What this repository does to the system
 
-This file is the only thing that grants anybody access. Within five minutes of the XO
-merging, `c3tctl roster sync` makes the host match it:
+This file is the only thing that grants anybody access. Within five minutes of a merge, `c3tctl roster sync` makes the host match it:
 
 - creates the Unix account, home directory and disk quota
 - writes `/etc/ssh/authorized_keys.d/<user>` from the approved public key, and nothing else
@@ -63,8 +68,7 @@ people sit and wait on, so they are the two worth stating outright.
 | clone, commit, push | **you**, on your laptop | when you sit down to it |
 | open the pull request | **you**, in the web interface | it never happens by itself |
 | run the check | the platform | within two minutes of the push |
-| approve | **somebody else** on the allowlist | Gitea refuses your own |
-| merge | **a person** on the allowlist | never automatic |
+| merge | **a merge authority**: CIC, XO or a coach | never automatic |
 | apply the merged roster to the host | the platform | within five minutes of the merge |
 
 The platform's share is the two rows in plain type. It validates what you pushed, and it
@@ -74,9 +78,10 @@ applies what somebody merged. Everything in bold is a person pressing something.
 
 Nothing will do these for you:
 
-- **Approve and merge other people's pull requests.** You and the XO are the only two accounts
-  on the allowlist. Gitea will not let anybody approve their own pull request, whatever their
-  admin rights, so your key goes in through the XO and his through you.
+- **Merge other people's pull requests.** You, the XO and the three coaches are the merge
+  authorities; nobody else can land anything, so one of you reading it is the only review a
+  change gets. No approval is recorded: Gitea refuses to let anybody approve their own pull
+  request at any privilege level, so the count was set to none and the merge is the decision.
 - **Delete a Gitea account when somebody leaves.** Roster sync closes their shell and their
   dashboard and never touches Gitea. Removal is not finished until you have deleted the account
   and dropped its row from the credential list on the host.
@@ -206,7 +211,7 @@ git config --global user.email a.cadet@westpoint.edu
 ## Adding your public key
 
 **Pushing a branch submits nothing.** The push in step 2 uploads your work and stops there.
-Opening the pull request in step 3 is what puts it in front of the XO, and nothing on the
+Opening the pull request in step 3 is what puts it in front of a merge authority, and nothing on the
 platform does that step for you. It is where people stop without realising they have stopped.
 
 **1. Generate a key pair** on the machine you will actually sit at, and never put the private
@@ -242,10 +247,10 @@ straight to the compare page and press New Pull Request:
 https://172.31.1.2/git/c3t/c3t-roster/compare/main...key-a.cadet
 ```
 
-**4. Wait for the check, then ask the XO to merge.** CI parses the roster and reads every key
+**4. Wait for the check, then ask a merge authority to merge.** CI parses the roster and reads every key
 within two minutes, and reports `c3t/exercise` on the pull request. Nothing after that is
 automatic: no job opens pull requests and no job merges them. Somebody on the approvals
-allowlist has to read it and press Merge.
+authority has to read it and press Merge.
 
 Once it is merged you can log in within five more minutes:
 
