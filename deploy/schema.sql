@@ -29,6 +29,11 @@ CREATE TABLE IF NOT EXISTS attendance (
  confirmed_by text NOT NULL REFERENCES cadets(uid), confirmed_at timestamptz NOT NULL DEFAULT now(),
  PRIMARY KEY(practice_id,uid), CHECK(status <> 'excused' OR coalesce(length(trim(reason)),0)>0)
 );
+-- True when roster confirm wrote this row from login evidence rather than from a decision
+-- somebody made. Without it the command cannot tell its own default apart from a Section
+-- Leader's judgement, and a cadet marked absent before they logged in stays absent for the
+-- season. Separate statement so an existing database picks it up on a schema re-run.
+ALTER TABLE attendance ADD COLUMN IF NOT EXISTS evidence_default boolean NOT NULL DEFAULT false;
 CREATE TABLE IF NOT EXISTS tasks (
  practice_id text REFERENCES practices(id), task_id integer NOT NULL, tier text NOT NULL,
  text text NOT NULL, verify text NOT NULL CHECK(verify IN ('flag','script','artifact','manual')),

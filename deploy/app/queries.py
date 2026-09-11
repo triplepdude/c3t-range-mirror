@@ -30,9 +30,19 @@ def practice(conn, exercise_id=None, require_open=False):
     return row
 
 def scoped_cadets(conn, actor, section=None):
+    """The cadets on a roster the actor may see.
+
+    Membership of a training roster, not merely permission to look. A coach carries a section
+    so an enabled entry has a tier minimum, and can_view says yes to an admin looking at
+    anybody, so the two together were putting the coaches into `c3t roster`, `c3t progress`
+    and the after-action report as though they were cadets: three permanent zeroes in black
+    section's numbers, three names to account for at 1635, three cadets reported as never
+    having met a tier minimum they were never set.
+    """
     if section and section not in SECTIONS:
         raise HTTPException(404, 'Unknown section')
-    cadets = conn.execute('SELECT * FROM cadets WHERE active ORDER BY section,uid').fetchall()
+    cadets = conn.execute("SELECT * FROM cadets WHERE active AND NOT ('platform_owner'=ANY(roles))"
+                          ' ORDER BY section,uid').fetchall()
     return [c for c in cadets if can_view(actor, c) and (not section or c['section'] == section)]
 
 def task_grid(conn, p, cadet):
@@ -85,7 +95,7 @@ def roster(conn, p, actor, section=None):
         if c['uid'] == 'demo':
             continue
         evidence = conn.execute('SELECT min(seen_at) first_seen FROM attendance_events WHERE practice_id=%s AND uid=%s', (p['id'],c['uid'])).fetchone()
-        confirmed = conn.execute('SELECT status,reason,confirmed_by,confirmed_at FROM attendance WHERE practice_id=%s AND uid=%s', (p['id'],c['uid'])).fetchone()
+        confirmed = conn.execute('SELECT status,reason,confirmed_by,confirmed_at,evidence_default FROM attendance WHERE practice_id=%s AND uid=%s', (p['id'],c['uid'])).fetchone()
         result.append({'uid': c['uid'], 'name': c['full_name'], 'section': c['section'], 'guest': 'guest' in c['roles'],
                        'first_seen': evidence['first_seen'], 'draft': 'present' if evidence['first_seen'] else 'not_seen', 'confirmed': confirmed})
     return {'practice': p['id'], 'window_start': p['window_start'], 'window_end': p['window_end'], 'roster': result}
@@ -167,7 +177,12 @@ def public_snapshot(conn):
     # or attendance: group aggregates only, with demo and guests excluded.
     sections = []
     for section in SECTIONS:
-        members = conn.execute("SELECT * FROM cadets WHERE active AND section=%s AND uid<>'demo' AND NOT ('guest'=ANY(roles))", (section,)).fetchall()
+        # platform_owner alongside guest and demo: the projector's section counts are a
+        # picture of the team, and a coach standing at the back is not one of black section's
+        # five cadets.
+        members = conn.execute("SELECT * FROM cadets WHERE active AND section=%s AND uid<>'demo'"
+                               " AND NOT ('guest'=ANY(roles)) AND NOT ('platform_owner'=ANY(roles))",
+                               (section,)).fetchall()
         grids = [progress(conn,p,c) for c in members] if p else []
         sections.append({'section':section,'members':len(members),'started':sum(bool(g['started_at']) for g in grids),
                          'minimum':sum(g['tier_minimum'] for g in grids),'points':sum(t['points'] for g in grids for t in g['tasks'] if t['status']=='complete')})

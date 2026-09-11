@@ -261,7 +261,8 @@ def test_confirming_a_roster_twice_keeps_the_first_human_decision(monkeypatch):
     import contextlib
     roster = {'roster':[
         {'uid':'a.one','section':'gold','first_seen':None,
-         'confirmed':{'status':'excused','reason':'academic conflict','confirmed_by':'sl'}},
+         'confirmed':{'status':'excused','reason':'academic conflict','confirmed_by':'sl',
+                      'evidence_default':False}},
         {'uid':'a.two','section':'gold','first_seen':'2026-10-14T17:20:00','confirmed':None},
     ]}
     conn = FakeConn({'INSERT INTO attendance':[], 'INSERT INTO audit_log':[]})
@@ -280,6 +281,32 @@ def test_confirming_a_roster_twice_keeps_the_first_human_decision(monkeypatch):
                             {'statuses':{'a.one':{'status':'present'}}},
                             cadet('sl','gold',['section_leader']))
     assert out['count']==2
+
+
+def test_a_default_this_command_wrote_is_refreshed_not_frozen(monkeypatch):
+    # The loop writes a row for EVERY cadet in scope, so the first confirm of the night
+    # manufactures login-evidence rows for cadets nobody has considered. Skipping on the
+    # mere presence of a row froze those: a cadet marked absent at 1635 because they had
+    # not logged in yet stayed absent for the season.
+    import contextlib
+    roster = {'roster':[
+        # decided by a person at 1635, and it must survive
+        {'uid':'a.one','section':'gold','first_seen':None,
+         'confirmed':{'status':'excused','reason':'SAMI','confirmed_by':'sl','evidence_default':False}},
+        # defaulted to absent at 1635, has since logged in, and must be corrected
+        {'uid':'a.two','section':'gold','first_seen':'2026-09-11T16:52:00',
+         'confirmed':{'status':'absent','reason':None,'confirmed_by':'sl','evidence_default':True}},
+    ]}
+    conn = FakeConn({'INSERT INTO attendance':[], 'INSERT INTO audit_log':[]})
+    monkeypatch.setattr(api.queries,'roster',lambda *a,**k: roster)
+    monkeypatch.setattr(api.queries,'practice',lambda *a,**k: {'id':'2026-09-11-pe','definition':None})
+    monkeypatch.setattr(api,'db',lambda: contextlib.nullcontext(conn))
+
+    out = api.write_command('roster/confirm',{},cadet('sl','gold',['section_leader']))
+
+    assert out['count']==1                        # a.two refreshed, a.one left alone
+    audits = [sql for sql in conn.seen if 'INSERT INTO audit_log' in sql]
+    assert len(audits)==1
 
 
 def test_an_htb_claim_belongs_inside_its_window(monkeypatch):

@@ -407,22 +407,29 @@ def write_command(command: str, body: dict, a: dict = Depends(actor)):
             allowed = {r['uid'] for r in rows}
             if set(changes)-allowed or 'demo' in changes:
                 raise HTTPException(403,'Roster changes must name cadets in your authorized section; demo never counts.')
-            written = 0
+            written, signed = 0, []
             for r in rows:
-                # A cadet already confirmed by a person keeps that decision unless this call
-                # names them. Without this, running roster confirm a second time replaces
-                # every considered status, reason and signer with the login-evidence default,
-                # and nothing records what it erased.
-                if r['uid'] not in changes and r['confirmed']:
+                # A decision somebody made survives a later run; one this command defaulted
+                # does not. The distinction matters because the loop below writes a row for
+                # every cadet in scope, not just the named ones, so the first confirm of the
+                # night manufactures a full set of login-evidence rows. Skipping on the mere
+                # presence of a row therefore froze those defaults: a cadet marked absent at
+                # 1635 because they had not logged in yet stayed absent for the season, and
+                # the 1815 re-run that should have corrected it wrote nothing and said so
+                # only as a count of zero.
+                if r['uid'] not in changes and r['confirmed'] and not r['confirmed']['evidence_default']:
                     continue
                 written += 1
+                signed.append(r['uid'])
                 entry = changes.get(r['uid'],{'status':'present' if r['first_seen'] else 'absent'})
                 if entry.get('status') not in ('present','absent','excused'):
                     raise ValueError('Invalid attendance status')
                 if entry['status']=='excused' and not entry.get('reason','').strip():
                     raise ValueError('Excused attendance requires a reason')
-                conn.execute('INSERT INTO attendance(practice_id,uid,section,status,reason,confirmed_by) VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT(practice_id,uid) DO UPDATE SET section=EXCLUDED.section,status=EXCLUDED.status,reason=EXCLUDED.reason,confirmed_by=EXCLUDED.confirmed_by,confirmed_at=now()', (p['id'],r['uid'],r['section'],entry['status'],entry.get('reason'),a['uid']))
-            audit(conn,a['uid'],'roster.confirm',{'practice':p['id'],'uids':sorted(allowed),'overrides':changes})
+                conn.execute('INSERT INTO attendance(practice_id,uid,section,status,reason,confirmed_by,evidence_default) VALUES(%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(practice_id,uid) DO UPDATE SET section=EXCLUDED.section,status=EXCLUDED.status,reason=EXCLUDED.reason,confirmed_by=EXCLUDED.confirmed_by,confirmed_at=now(),evidence_default=EXCLUDED.evidence_default', (p['id'],r['uid'],r['section'],entry['status'],entry.get('reason'),a['uid'],r['uid'] not in changes))
+            # The uids actually written, not the whole scope. A call that skipped everybody
+            # was leaving a row claiming the entire section had been confirmed.
+            audit(conn,a['uid'],'roster.confirm',{'practice':p['id'],'uids':sorted(signed),'skipped':sorted(allowed-set(signed)),'overrides':changes})
             return {'confirmed_by':a['uid'],'practice':p['id'],'count':written}
         if command=='attest':
             if body.get('statement') != ATTESTATION:
