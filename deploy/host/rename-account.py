@@ -121,12 +121,20 @@ def main():
         managed[managed.index(args.old)] = args.new
         managed_path.write_text(json.dumps(managed))
 
+    # The dedicated rename endpoint, and then a read to prove it. PATCH /admin/users/<name>
+    # accepts new_name and username, returns 200, and renames nothing - which is worse than
+    # failing, because the first version of this reported success on the strength of no
+    # exception and left the account under its old login while everything else had moved.
     try:
-        gitea_api(f'/admin/users/{args.old}', {'login_name': args.new, 'new_name': args.new,
-                                               'source_id': 0}, method='PATCH')
-        print(f'  Gitea login renamed to {args.new}')
+        gitea_api(f'/admin/users/{args.old}/rename', {'new_username': args.new}, method='POST')
     except Exception as exc:                                     # noqa: BLE001
-        print(f'  Gitea rename failed ({exc}); do it in the admin panel', file=sys.stderr)
+        print(f'  Gitea rename call failed ({exc})', file=sys.stderr)
+    try:
+        gitea_api(f'/users/{args.new}')
+        print(f'  Gitea login renamed to {args.new}')
+    except Exception:                                            # noqa: BLE001
+        print(f'  Gitea STILL shows {args.old}. Rename it under Site Administration, '
+              'User Accounts, or their pull requests stay under the old name.', file=sys.stderr)
 
     print(f'\n{args.old} -> {args.new}, index {index} kept.\n')
     print('Now open a pull request against c3t-roster changing that line:')
