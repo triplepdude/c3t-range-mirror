@@ -87,6 +87,13 @@ chmod 0755 /usr/local/libexec/c3t-login
 visudo -cf /opt/c3t/deploy/host/sudoers
 install -m 0440 /opt/c3t/deploy/host/sudoers /etc/sudoers.d/c3t
 install -m 0644 /opt/c3t/deploy/host/sshd.conf /etc/ssh/sshd_config.d/00-c3t.conf
+install -m 0644 /opt/c3t/deploy/host/profile-motd.sh /etc/profile.d/c3t-motd.sh
+# Ubuntu's own message of the day is a product tour, and the five accounts that reach a
+# shell here are operating a range, not evaluating a distribution. The operational ones -
+# pending updates, a required reboot, a scheduled fsck - are left in place.
+for chatter in 00-header 10-help-text 50-motd-news 91-contract-ua-esm-status 91-release-upgrade 95-hwe-eol; do
+    [[ -e /etc/update-motd.d/$chatter ]] && chmod -x "/etc/update-motd.d/$chatter" || true
+done
 # Leaving a config sshd will not parse is how a headless box at 172.31.1.2 stops accepting
 # logins at its next reboot, long after whoever ran this has gone home. If the effective
 # config does not validate, put the host back the way we found it and stop. sshd -t checks

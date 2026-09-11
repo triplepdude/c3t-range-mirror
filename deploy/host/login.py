@@ -54,6 +54,16 @@ def main():
     # bearer token. The runner has already written it to a 0400 cadet-owned file and bind
     # mounts it read-only at /run/c3t/token; the workspace image and cli.py both default
     # to that path, so nothing else has to change.
+    # The banner is printed from here, on the host, rather than inside the workspace. It is
+    # built from the roster state, which the container has no business holding, and printing
+    # it before the exec keeps it off the docker argv and out of the container's environment.
+    # A banner must never be the reason a login fails, so anything it raises is swallowed.
+    try:
+        import motd
+        sys.stdout.write(motd.banner(user))
+        sys.stdout.flush()
+    except Exception:
+        pass
     args = ['docker', 'exec', '-it', '--user', f'{record["unix_uid"]}:{record["unix_gid"]}',
             '-e', 'C3T_API_URL=http://172.21.0.10:8000',
             '-e', 'TERM=' + term, '-e', 'HOME=/home/cadet', '-w', '/home/cadet', container,
