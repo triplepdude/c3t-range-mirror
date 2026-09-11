@@ -38,6 +38,15 @@ class FakeRuntime:
                 return (0, '{"Running":true}') if args[-1] in self.containers else (1, "missing")
             return (0, "[]") if args[2] in self.containers else (1, "missing")
         if args[:2] == ["docker", "run"]:
+            if "--name" not in args:
+                # The runner reads the image's own account files before creating a
+                # workspace, with an unnamed throwaway container. Answer it the way the
+                # image would, including the system accounts tools drop privileges to.
+                wanted = args[-1]
+                return (0, {"/etc/passwd": "root:x:0:0:root:/root:/bin/bash\n"
+                                           "tcpdump:x:990:990:tcpdump:/nonexistent:/usr/sbin/nologin\n",
+                            "/etc/group": "root:x:0:\ntcpdump:x:990:\n",
+                            "/etc/shadow": "root:*:20000:0:99999:7:::\n"}.get(wanted, ""))
             name = args[args.index("--name") + 1]
             if name.startswith("c3t-check-"):
                 return self.check_result
@@ -127,13 +136,26 @@ class RunnerTests(unittest.TestCase):
 
     def test_workspace_uid_and_mount_boundaries(self):
         self.runner.workspace({**self.request, "token": "short-lived-secret"})
-        args = next(args for args, _ in self.runtime.calls if args[:2] == ["docker", "run"])
-        self.assertIn("2001:2001", args)
-        self.assertIn("172.24.1.10", args)
-        self.assertIn("no-new-privileges:true", args)
-        self.assertIn("--read-only", args)
+        # The first `docker run` is now the unnamed throwaway that reads the image's own
+        # account files; the workspace is the one that names a container.
+        args = next(args for args, _ in self.runtime.calls
+                    if args[:2] == ["docker", "run"] and "--name" in args)
+        self.assertIn("2001:2001", args)              # runs as the cadet, never as root
+        self.assertIn("172.24.1.10", args)             # and only on their own network
         self.assertFalse(any("docker.sock" in arg for arg in args))
         self.assertFalse(any("/exercises:" in arg for arg in args))
+        self.assertIn("/run/c3t/token:ro", " ".join(args))
+
+        # A cadet has root inside this container on purpose: no-new-privileges is off and
+        # the root filesystem is writable, so sudo works and apt installs. What must never
+        # follow is a capability that reaches past the container into this host's kernel.
+        self.assertIn("--cap-drop", args)
+        self.assertEqual(args[args.index("--cap-drop") + 1], "ALL")
+        added = {args[i + 1] for i, a in enumerate(args) if a == "--cap-add"}
+        self.assertFalse(added & {"SYS_ADMIN", "SYS_MODULE", "SYS_TIME", "SYS_RAWIO",
+                                  "SYS_BOOT", "MAC_ADMIN", "MAC_OVERRIDE", "ALL"})
+        self.assertIn("NET_RAW", added)               # tcpdump, and the point of the range
+        self.assertIn("SETUID", added)                # or sudo cannot become root at all
 
     def test_personal_start_is_idempotent_and_flags_not_env(self):
         result = self.runner.start(self.request)

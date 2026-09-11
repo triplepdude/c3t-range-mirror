@@ -493,21 +493,28 @@ class Runner:
             # find user 'tcpdump'". Those accounts are nologin system users and are not
             # sensitive; what the mount is for is making the cadet resolve, not hiding them.
             base = self.image_identity()
-            passwd = credential_dir / "passwd"
-            passwd.write_text(base["passwd"] +
-                              f"{user}:x:{info['unix_uid']}:{info['unix_gid']}:{user}:/home/cadet:/bin/bash\n")
-            os.chmod(passwd, 0o444)
-            group = credential_dir / "group"
-            group.write_text(base["group"] + f"{user}:x:{info['unix_gid']}:\n")
-            os.chmod(group, 0o444)
+
+            def account_file(name, body, mode):
+                # Rewritten on every workspace creation, and the runner is not root, so the
+                # read-only mode it leaves behind has to come off first. Without this the
+                # second creation for an account - every `c3t reset`, every roster change -
+                # failed with EPERM on its own file.
+                path = credential_dir / name
+                if path.exists():
+                    os.chmod(path, 0o600)
+                path.write_text(body)
+                os.chmod(path, mode)
+                return path
+
+            passwd = account_file(
+                "passwd", base["passwd"] +
+                f"{user}:x:{info['unix_uid']}:{info['unix_gid']}:{user}:/home/cadet:/bin/bash\n", 0o444)
+            group = account_file("group", base["group"] + f"{user}:x:{info['unix_gid']}:\n", 0o444)
             # sudo runs PAM account management, and pam_unix refuses an account with no
             # shadow entry: "account validation failure, is your account locked?". A single
             # asterisk is a password that can never match, which is what we want - the cadet
             # authenticates with their SSH key and never types a password anywhere.
-            shadow = credential_dir / "shadow"
-            shadow.write_text(base["shadow"] + f"{user}:*:20000:0:99999:7:::\n")
-            os.chmod(shadow, 0o600)
-            os.chown(shadow, 0, 0)
+            shadow = account_file("shadow", base["shadow"] + f"{user}:*:20000:0:99999:7:::\n", 0o400)
             network = f"c3t-u{index}"
             name = f"c3t-ws-{user}"
             (self.root / "materials").mkdir(parents=True, exist_ok=True)
