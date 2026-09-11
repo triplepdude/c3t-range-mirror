@@ -525,7 +525,12 @@ class Runner:
                 self.docker("run", "-d", "--name", name, "--hostname", f"ws-{user}",
                     "--label", "c3t.managed=true", "--label", "c3t.kind=workspace",
                     "--label", f"c3t.user={user}", "--network", network, "--ip", f"172.24.{index}.10",
-                    "--dns", f"172.24.{index}.1", "--user", f"{info['unix_uid']}:{info['unix_gid']}",
+                    # A public resolver, because the gateway this used to point at is the
+                    # host and the host firewall drops everything a cadet network sends it.
+                    # Nothing resolved, so nothing worked by name. Exercise targets keep
+                    # pointing at the gateway: they have no egress and must not gain one.
+                    "--dns", os.environ.get("C3T_WORKSPACE_DNS", "1.1.1.1"),
+                    "--user", f"{info['unix_uid']}:{info['unix_gid']}",
                     "--cap-drop", "ALL", *WORKSPACE_CAPS,
                     "--memory", "768m", "--cpus", "1", "--pids-limit", "256",
                     # Writable, because a machine you have root on and cannot install a

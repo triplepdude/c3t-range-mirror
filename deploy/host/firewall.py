@@ -36,6 +36,24 @@ def install():
         allow('-s', ws, '-d', '172.21.0.10', '-p', 'tcp', '--dport', '8000', '-j', 'ACCEPT')
         allow('-s', '172.21.0.10', '-d', ws, '-m', 'conntrack', '--ctstate', 'ESTABLISHED,RELATED', '-j', 'ACCEPT')
         allow('-s', net, '-d', net, '-j', 'ACCEPT')
+    # The workspace reaches the internet; nothing else on the range does.
+    #
+    # A cadet needs to install a package, read documentation and reach Hack The Box, and a
+    # lab where none of that works is a lab people leave. The exercise targets on the same
+    # /24 must stay exactly as sealed as they were, so this is scoped to the workspace
+    # address .10 and never the target range .20 upwards.
+    #
+    # Private space is refused first and the accept comes after, which is what keeps this
+    # from being a hole rather than a door: a workspace can reach the public internet and
+    # cannot reach the campus network, another cadet, the control plane, the VM range or
+    # this host. Return traffic is masqueraded at POSTROUTING below, so what leaves looks
+    # like the server and nothing on the far side learns the range's addressing.
+    for n in range(1, 47):
+        ws = f'172.24.{n}.10/32'
+        for private in ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16'):
+            allow('-s', ws, '-d', private, '-j', 'DROP')
+        allow('-s', ws, '-o', 'ens33', '-j', 'ACCEPT')
+        allow('-d', ws, '-i', 'ens33', '-m', 'conntrack', '--ctstate', 'ESTABLISHED,RELATED', '-j', 'ACCEPT')
     for net in ('172.24.0.0/16', '172.23.0.0/24', '172.22.0.0/24'):
         allow('-s', net, '-j', 'DROP')
         allow('-d', net, '-j', 'DROP')
@@ -69,7 +87,21 @@ def install():
     hook('DOCKER-USER', 'C3T-FORWARD')
     hook('FORWARD', 'C3T-FORWARD')
     hook('INPUT', 'C3T-INPUT')
-    # The one NAT rule on this host, and without it no cadet can use `c3t` at all.
+    # Two NAT rules, and this is the first.
+    #
+    # Workspace traffic leaving for the internet is masqueraded to the server's own address.
+    # Without it the far side would be answering 172.24.<n>.10, which nothing outside this
+    # host can route, so every connection would hang. Scoped to the workspace addresses
+    # rather than the whole /16 so an exercise target can never be the thing that reaches
+    # out, and only on the campus interface; the filter rules above have already refused
+    # every private destination by the time a packet gets here.
+    for index in range(1, 47):
+        egress = ('-s', f'172.24.{index}.10/32', '-o', 'ens33', '-j', 'MASQUERADE')
+        if subprocess.run(['iptables', '-w', '10', '-t', 'nat', '-C', 'POSTROUTING', *egress],
+                          capture_output=True).returncode:
+            subprocess.run(['iptables', '-w', '10', '-t', 'nat', '-A', 'POSTROUTING', *egress],
+                           check=True, capture_output=True)
+    # The second, and without it no cadet can use `c3t` at all.
     #
     # A workspace reaches the API at 172.21.0.10:8000 and the filter rules above permit it, so
     # the request arrives. The reply never comes. c3t-control is an internal Docker network,

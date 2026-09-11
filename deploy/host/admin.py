@@ -620,9 +620,7 @@ DATES = 'Takes today, tomorrow, yesterday, 2026-09-21, 21SEP2026, 21sep26 or 21S
 EPILOG = """\
 a practice day, and what runs each of these for you:
 
-  0005   c3t-demo-reset.timer   reap --wipe-demo --recycle-workspaces
-                                               wipe the demo workspace and rebuild every
-                                               cadet container from the image, homes intact
+  0005   c3t-demo-reset.timer   reap --wipe-demo      wipe the shared demo workspace
   0200   c3t-backup.timer       backup                local snapshot, 30-day retention
   0300   c3t-deploy.timer       deploy --date tomorrow
   1545   c3t-sections.timer     sections --date today  merged plans become Drill Boards
@@ -750,8 +748,9 @@ thirty seconds as well."""
     reaper.add_argument('--recycle-workspaces', action='store_true',
                         help='also rebuild every cadet workspace container from the image. '
                              'Homes are bind mounts and are untouched; only what a cadet '
-                             'installed inside the container is discarded. c3t-demo-reset.timer '
-                             'does this at 0005 so every practice starts on a clean machine.')
+                             'installed inside the container is discarded. Not scheduled: a '
+                             'cadet\'s installed tools are meant to survive, so this is a '
+                             'deliberate act when a workspace needs to go back to the image.')
 
     approver = add('approve', 'approve and merge a pull request from here', """\
 Approve a pull request and merge it, without leaving the host.
