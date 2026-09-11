@@ -85,8 +85,27 @@ def locked_images(repo, runner):
 
 
 def check_exercise(runner, definition, folder):
-    safe_path(folder, "ci/solve.sh")
+    # An exercise that starts nothing and grades nothing has nothing to prove here.
+    #
+    # What this function exists to establish is that the intended solve path really works and
+    # that the verifier really rejects a wrong answer. Both need something to run against. An
+    # exercise whose target profile is "none" and whose every task is a human sign-off starts
+    # no container and no virtual machine, ships no checker, and makes no automated claim
+    # about anybody's work, so demanding ci/solve.sh of it asks the author to write a script
+    # that can only lie: it would exit zero against nothing and the result would record a
+    # solve path as proven when none was tested. That is worse than not checking.
+    #
+    # The manifest is still validated in full before this, exactly as a section plan is in
+    # c3t-lessons, and the moment a task carries a check or a target appears the full
+    # solve-and-break run below applies again.
     automated = [t for t in definition["tasks"] if t.get("check")]
+    executable = (definition["target"].get("profile") != "none"
+                  or automated
+                  or any(t.get("verify") != "manual" for t in definition["tasks"]))
+    if not executable:
+        return [{"task": t["id"], "check": "human review required; no automated claim",
+                 "passed": None} for t in definition["tasks"]]
+    safe_path(folder, "ci/solve.sh")
     if automated:
         safe_path(folder, "ci/break.sh")
     # CI tests the definition independently of its real practice calendar. Only this
