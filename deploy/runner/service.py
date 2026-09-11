@@ -997,6 +997,22 @@ class Runner:
             self.firewall()
             if request.get("wipe_demo"):
                 self.delete_workspace("demo")
+            # The writable layer has a ceiling, and it has to be enforced here because
+            # nothing below can do it. `--storage-opt size=` is accepted by this driver and
+            # silently ignored: a container given a 64 MB limit wrote 200 MB without
+            # complaint. Real enforcement wants project quotas on the filesystem holding
+            # /var/lib/docker, which is the root filesystem on this host and not something
+            # to remount between practices. So the cap is checked on a schedule instead:
+            # every ten minutes, and a workspace past it goes back to the image. The home
+            # is a bind mount and is not touched, so nothing a cadet wrote is lost; what
+            # goes is what they installed, which is the thing that grew.
+            oversize = []
+            limit = int(request.get("workspace_bytes") or 0)
+            if limit:
+                for name, size in self.workspace_sizes():
+                    if size > limit:
+                        self.remove_container(name)
+                        oversize.append({"workspace": name, "bytes": size})
             recycled = []
             if request.get("recycle_workspaces"):
                 # The container is the ephemeral half; the home is not. A workspace now has
@@ -1005,15 +1021,27 @@ class Runner:
                 # starts each practice on a machine they modified in March. Containers only:
                 # the home is a bind mount and is not touched, so nothing anybody meant to
                 # keep is lost. Each is rebuilt from the image on their next login.
-                code, listing = self.docker("ps", "-aq", "--filter", "label=c3t.kind=workspace",
+                code, listing = self.docker("ps", "-a", "--filter", "label=c3t.kind=workspace",
                                             "--format", "{{.Names}}", check=False)
                 for name in (listing or "").split():
                     if name == "c3t-ws-demo":
                         continue
                     self.remove_container(name)
                     recycled.append(name)
-            return {"reaped": removed, "recycled": recycled,
+            return {"reaped": removed, "recycled": recycled, "oversize": oversize,
                     "remaining": len(self.state["instances"])}
+
+    def workspace_sizes(self):
+        """Each workspace container and the bytes its writable layer is using."""
+        code, listing = self.docker("ps", "-a", "--filter", "label=c3t.kind=workspace",
+                                    "--format", "{{.Names}}", check=False)
+        sizes = []
+        for name in (listing or "").split():
+            code, raw = self.docker("inspect", "--size", "--format", "{{.SizeRw}}", name,
+                                    check=False)
+            if code == 0 and (raw or "").strip().isdigit():
+                sizes.append((name, int(raw.strip())))
+        return sizes
 
     def delete_workspace(self, user):
         with self.operation("account:" + str(user)):

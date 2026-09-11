@@ -620,7 +620,9 @@ DATES = 'Takes today, tomorrow, yesterday, 2026-09-21, 21SEP2026, 21sep26 or 21S
 EPILOG = """\
 a practice day, and what runs each of these for you:
 
-  0005   c3t-demo-reset.timer   reap --wipe-demo      wipe the shared demo workspace
+  0005   c3t-demo-reset.timer   reap --wipe-demo --recycle-workspaces
+                                               wipe the demo workspace and rebuild every
+                                               cadet container from the image, homes intact
   0200   c3t-backup.timer       backup                local snapshot, 30-day retention
   0300   c3t-deploy.timer       deploy --date tomorrow
   1545   c3t-sections.timer     sections --date today  merged plans become Drill Boards
@@ -748,9 +750,9 @@ thirty seconds as well."""
     reaper.add_argument('--recycle-workspaces', action='store_true',
                         help='also rebuild every cadet workspace container from the image. '
                              'Homes are bind mounts and are untouched; only what a cadet '
-                             'installed inside the container is discarded. Not scheduled: a '
-                             'cadet\'s installed tools are meant to survive, so this is a '
-                             'deliberate act when a workspace needs to go back to the image.')
+                             'installed inside the container is discarded. c3t-demo-reset.timer '
+                             'does this at 0005, so every practice starts on the image and a '
+                             'cadet reinstalls what they actually need.')
 
     approver = add('approve', 'approve and merge a pull request from here', """\
 Approve a pull request and merge it, without leaving the host.
@@ -920,8 +922,11 @@ decides, and an unset policy is an error rather than a guess.""")
         print(request('/internal/practices', {'practices': seed['practices']}))
         print(request('/internal/async-load', {k: seed[k] for k in ('windows', 'assignments', 'targets')}))
     elif args.command == 'reap':
+        cfg = read_config()
         print(request('/reap', {'wipe_demo': args.wipe_demo,
-                                'recycle_workspaces': args.recycle_workspaces}, runner=True))
+                                'recycle_workspaces': args.recycle_workspaces,
+                                'workspace_bytes': int(cfg.get('workspace_layer_kib', 10485760)) * 1024},
+                      runner=True))
         if args.wipe_demo:
             request('/internal/instances-destroyed', {'uid': 'demo', 'reason': 'nightly demo reset'})
         __import__('roster').sync()

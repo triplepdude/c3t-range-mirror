@@ -9,6 +9,12 @@ quota_soft_kib: 10485760
 quota_hard_kib: 11534336
 quota_soft_inodes: 400000
 quota_hard_inodes: 500000
+# Ceiling on a workspace container's writable layer, checked by reap every ten minutes.
+# Enforced here rather than by the storage driver: `--storage-opt size=` is accepted and
+# silently ignored on overlay over ext4, and real enforcement needs project quotas on the
+# filesystem holding /var/lib/docker. A workspace past this goes back to the image; the
+# home is a bind mount and is untouched.
+workspace_layer_kib: 10485760
 exercise_branch: main
 roster_branch: main
 lesson_branch: main
