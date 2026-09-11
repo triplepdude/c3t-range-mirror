@@ -191,7 +191,7 @@ def platform_status(repository, sha):
         statuses = gitea_api(f'/repos/c3t/{repository}/commits/{sha}/statuses?limit=50&page={page}')
         for status in statuses:
             if status.get('context') == 'c3t/exercise' and status.get('creator', {}).get('login') == 'c3t-platform':
-                if newest is None or int(status['id']) > int(newest['id']):
+                if newest is None or int(status.get('id', 0)) > int(newest.get('id', 0)):
                     newest = status
         if len(statuses) < 50:
             break

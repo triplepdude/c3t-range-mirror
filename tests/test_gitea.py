@@ -69,13 +69,48 @@ class GiteaContractTests(unittest.TestCase):
                     controller.approved_images(root, 'a' * 40)
 
     def test_protection_requires_review_and_exact_ci_context(self):
-        policy = bootstrap.protection(['xo'])
+        policy = bootstrap.protection(['xo'], 1)
         self.assertFalse(policy['enable_push'])
         self.assertFalse(policy['enable_force_push'])
         self.assertTrue(policy['block_admin_merge_override'])
         self.assertEqual(policy['required_approvals'], 1)
         self.assertEqual(policy['status_check_contexts'], ['c3t/exercise'])
         self.assertEqual(policy['approvals_whitelist_username'], ['xo'])
+        self.assertTrue(policy['enable_merge_whitelist'])
+        self.assertEqual(policy['merge_whitelist_usernames'], ['xo'])
+
+    def test_merge_policy_comes_from_config_and_defaults_to_two_people(self):
+        # A site may put the whole gate on the merge whitelist by requiring no approvals,
+        # because Gitea will not let anybody approve their own pull request at any privilege
+        # level. What must not happen is the installer quietly restoring its own default over
+        # that decision, so both values are read from config.yml and the command line is only
+        # the fallback.
+        seen = {}
+
+        def record(path, data=None, method=None):
+            # The rule is read with no method and written with POST or PATCH, and both use
+            # the same path when no rule exists yet, so distinguish on the verb.
+            if 'branch_protections' in path:
+                if method in ('POST', 'PATCH'):
+                    seen.update(data)
+                    return {}
+                return []
+            return {}
+
+        for config, expected_required, expected_who in (
+                ({}, 1, ['xo']),
+                ({'merge_approvals': 0, 'merge_authorities': ['cic', 'coach']}, 0, ['cic', 'coach'])):
+            seen.clear()
+            with patch.object(bootstrap, 'ensure_token'), \
+                 patch.object(bootstrap, 'read_config', return_value=config), \
+                 patch.object(bootstrap, 'maybe_get', return_value={'private': True}), \
+                 patch.object(bootstrap, 'install_hook'), \
+                 patch.object(bootstrap, 'clone_repository'), \
+                 patch.object(bootstrap, 'atomic_write'), \
+                 patch.object(bootstrap, 'gitea_api', side_effect=record):
+                bootstrap.bootstrap(['xo'])
+            self.assertEqual(seen['required_approvals'], expected_required)
+            self.assertEqual(seen['merge_whitelist_usernames'], expected_who)
 
     def test_ci_status_from_another_writer_is_not_trusted(self):
         statuses = [
@@ -116,7 +151,9 @@ class GiteaContractTests(unittest.TestCase):
             if '/repos/' in path:
                 return {'private': False}
             return {'login': 'xo'}
-        with patch.object(bootstrap, 'ensure_token'), patch.object(bootstrap, 'maybe_get', side_effect=get):
+        with patch.object(bootstrap, 'ensure_token'), \
+             patch.object(bootstrap, 'read_config', return_value={}), \
+             patch.object(bootstrap, 'maybe_get', side_effect=get):
             with self.assertRaisesRegex(ValueError, 'public'):
                 bootstrap.bootstrap(['xo'])
 
