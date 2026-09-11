@@ -24,6 +24,12 @@ WHAT IT TOUCHES, in order, and every one of them has to move together:
   the workspace container      destroyed, rebuilt from the image on their next login
   Gitea                        the login renamed, so their pull requests stay theirs
   roster.yml                   through a pull request, which this prints for you
+  the database                 NOT by this script, and it cannot be. cadets.roster_index is
+                               UNIQUE, so the new row cannot take the index while the old row
+                               holds it, and the old row cannot be dropped while any evidence
+                               still points at it. See finish-rename.sql, which releases the
+                               index, moves the evidence and retires the old row in one
+                               transaction that refuses to run if anything graded is attached.
 
 The database keeps both rows. The old one is deactivated by the next sync and the new one
 starts empty, so any graded work already recorded stays under the old name. Do this before
@@ -38,6 +44,7 @@ import os
 import re
 import shutil
 import subprocess
+import time
 import sys
 from pathlib import Path
 
@@ -75,15 +82,37 @@ def main():
     managed_path = DATA / 'managed-users.json'
     managed = json.loads(managed_path.read_text())
 
-    # Unix first, because it is the one step that can fail on something outside our control
-    # (a running process, a busy home directory) and it is the easiest to see.
+    # End the session before touching the account, because usermod refuses to rename a user
+    # that owns a running process and says so with exit 8. Saying in the docstring that this
+    # ends their session is not the same as ending it: the first run against a logged-in
+    # cadet died on that, having changed nothing.
+    #
+    # Three things hold the account open and all three have to go: the workspace container
+    # holds the shell they are actually typing into, logind holds the SSH session, and
+    # systemd --user lingers after both. Order matters - the container first, so the shell
+    # it owns is gone before logind is asked to close the session.
+    subprocess.run(['docker', 'rm', '-f', f'c3t-ws-{args.old}'], capture_output=True)
+    subprocess.run(['loginctl', 'terminate-user', args.old], capture_output=True)
+    uid = subprocess.run(['id', '-u', args.old], capture_output=True, text=True).stdout.strip()
+    if uid.isdigit():
+        subprocess.run(['systemctl', 'stop', f'user@{uid}.service'], capture_output=True)
+    for _ in range(20):
+        if subprocess.run(['pgrep', '-u', args.old], capture_output=True).returncode:
+            break
+        time.sleep(0.5)
+    else:
+        subprocess.run(['pkill', '-KILL', '-u', args.old], capture_output=True)
+        time.sleep(1)
+    remaining = subprocess.run(['pgrep', '-u', args.old], capture_output=True, text=True).stdout.split()
+    if remaining:
+        sys.exit(f'{args.old} still owns {len(remaining)} process(es); nothing has been changed')
+
     run(['usermod', '--login', args.new, '--move-home', '--home',
          str(Path('/home') / args.new), args.old])
     old_home = DATA / 'workspaces' / args.old
     new_home = DATA / 'workspaces' / args.new
     if old_home.exists() and not new_home.exists():
         shutil.move(str(old_home), str(new_home))
-    subprocess.run(['docker', 'rm', '-f', f'c3t-ws-{args.old}'], capture_output=True)
     (Path('/etc/ssh/authorized_keys.d') / args.old).unlink(missing_ok=True)
 
     ledger[index] = args.new
@@ -105,6 +134,17 @@ def main():
     print(f'    keys/{args.old}.pub   ->   keys/{args.new}.pub')
     print('and merge it. Until you do, roster sync will refuse: the ledger now says this')
     print('index belongs to a username the roster has never heard of.')
+    print()
+    print('Then the database, which this script deliberately does not touch. The first sync')
+    print(f'after the merge fails on a unique violation, because the old {args.old} row still')
+    print(f'holds index {index}. Release it and move what is attached:')
+    print(f"    sudo docker exec c3t-c3t-db-1 psql -U postgres -d c3t \\")
+    print(f"        -c \"UPDATE cadets SET roster_index=NULL, active=false WHERE uid='{args.old}'\"")
+    print('    sudo c3tctl roster sync')
+    print('    sudo docker exec -i c3t-c3t-db-1 psql -U postgres -d c3t -v ON_ERROR_STOP=1 \\')
+    print('        < /opt/c3t/deploy/host/finish-rename.sql')
+    print('Their login evidence lives on the old row until that last step, so a Section Leader')
+    print('confirming attendance would mark them absent for a night they attended.')
 
 
 if __name__ == '__main__':
