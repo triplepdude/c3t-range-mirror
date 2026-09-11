@@ -180,6 +180,12 @@ def _sync():
         if {'docker', 'lxd', 'libvirt', 'sudo'} & set(existing) and 'c3t-admin' not in groups:
             raise ValueError(f'{user}: cadet has host-privileged group membership; remove it before sync')
         run(['usermod', '-G', ','.join(existing + groups), user])
+        # The display name follows the roster too, not only at creation. A correction to
+        # somebody's name reached the dashboard and the database and stopped at the Unix
+        # account, which kept the original spelling of a cadet's surname for the rest of the
+        # year. usermod is a no-op when it already matches.
+        if account.pw_gecos != entry.get('name', user):
+            run(['usermod', '--comment', entry.get('name', user), user])
         run(['usermod', '--expiredate', '' if entry['enabled'] else '1970-01-02', user])
         atomic_write(Path('/etc/ssh/authorized_keys.d') / user, keys.get(user, ''), 0o644)
         home = DATA / 'workspaces' / user
