@@ -31,6 +31,35 @@ EXERCISE = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}\Z")
 OUTPUT_LIMIT = 16384
 
 
+# Root inside the workspace, on purpose, and nowhere near root on the host.
+#
+# A cyber team that cannot run tcpdump in its own lab works around the platform instead of
+# with it, so a cadet gets passwordless sudo in their own container and on their own /24.
+# What that costs is stated here rather than discovered later.
+#
+# Everything is dropped and this list added back. It is Docker's own default set, minus
+# MKNOD, plus NET_ADMIN. MKNOD goes because nothing here needs it and a device node created
+# in a bind-mounted home is the first half of a well-known escape; NET_ADMIN comes in so a
+# cadet can put an interface in promiscuous mode and configure their own network, which is
+# the exercise. Deliberately absent: SYS_ADMIN, SYS_MODULE, SYS_PTRACE, SYS_TIME.
+#
+# SETUID, SETGID and AUDIT_WRITE are not optional extras. sudo cannot change to root's gid
+# without them and fails with "Operation not permitted" before it reaches the command.
+#
+# What still holds the line: the default seccomp and AppArmor profiles, a read-only root
+# filesystem so the image cannot be altered and nothing persists outside their home, the
+# device cgroup, no Docker socket, and the host firewall, which decides where any of those
+# packets may actually go. What no longer holds: no-new-privileges is off, because it is
+# exactly what stops the setuid sudo in the image working, and that re-arms the other
+# setuid binaries in the Kali image. The remaining gap is that this is root on a shared
+# kernel with no user namespace; userns-remap is the fix and it is a daemon-wide change.
+WORKSPACE_CAPS = tuple(
+    arg for capability in (
+        "CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID", "KILL", "SETGID", "SETUID",
+        "SETPCAP", "NET_BIND_SERVICE", "NET_RAW", "NET_ADMIN", "SYS_CHROOT", "AUDIT_WRITE",
+    ) for arg in ("--cap-add", capability))
+
+
 class RunnerError(Exception):
     """An actionable infrastructure error, never a cadet task failure."""
 
@@ -240,6 +269,7 @@ class Runner:
         self.state = json.loads(self.state_file.read_text()) if self.state_file.exists() else {
             "accounts": {}, "instances": {}, "shared": {}}
         self.workspace_image = os.environ.get("C3T_WORKSPACE_IMAGE", "c3t-workspace:local")
+        self._image_identity = None
         self.verifier_image = os.environ.get("C3T_VERIFIER_IMAGE", self.workspace_image)
         self.secret_file = Path(os.environ.get("C3T_SECRET_FILE", "/etc/c3t/secret"))
         self.max_instances = int(os.environ.get("C3T_MAX_INSTANCES", "50"))
@@ -290,6 +320,24 @@ class Runner:
 
     def docker(self, *args, **kwargs):
         return self.call("docker", *args, **kwargs)
+
+    def image_identity(self):
+        """The workspace image's own passwd, group and shadow, read once and kept.
+
+        One throwaway container the first time a workspace is created after the runner
+        starts, then cached. Reading them out of the image is the only way to get them:
+        nothing on the host can see inside it without running it.
+        """
+        if self._image_identity is None:
+            identity = {}
+            for name in ("passwd", "group", "shadow"):
+                code, text = self.docker("run", "--rm", "--network", "none", "--entrypoint",
+                                         "cat", self.workspace_image, f"/etc/{name}", check=False)
+                identity[name] = text if code == 0 and text else ""
+                if identity[name] and not identity[name].endswith("\n"):
+                    identity[name] += "\n"
+            self._image_identity = identity
+        return self._image_identity
 
     def container_ready(self, name, *, wait=False):
         deadline = time.monotonic() + (30 if wait else 0)
@@ -437,14 +485,28 @@ class Runner:
             elif not token_path.exists():
                 token_path.touch(mode=0o400)
                 os.chown(token_path, info["unix_uid"], info["unix_gid"])
+            # The image's own account files with the cadet appended, not a two-line file
+            # replacing them. Substituting root and the cadet alone deleted every system
+            # account the image relies on, and tools that drop privileges then fail on a
+            # name that no longer resolves: tcpdump refuses to start at all with "Couldn't
+            # find user 'tcpdump'". Those accounts are nologin system users and are not
+            # sensitive; what the mount is for is making the cadet resolve, not hiding them.
+            base = self.image_identity()
             passwd = credential_dir / "passwd"
-            if not passwd.exists():
-                passwd.write_text(f"root:x:0:0:root:/root:/bin/bash\n{user}:x:{info['unix_uid']}:{info['unix_gid']}:{user}:/home/cadet:/bin/bash\n")
+            passwd.write_text(base["passwd"] +
+                              f"{user}:x:{info['unix_uid']}:{info['unix_gid']}:{user}:/home/cadet:/bin/bash\n")
             os.chmod(passwd, 0o444)
             group = credential_dir / "group"
-            if not group.exists():
-                group.write_text(f"root:x:0:\n{user}:x:{info['unix_gid']}:\n")
+            group.write_text(base["group"] + f"{user}:x:{info['unix_gid']}:\n")
             os.chmod(group, 0o444)
+            # sudo runs PAM account management, and pam_unix refuses an account with no
+            # shadow entry: "account validation failure, is your account locked?". A single
+            # asterisk is a password that can never match, which is what we want - the cadet
+            # authenticates with their SSH key and never types a password anywhere.
+            shadow = credential_dir / "shadow"
+            shadow.write_text(base["shadow"] + f"{user}:*:20000:0:99999:7:::\n")
+            os.chmod(shadow, 0o600)
+            os.chown(shadow, 0, 0)
             network = f"c3t-u{index}"
             name = f"c3t-ws-{user}"
             (self.root / "materials").mkdir(parents=True, exist_ok=True)
@@ -456,15 +518,17 @@ class Runner:
                     "--label", "c3t.managed=true", "--label", "c3t.kind=workspace",
                     "--label", f"c3t.user={user}", "--network", network, "--ip", f"172.24.{index}.10",
                     "--dns", f"172.24.{index}.1", "--user", f"{info['unix_uid']}:{info['unix_gid']}",
-                    "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true",
+                    "--cap-drop", "ALL", *WORKSPACE_CAPS,
                     "--memory", "768m", "--cpus", "1", "--pids-limit", "256",
                     "--read-only", "--tmpfs", "/tmp:rw,nosuid,nodev,size=256m",
+                    "--tmpfs", "/run/sudo:rw,nosuid,nodev,size=4m",
                     "--env", "HOME=/home/cadet", "--env", f"USER={user}",
                     "--env", f"C3T_API_URL={os.environ.get('C3T_API_URL', 'http://172.21.0.10:8000')}",
                     "--env", "C3T_TOKEN_FILE=/run/c3t/token",
                     "--volume", f"{home}:/home/cadet:rw", "--volume", f"{token_path}:/run/c3t/token:ro",
                     "--volume", f"{self.root / 'materials'}:/range:ro",
                     "--volume", f"{passwd}:/etc/passwd:ro", "--volume", f"{group}:/etc/group:ro",
+                    "--volume", f"{shadow}:/etc/shadow:ro",
                     "--log-opt", "max-size=5m", "--log-opt", "max-file=2", self.workspace_image)
             else:
                 self.docker("start", name)

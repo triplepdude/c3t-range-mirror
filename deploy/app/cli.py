@@ -229,6 +229,19 @@ def main(argv=None):
                 print(ATTESTATION+'\nRun c3t attest --agree to record this affirmation.'); return 1
             body['statement'] = ATTESTATION; result = request(command,body)
         elif command=='roster':
+            # Without `confirm` this command only shows the draft, so the decision flags were
+            # accepted and then silently dropped: `c3t roster --present a.cadet` printed the
+            # same unconfirmed list and signed nothing. Say so rather than look like a no-op.
+            if args.action!='confirm' and (args.absent or args.present or args.excused):
+                named = args.absent + args.present + [u for u,_ in args.excused]
+                raise RuntimeError(
+                    'Attendance decisions need the confirm action: '
+                    'c3t roster confirm ' + ' '.join(
+                        [f'--present {u}' for u in args.present] +
+                        [f'--absent {u}' for u in args.absent] +
+                        [f'--excused {u} "{r}"' for u,r in args.excused]) +
+                    f'\nWithout it this only shows the draft, and {", ".join(named)} '
+                    'would not have been recorded.')
             if args.action=='confirm':
                 body['section'] = args.section
                 body['statuses'] = {u:{'status':'absent'} for u in args.absent}

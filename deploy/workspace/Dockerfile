@@ -6,9 +6,19 @@ RUN case "$KALI_IMAGE" in kalilinux/kali-rolling@sha256:*) ;; *) echo 'KALI_IMAG
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
     kali-linux-headless python3 python3-pip golang-go tmux vim nano git \
-    curl wget jq ca-certificates \
+    curl wget jq ca-certificates iputils-ping \
     && if dpkg-query -W unattended-upgrades >/dev/null 2>&1; then apt-get purge -y unattended-upgrades; fi \
     && rm -rf /var/lib/apt/lists/*
+# Passwordless sudo inside the workspace. A cyber team that cannot run tcpdump in its own
+# lab works around the platform instead of with it, and the range is the point. The rules
+# name ALL rather than a username because the uid differs per cadet and each container holds
+# exactly one of them. timestamp_timeout=-1 with a tmpfs at /run/sudo keeps sudo off the
+# read-only root filesystem; !lecture stops it explaining itself every first use.
+RUN install -d -m 0755 /run/sudo \
+    && printf 'Defaults !lecture\nDefaults timestamp_timeout=-1\nALL ALL=(ALL) NOPASSWD: ALL\n' \
+       > /etc/sudoers.d/c3t-cadet \
+    && chmod 0440 /etc/sudoers.d/c3t-cadet \
+    && visudo -cf /etc/sudoers.d/c3t-cadet
 COPY deploy/app/cli.py deploy/app/colours.py /opt/c3t/app/
 COPY deploy/app/c3t /usr/local/bin/c3t
 RUN chmod 755 /usr/local/bin/c3t && touch /opt/c3t/app/__init__.py
