@@ -620,7 +620,9 @@ DATES = 'Takes today, tomorrow, yesterday, 2026-09-21, 21SEP2026, 21sep26 or 21S
 EPILOG = """\
 a practice day, and what runs each of these for you:
 
-  0005   c3t-demo-reset.timer   reap --wipe-demo      wipe the shared demo workspace
+  0005   c3t-demo-reset.timer   reap --wipe-demo --recycle-workspaces
+                                               wipe the demo workspace and rebuild every
+                                               cadet container from the image, homes intact
   0200   c3t-backup.timer       backup                local snapshot, 30-day retention
   0300   c3t-deploy.timer       deploy --date tomorrow
   1545   c3t-sections.timer     sections --date today  merged plans become Drill Boards
@@ -733,7 +735,7 @@ hold no attendance, task, instance or note are removed; anything with a record i
 and named in the output, and deployed exercises and Drill Boards are never touched."""
         ).add_argument('action', choices=['sync'], help='only sync is supported')
 
-    add('reap', 'destroy expired instances and expired visitors', """\
+    reaper = add('reap', 'destroy expired instances and expired visitors', """\
 Collect everything whose time is up.
 
 Destroys range instances past their TTL, expires visitor accounts past their date and
@@ -742,8 +744,14 @@ permission outlives the instance that justified it. Finishes with a roster sync.
 
 c3t-reap.timer runs this every ten minutes, and the runner sweeps its own expiries every
 thirty seconds as well."""
-        ).add_argument('--wipe-demo', action='store_true',
-                       help="also wipe the shared demo account's workspace, as c3t-demo-reset.timer does at 0005")
+        )
+    reaper.add_argument('--wipe-demo', action='store_true',
+                        help="also wipe the shared demo account's workspace, as c3t-demo-reset.timer does at 0005")
+    reaper.add_argument('--recycle-workspaces', action='store_true',
+                        help='also rebuild every cadet workspace container from the image. '
+                             'Homes are bind mounts and are untouched; only what a cadet '
+                             'installed inside the container is discarded. c3t-demo-reset.timer '
+                             'does this at 0005 so every practice starts on a clean machine.')
 
     approver = add('approve', 'approve and merge a pull request from here', """\
 Approve a pull request and merge it, without leaving the host.
@@ -913,7 +921,8 @@ decides, and an unset policy is an error rather than a guess.""")
         print(request('/internal/practices', {'practices': seed['practices']}))
         print(request('/internal/async-load', {k: seed[k] for k in ('windows', 'assignments', 'targets')}))
     elif args.command == 'reap':
-        print(request('/reap', {'wipe_demo': args.wipe_demo}, runner=True))
+        print(request('/reap', {'wipe_demo': args.wipe_demo,
+                                'recycle_workspaces': args.recycle_workspaces}, runner=True))
         if args.wipe_demo:
             request('/internal/instances-destroyed', {'uid': 'demo', 'reason': 'nightly demo reset'})
         __import__('roster').sync()

@@ -57,6 +57,7 @@ WORKSPACE_CAPS = tuple(
     arg for capability in (
         "CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID", "KILL", "SETGID", "SETUID",
         "SETPCAP", "NET_BIND_SERVICE", "NET_RAW", "NET_ADMIN", "SYS_CHROOT", "AUDIT_WRITE",
+        "MKNOD", "SYS_PTRACE", "SETFCAP", "SYS_NICE", "IPC_LOCK",
     ) for arg in ("--cap-add", capability))
 
 
@@ -520,8 +521,19 @@ class Runner:
                     "--dns", f"172.24.{index}.1", "--user", f"{info['unix_uid']}:{info['unix_gid']}",
                     "--cap-drop", "ALL", *WORKSPACE_CAPS,
                     "--memory", "768m", "--cpus", "1", "--pids-limit", "256",
-                    "--read-only", "--tmpfs", "/tmp:rw,nosuid,nodev,size=256m",
-                    "--tmpfs", "/run/sudo:rw,nosuid,nodev,size=4m",
+                    # Writable, because a machine you have root on and cannot install a
+                    # package on is not a machine anybody recognises. The container is the
+                    # ephemeral half of this pair: it is rebuilt by `c3t reset` and by any
+                    # roster change, and everything a cadet means to keep lives in the home
+                    # directory, which is a bind mount and survives all of it.
+                    #
+                    # The cost is that a container's writable layer lives in /var/lib/docker
+                    # as root and is therefore outside the cadet's disk quota, which only
+                    # covers their home. One cadet can fill this host from inside their own
+                    # workspace. overlay2 on ext4 cannot take a per-container size limit, so
+                    # what stands between here and that is the 15% free floor that refuses
+                    # new instances, the monitor timer, and reset.
+                    "--tmpfs", "/tmp:rw,nosuid,nodev,size=256m",
                     "--env", "HOME=/home/cadet", "--env", f"USER={user}",
                     "--env", f"C3T_API_URL={os.environ.get('C3T_API_URL', 'http://172.21.0.10:8000')}",
                     "--env", "C3T_TOKEN_FILE=/run/c3t/token",
@@ -973,7 +985,23 @@ class Runner:
             self.firewall()
             if request.get("wipe_demo"):
                 self.delete_workspace("demo")
-            return {"reaped": removed, "remaining": len(self.state["instances"])}
+            recycled = []
+            if request.get("recycle_workspaces"):
+                # The container is the ephemeral half; the home is not. A workspace now has
+                # a writable root filesystem so a cadet can install what they need, and
+                # without this that layer grows for the rest of the year and every cadet
+                # starts each practice on a machine they modified in March. Containers only:
+                # the home is a bind mount and is not touched, so nothing anybody meant to
+                # keep is lost. Each is rebuilt from the image on their next login.
+                code, listing = self.docker("ps", "-aq", "--filter", "label=c3t.kind=workspace",
+                                            "--format", "{{.Names}}", check=False)
+                for name in (listing or "").split():
+                    if name == "c3t-ws-demo":
+                        continue
+                    self.remove_container(name)
+                    recycled.append(name)
+            return {"reaped": removed, "recycled": recycled,
+                    "remaining": len(self.state["instances"])}
 
     def delete_workspace(self, user):
         with self.operation("account:" + str(user)):
