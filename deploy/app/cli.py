@@ -40,17 +40,38 @@ def request(path, data=None, query=None):
     except urllib.error.URLError as exc:
         raise RuntimeError('C3T API unavailable. Previously recorded work is safe; ask your Section Leader for the offline bundle.') from exc
 
+DRAFT = None
+
 def edit_notes(filename=None):
+    """Open the editor on a draft that outlives this process.
+
+    The draft used to live in a TemporaryDirectory, so the moment the POST after it failed -
+    the API briefly unreachable, a window closed, anything - the cadet's typed writeup was
+    deleted before they saw the error, and the error they saw said their work was safe. It
+    now sits in their home directory, which is a persistent bind mount in the workspace, and
+    the failure path tells them where it is and how to resend it.
+    """
+    global DRAFT
     if filename:
         return Path(filename).read_text(encoding='utf-8')
-    with tempfile.TemporaryDirectory(prefix='c3t-notes-') as folder:
-        path = Path(folder)/'notes.md'
-        path.write_text('',encoding='utf-8')
-        # $EDITOR is an argv string, never a shell command.
-        result = subprocess.run(shlex.split(os.getenv('EDITOR','nano'))+[str(path)],check=False)
-        if result.returncode:
-            raise RuntimeError('Editor failed; no notes submitted')
-        return path.read_text(encoding='utf-8')
+    DRAFT = Path(os.path.expanduser('~'))/'.c3t-draft.md'
+    if not DRAFT.exists():
+        DRAFT.write_text('',encoding='utf-8')
+    # $EDITOR is an argv string, never a shell command.
+    result = subprocess.run(shlex.split(os.getenv('EDITOR','nano'))+[str(DRAFT)],check=False)
+    if result.returncode:
+        raise RuntimeError(f'Editor failed; your draft is kept at {DRAFT}')
+    return DRAFT.read_text(encoding='utf-8')
+
+def draft_kept():
+    """The line to append to an error after the editor has already run."""
+    if DRAFT and DRAFT.exists() and DRAFT.read_text(encoding='utf-8').strip():
+        return f'\nYour text is saved at {DRAFT}. Resend it with: c3t notes --file {DRAFT}'
+    return ''
+
+def draft_done():
+    if DRAFT:
+        DRAFT.unlink(missing_ok=True)
 
 def file_data(filename):
     path = Path(filename)
@@ -200,7 +221,7 @@ def main(argv=None):
                 body.update(file_data(args.file))
             result = request(command,body)
         elif command=='notes':
-            body['body'] = edit_notes(args.file); result = request(command,body)
+            body['body'] = edit_notes(args.file); result = request(command,body); draft_done()
         elif command=='hint':
             body['hint_id'] = args.hint_id; result = request(command,body)
         elif command=='attest':
@@ -262,7 +283,7 @@ def main(argv=None):
             else:
                 if args.action=='root' and (args.notes or args.file):
                     body['writeup'] = edit_notes(args.file)
-                result = request('htb/'+args.action,body)
+                result = request('htb/'+args.action,body); draft_done()
         else:
             p.error('Unknown command')
         if args.json:
@@ -271,7 +292,7 @@ def main(argv=None):
             display(result,args.color)
         return 1 if result.get('accepted') is False else 0
     except (OSError,RuntimeError,ValueError) as exc:
-        print(colour('[FAIL] '+str(exc),'fail',args.color),file=sys.stderr)
+        print(colour('[FAIL] '+str(exc)+draft_kept(),'fail',args.color),file=sys.stderr)
         return 1
 
 if __name__=='__main__':

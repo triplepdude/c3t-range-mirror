@@ -112,7 +112,15 @@ def detail(request: Request, path: str='', section: str | None=None, uid: str | 
                 c = get_cadet(conn,uid)
                 if not can_view(a,c):
                     raise HTTPException(403,'You may view only your own account or your authorized section.')
-                practices = conn.execute('SELECT * FROM practices WHERE date<=%s ORDER BY date DESC',(local_date(),)).fetchall()
+                # A night has four Drill Boards, one per section, and counting all four as this
+                # cadet's own produced nine unsatisfiable required tasks and three false tier
+                # warnings on their record. Their own section's board stays: its drills are
+                # manual sign-offs that belong to them, unlike the AAR, which drops boards
+                # entirely because it counts nights rather than work.
+                practices = conn.execute("SELECT * FROM practices WHERE date<=%s AND (definition IS NULL"
+                                         " OR definition->>'origin' IS DISTINCT FROM 'section-plan'"
+                                         " OR definition->>'section'=%s) ORDER BY date DESC",
+                                         (local_date(),c['section'])).fetchall()
                 data = {'cadet':{k:c[k] for k in ('uid','full_name','section')},
                         'progress':[{'practice':p['id'],'lesson':p['lesson'],**queries.progress(conn,p,c)} for p in practices],
                         'attendance':conn.execute('SELECT * FROM attendance WHERE uid=%s ORDER BY practice_id',(uid,)).fetchall(),

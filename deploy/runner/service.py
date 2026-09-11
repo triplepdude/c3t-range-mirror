@@ -369,12 +369,21 @@ class Runner:
         raise RunnerError(f"Exercise {exercise_id} is not deployed")
 
     @state_locked
-    def capacity(self):
+    def capacity(self, *, instances=True):
+        """Refuse work the host cannot carry.
+
+        `instances` is off for workspace creation. The ceiling counts running exercise
+        targets, and a workspace is not one: applying it there meant a range full of targets
+        stopped cadets logging in at all, since sshd force-shells them through here. They
+        could not even read the message telling them to ask for a reap, because reading it
+        needs the shell it was denying. The disk floor still applies to both, because a new
+        container's writable layer is allocated either way.
+        """
         usage = shutil.disk_usage(self.root)
         if usage.free / usage.total < 0.15:
             owner = os.environ.get("C3T_OWNER", "the platform owner")
             raise RunnerError(f"Range storage below 15% free; contact {owner}. No instance started.")
-        if len(self.state["instances"]) >= self.max_instances:
+        if instances and len(self.state["instances"]) >= self.max_instances:
             raise RunnerError("Range instance capacity reached; ask the platform owner to reap expired instances")
 
     @state_locked
@@ -442,7 +451,7 @@ class Runner:
             self.network(network, f"172.24.{index}.0/24", network)
             code, _ = self.docker("inspect", name, check=False)
             if code:
-                self.capacity()
+                self.capacity(instances=False)
                 self.docker("run", "-d", "--name", name, "--hostname", f"ws-{user}",
                     "--label", "c3t.managed=true", "--label", "c3t.kind=workspace",
                     "--label", f"c3t.user={user}", "--network", network, "--ip", f"172.24.{index}.10",

@@ -576,17 +576,27 @@ def visitor(args):
         __import__('roster').sync()
         return
     branch = 'visitor-' + args.user + '-' + dt.datetime.now(dt.timezone.utc).strftime('%Y%m%d%H%M%S')
+    base = read_config()['roster_branch']
     run(['git', '-C', path.parent, 'checkout', '-b', branch])
-    if args.visitor_action == 'enable':
-        shutil.copyfile(args.key, path.parent / 'keys' / (args.user + '.pub'))
-    path.write_text(yaml.safe_dump(doc, sort_keys=False))
-    run(['git', '-C', path.parent, 'add', 'roster.yml', 'keys'])
-    run(['git', '-C', path.parent, '-c', 'user.name=C3T Platform', '-c', 'user.email=c3t-platform@localhost',
-         'commit', '-m', f'{args.visitor_action} {args.user}; requested by {os.getenv("SUDO_USER", "root")}'])
-    run(['git', '-C', path.parent, 'push', '-u', 'origin', branch])
-    pr = gitea_api('/repos/c3t/c3t-roster/pulls', {'head': branch, 'base': read_config()['roster_branch'],
-          'title': f'{args.visitor_action} {args.user}', 'body': 'Visitor access change requested by ' + os.getenv('SUDO_USER', 'root') + '. Requires XO review and CI.'})
-    run(['git', '-C', path.parent, 'checkout', read_config()['roster_branch']])
+    # try/finally, because this borrows the live checkout the host syncs from. Anything that
+    # raised between here and the checkout back - a copy of a missing key file, a push Gitea
+    # refuses, a pull request the API rejects - left /srv/c3t/roster sitting on the feature
+    # branch, and approved_checkout then refuses it as not on the roster branch. Roster sync
+    # would have failed every five minutes from then on: no new key, no new cadet, and no
+    # visitor expiry, which is the one thing this command exists to schedule.
+    try:
+        if args.visitor_action == 'enable':
+            shutil.copyfile(args.key, path.parent / 'keys' / (args.user + '.pub'))
+        path.write_text(yaml.safe_dump(doc, sort_keys=False))
+        run(['git', '-C', path.parent, 'add', 'roster.yml', 'keys'])
+        run(['git', '-C', path.parent, '-c', 'user.name=C3T Platform', '-c', 'user.email=c3t-platform@localhost',
+             'commit', '-m', f'{args.visitor_action} {args.user}; requested by {os.getenv("SUDO_USER", "root")}'])
+        run(['git', '-C', path.parent, 'push', '-u', 'origin', branch])
+        pr = gitea_api('/repos/c3t/c3t-roster/pulls', {'head': branch, 'base': base,
+              'title': f'{args.visitor_action} {args.user}', 'body': 'Visitor access change requested by ' + os.getenv('SUDO_USER', 'root') + '. Requires XO review and CI.'})
+    finally:
+        run(['git', '-C', path.parent, 'checkout', '--force', base])
+        run(['git', '-C', path.parent, 'clean', '-fd'], check=False)
     print('Visitor access is unchanged until review and merge: ' + pr['html_url'])
 
 
