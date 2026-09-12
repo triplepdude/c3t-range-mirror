@@ -9,6 +9,22 @@ never touch the same file, so they never conflict.
 
 Start from `TEMPLATE.yml`. Full instructions: `AUTHORING.md`.
 
+A plan may also name a **target** from `TARGETS.yml`, and a drill may ask for a **flag**:
+
+```yaml
+target: linux-box
+drills:
+  - "Name every listening port and the version each one claims to be"
+  - "Find the one SUID binary that is not part of the stock set"
+  - text: "Read the flag out of /opt/drill/flags and hand it in"
+    verify: flag
+```
+
+You pick a target by name. You never name an image, write a Dockerfile or ship a script,
+and there is no way to do any of those from here - which is exactly why naming one needs
+nobody's review. `TARGETS.yml` is published from the platform and says what each box is
+good for.
+
 A merged plan does two things with the same three drills:
 
 * it prints your section's slide for the 1715–1750 block, and

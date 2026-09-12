@@ -19,6 +19,9 @@ import urllib.parse
 import urllib.request
 import ssl
 
+import yaml
+
+import catalogue
 from common import CONFIG_DIR, DATA, SOURCE, atomic_write, compose, read_config, request, run
 
 
@@ -299,9 +302,11 @@ SECTION_OPENS, SECTION_CLOSES = dt.time(17, 15), dt.time(17, 50)
 def board_definition(day, section, plan, sha):
     """One merged section plan as an exercise definition. Data only, by construction.
 
-    Every task is verify: manual and the target profile is none, so there is no checker
-    path, no image and no flag - nothing a Section Leader wrote can become an argument to
-    bash, docker or virsh even if the board were staged, and it never is.
+    A drill is text, and text is all a Section Leader ever writes here. What changed when
+    boards gained targets is not that a plan describes a machine - it still cannot - but
+    that it may name one, from deploy/targets/catalogue.yml. The image, the profile, the
+    limits and the flag path below are all read out of that catalogue by key. There is
+    still no checker path anywhere in a board, and there is no way to put one there.
     """
     zone = __import__('zoneinfo').ZoneInfo(read_config().get('timezone', 'America/New_York'))
     sys.path.insert(0, str(SOURCE))
@@ -317,22 +322,68 @@ def board_definition(day, section, plan, sha):
         'mode': 'practice',
         'opens': dt.datetime.combine(day, SECTION_OPENS, zone).isoformat(),
         'closes': dt.datetime.combine(day, SECTION_CLOSES, zone).isoformat(),
-        'target': {'profile': 'none'},
-        'tasks': [{'id': index, 'text': drill, 'tier': 'all', 'verify': 'manual', 'points': 10}
-                  for index, drill in enumerate(plan['drills'], 1)],
+        'target': (catalogue.manifest_target(plan['target']) if plan.get('target')
+                   else {'profile': 'none'}),
+        'tasks': [board_task(index, spec, plan.get('target'))
+                  for index, spec in enumerate(plan.get('drill_specs')
+                                               or [{'text': d, 'verify': 'manual'}
+                                                   for d in plan['drills']], 1)],
         'origin': 'section-plan',
         'section': section,
         'source_commit': sha,
     }
 
 
+def board_task(index, spec, target):
+    """One drill as one task. The only field the plan decides is the text and manual/flag."""
+    task = {'id': index, 'text': spec['text'], 'tier': 'all',
+            'verify': spec.get('verify', 'manual'), 'points': 10}
+    if task['verify'] == 'flag':
+        if not target:
+            raise ValueError(f'drill {index} is flag-verified but the plan names no target')
+        task['flag_location'] = catalogue.flag_location(target, index)
+    return task
+
+
+def stage_board(definition, target):
+    """Write the board where runner.manifest() can find it, so `c3t start` has a box.
+
+    A board with no target is still never written here, which is why a plain three-drill
+    night behaves exactly as it did: the runner cannot resolve it and refuses to start it.
+
+    Rewritten in place on every compile rather than refused like a CI-tested exercise. A
+    Section Leader who corrects a plan at 1600 should get the corrected board, and the
+    thing that actually protects a running instrument is the API: /internal/exercises
+    returns 409 once a drill has been signed off, and this only runs after that succeeds.
+    """
+    staged = DATA / 'exercises' / definition['id']
+    temporary = staged.with_name(staged.name + '.staging')
+    if temporary.exists():
+        shutil.rmtree(temporary)
+    (temporary / 'targets').mkdir(parents=True)
+    atomic_write(temporary / 'exercise.yml', yaml.safe_dump(definition, sort_keys=False), mode=0o640)
+    atomic_write(temporary / 'targets/docker-compose.yml', catalogue.compose(target), mode=0o640)
+    # Validated from disk, as the runner will read it, before it replaces anything live.
+    sys.path.insert(0, str(SOURCE / 'deploy'))
+    from runner.service import validate_exercise
+    validate_exercise(temporary / 'exercise.yml')
+    if staged.exists():
+        shutil.rmtree(staged)
+    temporary.rename(staged)
+    return staged
+
+
 def section_boards(day):
     """Compile the merged section plans for one date into Drill Boards.
 
-    A board is a practices row and three tasks in the database and nothing else. It is
-    deliberately never written under /srv/c3t/exercises, so runner.manifest() cannot
-    resolve it and c3t start refuses - the drills are signed off by the Section Leader
-    who is standing in the room, which is what the 1715 block already is.
+    A board with no target is a practices row and three tasks in the database and nothing
+    else. It is deliberately not written under /srv/c3t/exercises, so runner.manifest()
+    cannot resolve it and c3t start refuses - the drills are signed off by the Section
+    Leader standing in the room, which is what the 1715 block already is.
+
+    A board whose plan names a catalogue target is staged, so the cadet gets a real box on
+    their own /24 for the block. What is staged is written here from the catalogue, not
+    copied from the plan.
 
     Reads only sections/*.yml out of the XO-merged main branch of c3t-lessons. One bad
     plan is reported and skipped; it never stops the other three sections.
@@ -363,7 +414,19 @@ def section_boards(day):
             print(f'  !! {definition["id"]}: {exc}', file=sys.stderr)
             continue
         made.append(definition['id'])
-        print(f'  ++ {definition["id"]}  {len(definition["tasks"])} drills  {definition["lead"]}')
+        note = ''
+        if plan.get('target'):
+            try:
+                stage_board(definition, plan['target'])
+                note = f"  target {plan['target']}"
+            except Exception as exc:
+                # The board still exists and is still signed off by hand; it just has no
+                # box. Saying so is the point - a silent fall back to a manual night is how
+                # a Section Leader finds out at 1716 in front of their section.
+                print(f'  !! {definition["id"]}: target not staged ({exc}); drills only',
+                      file=sys.stderr)
+        print(f'  ++ {definition["id"]}  {len(definition["tasks"])} drills  '
+              f'{definition["lead"]}{note}')
     if not made:
         print(f'No Drill Boards for {day}; the 1715 block runs off the projector.')
     return made
@@ -983,3 +1046,6 @@ if __name__ == '__main__':
     except (ValueError, RuntimeError, OSError, subprocess.CalledProcessError) as exc:
         print(f'c3tctl: {exc}', file=sys.stderr)
         sys.exit(1)
+    except KeyboardInterrupt:
+        print('\nc3tctl: interrupted; nothing further was changed.', file=sys.stderr)
+        sys.exit(130)

@@ -199,13 +199,52 @@ and told to name one. That refusal exists because task ids start at 1 on every i
 so an unqualified review would have silently recorded your drill sign-off against the team
 PE — accepted, no warning, and wrong.
 
+### Putting a real box on your drills
+
+Name a target in your plan and your board becomes something a cadet can **start**:
+
+```yaml
+target: linux-box
+drills:
+  - "Name every listening port and the version each one claims to be"
+  - "Find the one SUID binary that is not part of the stock set"
+  - text: "Read the flag out of /opt/drill/flags and hand it in"
+    verify: flag
+```
+
+`sections/TARGETS.yml` in this repository lists every target you may name and says what
+each one is good for. At 1715 your cadets run:
+
+```
+c3t --exercise section-2026-10-14-black start
+c3t --exercise section-2026-10-14-black tasks
+```
+
+and get their own copy of that box on their own network, at `172.24.<their index>.20`. It
+runs for the length of the block and is cleaned up on its own. One cadet's box is not
+another's: they cannot break each other's, and nothing they do to it reaches the range.
+
+**A drill with `verify: flag` grades itself.** The platform plants a flag inside the
+target that is different for every cadet, and `c3t submit N flag{...}` accepts or rejects
+it with no sign-off from you. That is the whole of machine grading available here, and it
+is enough for "find the thing and prove you found it". Everything else is still your
+signature, which is the right instrument for "explain what you saw".
+
+**What you cannot do, and why it is not an oversight.** You pick a target from the list.
+You cannot name an image, write a Dockerfile, ship a script, or say where a flag goes.
+That boundary is the reason the rest of this needs nobody's approval: a plan is data all
+the way down, so there is no version of a bad plan that runs code on the range. If the
+catalogue has nothing that fits your drill, that is a real gap - ask the XO for a new
+entry rather than working around it, and say what the drill needs it to do.
+
 Three things a board deliberately is not:
 
 - **It is not private.** Task text is not access-controlled anywhere on the platform: any
   cadet who names your board id can read your three drills. What is enforced is grading —
   you can only sign off your own cadets, and only on your own section's board.
-- **It is not a target.** Your section does not get its own box at 1715 this way. If you need
-  one, that is a real exercise in `c3t-exercises`, an XO merge and a CI cycle. Ask.
+- **It is not a machine you designed.** You get one of the boxes in `TARGETS.yml`, as it
+  is. Something purpose-built for one night is still a real exercise in `c3t-exercises`,
+  an XO merge and a CI cycle. Ask.
 - **It is not editable once used.** After the first sign-off the board is frozen; a merged
   change to a plan is refused rather than moving the instrument under a cadet. Fix it before
   1715 or run it the way it is.
@@ -258,8 +297,11 @@ would have before boards existed. Nothing about your night depends on the range 
 
 Deliberately open, so nobody builds around a guess:
 
-- Whether a drill can name its own target, so a board becomes something a cadet can start.
-  This is the next thing to ask for if you want it, and it is a real piece of work.
+- What else belongs in the target catalogue. Two boxes is a start, not an answer; the
+  gap you hit while writing a drill is the one worth reporting.
+- Whether a drill should be able to check work that is not a flag - a file in the right
+  place, a port closed that was open. The mechanism would be a named check with arguments,
+  never a script, for the same reason targets are named rather than described.
 - Whether a section can substitute its own PE. The mechanism exists; whether it is used is
   the XO's call.
 - Whether drill sign-offs feed the reassessment directly, or stay context for your

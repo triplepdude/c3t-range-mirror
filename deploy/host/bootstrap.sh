@@ -141,6 +141,16 @@ for secret in postgres-password api-db-password web-db-password; do
     chmod 0640 "/etc/c3t/$secret"
 done
 docker build --build-arg KALI_IMAGE="$KALI_IMAGE" -t c3t-workspace:local -f /opt/c3t/deploy/workspace/Dockerfile /opt/c3t
+# The targets a section plan may name, from deploy/targets/catalogue.yml. Built here and
+# not by CI, on the operator-approved base already in /etc/c3t/ci-images.lock, with no
+# network: a target that needs the internet to build is a target that cannot be rebuilt on
+# a night when the internet is down. The c3t-exercise/ tag is the one namespace the runner
+# accepts without an immutable digest, and it is reserved for images built from this tree.
+while read -r image build; do
+    [ -n "$image" ] || continue
+    docker build --network none --build-arg BASE_IMAGE="$PYTHON_IMAGE" \
+        -t "$image" -f "/opt/c3t/deploy/targets/$build/Dockerfile" /opt/c3t
+done <<<"$(python3 /opt/c3t/deploy/host/catalogue.py --images)"
 docker compose --env-file /etc/c3t/compose.env -f /opt/c3t/deploy/compose.yml build
 systemctl daemon-reload
 systemctl enable --now c3t.service

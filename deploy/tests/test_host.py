@@ -251,6 +251,105 @@ class AiWatchTests(unittest.TestCase):
         self.assertEqual([row['uid'] for row in rows], ['a.cadet'])
 
 
+TARGET_YAML = "targets:\n  x:\n    image: {image}\n    profile: personal\n{extra}"
+
+
+class TargetCatalogueTests(unittest.TestCase):
+    """The catalogue is the whole of a section plan's say in what machine it gets."""
+
+    @classmethod
+    def setUpClass(cls):
+        import catalogue
+        cls.catalogue = catalogue
+        sys.path.insert(0, str(ROOT))
+        import sectionplans
+        cls.plans = sectionplans
+
+    def test_the_shipped_catalogue_is_usable_as_written(self):
+        entries = self.catalogue.load()
+        self.assertTrue(entries)
+        for key in entries:
+            target = self.catalogue.manifest_target(key)
+            self.assertEqual(target['catalogue'], key)
+            self.assertIn(target['profile'], ('personal', 'shared'))
+            self.assertNotIn('image', target)      # the image reaches the runner via compose
+            self.assertIn('c3t-exercise/', self.catalogue.compose(key))
+            self.assertTrue(self.catalogue.flag_location(key, 2).startswith('/'))
+
+    def test_every_catalogue_entry_has_a_dockerfile_in_this_tree(self):
+        for key, entry in self.catalogue.load().items():
+            path = ROOT / 'deploy/targets' / entry.get('build', key) / 'Dockerfile'
+            self.assertTrue(path.is_file(), f'{key} names {path} and it is not here')
+
+    def test_a_name_outside_the_catalogue_is_refused(self):
+        for bad in ('nope', '../../etc/passwd', 'Linux-Box', '', None):
+            with self.assertRaises(ValueError):
+                self.catalogue.manifest_target(bad)
+
+    def test_an_entry_must_name_a_c3t_exercise_image(self):
+        """The one image namespace the runner takes without a digest. Anything else here
+        would be the catalogue pulling something nobody approved."""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'c.yml'
+            path.write_text(TARGET_YAML.format(image='docker.io/whatever:latest', extra=''))
+            with self.assertRaises(ValueError):
+                self.catalogue.manifest_target('x', path)
+
+    def test_a_flag_directory_cannot_climb_out_of_the_target(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'c.yml'
+            path.write_text(TARGET_YAML.format(image='c3t-exercise/x:local',
+                                               extra='    flag_dir: /opt/../../etc\n'))
+            with self.assertRaises(ValueError):
+                self.catalogue.flag_location('x', 1, path)
+
+    def test_a_missing_catalogue_is_empty_rather_than_an_exception(self):
+        self.assertEqual(self.catalogue.load(Path('/nonexistent/catalogue.yml')), {})
+
+    def test_the_published_listing_matches_the_catalogue(self):
+        """Two copies exist because a Section Leader running check.py has a bare
+        c3t-lessons checkout. Drift means they are offered a target that is not there, or
+        not offered one that is. Regenerate with: python3 deploy/host/catalogue.py --publish"""
+        published = (ROOT / 'sections/TARGETS.yml').read_text()
+        self.assertEqual(published, self.catalogue.published(),
+                         'sections/TARGETS.yml is stale; run catalogue.py --publish')
+
+    def test_the_template_only_uses_fields_the_validator_accepts(self):
+        import yaml
+        data = yaml.safe_load((ROOT / 'sections/TEMPLATE.yml').read_text())
+        self.assertEqual(set(data) - set(self.plans.FIELDS), set())
+
+    def test_a_plan_may_name_a_target_and_a_flag_drill(self):
+        plan = self.plans._validate('x', {
+            'target': 'linux-box',
+            'drills': ['Scan it', 'Read the log', {'text': 'Hand in the flag', 'verify': 'flag'}]})
+        self.assertEqual(plan['target'], 'linux-box')
+        self.assertEqual(plan['drills'], ['Scan it', 'Read the log', 'Hand in the flag'])
+        self.assertEqual([d['verify'] for d in plan['drill_specs']], ['manual', 'manual', 'flag'])
+
+    def test_drills_stay_a_list_of_strings_for_the_slide(self):
+        """Every existing consumer reads plan['drills'] as three strings; the board reads
+        the specs. One list, two consumers, still."""
+        plan = self.plans._validate('x', {'drills': ['a', 'b', 'c']})
+        self.assertEqual(plan['drills'], ['a', 'b', 'c'])
+        self.assertIsNone(plan['target'])
+
+    def test_a_flag_drill_without_a_target_is_refused_with_a_reason(self):
+        with self.assertRaises(self.plans.PlanError) as caught:
+            self.plans._validate('x', {'drills': ['a', 'b', {'text': 'c', 'verify': 'flag'}]})
+        self.assertIn('target', str(caught.exception))
+
+    def test_a_plan_cannot_invent_a_target(self):
+        with self.assertRaises(self.plans.PlanError) as caught:
+            self.plans._validate('x', {'target': 'my-own-box', 'drills': ['a', 'b', 'c']})
+        self.assertIn('catalogue', str(caught.exception))
+
+    def test_a_plan_cannot_smuggle_a_verifier_into_a_drill(self):
+        for bad in ({'text': 'a', 'verify': 'script'}, {'text': 'a', 'check': 'run.sh'}):
+            with self.assertRaises(self.plans.PlanError):
+                self.plans._validate('x', {'target': 'linux-box', 'drills': [bad, 'b', 'c']})
+
+
 class InstalledUnitTests(unittest.TestCase):
     def test_teardown_removes_exactly_the_units_bootstrap_installs(self):
         # bootstrap.sh installs deploy/host/systemd/* wholesale; teardown.sh names each

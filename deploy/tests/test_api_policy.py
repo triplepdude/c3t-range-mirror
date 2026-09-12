@@ -197,18 +197,68 @@ class FakeConn:
                 return FakeCursor(rows)
         raise AssertionError('unexpected query: '+sql)
 
+def targeted(section='black',date='2026-10-14'):
+    """A board whose plan named a catalogue target, as admin.board_definition builds it."""
+    d = board(section,date)
+    d['target'] = {'profile':'personal','ttl_minutes':45,'catalogue':'linux-box'}
+    d['tasks'][2] = {'id':3,'tier':'all','text':'Hand in the flag','verify':'flag',
+                     'points':10,'flag_location':'/opt/drill/flags/drill3.txt'}
+    return d
+
 def test_a_board_definition_is_accepted_and_carries_no_executable_field():
     api.validate_definition(board())
     for task in board()['tasks']:
         assert task['verify']=='manual' and 'check' not in task
     assert board()['target']['profile']=='none'
 
+def test_a_board_may_name_a_catalogue_target():
+    api.validate_definition(targeted())
+
+def test_a_board_may_never_name_its_own_machine():
+    # The whole reason a Section Leader can put a box on a drill without review: the plan
+    # names a catalogue key and the platform supplies everything else. A definition that
+    # carries an image, a compose path or a golden has not come from the catalogue.
+    for field, value in (('image','evil/image:latest'), ('compose','targets/mine.yml'),
+                         ('golden','win2019'), ('lab','ad')):
+        d = targeted(); d['target'][field] = value
+        with pytest.raises(ValueError, match='cannot set'):
+            api.validate_definition(d)
+
+def test_a_board_target_must_say_which_catalogue_entry_it_is():
+    d = targeted(); d['target'].pop('catalogue')
+    with pytest.raises(ValueError, match='catalogue'):
+        api.validate_definition(d)
+
+def test_a_board_may_not_ask_for_a_shared_or_vm_target():
+    for profile in ('shared','vm'):
+        d = targeted(); d['target']['profile'] = profile
+        with pytest.raises(ValueError):
+            api.validate_definition(d)
+
+def test_a_board_can_never_carry_a_checker_path():
+    d = targeted(); d['tasks'][0]['check'] = 'checks/run.sh'
+    with pytest.raises(ValueError, match='checker path'):
+        api.validate_definition(d)
+    d = targeted(); d['tasks'][0]['verify'] = 'script'; d['tasks'][0]['check'] = 'x.sh'
+    with pytest.raises(ValueError):
+        api.validate_definition(d)
+
+def test_a_board_with_a_target_can_be_started():
+    # The refusal below is about a board with nothing to attack, not about boards.
+    conn = FakeConn({'pg_advisory_xact_lock':[]})
+    d = targeted()
+    try:
+        api.instance_action(conn,cadet(),{'id':d['id'],'definition':d},'start')
+    except Exception:
+        pass
+    assert any('pg_advisory_xact_lock' in sql for sql in conn.seen)   # it got past the guard
+
 def test_a_board_cannot_be_started():
     conn = FakeConn({})
     with pytest.raises(HTTPException) as caught:
         api.instance_action(conn,cadet(),{'id':board()['id'],'definition':board()},'start')
     assert caught.value.status_code==409
-    assert 'Section Leader' in caught.value.detail
+    assert 'no target' in caught.value.detail
     assert conn.seen==[]      # refused before the advisory lock, so before the runner
 
 def test_a_leader_cannot_grade_their_own_cadet_on_another_sections_board():

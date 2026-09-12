@@ -116,6 +116,9 @@ def parser():
     htb.add_argument('--reason')
     return p
 
+def dim_note(text, mode):
+    return colour(text,'muted',mode)
+
 def state_line(task, mode):
     state = task['status']
     marker,style = {'complete':('[OK]','ok'),'attempted':('[..]','warning'),'not_started':('[--]','muted')}[state]
@@ -135,6 +138,16 @@ def display(value, mode='auto'):
         print(colour('C3T BFE-Server','accent',mode)+'  '+a['uid']+'  '+colour(a['section'].upper(),a['section'],mode))
         print(f"{p['date']} | {p['lesson']} | {g['required_complete']}/{g['required_total']} tier tasks")
         print('Attendance: '+value['attendance'])
+        # Being told there is no practice and nothing else is how the CLI felt broken on
+        # every night that is not a practice night. Name what exists and what still works.
+        if not p.get('id') and value.get('available'):
+            print()
+            print(colour('WHAT IS COMING','heading',mode))
+            for item in value['available']:
+                mark = 'ready' if item.get('deployed') else 'not staged yet'
+                print(f"  {item['date']}  {item['id']:<38} {dim_note(mark,mode)}")
+            print('\n  Name one any time with:  c3t --exercise ID tasks')
+            print('  Tonight, without a practice: c3t htb | c3t async | c3t thm | c3t history | c3t exercises')
         if g['notes_required'] and not g['notes_submitted']:
             print(colour('Deliverable needed: c3t notes','warning',mode))
         if value.get('demo_warning'):
@@ -170,6 +183,16 @@ def display(value, mode='auto'):
             print(f"{c['uid']:22} {c['draft']:10} {seen:18} | confirmed: {confirmed.get('status','none')}{note}"+(' GUEST' if c['guest'] else ''))
         print('Take attendance with c3t roster on a terminal, which opens the screen. The flags')
         print('still work: c3t roster confirm [--present U] [--late U] [--absent U] [--excused U REASON]')
+        return
+    if 'exercises' in value:
+        print(colour('DATE        EXERCISE ID                             STATE','heading',mode))
+        for item in value['exercises']:
+            state = 'ready' if item.get('deployed') else 'not staged'
+            window = ''
+            if item.get('opens') and item.get('closes'):
+                window = f"  {str(item['opens'])[:10]} to {str(item['closes'])[:10]}"
+            print(f"  {item['date']}  {item['id']:<38} {state}{window}")
+        print('\nName one before the command:  c3t --exercise ID tasks')
         return
     if 'url' in value:
         print(value['url']); print(value['message']); return
@@ -338,6 +361,8 @@ def run_menu(state, args):
             main(argv)
         except SystemExit:                    # a bad number reached argparse; stay in the menu
             pass
+        except KeyboardInterrupt:             # abandon this one command, not the session
+            print('\nStopped.')
         print()
 
 
@@ -510,6 +535,15 @@ The id is on your section slide. Drills are signed off by you; there is nothing 
     except (OSError,RuntimeError,ValueError) as exc:
         print(colour('[FAIL] '+str(exc)+draft_kept(),'fail',args.color),file=sys.stderr)
         return 1
+    except KeyboardInterrupt:
+        # Ctrl-C is a decision, not a fault. A page of traceback over a cadet's shell reads
+        # like the range broke, and the draft-kept note is the one thing they need to see.
+        print('\nStopped.'+draft_kept(),file=sys.stderr)
+        return 130
 
 if __name__=='__main__':
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        print()
+        sys.exit(130)

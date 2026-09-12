@@ -108,7 +108,13 @@ class Screen:
         asks the terminal whether anything follows rather than blocking on it, so Escape
         cancels immediately instead of waiting for a second key that is never coming.
         """
-        first = sys.stdin.read(1)
+        try:
+            first = sys.stdin.read(1)
+        except KeyboardInterrupt:
+            # cbreak leaves ISIG on, so Ctrl-C arrives as a signal rather than as a byte.
+            # Inside a screen it means the same thing as q: back out, having written
+            # nothing, with the terminal put back by __exit__ on the way past.
+            return 'escape'
         if first != ESC:
             return first
         saved = termios.tcgetattr(self.fd)

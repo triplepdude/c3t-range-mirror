@@ -1,0 +1,50 @@
+# The targets a section plan is allowed to name, and everything about them.
+#
+# THE POINT OF THIS FILE. A Section Leader writes `target: linux-box` in their plan and that
+# is their entire contribution: one key, matched against the left-hand column below. Every
+# value here - the image, the profile, the memory limit, where a flag gets planted - comes
+# from this file, which ships with the platform and is changed by a merge authority. So a
+# drill can have a real box on it without anybody outside this repository ever naming an
+# image, writing a Dockerfile, or putting a string where docker will read it as an argument.
+#
+# This is the difference between trusting Section Leaders, which we do, and handing every
+# Section Leader the ability to run code on the range, which is a separate decision and not
+# one a training plan should make on anybody's behalf.
+#
+# Images are built by deploy/host/bootstrap.sh from deploy/targets/<build>/Dockerfile onto
+# an operator-approved base in /etc/c3t/ci-images.lock, and are tagged c3t-exercise/... ,
+# which is the one image namespace the runner accepts without an immutable digest.
+#
+# TO ADD ONE: write the Dockerfile, add the entry, and say in `good_for` what a Section
+# Leader would actually use it for - that line is what they read when choosing.
+version: 1
+
+targets:
+
+  linux-box:
+    summary: A plain Linux box with services to find, users to enumerate and SUID to abuse
+    good_for: Recon and service enumeration, file and permission work, reading logs, basic
+      privilege escalation. Pairs with the Linux CLI, Nmap and privesc lessons.
+    build: linux-box
+    image: c3t-exercise/section-linux-box:local
+    profile: personal
+    ttl_minutes: 45
+    mem_limit: 256m
+    cpus: 0.5
+    # Where the platform plants a per-cadet flag for a `verify: flag` drill. Never from the
+    # plan: the Section Leader chooses that a drill is flag-verified, not where it lives.
+    flag_dir: /opt/drill/flags
+    open_ports: [22, 80, 8080, 9001]
+
+  web-box:
+    summary: A small web application with a login, a search box and headers worth reading
+    good_for: HTTP requests and responses, parameters, status codes, headers and cookies,
+      simple web application logic. Pairs with the HTTP, encoding and web vuln lessons.
+    build: web-box
+    image: c3t-exercise/section-web-box:local
+    profile: personal
+    ttl_minutes: 45
+    mem_limit: 256m
+    cpus: 0.5
+    flag_dir: /opt/drill/flags
+    open_ports: [80]

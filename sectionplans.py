@@ -57,7 +57,40 @@ MAX_NAME_LEN = 60
 # A plan with range: true also becomes a Drill Board on BFE-Server. Default true, because
 # a Section Leader who writes three drills means to run them; range: false is the opt-out
 # for a whiteboard-only or off-range night and needs no XO action to use.
-FIELDS = ("drills", "focus", "notes", "submitted_by", "range")
+FIELDS = ("drills", "focus", "notes", "submitted_by", "range", "target")
+
+# A plan may name one target from the platform's catalogue, and that is the whole of its
+# say in the matter: the image, the profile, the limits and where a flag is planted all
+# come from deploy/targets/catalogue.yml on the range host. This is what lets a drill have
+# a real box on it without a training plan ever naming an image or shipping a script.
+TARGET_KEY = re.compile(r"[a-z][a-z0-9-]{1,30}")
+CATALOGUE_FILES = ("sections/TARGETS.yml", "deploy/targets/catalogue.yml")
+
+
+def catalogue():
+    """The targets this checkout knows about, as {key: summary}, possibly empty.
+
+    Looked up rather than required, because this same file is `check.py` inside a bare
+    c3t-lessons checkout where the platform tree does not exist. When it finds nothing it
+    validates the shape of the name and leaves membership to the host, which checks it
+    against the real catalogue when the board is compiled and reports a plan that names a
+    target it does not have, the same way it reports any other bad plan.
+    """
+    import os.path
+    for candidate in CATALOGUE_FILES:
+        for base in (ROOT, os.path.dirname(ROOT)):
+            path = os.path.join(base, candidate)
+            if not os.path.isfile(path):
+                continue
+            try:
+                import yaml
+                with open(path, encoding="utf-8") as handle:
+                    data = yaml.safe_load(handle) or {}
+                entries = data.get("targets") or {}
+                return {key: (value or {}).get("summary", "") for key, value in entries.items()}
+            except Exception:                       # an unreadable catalogue is not a plan error
+                return {}
+    return {}
 
 
 def board_id(date, section):
@@ -85,8 +118,32 @@ def _validate(path, data):
     if len(drills) != MAX_DRILLS:
         raise PlanError(f"expected exactly {MAX_DRILLS} drills, found {len(drills)}")
 
-    out = []
+    target = data.get("target")
+    if target is not None:
+        if not isinstance(target, str) or not TARGET_KEY.fullmatch(target.strip()):
+            raise PlanError("'target:' must be one name from the catalogue, such as linux-box")
+        target = target.strip()
+        known = catalogue()
+        if known and target not in known:
+            raise PlanError(f"'target: {target}' is not in the catalogue. Available: "
+                            + ", ".join(sorted(known)))
+
+    out, specs = [], []
     for i, dr in enumerate(drills, 1):
+        # A drill is a line of text, or that same line with `verify: flag` under it. Both
+        # forms carry exactly one string the projector prints and the board grades.
+        verify = "manual"
+        if isinstance(dr, dict):
+            unknown = set(dr) - {"text", "verify"}
+            if unknown:
+                raise PlanError(f"drill {i} has unknown key(s): {', '.join(sorted(map(str, unknown)))}")
+            verify = dr.get("verify", "manual")
+            if verify not in ("manual", "flag"):
+                raise PlanError(f"drill {i}: 'verify:' must be manual or flag")
+            if verify == "flag" and not target:
+                raise PlanError(f"drill {i} is verified by a flag, so the plan needs a "
+                                "'target:' for the platform to plant it in")
+            dr = dr.get("text")
         if not isinstance(dr, str) or not dr.strip():
             raise PlanError(f"drill {i} is empty or not a string")
         dr = " ".join(dr.split())
@@ -100,8 +157,11 @@ def _validate(path, data):
         if hit:
             raise PlanError(f"drill {i} still contains placeholder text {hit.group(0)!r}")
         out.append(dr)
+        specs.append({"text": dr, "verify": verify})
 
-    plan = {"drills": out}
+    # drills stays a plain list of strings because the deck, the slide and every existing
+    # caller read it that way; drill_specs carries the part only the board needs.
+    plan = {"drills": out, "drill_specs": specs, "target": target}
     for field, limit in (("focus", MAX_FOCUS_LEN), ("notes", MAX_NOTES_LEN),
                          ("submitted_by", MAX_NAME_LEN)):
         value = data.get(field)

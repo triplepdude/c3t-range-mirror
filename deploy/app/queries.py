@@ -5,6 +5,30 @@ from statistics import median
 from fastapi import HTTPException
 from .common import SECTIONS, can_view, get_cadet, is_admin, is_staff, local_date, now, parse_time, required
 
+def pick_one(conn, asked=None):
+    """What to name with --exercise, said out loud.
+
+    "Select one with --exercise ID" and then no list is a dead end: the cadet is told to
+    supply an id and given no way to learn one, and on a night that is not a practice night
+    that is every command they have. So the refusal carries the ids that would work.
+    """
+    open_now = conn.execute(
+        "SELECT id FROM practices WHERE definition IS NOT NULL"
+        " AND (definition->>'opens')::timestamptz<=now()"
+        " AND (definition->>'closes')::timestamptz>now() ORDER BY date DESC, id").fetchall()
+    if open_now:
+        return ('Open now: ' + ', '.join(r['id'] for r in open_now)
+                + '. Name one with --exercise before the command, or `c3t exercises` for all of them.')
+    soon = conn.execute('SELECT id,date FROM practices WHERE date>=%s ORDER BY date, id LIMIT 3',
+                        (local_date(),)).fetchall()
+    unknown = f"There is no exercise called {asked}. " if asked else ''
+    if soon:
+        return (unknown + 'Nothing is open. Next: '
+                + ', '.join(f"{r['id']} on {r['date']}" for r in soon)
+                + '. `c3t exercises` lists every one, and `c3t htb` and `c3t async` work tonight.')
+    return unknown + 'Nothing is scheduled. `c3t exercises` lists what exists.'
+
+
 def practice(conn, exercise_id=None, require_open=False):
     if exercise_id:
         row = conn.execute('SELECT * FROM practices WHERE id=%s', (exercise_id,)).fetchone()
@@ -17,7 +41,7 @@ def practice(conn, exercise_id=None, require_open=False):
         if not row:
             row = conn.execute("SELECT * FROM practices WHERE definition IS NOT NULL AND definition->>'origin' IS DISTINCT FROM 'section-plan' AND (definition->>'opens')::timestamptz<=now() AND (definition->>'closes')::timestamptz>now() ORDER BY date DESC LIMIT 1").fetchone()
     if not row:
-        raise HTTPException(404, 'No scheduled practice. Select one with --exercise ID.')
+        raise HTTPException(404, 'No scheduled practice today. ' + pick_one(conn, exercise_id))
     if require_open:
         definition = row['definition']
         if not definition:

@@ -14,10 +14,32 @@ drills:
   #
   # These three strings do two jobs: they are printed on your section's slide,
   # and they become the three tasks of your Drill Board on the range. You sign
-  # each one off yourself; nothing here is machine-graded.
+  # each one off yourself, unless you ask for a flag - see below.
   - ""
   - ""
   - ""
+
+  # A drill can instead be written out, which is how you ask for a flag:
+  #
+  #   - text: "Read the flag out of /opt/drill/flags and hand it in"
+  #     verify: flag
+  #
+  # The platform plants a flag that is different for every cadet, inside the
+  # target, and grades `c3t submit N flag{...}` on its own. You do not write a
+  # path and you do not write a checker. It needs a target, below.
+
+# OPTIONAL. Put a real box on your drills for the 1715 block.
+#
+# Name one from sections/TARGETS.yml - that file lists what is available and
+# what each one is good for. Your cadets bring it up with `c3t start` on your
+# board, it lives on their own network, and it goes away on its own afterwards.
+#
+# You choose from the list; you never describe a machine. That is deliberate:
+# it is what lets you put a target on a drill yourself, this week, without
+# anybody reviewing an image or a script.
+#
+# Leave it blank for a board with no box, which is what boards were before.
+target:
 
 # OPTIONAL. Replaces the topic on your section's slide heading. <= 70 chars.
 # Use it when your angle differs from the main lesson's title.

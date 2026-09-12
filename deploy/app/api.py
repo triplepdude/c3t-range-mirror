@@ -165,6 +165,14 @@ def validate_definition(d):
         raise ValueError('Invalid exercise dates')
     if d['target']['profile'] not in ('none','personal','shared','vm'):
         raise ValueError('Invalid target profile')
+    if d.get('origin')=='section-plan':
+        if d['target']['profile'] not in ('none','personal'):
+            raise ValueError('A Drill Board target is the cadet\'s own or nothing')
+        if d['target']['profile']!='none' and not d['target'].get('catalogue'):
+            raise ValueError('A Drill Board target must name a platform catalogue entry')
+        for field in ('image','compose','golden','lab'):
+            if d['target'].get(field):
+                raise ValueError(f'A Drill Board target cannot set {field}; it names a catalogue entry')
     ids = set()
     for task in d['tasks']:
         if task['id'] in ids or not isinstance(task['id'],int) or task['id']<=0:
@@ -178,6 +186,16 @@ def validate_definition(d):
             raise ValueError('Per-cadet flag planting is supported in personal targets or the cadet workspace (none). Use a script, artifact, or manual verifier for shared and VM profiles.')
         if task.get('points',10)<0:
             raise ValueError('Task points cannot be negative')
+        # A Drill Board is compiled from a training plan by somebody who is not a merge
+        # authority, so the two things a plan must never be able to reach are refused here
+        # as well as at compile time: a path that gets executed, and a machine of its own
+        # choosing. A board's target comes from the platform catalogue by key, which is
+        # what makes naming one safe to do without review.
+        if d.get('origin')=='section-plan':
+            if task.get('check'):
+                raise ValueError('A Drill Board never carries a checker path')
+            if task['verify'] not in ('manual','flag'):
+                raise ValueError('Drill Board tasks are signed off by hand or verified by a planted flag')
     if not ids:
         raise ValueError('An exercise needs at least one task')
     if d['mode']=='assessment':
@@ -230,15 +248,33 @@ def login(body: dict):
 @app.post('/internal/async-load', dependencies=[Depends(host_auth)])
 def async_load(body: dict):
     with db() as conn:
-        for w in body.get('windows',[]):
+        windows = body.get('windows',[])
+        for w in windows:
             conn.execute('INSERT INTO htb_windows(id,opens,closes) VALUES(%s,%s,%s) ON CONFLICT(id) DO UPDATE SET opens=EXCLUDED.opens,closes=EXCLUDED.closes', (w['id'],w['opens'],w['closes']))
+        # Windows that have left the schedule have to leave the database with them. This
+        # only ever inserted and updated, so dropping the sixth box and lengthening the
+        # first left the old labels behind, overlapping the new ones - and `c3t htb` picks
+        # the newest window covering today, which with two of them is a coin toss. A window
+        # somebody has already claimed against is kept and named rather than deleted; its
+        # record is evidence.
+        retired, kept = [], []
+        if windows:
+            live = [w['id'] for w in windows]
+            for row in conn.execute('SELECT id FROM htb_windows WHERE NOT (id = ANY(%s))',(live,)).fetchall():
+                if conn.execute('SELECT 1 FROM htb_progress WHERE window_id=%s LIMIT 1',(row['id'],)).fetchone():
+                    kept.append(row['id'])
+                    continue
+                conn.execute('DELETE FROM thm_targets WHERE window_id=%s',(row['id'],))
+                conn.execute('DELETE FROM htb_assignments WHERE window_id=%s',(row['id'],))
+                conn.execute('DELETE FROM htb_windows WHERE id=%s',(row['id'],))
+                retired.append(row['id'])
         for a in body.get('assignments',[]):
             if a['section'] not in SECTIONS or type(a['ai_allowed']) is not bool:
                 raise ValueError('Invalid assignment section or AI policy')
             conn.execute('INSERT INTO htb_assignments(window_id,section,machine,category,difficulty,ai_allowed) VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT(window_id,section) DO UPDATE SET machine=EXCLUDED.machine,category=EXCLUDED.category,difficulty=EXCLUDED.difficulty,ai_allowed=EXCLUDED.ai_allowed', (a['window_id'],a['section'],a['machine'],a.get('category'),a.get('difficulty'),a['ai_allowed']))
         for t in body.get('targets',[]):
             conn.execute('INSERT INTO thm_targets(window_id,section,path,percent) VALUES(%s,%s,%s,%s) ON CONFLICT(window_id,section) DO UPDATE SET path=EXCLUDED.path,percent=EXCLUDED.percent', (t['window_id'],t['section'],t['path'],int(t['percent'])))
-    return {'loaded':True}
+    return {'loaded':True,'retired':sorted(retired),'kept_with_claims':sorted(kept)}
 
 @app.post('/internal/health-state', dependencies=[Depends(host_auth)])
 def health_state(body: dict):
@@ -360,6 +396,7 @@ def read_command(command: str, exercise_id: str | None = None, uid: str | None =
                 raise
             return {'account':{k:a[k] for k in ('uid','full_name','section','roles')},
                     'practice':{'id':None,'lesson':'No practice scheduled today','date':local_date(),'window_start':None,'window_end':None},
+                    'available':conn.execute("SELECT id,date,lesson,definition IS NOT NULL deployed FROM practices WHERE date>=%s ORDER BY date,id LIMIT 5",(local_date(),)).fetchall(),
                     'progress':{'required_complete':0,'required_total':0,'notes_required':False,'notes_submitted':False},
                     'attendance':'No practice window active','async':queries.async_rows(conn,{**a,'roles':['guest']}),
                     'demo_warning':'DEMO account: work never reaches a personal record.' if a['uid']=='demo' else None}
@@ -477,8 +514,8 @@ def require_named_instrument(conn,a,p):
     raise HTTPException(409,f"This date has section Drill Boards as well as the team practice, so name the one you mean. Your board: c3t --exercise {mine} review UID --task N --accept --reason \"...\" - the team practice is --exercise {p['id']}.")
 
 def instance_action(conn,a,p,command):
-    if p['definition'].get('origin')=='section-plan':
-        raise HTTPException(409,f"Section drills are signed off by your Section Leader; there is no range target to start. See them with: c3t --exercise {p['id']} tasks")
+    if p['definition'].get('origin')=='section-plan' and p['definition']['target']['profile']=='none':
+        raise HTTPException(409,f"This board has no target: the drills are signed off by your Section Leader. See them with: c3t --exercise {p['id']} tasks")
     if p['definition']['mode']=='assessment' and not conn.execute('SELECT 1 FROM attestations WHERE practice_id=%s AND uid=%s',(p['id'],a['uid'])).fetchone():
         raise HTTPException(403,'Run c3t attest --agree before starting this assessment.')
     # One advisory lock serializes each account/exercise across concurrent API requests.

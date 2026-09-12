@@ -99,8 +99,10 @@ class ExportTests(unittest.TestCase):
     def test_practice_times_follow_daylight_saving_change(self):
         seed = export_lessons.platform_seed()
         self.assertEqual(len(seed["practices"]), 25)
-        self.assertEqual(len(seed["windows"]), 6)
-        self.assertEqual(len(seed["assignments"]), 24)
+        # Five windows, not six: the sixth set is not run this year and box 1 runs to
+        # 19OCT instead, so every practice day's htb index moved with it.
+        self.assertEqual(len(seed["windows"]), 5)
+        self.assertEqual(len(seed["assignments"]), 20)
         self.assertEqual(seed["targets"], [])
         practices = {practice["date"]: practice for practice in seed["practices"]}
         self.assertEqual(practices["2026-10-29"]["window_start"], "2026-10-29T16:20:00-04:00")

@@ -1,0 +1,18 @@
+# The targets a section plan may name. Published from the platform's own catalogue;
+# do not edit by hand - a pull request changing this file changes nothing on the range.
+#
+# Put one of these names in your plan as `target: <name>` and your Drill Board gets
+# that box, on your cadets' own network, for the 1715 block. You choose from this list;
+# you never describe a machine. That is what makes it something you can do yourself.
+version: 1
+targets:
+  linux-box:
+    summary: A plain Linux box with services to find, users to enumerate and SUID to abuse
+    good_for: Recon and service enumeration, file and permission work, reading logs, basic privilege escalation. Pairs with the Linux CLI, Nmap and privesc lessons.
+    ports: [22, 80, 8080, 9001]
+    minutes: 45
+  web-box:
+    summary: A small web application with a login, a search box and headers worth reading
+    good_for: HTTP requests and responses, parameters, status codes, headers and cookies, simple web application logic. Pairs with the HTTP, encoding and web vuln lessons.
+    ports: [80]
+    minutes: 45

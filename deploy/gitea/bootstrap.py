@@ -125,7 +125,7 @@ def seed_repository(repository):
                   '# allowlist at /etc/c3t/ci-images.lock; CI never pulls a reference chosen\n'
                   '# by a pull request. Empty is valid and means workspace-only exercises.\n')
     else:
-        for name in ('README.md', 'TEMPLATE.yml', 'EXAMPLE-black.yml'):
+        for name in ('README.md', 'TEMPLATE.yml', 'EXAMPLE-black.yml', 'TARGETS.yml'):
             seed_file(repository, 'sections/' + name, (ROOT / 'sections' / name).read_text())
         # The validator itself, so a Section Leader can check a plan before pushing it
         # instead of waiting on CI. It is the same file the host and CI import, copied
