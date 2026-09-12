@@ -139,6 +139,7 @@ docker compose --env-file /etc/c3t/compose.env -f /opt/c3t/deploy/compose.yml bu
 systemctl daemon-reload
 systemctl enable --now c3t.service
 systemctl enable --now c3t-firewall.service
+systemctl enable --now c3t-dnswatch.service
 systemctl reload ssh
 systemctl enable --now unattended-upgrades
 systemctl enable --now c3t-backup.timer c3t-reap.timer c3t-deploy.timer \

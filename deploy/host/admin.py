@@ -638,6 +638,7 @@ examples:
   sudo c3tctl sections --date 11SEP
   sudo c3tctl deploy --date 21SEP2026
   sudo c3tctl report --week
+  sudo c3tctl aiwatch --days 7
   sudo c3tctl thm set a.cadet 55 --path NCL
   sudo c3tctl visitor enable visitor01 --name 'A Visitor' --section gold \\
        --key /root/visitor.pub --expires 2026-10-15 --approval pr
@@ -902,6 +903,23 @@ decides, and an unset policy is an error rather than a guess.""")
             item.add_argument('--expires', required=True, metavar='DATE',
                               help='ISO date; access ends at the start of that day')
 
+    watch = add('aiwatch', 'what the range asked for that looks like an AI assistant', """\
+Print what cadet workspaces have looked up, or connected to, that names an AI platform.
+
+The match happens in this host's forwarding path, so it sees a lookup whichever resolver
+a cadet points their container at. "dns" means a name was asked for, "tls" means a
+connection was actually made to it, and "dot" means encrypted DNS, which hides the
+question but not the fact that one was asked.
+
+This is evidence about a workspace, never a verdict about a person: a cadet with a phone
+in their pocket is outside the range entirely. Read deploy/host/dnswatch.py before acting
+on any of it - the limits are written down there.
+
+The CIC gets the new records in their login banner; this is the whole file.""")
+    watch.add_argument('--days', type=int, default=7, metavar='N',
+                       help='how far back to look (default 7)')
+    watch.add_argument('--uid', metavar='USER', help='one cadet only')
+
     args = p.parse_args()
     if os.geteuid() != 0:
         sys.exit('c3tctl: must run as root (sudo c3tctl ...)')
@@ -936,6 +954,8 @@ decides, and an unset policy is an error rather than a guess.""")
         backup(args.offhost)
     elif args.command == 'monitor':
         monitor()
+    elif args.command == 'aiwatch':
+        __import__('dnswatch').report(args)
     elif args.command == 'approve':
         approve(args.repository, args.number, args.listing)
     elif args.command == 'visitor':

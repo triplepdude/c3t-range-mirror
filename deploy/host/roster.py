@@ -2,6 +2,7 @@
 import contextlib
 import datetime as dt
 import fcntl
+import grp
 import json
 import os
 from pathlib import Path
@@ -244,5 +245,17 @@ def _sync():
     for user in set(prior_records) - {r['uid'] for r in records}:
         request('/disable', {'uid': user, 'wipe_home': False}, runner=True)
         request('/internal/instances-destroyed', {'uid': user, 'reason': 'removed from roster'})
-    atomic_write(DATA / 'roster-state.json', json.dumps(records, indent=2))
+    # 0640 root:c3t-admin rather than the 0600 default, and this is a fix rather than a
+    # relaxation. motd.py builds the login banner out of this file, and for the XO, the CIC
+    # and the coaches it runs from /etc/profile.d as themselves, not as root. At 0600 the
+    # read raised, the banner swallowed it and returned an empty string, so every
+    # administrator on this host had been logging in to no banner at all since it was
+    # written - silently, because a banner that fails is indistinguishable from one that has
+    # nothing to say. The group is exactly the people already entitled to the roster.
+    state = DATA / 'roster-state.json'
+    atomic_write(state, json.dumps(records, indent=2), mode=0o640)
+    try:
+        os.chown(state, 0, grp.getgrnam('c3t-admin').gr_gid)
+    except (KeyError, PermissionError, OSError):
+        pass
     print(json.dumps(result, indent=2))

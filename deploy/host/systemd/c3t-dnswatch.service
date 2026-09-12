@@ -1,0 +1,21 @@
+[Unit]
+Description=Record range name resolution that names an AI assistant
+Documentation=file:/opt/c3t/deploy/host/dnswatch.py
+After=c3t-firewall.service systemd-journald.service
+Wants=c3t-firewall.service
+
+[Service]
+Type=simple
+UMask=0027
+ExecStart=/usr/bin/python3 /opt/c3t/deploy/host/dnswatch.py collect
+# A collector that is dead reports nothing and says nothing, which is the one failure that
+# looks exactly like a clean night. Restart forever, and never give up after N tries.
+Restart=always
+RestartSec=5
+StartLimitIntervalSec=0
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

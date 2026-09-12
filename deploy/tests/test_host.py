@@ -163,6 +163,94 @@ class SshdDropInTests(unittest.TestCase):
             self.fail('sshd -t rejected %s:\n%s' % (self.CONF, combined))
 
 
+class AiWatchTests(unittest.TestCase):
+    """dnswatch: the rules it writes and the log lines it reads back."""
+
+    @classmethod
+    def setUpClass(cls):
+        import dnswatch
+        cls.watch = dnswatch
+
+    def test_needles_are_single_dns_labels(self):
+        """A DNS question is not a dotted name.
+
+        claude.ai travels as \\x06claude\\x02ai\\x00, so a needle containing a dot can
+        never match a packet on port 53 and would silently watch nothing. Dotted needles
+        are legal in the TLS chain, where the name is dotted, and are kept apart for it.
+        """
+        for label, needle in self.watch.PLATFORMS:
+            self.assertNotIn('.', needle, f'{label} would never match a DNS packet')
+
+    def test_log_prefixes_fit_what_iptables_accepts(self):
+        """29 characters, and the kernel truncates silently rather than refusing."""
+        for kind in ('dns', 'tls', 'dot'):
+            for label, _ in self.watch.PLATFORMS + self.watch.EVASION:
+                self.assertLessEqual(len(f'C3T-AI {kind} {label}: '), 29, label)
+
+    def test_hashlimit_names_fit_the_kernel_field(self):
+        """xt_hashlimit caps the table name at fifteen bytes; several labels are longer,
+        which is why the rules use a slot number instead."""
+        for rule in self.watch.chain_rules():
+            for part in rule.split():
+                if part.startswith('c3tai'):
+                    self.assertLessEqual(len(part), 15, rule)
+
+    def test_watch_rules_only_log(self):
+        """This watches; it must never be the reason a lookup fails."""
+        for rule in self.watch.dispatch() + self.watch.chain_rules():
+            target = rule.rsplit(' -j ', 1)[1].split()[0]
+            self.assertIn(target, ('LOG', 'RETURN', *self.watch.CHAINS), rule)
+
+    def test_the_firewall_reads_before_anything_can_accept(self):
+        """The dispatch rules have to precede the jump to C3T-ACCESS: a packet the runner
+        has already accepted never reaches the rest of the chain to be read."""
+        import firewall
+        seen = []
+        clean = subprocess.CompletedProcess([], 0, '', '')
+        with patch.object(firewall, 'ipt', return_value=clean), \
+             patch.object(firewall.subprocess, 'run', return_value=clean) as run:
+            firewall.install()
+            for call in run.call_args_list:
+                if call.kwargs.get('input'):
+                    seen = call.kwargs['input'].splitlines()
+        watch = [i for i, line in enumerate(seen) if '-j C3T-AI-DNS' in line]
+        access = [i for i, line in enumerate(seen) if line.endswith('-j C3T-ACCESS')]
+        self.assertTrue(watch and access)
+        self.assertLess(max(watch), min(access))
+
+    def test_a_real_kernel_line_becomes_a_record(self):
+        """The exact shape iptables LOG writes, taken from this host."""
+        line = ('C3T-AI dns claude: IN=c3t-u2 OUT=ens33 PHYSIN=veth87400b6 '
+                'MAC=fa:16:db:f2:fc:a3 SRC=172.24.2.10 DST=1.1.1.1 LEN=55 TOS=0x00 '
+                'PREC=0x00 TTL=63 ID=31809 DF PROTO=UDP SPT=57854 DPT=53 LEN=35')
+        found = self.watch.LINE.search(line)
+        self.assertIsNotNone(found)
+        self.assertEqual(found.group('kind'), 'dns')
+        self.assertEqual(found.group('platform'), 'claude')
+        fields = self.watch._fields(found.group('rest'))
+        self.assertEqual(fields['SRC'], '172.24.2.10')
+        self.assertEqual(fields['DPT'], '53')
+        # LEN appears twice, IP header then UDP header; the first one is the one meant.
+        self.assertEqual(fields['LEN'], '55')
+
+    def test_events_survives_a_ledger_that_is_not_there(self):
+        """This feeds a login banner. It may return nothing; it may not raise."""
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(self.watch, 'EVENTS', Path(tmp) / 'missing.jsonl'), \
+                 patch.object(self.watch, 'ROLLED', Path(tmp) / 'missing.jsonl.1'):
+                self.assertEqual(self.watch.events(), [])
+
+    def test_events_skips_a_half_written_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / 'events.jsonl'
+            ledger.write_text('{"at":"2026-09-12T13:00:00-04:00","uid":"a.cadet"}\n'
+                              '{"at":"2026-09-12T13:0\n')
+            with patch.object(self.watch, 'EVENTS', ledger), \
+                 patch.object(self.watch, 'ROLLED', Path(tmp) / 'nope'):
+                rows = self.watch.events()
+        self.assertEqual([row['uid'] for row in rows], ['a.cadet'])
+
+
 class InstalledUnitTests(unittest.TestCase):
     def test_teardown_removes_exactly_the_units_bootstrap_installs(self):
         # bootstrap.sh installs deploy/host/systemd/* wholesale; teardown.sh names each

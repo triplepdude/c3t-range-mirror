@@ -15,6 +15,7 @@ import datetime as dt
 import json
 import os
 from pathlib import Path
+import pwd
 import subprocess
 import sys
 
@@ -99,6 +100,70 @@ def htb_for(section, today):
     return None, None
 
 
+def ai_watch(user, roles):
+    """What the AI watch has seen since this person last looked.
+
+    The CIC asked to be told at their next login rather than at the end of a season, so the
+    watermark is per-account and lives in their own home: read the new records, print them,
+    and remember where we got to. Nobody else sees this section, and no cadet is told they
+    were noticed - see the top of dnswatch.py for why that is deliberate.
+
+    Every failure here is swallowed. A login must not depend on a report about logins.
+    """
+    if 'cic' not in roles:
+        return []
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import dnswatch
+    except Exception:
+        return []
+    try:
+        home = Path(pwd.getpwnam(user).pw_dir)
+    except (KeyError, OSError):
+        return []
+    mark = home / '.c3t-ai-watch'
+    try:
+        since = mark.read_text().strip() or None
+    except OSError:
+        since = None
+    try:
+        fresh = dnswatch.events(since=since)
+    except Exception:
+        return []
+
+    gold, navy, dim = paint(GOLD), paint(NAVY), paint(DIM)
+    out = []
+    if fresh:
+        newest = fresh[-1]['at']
+        out.append('  ' + navy(f'{"AI WATCH":<12}')
+                   + gold(f'{len(fresh)} new') + '  '
+                   + dim('since ' + (since[:16].replace("T", " ") if since else 'the watch started')))
+        for row in fresh[-8:]:
+            who = row.get('uid') or row.get('ip') or '?'
+            when = str(row.get('at', ''))[5:16].replace('T', ' ')
+            out.append('              ' + f'{who:<18}' + f'{row.get("platform", ""):<15}'
+                       + dim(f'{row.get("kind", "")}  {when}'))
+        if len(fresh) > 8:
+            out.append('              ' + dim(f'and {len(fresh) - 8} more'))
+        out.append('              ' + dim('sudo c3tctl aiwatch --days 7'))
+        try:
+            mark.write_text(newest + '\n')
+        except OSError:
+            pass
+    else:
+        out.append('  ' + navy(f'{"AI WATCH":<12}')
+                   + dim('nothing new' + (' since ' + since[:16].replace('T', ' ') if since else '')))
+    try:
+        live = subprocess.run(['systemctl', 'is-active', '--quiet', 'c3t-dnswatch.service'],
+                              timeout=3).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        live = True
+    if not live:
+        out.append('              ' + gold('the collector is not running')
+                   + dim('; sudo systemctl restart c3t-dnswatch'))
+    return out
+
+
 def banner(user, today=None):
     today = today or dt.date.today()
     try:
@@ -140,6 +205,10 @@ def banner(user, today=None):
     label, box = htb_for(section, today)
     if label:
         row('HTB', f"{box}   {dim(label)}")
+    watch = ai_watch(user, set(me.get('roles', [])))
+    if watch:
+        lines.append('')
+        lines.extend(watch)
 
     lines.append('')
     return '\n'.join(lines) + '\n'

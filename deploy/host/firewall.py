@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Install owned chains without flushing Docker, libvirt or the host firewall."""
+from pathlib import Path
 import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import dnswatch
 
 
 def ipt(*args, check=True):
@@ -20,13 +25,17 @@ def install():
     # Reject unsupported nftables Docker backend; iptables-nft frontend is supported.
     if ipt('-S', 'DOCKER-USER', check=False).returncode:
         raise SystemExit('Docker DOCKER-USER missing: configure Docker iptables firewall backend first')
-    for name in ('C3T-FORWARD', 'C3T-INPUT', 'C3T-ACCESS'):
+    for name in ('C3T-FORWARD', 'C3T-INPUT', 'C3T-ACCESS', *dnswatch.CHAINS):
         chain(name)
     # Do not erase runner-owned C3T-ACCESS rules during a firewall refresh.
     # Build replacement chains then atomically restore our rules under xtables lock.
     forward = []
     def allow(*args):
         forward.append('-A C3T-FORWARD ' + ' '.join(args))
+    # Read before anything can accept. These rules only LOG and fall through, so they change
+    # no packet's fate, but they have to come before C3T-ACCESS: a packet the runner has
+    # already accepted never reaches the rest of this chain to be read.
+    forward.extend(dnswatch.dispatch())
     allow('-j', 'C3T-ACCESS')
     # The persistent AD DC and its two joined members must communicate internally.
     allow('-m', 'iprange', '--src-range', '172.22.0.10-172.22.0.12', '--dst-range', '172.22.0.10-172.22.0.12', '-j', 'ACCEPT')
@@ -82,7 +91,9 @@ def install():
     for net in ('172.24.0.0/16', '172.23.0.0/24', '172.22.0.0/24', '172.21.0.0/24', '172.20.0.0/24'):
         incoming.append(f'-A C3T-INPUT -s {net} -j DROP')
     incoming.append('-A C3T-INPUT -j RETURN')
-    rules = '*filter\n-F C3T-FORWARD\n-F C3T-INPUT\n' + '\n'.join(forward + incoming) + '\nCOMMIT\n'
+    flush = ''.join(f'-F {name}\n' for name in ('C3T-FORWARD', 'C3T-INPUT', *dnswatch.CHAINS))
+    rules = ('*filter\n' + flush
+             + '\n'.join(forward + incoming + dnswatch.chain_rules()) + '\nCOMMIT\n')
     subprocess.run(['iptables-restore', '--wait', '10', '--noflush'], input=rules, text=True, check=True)
     hook('DOCKER-USER', 'C3T-FORWARD')
     hook('FORWARD', 'C3T-FORWARD')

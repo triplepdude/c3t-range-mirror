@@ -29,7 +29,7 @@ COMPOSE_ENV="$ETC_DIR/compose.env"
 COMPOSE_PROJECT=c3t
 
 # Every unit deploy/host/bootstrap.sh installs, from deploy/host/systemd/.
-UNITS="c3t.service c3t-firewall.service
+UNITS="c3t.service c3t-firewall.service c3t-dnswatch.service
        c3t-backup.service c3t-backup.timer
        c3t-offhost-backup.service c3t-offhost-backup.timer
        c3t-reap.service c3t-reap.timer
