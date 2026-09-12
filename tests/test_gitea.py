@@ -238,7 +238,8 @@ class SeededLessonRepoTests(unittest.TestCase):
     fix with an edit; it is a bug you fix with a pull request against a protected branch.
     """
 
-    SEEDED = ('sections/README.md', 'sections/TEMPLATE.yml', 'sections/EXAMPLE-black.yml')
+    SEEDED = ('sections/README.md', 'sections/TEMPLATE.yml', 'sections/EXAMPLE-black.yml',
+              'sections/TARGETS.yml')
 
     def test_ci_recognises_exactly_the_files_bootstrap_seeds(self):
         # A seeded file CI does not know about is rejected as "not a plan" on every pull

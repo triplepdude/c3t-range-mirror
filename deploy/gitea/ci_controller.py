@@ -21,7 +21,12 @@ IMAGE = re.compile(r'^[a-zA-Z0-9][a-zA-Z0-9._:/-]*@sha256:[0-9a-f]{64}$')
 PLAN_PATH = re.compile(r'sections/(\d{4}-\d{2}-\d{2})/(black|gold|grey|red)\.ya?ml')
 # Seeded by bootstrap.seed_repository and not themselves submitted plans; TEMPLATE.yml in
 # particular has empty drills on purpose and must never be validated as one.
-PLAN_FIXTURES = ('sections/README.md', 'sections/TEMPLATE.yml', 'sections/EXAMPLE-black.yml')
+# The files under sections/ that are not plans. TARGETS.yml is the published list of
+# targets a plan may name; it is generated from the platform's catalogue and a pull
+# request editing it changes nothing on the range, which is why it is only a fixture
+# here and not something this validates.
+PLAN_FIXTURES = ('sections/README.md', 'sections/TEMPLATE.yml', 'sections/EXAMPLE-black.yml',
+                 'sections/TARGETS.yml')
 MAX_PLAN_BYTES = 16 * 1024
 MAX_PLANS = 200
 
