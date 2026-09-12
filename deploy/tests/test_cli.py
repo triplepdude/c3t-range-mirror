@@ -1,0 +1,268 @@
+"""The range CLI: the screens, and the promise that every flag still works without one."""
+import os
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'deploy/app'))
+
+import tui                                                            # noqa: E402
+import cli                                                            # noqa: E402
+
+
+class FakeScreen:
+    """A terminal that types what the test tells it to.
+
+    The real one owns termios and the cursor, neither of which exists under pytest. This
+    keeps the screen logic itself under test rather than mocking it away: the key handling,
+    the touched/untouched bookkeeping and the excused-needs-a-reason refusal are all real.
+    """
+
+    keys = []
+    answers = []
+    painted = []
+
+    def __enter__(self):
+        FakeScreen.painted = []
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def rows(self):
+        return 40
+
+    def paint(self, lines):
+        FakeScreen.painted = lines
+
+    def done(self):
+        pass
+
+    def key(self):
+        return FakeScreen.keys.pop(0)
+
+    def ask(self, label, default=''):
+        return FakeScreen.answers.pop(0) if FakeScreen.answers else default
+
+
+def drive(keys, answers=()):
+    FakeScreen.keys = list(keys)
+    FakeScreen.answers = list(answers)
+    return patch.object(tui, 'Screen', FakeScreen)
+
+
+ROSTER = [
+    {'uid': 'a.one', 'name': 'Cadet One', 'first_seen': '2026-09-21T17:02:11-04:00',
+     'guest': False, 'confirmed': None},
+    {'uid': 'b.two', 'name': 'Cadet Two', 'first_seen': None, 'guest': False, 'confirmed': None},
+    {'uid': 'c.three', 'name': 'Cadet Three', 'first_seen': None, 'guest': False,
+     'confirmed': {'status': 'excused', 'reason': 'SAMI', 'evidence_default': False}},
+]
+
+
+class InteractionPolicyTests(unittest.TestCase):
+    """When a screen may be drawn at all. When in doubt it may not."""
+
+    def test_not_a_terminal_is_never_interactive(self):
+        self.assertFalse(tui.usable())          # pytest captures stdout; this is the real check
+
+    def test_the_environment_can_switch_it_off(self):
+        with patch.dict(os.environ, {'C3T_NO_TUI': '1'}):
+            self.assertFalse(tui.usable())
+
+    def test_json_and_plain_opt_out_even_on_a_terminal(self):
+        args = cli.parser().parse_args(['--json', 'roster'])
+        with patch.object(tui, 'usable', return_value=True):
+            self.assertFalse(cli.screens_on(args))
+            self.assertFalse(cli.screens_on(cli.parser().parse_args(['--plain', 'roster'])))
+            self.assertTrue(cli.screens_on(cli.parser().parse_args(['roster'])))
+
+
+class ViewportTests(unittest.TestCase):
+    def test_a_short_list_is_shown_whole(self):
+        self.assertEqual(tui.viewport(4, 0, 10), (0, 4))
+
+    def test_a_long_list_keeps_the_cursor_inside(self):
+        for cursor in range(40):
+            top, bottom = tui.viewport(40, cursor, 7)
+            self.assertTrue(top <= cursor < bottom, (cursor, top, bottom))
+            self.assertEqual(bottom - top, 7)
+            self.assertLessEqual(bottom, 40)
+
+    def test_clock_survives_whatever_the_api_called_a_timestamp(self):
+        self.assertEqual(tui.clock('2026-09-21T17:02:11-04:00'), '17:02')
+        self.assertEqual(tui.clock(None), '-')
+
+    def test_timestamps_land_on_the_teams_clock_not_the_containers(self):
+        """Every container on this range runs UTC. A cadet who walked in at 1702 read as
+        2102 on the attendance screen, which looks like somebody who never came."""
+        self.assertEqual(tui.clock('2026-09-21T21:02:11+00:00'), '17:02')
+        self.assertEqual(tui.clock('2026-09-21 21:02:11+00'), '17:02')     # as Postgres writes it
+        self.assertEqual(tui.clock('2026-09-21T21:02:11Z'), '17:02')
+        self.assertEqual(tui.stamp('2026-09-21T21:02:11+00:00'), '2026-09-21 17:02')
+
+    def test_an_unparseable_timestamp_never_takes_the_screen_down(self):
+        self.assertEqual(tui.clock('not a time'), 'not a')
+        self.assertEqual(tui.stamp(''), '')
+
+
+class TerminalSizeTests(unittest.TestCase):
+    def test_a_terminal_that_reports_no_size_still_gets_a_usable_screen(self):
+        """Python 3.10's shutil hands back a literal zero instead of the fallback, and a
+        zero collapsed every list to three visible rows."""
+        import shutil as shutil_module
+        with patch.object(tui, 'termios'), patch.object(tui, 'tty'), \
+             patch.object(shutil_module, 'get_terminal_size',
+                          return_value=os.terminal_size((0, 0))):
+            screen = tui.Screen()
+            self.assertGreaterEqual(screen.rows(), 10)
+
+
+class AttendanceScreenTests(unittest.TestCase):
+    def test_only_rows_a_human_touched_come_back(self):
+        """The whole point. A row nobody touched is left to login evidence, so a later run
+        can still correct the cadet who walked in at 1710."""
+        with drive(['s']):
+            decided = tui.attendance(ROSTER, 'ATTENDANCE')
+        self.assertEqual(decided, {'c.three': {'status': 'excused', 'reason': 'SAMI'}})
+
+    def test_a_keystroke_makes_it_a_decision(self):
+        with drive(['l', 's']):                              # cursor starts on a.one
+            decided = tui.attendance(ROSTER, 'ATTENDANCE')
+        self.assertEqual(decided['a.one'], {'status': 'late'})
+
+    def test_arrow_keys_cycle_the_status(self):
+        with drive([tui.RIGHT, 's']):
+            decided = tui.attendance(ROSTER, 'ATTENDANCE')
+        self.assertEqual(decided['a.one']['status'], 'late')  # present -> late
+        with drive([tui.LEFT, 's']):
+            decided = tui.attendance(ROSTER, 'ATTENDANCE')
+        self.assertEqual(decided['a.one']['status'], 'absent')
+
+    def test_excused_without_a_reason_refuses_to_save(self):
+        with drive(['x', 's', 'e', 's'], answers=['ACFT retest']):
+            decided = tui.attendance(ROSTER, 'ATTENDANCE')
+        self.assertEqual(decided['a.one'], {'status': 'excused', 'reason': 'ACFT retest'})
+
+    def test_u_puts_a_row_back_under_login_evidence(self):
+        with drive(['a', 'u', 's']):
+            decided = tui.attendance(ROSTER, 'ATTENDANCE')
+        self.assertNotIn('a.one', decided)
+
+    def test_quitting_records_nothing(self):
+        with drive(['a', 'x', 'q']):
+            self.assertIsNone(tui.attendance(ROSTER, 'ATTENDANCE'))
+
+    def test_the_default_follows_the_login_evidence(self):
+        with drive([tui.DOWN, 'e', 's'], answers=['walked in at 1712']):
+            decided = tui.attendance(ROSTER, 'ATTENDANCE')
+        self.assertEqual(decided['b.two']['status'], 'absent')   # never seen
+
+
+class FlagPathTests(unittest.TestCase):
+    """Every one of these worked before there were screens and has to keep working."""
+
+    def run_cli(self, argv, sent):
+        def fake(path, data=None, query=None):
+            sent.append((path, data, query))
+            return {'roster': [], 'count': 0, 'confirmed_by': 'sl', 'practice': 'p'}
+        with patch.object(cli, 'request', side_effect=fake):
+            return cli.main(argv)
+
+    def test_confirm_never_draws_a_screen(self):
+        sent = []
+        with patch.object(tui, 'usable', return_value=True), \
+             patch.object(tui, 'attendance', side_effect=AssertionError('drew a screen')):
+            self.run_cli(['roster', 'confirm', '--present', 'a.one'], sent)
+        self.assertEqual(sent[0][0], 'roster/confirm')
+        self.assertEqual(sent[0][1]['statuses'], {'a.one': {'status': 'present'}})
+
+    def test_late_reaches_the_api(self):
+        sent = []
+        self.run_cli(['roster', 'confirm', '--late', 'a.one', '--absent', 'b.two'], sent)
+        self.assertEqual(sent[0][1]['statuses'],
+                         {'b.two': {'status': 'absent'}, 'a.one': {'status': 'late'}})
+
+    def test_excused_still_carries_its_reason(self):
+        sent = []
+        self.run_cli(['roster', 'confirm', '--excused', 'a.one', 'SAMI'], sent)
+        self.assertEqual(sent[0][1]['statuses'], {'a.one': {'status': 'excused', 'reason': 'SAMI'}})
+
+    def test_decision_flags_without_confirm_still_refuse_loudly(self):
+        sent = []
+        code = self.run_cli(['roster', '--late', 'a.one'], sent)
+        self.assertEqual(code, 1)
+        self.assertEqual(sent, [])
+
+    def test_review_flags_are_untouched(self):
+        sent = []
+        with patch.object(tui, 'usable', return_value=True), \
+             patch.object(cli, 'sign_off', side_effect=AssertionError('drew a screen')):
+            self.run_cli(['review', 'a.one', '--task', '2', '--accept', '--reason', 'saw it'], sent)
+        self.assertEqual(sent[0][0], 'review')
+        self.assertTrue(sent[0][1]['accepted'])
+        self.assertEqual(sent[0][1]['evidence'], 'saw it')
+
+
+class SignOffTests(unittest.TestCase):
+    RECORD = {'progress': {'tasks': [
+        {'task_id': 1, 'tier': 'all', 'text': 'first', 'verify': 'manual', 'status': 'not_started'},
+        {'task_id': 2, 'tier': 'all', 'text': 'second', 'verify': 'manual', 'status': 'attempted'}]}}
+
+    def test_it_posts_the_task_the_leader_chose(self):
+        sent = []
+
+        def fake(path, data=None, query=None):
+            sent.append((path, data, query))
+            return dict(self.RECORD)
+        args = cli.parser().parse_args(['review', 'a.one'])
+        with patch.object(cli, 'request', side_effect=fake), \
+             patch.object(tui, 'choose', side_effect=[1, 0]), \
+             patch.object(tui, 'ask', return_value='explained the flags'):
+            cli.sign_off(args, {}, {})
+        self.assertEqual(sent[-1][0], 'review')
+        self.assertEqual(sent[-1][1]['task_id'], 2)
+        self.assertIs(sent[-1][1]['accepted'], True)
+
+    def test_an_empty_rationale_records_nothing(self):
+        sent = []
+
+        def fake(path, data=None, query=None):
+            sent.append(path)
+            return dict(self.RECORD)
+        args = cli.parser().parse_args(['review', 'a.one'])
+        with patch.object(cli, 'request', side_effect=fake), \
+             patch.object(tui, 'choose', side_effect=[0, 1]), \
+             patch.object(tui, 'ask', return_value=''):
+            cli.sign_off(args, {}, {})
+        self.assertEqual(sent, ['review'])              # the read, and no write
+
+    def test_backing_out_of_the_task_list_just_shows_the_record(self):
+        args = cli.parser().parse_args(['review', 'a.one'])
+        with patch.object(cli, 'request', return_value=dict(self.RECORD)), \
+             patch.object(tui, 'choose', return_value=None):
+            self.assertIn('progress', cli.sign_off(args, {}, {}))
+
+
+class MenuTests(unittest.TestCase):
+    def test_a_menu_choice_is_a_command_line_somebody_could_type(self):
+        args = cli.parser().parse_args([])
+        self.assertEqual(cli.build_argv(['start'], args), ['start'])
+        with patch.object(tui, 'ask', side_effect=['3', 'flag{x}']):
+            self.assertEqual(cli.build_argv('submit', args), ['submit', '3', 'flag{x}'])
+
+    def test_the_named_instrument_is_carried_into_every_choice(self):
+        args = cli.parser().parse_args(['--exercise', 'section-2026-09-21-black'])
+        self.assertEqual(cli.build_argv(['roster'], args),
+                         ['--exercise', 'section-2026-09-21-black', 'roster'])
+
+    def test_an_abandoned_prompt_runs_nothing(self):
+        args = cli.parser().parse_args([])
+        with patch.object(tui, 'ask', side_effect=['', '']):
+            self.assertIsNone(cli.build_argv('submit', args))
+
+
+if __name__ == '__main__':
+    unittest.main()

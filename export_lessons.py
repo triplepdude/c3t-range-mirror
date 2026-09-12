@@ -76,9 +76,14 @@ def platform_seed():
                                 "category": category, "difficulty": difficulty,
                                 "ai_allowed": ai_allowed == "Yes"})
     return {
+        # The window opens at 1620, ten minutes before the night does. It is only what turns a
+        # login into attendance evidence, and a cadet who sits down early and connects should
+        # have that count rather than be told to log in again. Every slide still says 1630 to
+        # 1820, because that is when the block runs.
         "practices": [{"id": exercise_id(day), "date": day["date"], "lesson": day["topic"],
                        "lead": day.get("leader") or day_content(day).get("lead"),
-                       "kind": day["kind"], "window_start": timestamp(day["date"], 16, 30),
+                       "kind": day["kind"],
+                       "window_start": timestamp(day["date"], 16, 20),
                        "window_end": timestamp(day["date"], 18, 20)} for day in DAYS],
         "windows": windows, "assignments": assignments,
         "targets": [],  # THM target percentages are not in the repository's source data.

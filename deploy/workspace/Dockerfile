@@ -19,7 +19,7 @@ RUN install -d -m 0755 /run/sudo \
        > /etc/sudoers.d/c3t-cadet \
     && chmod 0440 /etc/sudoers.d/c3t-cadet \
     && visudo -cf /etc/sudoers.d/c3t-cadet
-COPY deploy/app/cli.py deploy/app/colours.py /opt/c3t/app/
+COPY deploy/app/cli.py deploy/app/colours.py deploy/app/tui.py /opt/c3t/app/
 COPY deploy/app/c3t /usr/local/bin/c3t
 RUN chmod 755 /usr/local/bin/c3t && touch /opt/c3t/app/__init__.py
 ENV PYTHONPATH=/opt/c3t C3T_API_URL=http://172.21.0.10:8000 C3T_TOKEN_FILE=/run/c3t/token

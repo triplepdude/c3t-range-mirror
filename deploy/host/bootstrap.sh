@@ -31,6 +31,12 @@ if [[ $repo != /opt/c3t ]]; then
 fi
 python3 -m venv /opt/c3t/.venv
 /opt/c3t/.venv/bin/pip install -r /opt/c3t/requirements.txt -r /opt/c3t/deploy/app/requirements.txt
+# venv and pip both honour the 077 umask at the top of this file, so the interpreter came
+# out 0700 root and /usr/local/bin/c3t - the XO's, the CIC's and the coaches' own range CLI -
+# died with "Permission denied" for every one of them, at a path root can run perfectly.
+# Nothing in here is a secret: it is an interpreter and the packages from requirements.txt.
+# Readable and executable, never writable, matching /opt/c3t itself.
+chmod -R go-w,go+rX /opt/c3t/.venv
 if [[ ! -e /etc/c3t/config.yml ]]; then
     install -m 0600 /opt/c3t/deploy/config.example.yml /etc/c3t/config.yml
 fi

@@ -103,8 +103,8 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(len(seed["assignments"]), 24)
         self.assertEqual(seed["targets"], [])
         practices = {practice["date"]: practice for practice in seed["practices"]}
-        self.assertEqual(practices["2026-10-29"]["window_start"], "2026-10-29T16:30:00-04:00")
-        self.assertEqual(practices["2026-11-02"]["window_start"], "2026-11-02T16:30:00-05:00")
+        self.assertEqual(practices["2026-10-29"]["window_start"], "2026-10-29T16:20:00-04:00")
+        self.assertEqual(practices["2026-11-02"]["window_start"], "2026-11-02T16:20:00-05:00")
 
     def test_export_preserves_content_and_detects_drift(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -41,6 +41,13 @@ def scoped_cadets(conn, actor, section=None):
     """
     if section and section not in SECTIONS:
         raise HTTPException(404, 'Unknown section')
+    # Naming somebody else's section used to return an empty list rather than an answer: the
+    # filter below is an intersection, so a black Section Leader asking for gold got nothing
+    # and no reason why. A Section Leader never has to name a section at all - their own is
+    # what they get - so the flag exists for the XO and the CIC looking across the team.
+    if section and not is_admin(actor) and actor['section'] != section:
+        raise HTTPException(403, f"You lead {actor['section']} section. Leave --section off "
+                                 'and you get your own; it is there for the XO and the CIC.')
     cadets = conn.execute("SELECT * FROM cadets WHERE active AND NOT ('platform_owner'=ANY(roles))"
                           ' ORDER BY section,uid').fetchall()
     return [c for c in cadets if can_view(actor, c) and (not section or c['section'] == section)]

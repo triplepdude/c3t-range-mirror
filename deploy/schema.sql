@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS attendance_events (
 CREATE INDEX IF NOT EXISTS attendance_events_lookup ON attendance_events(practice_id,uid);
 CREATE TABLE IF NOT EXISTS attendance (
  practice_id text REFERENCES practices(id), uid text REFERENCES cadets(uid), section text NOT NULL,
- status text NOT NULL CHECK(status IN ('present','absent','excused')), reason text,
+ status text NOT NULL CHECK(status IN ('present','late','absent','excused')), reason text,
  confirmed_by text NOT NULL REFERENCES cadets(uid), confirmed_at timestamptz NOT NULL DEFAULT now(),
  PRIMARY KEY(practice_id,uid), CHECK(status <> 'excused' OR coalesce(length(trim(reason)),0)>0)
 );
@@ -34,6 +34,13 @@ CREATE TABLE IF NOT EXISTS attendance (
 -- Leader's judgement, and a cadet marked absent before they logged in stays absent for the
 -- season. Separate statement so an existing database picks it up on a schema re-run.
 ALTER TABLE attendance ADD COLUMN IF NOT EXISTS evidence_default boolean NOT NULL DEFAULT false;
+-- 'late' arrived after the first databases were built, and a CHECK is fixed at CREATE TABLE
+-- time, so an existing one still refuses it however the line above now reads. Dropped and
+-- rewritten by name, which is idempotent: the second run finds no constraint to drop and
+-- adds back the same one.
+ALTER TABLE attendance DROP CONSTRAINT IF EXISTS attendance_status_check;
+ALTER TABLE attendance ADD CONSTRAINT attendance_status_check
+  CHECK(status IN ('present','late','absent','excused'));
 CREATE TABLE IF NOT EXISTS tasks (
  practice_id text REFERENCES practices(id), task_id integer NOT NULL, tier text NOT NULL,
  text text NOT NULL, verify text NOT NULL CHECK(verify IN ('flag','script','artifact','manual')),

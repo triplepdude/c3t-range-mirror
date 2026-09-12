@@ -422,7 +422,7 @@ def write_command(command: str, body: dict, a: dict = Depends(actor)):
                 written += 1
                 signed.append(r['uid'])
                 entry = changes.get(r['uid'],{'status':'present' if r['first_seen'] else 'absent'})
-                if entry.get('status') not in ('present','absent','excused'):
+                if entry.get('status') not in ('present','late','absent','excused'):
                     raise ValueError('Invalid attendance status')
                 if entry['status']=='excused' and not entry.get('reason','').strip():
                     raise ValueError('Excused attendance requires a reason')

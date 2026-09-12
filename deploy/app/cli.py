@@ -13,9 +13,11 @@ import urllib.parse
 import urllib.request
 
 try:
-    from .colours import colour
+    from .colours import colour, supports_colour
+    from . import tui
 except ImportError:
-    from colours import colour
+    from colours import colour, supports_colour
+    import tui
 
 ATTESTATION = 'I affirm that I will use no AI and receive no assistance during this assessment.'
 
@@ -84,6 +86,8 @@ def parser():
     p.add_argument('--color',choices=('auto','always','never'),default='auto')
     p.add_argument('--exercise',help='Select an open exercise ID; useful on review days')
     p.add_argument('--json',action='store_true',help='Machine-readable output')
+    p.add_argument('--plain',action='store_true',
+                   help='Never draw a screen; print and exit, the way flags always did')
     sub = p.add_subparsers(dest='command')
     for name in ('status','start','tasks','reset','extend','history','web','exercises','async'):
         sub.add_parser(name)
@@ -97,10 +101,11 @@ def parser():
     attest = sub.add_parser('attest'); attest.add_argument('--agree',action='store_true')
     roster = sub.add_parser('roster'); roster.add_argument('action',nargs='?',choices=('confirm',)); roster.add_argument('--section')
     roster.add_argument('--absent',action='append',default=[]); roster.add_argument('--present',action='append',default=[])
+    roster.add_argument('--late',action='append',default=[])
     roster.add_argument('--excused',action='append',nargs=2,metavar=('USER','REASON'),default=[])
     progress = sub.add_parser('progress'); progress.add_argument('--section')
     report = sub.add_parser('report'); report.add_argument('--week',action='store_true'); report.add_argument('--date')
-    review = sub.add_parser('review'); review.add_argument('uid'); review.add_argument('--task',type=int)
+    review = sub.add_parser('review'); review.add_argument('uid',nargs='?'); review.add_argument('--task',type=int)
     review.add_argument('--download',metavar='SHA256'); review.add_argument('--output',metavar='FILE')
     decision = review.add_mutually_exclusive_group(); decision.add_argument('--accept',action='store_true'); decision.add_argument('--reject',action='store_true')
     review.add_argument('--reason')
@@ -160,8 +165,11 @@ def display(value, mode='auto'):
         print(colour('Attendance DRAFT — login evidence requires human confirmation','heading',mode))
         for c in value['roster']:
             confirmed = c.get('confirmed') or {}
-            print(f"{c['uid']:22} {c['draft']:10} {str(c['first_seen'] or ''):25} | confirmed: {confirmed.get('status','none')}"+(' GUEST' if c['guest'] else ''))
-        print('Confirm with c3t roster confirm [--present USER] [--absent USER] [--excused USER REASON]')
+            seen = tui.stamp(c['first_seen'])
+            note = f" ({confirmed['reason']})" if confirmed.get('reason') else ''
+            print(f"{c['uid']:22} {c['draft']:10} {seen:18} | confirmed: {confirmed.get('status','none')}{note}"+(' GUEST' if c['guest'] else ''))
+        print('Take attendance with c3t roster on a terminal, which opens the screen. The flags')
+        print('still work: c3t roster confirm [--present U] [--late U] [--absent U] [--excused U REASON]')
         return
     if 'url' in value:
         print(value['url']); print(value['message']); return
@@ -187,13 +195,183 @@ def menu(state, mode):
     if set(state['account']['roles']).intersection(('section_leader','xo','cic','platform_owner')):
         print('\nSection Leader commands: c3t help sl')
 
+def screens_on(args):
+    """Whether this invocation gets a screen rather than a print.
+
+    Three ways to say no, and all of them are somebody telling us they are not a person at a
+    keyboard: --json, --plain, and not being a terminal at all. Everything the CLI could do
+    before it could draw, it can still do without drawing.
+    """
+    return not args.json and not args.plain and tui.usable()
+
+
+def take_attendance(draft, body, args):
+    """The roster screen, then the confirm, then the roster as it now stands."""
+    span = f"{tui.clock(draft.get('window_start'))} to {tui.clock(draft.get('window_end'))}"
+    decided = tui.attendance(draft['roster'], 'ATTENDANCE  ' + str(draft['practice']), span)
+    if decided is None:
+        print('Cancelled. Nothing was recorded.')
+        return None
+    outcome = request('roster/confirm', {**body, 'section': args.section, 'statuses': decided})
+    print(colour(f"Confirmed {outcome['count']} of {len(draft['roster'])}.", 'ok', args.color))
+    return request('roster', query={'exercise_id': args.exercise, 'section': args.section})
+
+
+def sign_off(args, body, query):
+    """Pick a cadet, pick a task, accept or reject, say what you saw.
+
+    Backing out at any step leaves the cadet's record on screen and writes nothing, so this
+    is also the way to just read somebody's work.
+    """
+    uid = args.uid
+    if not uid:
+        people = request('progress', query=query)['cadets']
+        if not people:
+            print('Nobody is in scope on this instrument.')
+            return None
+        pick = tui.choose('Sign off whose work?',
+                          [(c['uid'], f"{c['required_complete']}/{c['required_total']} tier"
+                            + ('  minimum met' if c['tier_minimum'] else '')) for c in people])
+        if pick is None:
+            return None
+        uid = people[pick]['uid']
+    record = request('review', query={**query, 'uid': uid})
+    tasks = record['progress']['tasks']
+    if not tasks:
+        return record
+    pick = tui.choose(f'{uid} - which task?',
+                      [(f"{t['task_id']:>2} {t['tier'].upper():6} {t['text'][:62]}",
+                        f"{t['verify']} / {t['status'].replace('_', ' ')}") for t in tasks],
+                      hint='up/down to move, enter to choose, q to just read the record')
+    if pick is None:
+        return record
+    task = tasks[pick]
+    decision = tui.choose(f"Task {task['task_id']}: {task['text'][:60]}", ['accept', 'reject'])
+    if decision is None:
+        return record
+    reason = tui.ask('  what you saw (required, and the reassessment reads it)')
+    if not reason:
+        print('A manual decision needs a written rationale. Nothing was recorded.')
+        return record
+    return request('review', {**body, 'uid': uid, 'task_id': task['task_id'],
+                              'accepted': decision == 0, 'evidence': reason})
+
+
+def htb_sign_off(args, body):
+    """The same shape for a Hack The Box claim: pick, read it, decide, say why."""
+    uid = args.value
+    if not uid:
+        rows = request('async', query={'window_id': args.window})['cadets']
+        waiting = [c for c in rows if (c.get('htb') or {}).get('state') == 'complete'
+                   and not (c.get('htb') or {}).get('confirmed_by')]
+        if not waiting:
+            print('No complete claim is waiting on you.')
+            return None
+        pick = tui.choose('Which claim?', [(c['uid'], (c.get('assignment') or {}).get('machine', 'unassigned'))
+                                           for c in waiting])
+        if pick is None:
+            return None
+        uid = waiting[pick]['uid']
+    claim = request('htb', query={'uid': uid, 'window_id': args.window})
+    display(claim, args.color)
+    decision = tui.choose(f'{uid}: the claim above', ['reject', 'confirm'], start=1)
+    if decision is None:
+        return claim
+    reason = tui.ask('  reason' + (' (required)' if decision == 0 else ' (optional)'))
+    if decision == 0 and not reason:
+        print('A rejection needs a reason. Nothing was recorded.')
+        return claim
+    return request('htb/review', {**body, 'uid': uid, 'accepted': decision == 1, 'reason': reason})
+
+
+def build_argv(action, args):
+    """Turn a menu choice into the argv somebody could have typed themselves.
+
+    Deliberately literal: the menu runs the same command line a cadet would, so what they
+    learn from using it transfers the moment they want to type it.
+    """
+    prefix = ['--exercise', args.exercise] if args.exercise else []
+    if isinstance(action, list):
+        return prefix + action
+    if action == 'submit':
+        task, flag = tui.ask('  task number'), tui.ask('  flag')
+        return prefix + ['submit', task, flag] if task and flag else None
+    if action == 'check':
+        task = tui.ask('  task number')
+        return prefix + ['check', task] if task else None
+    if action == 'upload':
+        task, path = tui.ask('  task number'), tui.ask('  file')
+        return prefix + ['upload', task, path] if task and path else None
+    if action == 'thm':
+        percent = tui.ask('  percent complete')
+        return prefix + ['thm', percent] if percent else None
+    if action == 'reset':
+        return prefix + ['reset'] if tui.confirm('Rebuild the container? Your home directory survives.') else None
+    return None
+
+
+CADET_ACTIONS = [("Start tonight's exercise", ['start']), ('Task list', ['tasks']),
+                 ('Hand in a flag', 'submit'), ('Verify a task', 'check'),
+                 ('Upload an artifact', 'upload'), ('Write the deliverable', ['notes']),
+                 ('Hack The Box', ['htb']), ('Report a THM percentage', 'thm'),
+                 ('Dashboard link', ['web']), ('My record', ['status']),
+                 ('Rebuild my workspace', 'reset')]
+STAFF_ACTIONS = [('Take attendance', ['roster']), ('Section progress', ['progress']),
+                 ('Sign off a task', ['review']), ('Review a Hack The Box claim', ['htb', 'review']),
+                 ("This week's report", ['report', '--week'])]
+
+
+def run_menu(state, args):
+    """The printed menu, and then the same list you can drive with the arrow keys."""
+    staff = bool(set(state['account']['roles']) & {'section_leader', 'xo', 'cic', 'platform_owner'})
+    actions = (STAFF_ACTIONS if staff else []) + CADET_ACTIONS
+    while True:
+        pick = tui.choose('What next?', [label for label, _ in actions],
+                          hint='up/down to move, enter to run it, q to leave')
+        if pick is None:
+            return 0
+        argv = build_argv(actions[pick][1], args)
+        if argv is None:
+            continue
+        print()
+        try:
+            main(argv)
+        except SystemExit:                    # a bad number reached argparse; stay in the menu
+            pass
+        print()
+
+
 def main(argv=None):
     p = parser()
     args = p.parse_args(argv)
     command = args.command
+    tui.PLAIN = not supports_colour(args.color)
     if command=='help':
         if args.topic=='sl':
-            print('c3t roster [confirm] | progress | review USER --task N --accept/--reject --reason TEXT\nc3t htb review USER [--confirm/--reject] | thm set USER PERCENT | report --week\n\nYour 1715 Drill Board is an exercise id, and --exercise goes before the command:\n  c3t --exercise section-YYYY-MM-DD-SECTION progress --section SECTION\n  c3t --exercise section-YYYY-MM-DD-SECTION review USER --task N --accept --reason TEXT\nThe id is on your section slide. Drills are signed off by you; there is nothing to start.')
+            print("""Most of these open a screen you drive with the arrow keys. You never have to
+learn the flags, and they are all still there when you want them.
+
+  c3t roster        take attendance. left/right or p l x a set present, late,
+                    excused, absent; e writes a note; s saves. Rows you did not
+                    touch are filled in from login evidence and can still change.
+  c3t review        pick a cadet, pick a task, accept or reject, say what you saw.
+  c3t htb review    the same, for a Hack The Box claim.
+  c3t progress      your section, task by task. You never pass --section: your own
+                    is what you get. The flag is there for the XO and the CIC.
+  c3t report --week the week, for your AAR.
+
+The same things, typed, for a script or a hurry:
+
+  c3t roster confirm --present a.cadet --late s.smith --excused z.ning "ACFT retest"
+  c3t review a.cadet --task 2 --accept --reason "explained the flags"
+  c3t htb review a.cadet --confirm | --reject --reason TEXT
+  c3t thm set a.cadet 55 --path NCL
+
+Your 1715 Drill Board is an exercise id, and --exercise goes BEFORE the command:
+  c3t --exercise section-YYYY-MM-DD-SECTION roster
+  c3t --exercise section-YYYY-MM-DD-SECTION review
+The id is on your section slide. Drills are signed off by you; there is nothing to start.
+--plain anywhere prints and exits instead of drawing a screen.""")
         elif args.topic:
             p.parse_args([args.topic,'--help'])
         else:
@@ -205,7 +383,7 @@ def main(argv=None):
         if not command:
             state = request('status',query=query)
             menu(state,args.color)
-            return 0
+            return run_menu(state,args) if screens_on(args) else 0
         if command in ('status','tasks','history','async','exercises','progress','report'):
             for key in ('section','date','week'):
                 if hasattr(args,key):
@@ -232,24 +410,35 @@ def main(argv=None):
             # Without `confirm` this command only shows the draft, so the decision flags were
             # accepted and then silently dropped: `c3t roster --present a.cadet` printed the
             # same unconfirmed list and signed nothing. Say so rather than look like a no-op.
-            if args.action!='confirm' and (args.absent or args.present or args.excused):
-                named = args.absent + args.present + [u for u,_ in args.excused]
+            if args.action!='confirm' and (args.absent or args.present or args.excused or args.late):
+                named = args.absent + args.present + args.late + [u for u,_ in args.excused]
                 raise RuntimeError(
                     'Attendance decisions need the confirm action: '
                     'c3t roster confirm ' + ' '.join(
                         [f'--present {u}' for u in args.present] +
+                        [f'--late {u}' for u in args.late] +
                         [f'--absent {u}' for u in args.absent] +
                         [f'--excused {u} "{r}"' for u,r in args.excused]) +
                     f'\nWithout it this only shows the draft, and {", ".join(named)} '
                     'would not have been recorded.')
             if args.action=='confirm':
+                # `confirm` means do it now and ask nothing, which is what makes it the
+                # escape hatch for scripts and for anybody who has learned the flags. The
+                # screen below only ever appears on the bare `c3t roster`.
                 body['section'] = args.section
                 body['statuses'] = {u:{'status':'absent'} for u in args.absent}
                 body['statuses'].update({u:{'status':'present'} for u in args.present})
+                body['statuses'].update({u:{'status':'late'} for u in args.late})
                 body['statuses'].update({u:{'status':'excused','reason':reason} for u,reason in args.excused})
                 result = request('roster/confirm',body)
             else:
-                result = request('roster',query={**query,'section':args.section})
+                draft = request('roster',query={**query,'section':args.section})
+                if screens_on(args) and draft.get('roster'):
+                    result = take_attendance(draft,body,args)
+                    if result is None:
+                        return 0
+                else:
+                    result = draft
         elif command=='review':
             if args.download:
                 if not args.output:
@@ -260,10 +449,18 @@ def main(argv=None):
                     target.write(base64.b64decode(data['data'],validate=True))
                 result = {'downloaded':args.output,'artifact_hash':args.download}
             elif args.accept or args.reject:
+                if not args.uid:
+                    p.error('Name the cadet: c3t review USER --task N --accept --reason TEXT')
                 if not args.task or not args.reason:
                     p.error('Review decisions require --task and --reason')
                 result = request('review',{**body,'uid':args.uid,'task_id':args.task,'accepted':args.accept,'evidence':args.reason})
+            elif screens_on(args):
+                result = sign_off(args,body,query)
+                if result is None:
+                    return 0
             else:
+                if not args.uid:
+                    p.error('Name the cadet: c3t review USER')
                 result = request('review',query={**query,'uid':args.uid})
         elif command=='thm':
             if not args.values:
@@ -283,11 +480,17 @@ def main(argv=None):
             if not args.action:
                 result = request('htb',query={'window_id':args.window})
             elif args.action=='review':
-                if not args.value:
-                    p.error('HTB review requires a cadet account')
                 if args.confirm or args.reject:
+                    if not args.value:
+                        p.error('HTB review requires a cadet account')
                     result = request('htb/review',{**body,'uid':args.value,'accepted':args.confirm,'reason':args.reason})
+                elif screens_on(args):
+                    result = htb_sign_off(args,body)
+                    if result is None:
+                        return 0
                 else:
+                    if not args.value:
+                        p.error('HTB review requires a cadet account')
                     result = request('htb',query={'uid':args.value,'window_id':args.window})
             elif args.action=='evidence':
                 if not args.value:

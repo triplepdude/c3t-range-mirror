@@ -10,7 +10,7 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from app import api, common, colours, web
+from app import api, common, colours, queries, web
 
 @pytest.fixture
 def keys(tmp_path,monkeypatch):
@@ -362,3 +362,50 @@ def test_an_unnamed_review_is_untouched_on_a_night_with_no_boards():
     night = {'id':'2026-10-14-pe','date':'2026-10-14','definition':{'id':'2026-10-14-pe'}}
     conn = FakeConn({"origin'='section-plan'":[]})
     assert api.require_named_instrument(conn,cadet('sl','gold',['section_leader']),night) is None
+
+
+def test_a_section_leader_never_has_to_name_their_section():
+    """Omitting --section gives them their own, which is the only scope they have."""
+    conn = FakeConn({'FROM cadets':[cadet('a.one','gold'),cadet('b.two','black')]})
+    rows = queries.scoped_cadets(conn,cadet('sl','gold',['section_leader']))
+    assert [c['uid'] for c in rows]==['a.one']
+
+
+def test_naming_somebody_elses_section_is_answered_rather_than_emptied():
+    # The filter is an intersection, so a gold Section Leader asking for black used to get
+    # an empty list and no reason for it, which reads as "black section did nothing".
+    conn = FakeConn({'FROM cadets':[cadet('b.two','black')]})
+    with pytest.raises(HTTPException) as caught:
+        queries.scoped_cadets(conn,cadet('sl','gold',['section_leader']),'black')
+    assert caught.value.status_code==403
+    assert 'gold' in caught.value.detail
+
+
+def test_the_cic_may_still_name_any_section():
+    conn = FakeConn({'FROM cadets':[cadet('a.one','gold'),cadet('b.two','black')]})
+    rows = queries.scoped_cadets(conn,cadet('cic','black',['cic']),'gold')
+    assert [c['uid'] for c in rows]==['a.one']
+
+
+def test_late_is_an_attendance_status(monkeypatch):
+    import contextlib
+    roster = {'roster':[{'uid':'a.one','section':'gold','first_seen':None,'confirmed':None}]}
+    conn = FakeConn({'INSERT INTO attendance':[], 'INSERT INTO audit_log':[]})
+    monkeypatch.setattr(api.queries,'roster',lambda *a,**k: roster)
+    monkeypatch.setattr(api.queries,'practice',lambda *a,**k: {'id':'2026-09-21-pe','definition':None})
+    monkeypatch.setattr(api,'db',lambda: contextlib.nullcontext(conn))
+    out = api.write_command('roster/confirm',{'statuses':{'a.one':{'status':'late'}}},
+                            cadet('sl','gold',['section_leader']))
+    assert out['count']==1
+
+
+def test_an_invented_status_is_still_refused(monkeypatch):
+    import contextlib
+    roster = {'roster':[{'uid':'a.one','section':'gold','first_seen':None,'confirmed':None}]}
+    conn = FakeConn({'INSERT INTO attendance':[], 'INSERT INTO audit_log':[]})
+    monkeypatch.setattr(api.queries,'roster',lambda *a,**k: roster)
+    monkeypatch.setattr(api.queries,'practice',lambda *a,**k: {'id':'2026-09-21-pe','definition':None})
+    monkeypatch.setattr(api,'db',lambda: contextlib.nullcontext(conn))
+    with pytest.raises(ValueError):
+        api.write_command('roster/confirm',{'statuses':{'a.one':{'status':'tardy'}}},
+                          cadet('sl','gold',['section_leader']))
