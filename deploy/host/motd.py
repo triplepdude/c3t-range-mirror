@@ -164,36 +164,40 @@ def ai_watch(user, roles):
     return out
 
 
-def box_requests(roles):
-    """Boxes Section Leaders have asked for and nobody has answered yet.
+def waiting_on_you(roles):
+    """Everything waiting on this person, from every system, in one block.
 
-    Shown every login rather than once, because this is a list of work rather than a feed:
-    it stays in front of the CIC until the request is closed, which is the only thing that
-    makes asking worth a Section Leader's time.
+    The same list `sudo c3tctl brief` prints and the same list the `c3t` menu shows. One
+    computation in attention.py behind all three, so a banner that says the exercise is
+    staged and a menu that says it is not cannot both exist.
 
-    Read from a file the plans timer refreshes, not from the database. The banner has to
-    stay local and fast; a login that waits on a query is a login that can hang.
+    Read from the file the five-minute timer leaves behind rather than computed here. Two
+    of its sources are network calls, and a banner that can hang is a login that can hang.
     """
-    if 'cic' not in roles and 'platform_owner' not in roles:
+    if not roles & {'cic', 'xo', 'platform_owner'}:
         return []
     try:
-        rows = json.loads((Path('/srv/c3t/target-requests.json')).read_text())
+        payload = json.loads(Path('/srv/c3t/attention.json').read_text())
     except (OSError, ValueError):
         return []
-    rows = [row for row in rows if row.get('state') in ('open', 'building')]
-    if not rows:
+    items = payload.get('items') or []
+    if not items:
         return []
     gold, navy, dim = paint(GOLD), paint(NAVY), paint(DIM)
-    out = ['  ' + navy(f'{"BOX ASKS":<12}') + gold(f'{len(rows)} open')
-           + '  ' + dim('a Section Leader wants a target the catalogue does not have')]
-    for row in rows[:5]:
-        wanted = f"  for {row['practice_date']}" if row.get('practice_date') else ''
-        out.append('              ' + f"#{row['id']} {row.get('section', ''):<6} "
-                   + f"{row.get('uid', ''):<16}" + dim(row.get('state', '')))
-        out.append('                 ' + str(row.get('summary', ''))[:64] + dim(wanted))
-    if len(rows) > 5:
-        out.append('              ' + dim(f'and {len(rows) - 5} more'))
-    out.append('              ' + dim('sudo c3tctl targets'))
+    counts = {level: sum(1 for row in items if row['urgency'] == level)
+              for level in ('now', 'soon', 'later')}
+    headline = ', '.join(f'{counts[level]} {level}' for level in ('now', 'soon', 'later')
+                         if counts[level])
+    out = ['  ' + navy(f'{"WAITING":<12}') + gold(headline)
+           + '  ' + dim('sudo c3tctl brief, or pick it from the c3t menu')]
+    for row in items[:6]:
+        mark = {'now': gold('!'), 'soon': dim('-'), 'later': dim(' ')}[row['urgency']]
+        out.append(f'              {mark} ' + str(row['summary'])[:66])
+    if len(items) > 6:
+        out.append('              ' + dim(f'and {len(items) - 6} more'))
+    stamp = str(payload.get('at') or '')[:16].replace('T', ' ')
+    if stamp:
+        out.append('              ' + dim(f'as of {stamp}'))
     return out
 
 
@@ -238,7 +242,7 @@ def banner(user, today=None):
     label, box = htb_for(section, today)
     if label:
         row('HTB', f"{box}   {dim(label)}")
-    for extra in (box_requests(set(me.get('roles', []))),
+    for extra in (waiting_on_you(set(me.get('roles', []))),
                   ai_watch(user, set(me.get('roles', [])))):
         if extra:
             lines.append('')

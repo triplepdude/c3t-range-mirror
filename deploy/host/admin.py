@@ -737,6 +737,66 @@ def doctor(network=False):
         raise ValueError('Failed checks: ' + ', '.join(failures))
 
 
+def demo(args):
+    """Turn the shared demo account on or off, which is one key file in c3t-roster.
+
+    There is no switch for this and there cannot be one: `demo` is rejected by the roster
+    validator as an account anybody may write a row for, and the platform appends it itself.
+    What decides whether it works is whether keys/demo.pub exists on the approved branch. So
+    enabling it is a pull request adding that file and disabling it is a pull request
+    removing it, and this opens either of those from the host rather than making somebody
+    clone the repository to move one file.
+
+    Always a pull request, never immediate. The demo key is shared by everybody who holds
+    it, so who turned it on is exactly the kind of thing that should be written down where
+    the XO reads it.
+    """
+    path = DATA / 'roster/roster.yml'
+    keys = path.parent / 'keys'
+    live = (keys / 'demo.pub').is_file()
+    if args.demo_action == 'status':
+        print(f"The shared demo account is {'enabled' if live else 'disabled'}"
+              f" ({'keys/demo.pub is on ' if live else 'no keys/demo.pub on '}"
+              f"{read_config()['roster_branch']}).")
+        return
+    approved_checkout(path.parent, read_config()['roster_branch'])
+    if args.demo_action == 'enable':
+        from roster import key_text
+        key_text(args.key)                       # refuses anything but a bare public key
+    elif not live:
+        print('The demo account is already disabled; nothing to do.')
+        return
+    branch = 'demo-' + args.demo_action + '-' + dt.datetime.now(dt.timezone.utc).strftime('%Y%m%d%H%M%S')
+    base = read_config()['roster_branch']
+    run(['git', '-C', path.parent, 'checkout', '-b', branch])
+    # Same try/finally as visitor(), and for the same reason: this borrows the live checkout
+    # the host syncs from, and anything left on a feature branch makes every roster sync
+    # from then on refuse as 'not on the roster branch'.
+    try:
+        if args.demo_action == 'enable':
+            keys.mkdir(exist_ok=True)
+            shutil.copyfile(args.key, keys / 'demo.pub')
+        else:
+            run(['git', '-C', path.parent, 'rm', '--quiet', 'keys/demo.pub'])
+        run(['git', '-C', path.parent, 'add', 'keys'])
+        run(['git', '-C', path.parent, '-c', 'user.name=C3T Platform',
+             '-c', 'user.email=c3t-platform@localhost', 'commit', '-m',
+             f'{args.demo_action} the shared demo account; requested by {os.getenv("SUDO_USER", "root")}'])
+        run(['git', '-C', path.parent, 'push', '-u', 'origin', branch])
+        pull = gitea_api('/repos/c3t/c3t-roster/pulls', {
+            'head': branch, 'base': base,
+            'title': f'{args.demo_action.capitalize()} the shared demo account',
+            'body': 'Requested by ' + os.getenv('SUDO_USER', 'root') + '.\n\n'
+                    'The demo account is one shared key that a cadet whose own key has not '
+                    'merged yet can use to do the exercise rather than sit out. Nothing it '
+                    'does counts toward anybody\'s attendance or record. Enabling it is this '
+                    'file existing; disabling it is this file going away.'})
+    finally:
+        run(['git', '-C', path.parent, 'checkout', '--force', base])
+        run(['git', '-C', path.parent, 'clean', '-fd'], check=False)
+    print('The demo account is unchanged until review and merge: ' + pull['html_url'])
+
+
 def visitor(args):
     import yaml
     path = DATA / 'roster/roster.yml'
@@ -844,6 +904,7 @@ examples:
   sudo c3tctl aiwatch --days 7
   sudo c3tctl plans
   sudo c3tctl targets
+  sudo c3tctl brief
   sudo c3tctl thm set a.cadet 55 --path NCL
   sudo c3tctl visitor enable visitor01 --name 'A Visitor' --section gold \\
        --key /root/visitor.pub --expires 2026-10-15 --approval pr
@@ -1108,6 +1169,42 @@ decides, and an unset policy is an error rather than a guess.""")
             item.add_argument('--expires', required=True, metavar='DATE',
                               help='ISO date; access ends at the start of that day')
 
+    demo_parser = add('demo', 'the shared demo account, which is one key file', """\
+Turn the shared demo account on or off.
+
+It is one permanent account at index 26 that belongs to nobody. A cadet whose own key has
+not merged yet uses it to do the exercise instead of sitting out, and it is what you demo
+from on a projector. Nothing done on it counts toward anybody's attendance or record.
+
+There is no switch, because there cannot be one: the roster validator refuses `demo` as an
+account anybody may write a row for, and the platform appends it itself. What decides
+whether it works is whether keys/demo.pub exists on the approved branch. This opens the
+pull request that adds or removes that file, so nobody has to clone the repository to move
+one key around. Always reviewed, never immediate - the key is shared, so who turned it on
+belongs in writing.
+
+Rotating the key is the same command: enable again with the new file.""")
+    demo_actions = demo_parser.add_subparsers(dest='demo_action', required=True, metavar='ACTION')
+    demo_actions.add_parser('status', help='whether it is on, without changing anything')
+    demo_enable = demo_actions.add_parser('enable', help='open a pull request adding keys/demo.pub')
+    demo_enable.add_argument('--key', type=Path, required=True, metavar='FILE',
+                             help='absolute path to the shared public key')
+    demo_actions.add_parser('disable', help='open a pull request removing keys/demo.pub')
+
+    briefing = add('brief', 'everything waiting on you, from every system', """\
+One list, from Gitea, the platform and systemd together.
+
+Running this range used to mean holding four interfaces at once: Gitea for pull requests,
+`c3t` for the night, `c3tctl` for the platform, systemd for whether any of it ran. Nothing
+joined them up, so the way you found out tonight's exercise was never staged was that it
+was 1750 and nobody could start it.
+
+The same list is printed in your login banner and in the `c3t` menu. There is one
+computation behind all three, so they cannot tell you different things.""")
+    briefing.add_argument('--json', action='store_true', help='machine-readable, for the menu')
+    briefing.add_argument('--refresh', action='store_true',
+                          help='recompute rather than reading the cached copy')
+
     add('plans', 'open pull requests for plans written with `c3t plan`', """\
 Turn every section training plan a Section Leader wrote at the shell into a pull request.
 
@@ -1185,9 +1282,18 @@ The CIC gets the new records in their login banner; this is the whole file.""")
         backup(args.offhost)
     elif args.command == 'monitor':
         monitor()
+    elif args.command == 'brief':
+        import attention
+        payload = attention.refresh() if (args.refresh or args.json) else attention.stored()
+        if args.json:
+            print(json.dumps(payload, default=str))
+        else:
+            print('\n'.join(attention.render(payload)))
     elif args.command == 'plans':
         publish_plans()
-        mirror_target_requests()
+        # The same five minutes that carries plans over refreshes what the login banner
+        # shows, so the banner and this command are never describing different mornings.
+        __import__('attention').refresh()
     elif args.command == 'targets':
         target_requests(args)
     elif args.command == 'aiwatch':
@@ -1196,6 +1302,8 @@ The CIC gets the new records in their login banner; this is the whole file.""")
         approve(args.repository, args.number, args.listing)
     elif args.command == 'visitor':
         visitor(args)
+    elif args.command == 'demo':
+        demo(args)
     elif args.command == 'export':
         print(json.dumps(request('/internal/export?semester=' + urllib.parse.quote(args.semester)), indent=2))
     elif args.command == 'report':

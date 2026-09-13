@@ -1,5 +1,5 @@
 [Unit]
-Description=Open pull requests for section plans written with c3t plan
+Description=Carry section plans to Gitea and refresh what is waiting on the XO and CIC
 Requires=c3t.service
 After=c3t.service
 

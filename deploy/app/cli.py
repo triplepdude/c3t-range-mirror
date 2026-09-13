@@ -4,6 +4,7 @@ import base64
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import subprocess
 import sys
@@ -449,6 +450,342 @@ def show_plans(state, mode):
     print('\n  Written is not merged. The XO merges it, and merge is the approval.')
 
 
+# ---------------------------------------------------------------------------
+# The platform, from the same menu as everything else.
+#
+# An admin had four interfaces: this CLI for the night, c3tctl for the platform, Gitea for
+# pull requests, systemd for whether any of it ran. Nothing joined them, so the way you
+# found out tonight's exercise was never staged was that it was 1750. Everything below is
+# reachable from the one prompt, and it runs the same commands somebody would type, printed
+# as it goes, so what they learn here transfers the moment they want to type it.
+# ---------------------------------------------------------------------------
+
+CTL = '/usr/local/sbin/c3tctl'
+_ADMIN_HERE = None
+
+
+def admin_here():
+    """Whether this shell can drive the platform.
+
+    Two conditions, and both matter. The host wrapper sets C3T_HOST_CLI, which a workspace
+    never has; and the sudoers rule for c3t-admin has to actually work, which is the only
+    honest test of whether this account is allowed. A menu that offers what it cannot run
+    is worse than one that offers nothing.
+    """
+    global _ADMIN_HERE
+    if _ADMIN_HERE is None:
+        _ADMIN_HERE = bool(os.getenv('C3T_HOST_CLI') == '1' and subprocess.run(
+            ['sudo', '-n', CTL, '--help'], capture_output=True).returncode == 0)
+    return _ADMIN_HERE
+
+
+def ctl(argv, mode='auto', capture=False):
+    """Run one c3tctl command, showing the command line first."""
+    command = ['sudo', '-n', CTL] + [str(part) for part in argv]
+    if capture:
+        return subprocess.run(command, capture_output=True, text=True)
+    print('\n' + colour('$ sudo c3tctl ' + ' '.join(str(part) for part in argv), 'muted', mode))
+    return subprocess.run(command)
+
+
+def practice_date(prompt='Which date?'):
+    """Pick a practice date rather than typing one, because a typo here is a silent no-op."""
+    try:
+        rows = request('exercises')['exercises']
+    except RuntimeError:
+        rows = []
+    dates, seen = [], set()
+    for row in rows:
+        if row.get('origin') == 'section-plan' or str(row['date']) in seen:
+            continue
+        seen.add(str(row['date']))
+        dates.append((str(row['date']), str(row.get('lesson') or row['id'])))
+    if not dates:
+        typed = tui.ask('  date, as 2026-09-21')
+        return typed or None
+    pick = tui.choose(prompt, [('today', 'whatever is scheduled for today')] + dates)
+    if pick is None:
+        return None
+    return 'today' if pick == 0 else dates[pick - 1][0]
+
+
+def show_brief(args):
+    """The one list, computed now rather than read from the timer's copy."""
+    result = ctl(['brief', '--json'], capture=True)
+    try:
+        payload = json.loads(result.stdout)
+    except ValueError:
+        print(colour('Could not read the brief.', 'fail', args.color))
+        print(result.stderr[:400])
+        return
+    items = payload.get('items') or []
+    if not items:
+        print(colour('\nNothing is waiting on you.', 'ok', args.color))
+        return
+    print()
+    for level, heading in (('now', 'BEFORE YOU LEAVE THIS TERMINAL'),
+                           ('soon', 'BEFORE TONIGHT'), ('later', 'WHEN YOU HAVE A MOMENT')):
+        group = [row for row in items if row['urgency'] == level]
+        if not group:
+            continue
+        print(colour(heading, 'heading', args.color))
+        for row in group:
+            print('  ' + row['summary'])
+            if row.get('detail'):
+                print('     ' + colour(row['detail'], 'muted', args.color))
+            if row.get('do'):
+                print('     ' + colour(row['do'], 'accent', args.color))
+        print()
+
+
+def merge_something(args):
+    """Every open pull request, across all three repositories, in one picker.
+
+    This is the interface Gitea was for. Approving from here is not a way round the rule:
+    it submits a real review under the account in /etc/c3t/gitea-approver-token and CI must
+    still be green, exactly as in the web interface. What it removes is the tab hunting.
+    """
+    result = ctl(['brief', '--json'], capture=True)
+    try:
+        items = [row for row in json.loads(result.stdout).get('items', []) if row.get('kind') == 'merge']
+    except ValueError:
+        items = []
+    if not items:
+        print(colour('\nNo open pull requests.', 'ok', args.color))
+        return
+    pick = tui.choose('Which pull request?',
+                      [(row['summary'][:58], row.get('detail', '')) for row in items],
+                      hint='a number picks it, enter chooses, q cancels')
+    if pick is None:
+        return
+    chosen = items[pick]
+    if chosen.get('check') != 'success':
+        print(colour(f"\nCI on this one is {chosen.get('check')}. Merging will be refused "
+                     'until it passes.', 'warning', args.color))
+    if not tui.confirm(f"Approve and merge {chosen['summary'][:44]}?", default=False):
+        return
+    ctl(['approve', chosen['repository'], chosen['number']], args.color)
+
+
+SECTIONS = ('black', 'gold', 'grey', 'red')
+
+
+def visitor_slots():
+    """The five slots as the last roster sync left them, or all five as free if unreadable."""
+    result = ctl(['visitor', 'list'], capture=True)
+    try:
+        return json.loads(result.stdout)
+    except ValueError:
+        return [{'uid': f'visitor{n:02d}', 'active': False, 'full_name': ''} for n in range(1, 6)]
+
+
+def open_a_visitor_slot(args):
+    """The five slots are slots, not people. Fill one in for a named guest until a date."""
+    rows = visitor_slots()
+    free = [row for row in rows if not row.get('active')]
+    if not free:
+        print(colour('\nAll five slots are in use. Close one first.', 'warning', args.color))
+        for row in rows:
+            print(f"  {row['uid']}  {row.get('full_name', '')}")
+        return
+    pick = tui.choose('Which slot?', [(row['uid'], 'free') for row in free])
+    if pick is None:
+        return
+    slot = free[pick]['uid']
+    name = tui.ask("  the guest's real name, for the record")
+    if not name:
+        return
+    section = tui.choose('Which section do they sit with?',
+                         [(key, 'sets the tier their task list is measured against')
+                          for key in SECTIONS])
+    if section is None:
+        return
+    key = tui.ask('  absolute path to their public key file, on this host')
+    if not key:
+        return
+    expires = tui.ask('  access ends at the start of which day, as 2026-10-15')
+    # Strict ISO here and nowhere else on this CLI, because the roster validator parses it
+    # with fromisoformat. A date it cannot read fails late, and a date already past makes a
+    # slot that is silently disabled rather than an error.
+    if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', expires or ''):
+        print(colour('  That has to be an exact date, as 2026-10-15.', 'warning', args.color))
+        return
+    print(f"\n  {slot} for {name}, sitting with {SECTIONS[section]}, until {expires}.")
+    print(colour('  On this host visitor changes go through a pull request, so nothing '
+                 'changes until it is merged.', 'muted', args.color))
+    if not tui.confirm(f'Open {slot}?', default=False):
+        return
+    ctl(['visitor', 'enable', slot, '--name', name, '--section', SECTIONS[section],
+         '--key', key, '--expires', expires], args.color)
+
+
+def close_a_visitor_slot(args):
+    rows = [row for row in visitor_slots() if row.get('active')]
+    if not rows:
+        print(colour('\nNo visitor slot is open.', 'ok', args.color))
+        return
+    pick = tui.choose('Close which slot?',
+                      [(row['uid'], row.get('full_name', '')) for row in rows])
+    if pick is None:
+        return
+    slot = rows[pick]['uid']
+    if not tui.confirm(f'Close {slot}? Their home and any running instance go; history stays.',
+                       default=False):
+        return
+    ctl(['visitor', 'disable', slot], args.color)
+
+
+def enable_the_demo_account(args):
+    """One shared key, for the cadet whose own has not merged yet."""
+    result = ctl(['demo', 'status'], capture=True)
+    print('\n  ' + (result.stdout.strip() or 'could not be read'))
+    key = tui.ask('  absolute path to the shared demo public key, on this host')
+    if not key:
+        return
+    print(colour('  This opens a pull request; the demo account is unchanged until it '
+                 'merges.', 'muted', args.color))
+    if tui.confirm('Ask to enable the demo account?', default=False):
+        ctl(['demo', 'enable', '--key', key], args.color)
+
+
+def disable_the_demo_account(args):
+    if tui.confirm('Ask to disable the shared demo account?', default=False):
+        ctl(['demo', 'disable'], args.color)
+
+
+def answer_a_box_request(args):
+    result = ctl(['brief', '--json'], capture=True)
+    try:
+        items = [row for row in json.loads(result.stdout).get('items', []) if row.get('kind') == 'box']
+    except ValueError:
+        items = []
+    if not items:
+        print(colour('\nNo box requests are open.', 'ok', args.color))
+        return
+    pick = tui.choose('Which request?', [(row['summary'][:58], row.get('detail', '')) for row in items])
+    if pick is None:
+        return
+    number = str(items[pick]['summary']).split()[0].lstrip('#')
+    state = tui.choose('What is happening to it?',
+                       [('building', 'you are making it; stays in the banner'),
+                        ('done', 'it is in the catalogue now'),
+                        ('declined', 'not this season')])
+    if state is None:
+        return
+    note = tui.ask('  a note the Section Leader will read')
+    ctl(['targets', ('building', 'done', 'declined')[state], number] +
+        (['--note', note] if note else []), args.color)
+
+
+def set_a_thm_percentage(args):
+    uid = tui.ask('  which cadet, as a.cadet')
+    if not uid:
+        return
+    percent = tui.ask('  percent complete, 0 to 100')
+    if not percent:
+        return
+    path = tui.choose('Which path?', [(key, '') for key in ('CPTC', 'WEBEX', 'FORENSICS', 'NCL')])
+    if path is None:
+        return
+    ctl(['thm', 'set', uid, percent, '--path',
+         ('CPTC', 'WEBEX', 'FORENSICS', 'NCL')[path]], args.color)
+
+
+def stage_an_exercise(args):
+    date = practice_date('Stage which night?')
+    if date:
+        ctl(['deploy', '--date', date], args.color)
+
+
+def build_the_boards(args):
+    date = practice_date('Build the boards for which night?')
+    if date:
+        ctl(['sections', '--date', date], args.color)
+
+
+def tear_down_a_date(args):
+    date = practice_date('Tear down which night?')
+    if not date:
+        return
+    if tui.confirm(f'Destroy every running target for {date}? Records are untouched.',
+                   default=False):
+        ctl(['teardown', '--date', date], args.color)
+
+
+def one_nights_report(args):
+    date = practice_date('Report on which night?')
+    if date:
+        ctl(['report', '--date', date], args.color)
+
+
+def export_a_semester(args):
+    semester = tui.ask('  which semester, as 2026-fall')
+    if semester:
+        ctl(['export', '--semester', semester], args.color)
+
+
+def rebuild_every_workspace(args):
+    if tui.confirm('Rebuild every cadet container from the image? Their homes are untouched.',
+                   default=False):
+        ctl(['reap', '--recycle-workspaces'], args.color)
+
+
+def reset_the_demo_account(args):
+    if tui.confirm('Wipe the shared demo account? Everything in it goes.', default=False):
+        ctl(['reap', '--wipe-demo'], args.color)
+
+
+def admin_tree():
+    """What an administrator can do, grouped the way a night actually goes."""
+    return [
+        ('What is waiting on you', 'Gitea, the platform and systemd in one list', show_brief),
+        ('Merge a pull request', 'all three repositories, with the CI state', merge_something),
+        ("Tonight's range", 'stage it, build the boards, check it', [
+            ('Stage an exercise for a night', 'a merge is not a deployment', stage_an_exercise),
+            ('Build the Drill Boards', 'for a plan merged after 1545', build_the_boards),
+            ('Check the range', 'the five minutes before 1700 that saves the block',
+             ctl_leaf(['doctor', '--network'])),
+            ('Tear down a night', "destroys that night's running targets", tear_down_a_date),
+        ]),
+        ('People', 'the roster, visitors and the demo account', [
+            ('Sync the roster now', 'rather than waiting for the five-minute timer',
+             ctl_leaf(['roster', 'sync'])),
+            ('Show the visitor slots', 'all five, and who holds them', ctl_leaf(['visitor', 'list'])),
+            ('Open a visitor slot', 'for a named guest until a date', open_a_visitor_slot),
+            ('Close a visitor slot', 'home and instance go; history stays', close_a_visitor_slot),
+            ('The shared demo account', 'for a cadet whose own key has not merged yet', [
+                ('Is it on?', 'one key file on the approved branch', ctl_leaf(['demo', 'status'])),
+                ('Ask to enable it', 'opens a pull request adding the shared key',
+                 enable_the_demo_account),
+                ('Ask to disable it', 'opens a pull request removing it',
+                 disable_the_demo_account),
+                ('Wipe it now', 'what the 0005 timer does nightly', reset_the_demo_account),
+            ]),
+        ]),
+        ('Plans and boxes', 'what Section Leaders have sent you', [
+            ('Carry written plans to Gitea', 'opens or updates their pull requests', ctl_leaf(['plans'])),
+            ('Show box requests', 'what they want the catalogue to grow', ctl_leaf(['targets', 'list'])),
+            ('Answer a box request', 'building, done or declined, with a note',
+             answer_a_box_request),
+        ]),
+        ('Records', 'reports, exports and the watch', [
+            ("This week's report", 'the AAR text', ctl_leaf(['report', '--week'])),
+            ("One night's report", '', one_nights_report),
+            ('Export a semester', 'everything, as JSON', export_a_semester),
+            ('AI watch', 'what the range looked up', ctl_leaf(['aiwatch', '--days', '7'])),
+            ('Set a THM percentage', 'for one cadet on one path', set_a_thm_percentage),
+        ]),
+        ('The machine', 'timers, backups, disk', [
+            ('Health check', 'capacity and disk, recorded', ctl_leaf(['monitor'])),
+            ('Host checks', 'without the live network probes', ctl_leaf(['doctor'])),
+            ('Back up now', 'database, Gitea and the identity files', ctl_leaf(['backup'])),
+            ('Reap expired instances', 'what the ten-minute timer does', ctl_leaf(['reap'])),
+            ('Rebuild every workspace', 'from the current image', rebuild_every_workspace),
+            ('Reload the schedule', 'after editing schedule.py', ctl_leaf(['schedule', 'sync'])),
+        ]),
+    ]
+
+
 def screens_on(args):
     """Whether this invocation gets a screen rather than a print.
 
@@ -564,37 +901,116 @@ def build_argv(action, args):
     return None
 
 
-CADET_ACTIONS = [("Start tonight's exercise", ['start']), ('Task list', ['tasks']),
-                 ('Hand in a flag', 'submit'), ('Verify a task', 'check'),
-                 ('Upload an artifact', 'upload'), ('Write the deliverable', ['notes']),
-                 ('Hack The Box', ['htb']), ('Report a THM percentage', 'thm'),
-                 ('Dashboard link', ['web']), ('My record', ['status']),
-                 ('Rebuild my workspace', 'reset')]
-STAFF_ACTIONS = [('Take attendance', ['roster']), ('Section progress', ['progress']),
-                 ('Sign off a task', ['review']), ('Review a Hack The Box claim', ['htb', 'review']),
-                 ("This week's report", ['report', '--week'])]
+# ---------------------------------------------------------------------------
+# One prompt for everything, grouped so a single keystroke always settles.
+#
+# Menus are kept to nine entries or fewer on purpose. A number acts the moment no longer
+# number could be valid, so on a list of seventeen the digit 1 has to wait for a second
+# key - and 1 is where the most-used thing sits. Grouping is what makes the shortcut real.
+# ---------------------------------------------------------------------------
+
+def cli_leaf(action):
+    """A leaf that runs this same CLI, exactly as somebody would have typed it."""
+    return ('cli', action)
 
 
-def run_menu(state, args):
-    """The printed menu, and then the same list you can drive with the arrow keys."""
-    staff = bool(set(state['account']['roles']) & {'section_leader', 'xo', 'cic', 'platform_owner'})
-    actions = (STAFF_ACTIONS if staff else []) + CADET_ACTIONS
+def ctl_leaf(argv):
+    """A leaf that runs c3tctl on the host."""
+    return ('ctl', argv)
+
+
+def cadet_tree():
+    return [
+        ('My exercise', 'tonight, and the deliverable', [
+            ("Start tonight's exercise", 'brings up your target', cli_leaf(['start'])),
+            ('Task list', 'and where you are on it', cli_leaf(['tasks'])),
+            ('Hand in a flag or an answer', '', cli_leaf('submit')),
+            ('Verify a task', 'runs the automated checker', cli_leaf('check')),
+            ('Upload an artifact', '', cli_leaf('upload')),
+            ('Write the deliverable', 'opens your editor', cli_leaf(['notes'])),
+            ('Buy your target more time', '', cli_leaf(['extend'])),
+        ]),
+        ('Hack The Box and TryHackMe', 'the fortnight between practices', [
+            ('Where you are', 'your box, your claim, days left', cli_leaf(['htb'])),
+            ('Claim the user flag', '', cli_leaf(['htb', 'user'])),
+            ('Claim root and write it up', 'opens your editor for the writeup',
+             cli_leaf(['htb', 'root', '--notes'])),
+            ('Report a THM percentage', '', cli_leaf('thm')),
+            ('Everything asynchronous', '', cli_leaf(['async'])),
+        ]),
+        ('My record', 'status, history and the dashboard', [
+            ('Status', 'tonight at a glance', cli_leaf(['status'])),
+            ('History', 'every submission and every night', cli_leaf(['history'])),
+            ('Dashboard link', 'single use, good for five minutes', cli_leaf(['web'])),
+            ('Every exercise', 'and the number that names it', cli_leaf(['exercises'])),
+        ]),
+        ('Rebuild my workspace', 'any night; your home directory survives', cli_leaf('reset')),
+        ('Help', 'the commands behind all of this', cli_leaf(['help'])),
+    ]
+
+
+def staff_tree():
+    return [
+        ('My section tonight', 'attendance and sign-offs', [
+            ('Take attendance', 'the screen; s saves', cli_leaf(['roster'])),
+            ('Section progress', 'task by task', cli_leaf(['progress'])),
+            ('Sign off a drill or a task', 'pick a cadet, pick a task', cli_leaf(['review'])),
+            ('Review a Hack The Box claim', '', cli_leaf(['htb', 'review'])),
+            ("This week's report", 'the AAR text', cli_leaf(['report', '--week'])),
+        ]),
+        ('Next week', "write your section's drills", [
+            ('Write a plan', 'three drills, answered one question at a time',
+             cli_leaf(['plan'])),
+            ('Where my plans got to', 'and any box I asked for', cli_leaf(['plan', '--show'])),
+        ]),
+    ]
+
+
+def run_tree(args, nodes, title):
+    """Walk a menu. A branch opens; a leaf runs, and says what it ran."""
     while True:
-        pick = tui.choose('What next?', [label for label, _ in actions],
-                          hint='up/down to move, enter to run it, q to leave')
+        pick = tui.choose(title, [(label, detail) for label, detail, _ in nodes],
+                          hint='a number picks it, arrows or j/k move, q goes back')
         if pick is None:
-            return 0
-        argv = build_argv(actions[pick][1], args)
-        if argv is None:
+            return
+        label, _, action = nodes[pick]
+        if isinstance(action, list):
+            run_tree(args, action, label)
             continue
         print()
         try:
-            main(argv)
-        except SystemExit:                    # a bad number reached argparse; stay in the menu
+            if callable(action):
+                action(args)
+            elif action[0] == 'ctl':
+                ctl(action[1], args.color)
+            else:
+                argv = build_argv(action[1], args)
+                if argv is not None:
+                    main(argv)
+        except SystemExit:
             pass
-        except KeyboardInterrupt:             # abandon this one command, not the session
+        except (OSError, RuntimeError, ValueError) as exc:
+            print(colour('[FAIL] ' + str(exc), 'fail', args.color))
+        except KeyboardInterrupt:
             print('\nStopped.')
         print()
+
+
+def run_menu(state, args):
+    """The printed menu, and then the same list you can drive with the arrow keys.
+
+    An administrator sitting on the host gets the platform in here too, so there is one
+    prompt rather than one for the night, one for the platform and a browser for Gitea.
+    """
+    roles = set(state['account']['roles'])
+    nodes = list(cadet_tree())
+    if roles & {'section_leader', 'xo', 'cic', 'platform_owner'}:
+        nodes = staff_tree() + nodes
+    if admin_here():
+        nodes = [('The platform', 'everything under the night, from one place',
+                  admin_tree())] + nodes
+    run_tree(args, nodes, 'What next?')
+    return 0
 
 
 def main(argv=None):

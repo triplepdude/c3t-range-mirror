@@ -4,4 +4,8 @@ export C3T_TOKEN
 C3T_TOKEN=$(sudo -n /usr/local/libexec/c3t-login --token)
 export C3T_API_URL=http://127.0.0.1:8000
 export PYTHONPATH=/opt/c3t/deploy
+# Says this is the host CLI rather than the copy inside a workspace, which is what lets the
+# menu offer the platform commands. A cadet's container has no c3tctl and no sudo to reach
+# one, so the variable is simply absent there and the admin half of the menu never appears.
+export C3T_HOST_CLI=1
 exec /opt/c3t/.venv/bin/python -m app.cli "$@"

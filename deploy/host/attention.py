@@ -1,0 +1,242 @@
+#!/usr/bin/env python3
+"""Everything waiting on the XO or the CIC, from every system, in one list.
+
+WHY THIS EXISTS. Running this range used to mean holding four interfaces in your head at
+once: Gitea for pull requests, `c3t` for the night, `c3tctl` for the platform, and systemd
+for whether any of it ran. Nothing joined them up, so the way you found out that tonight's
+exercise was never staged was that it was 1750 and nobody could start it.
+
+So there is one computation, here, and three places show it: the login banner, the `c3t`
+menu, and `c3tctl brief`. They cannot disagree with each other, because there is nothing
+for them to disagree about - they render the same list.
+
+EVERY SOURCE IS OPTIONAL. A brief that raises because Gitea is slow is a brief nobody can
+use at 1700, which is exactly when they need it. Each section is wrapped; a source that
+fails contributes a line saying so and the rest still renders.
+"""
+import datetime as dt
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common import DATA, atomic_write, read_config, request
+
+STATE = DATA / 'attention.json'
+REPOSITORIES = ('c3t-roster', 'c3t-lessons', 'c3t-exercises')
+# now, soon, later: what to do before you leave the terminal, before tonight, and sometime.
+URGENCY = ('now', 'soon', 'later')
+
+
+def item(urgency, kind, summary, detail='', do=''):
+    return {'urgency': urgency, 'kind': kind, 'summary': summary, 'detail': detail, 'do': do}
+
+
+def pull_requests():
+    """What is sitting in Gitea waiting for somebody to read it and press Merge.
+
+    Nothing on this platform opens a pull request by itself and nothing merges one, so this
+    queue only ever empties because a person emptied it. Carrying the CI state means the
+    ones that cannot merge yet are visibly different from the ones that are just waiting.
+    """
+    from admin import gitea_api
+    out = []
+    for repository in REPOSITORIES:
+        try:
+            pulls = gitea_api(f'/repos/c3t/{repository}/pulls?state=open&limit=30')
+        except Exception as exc:                                   # noqa: BLE001
+            out.append(item('soon', 'gitea', f'{repository}: could not be read', str(exc)[:120]))
+            continue
+        for pull in pulls:
+            state = '?'
+            try:
+                statuses = gitea_api(f"/repos/c3t/{repository}/commits/{pull['head']['sha']}/statuses")
+                owned = [s for s in statuses if s.get('context') == 'c3t/exercise'
+                         and (s.get('creator') or {}).get('login') == 'c3t-platform']
+                state = owned[0]['status'] if owned else 'not checked yet'
+            except Exception:                                      # noqa: BLE001
+                pass
+            urgency = 'now' if state == 'success' else 'soon'
+            who = (pull.get('user') or {}).get('login', '?')
+            row = item(urgency, 'merge',
+                       f"{repository} #{pull['number']}: {pull.get('title', '')}",
+                       f"opened by {who}, check {state}",
+                       f"sudo c3tctl approve {repository} {pull['number']}")
+            # Carried as fields as well as prose, so the menu can offer the merge itself
+            # rather than making somebody read a command line and retype it.
+            row.update(repository=repository, number=pull['number'], check=state)
+            out.append(row)
+    return out
+
+
+def plans_and_boxes():
+    """The two queues Section Leaders can put something into."""
+    out = []
+    try:
+        for row in request('/internal/plans')['plans']:
+            out.append(item('soon', 'plan',
+                            f"{row['section']} plan for {row['practice_date']} is waiting to be carried over",
+                            f"written by {row['uid']}", 'sudo c3tctl plans'))
+    except Exception as exc:                                       # noqa: BLE001
+        out.append(item('soon', 'plan', 'pending plans could not be read', str(exc)[:120]))
+    try:
+        for row in request('/internal/target-requests')['requests']:
+            out.append(item('later', 'box',
+                            f"#{row['id']} {row['section']}: {row['summary']}",
+                            f"asked by {row['uid']}" + (f", for {row['practice_date']}"
+                                                        if row.get('practice_date') else ''),
+                            f"sudo c3tctl targets done {row['id']} --note \"...\""))
+    except Exception as exc:                                       # noqa: BLE001
+        out.append(item('later', 'box', 'box requests could not be read', str(exc)[:120]))
+    return out
+
+
+def tonight(today=None):
+    """Is the next practice actually ready, and is it ready today or in a fortnight."""
+    today = today or dt.date.today()
+    out = []
+    try:
+        rows = request('/internal/report?week=false')
+    except Exception:                                              # noqa: BLE001
+        rows = None
+    try:
+        listing = json.loads(subprocess.run(
+            ['docker', 'exec', 'c3t-c3t-db-1', 'psql', '-U', 'postgres', '-d', 'c3t', '-t', '-A',
+             '-c', "SELECT coalesce(json_agg(row_to_json(t)),'[]') FROM ("
+                   " SELECT id,date,lesson,definition IS NOT NULL AS deployed,"
+                   " definition->>'origin' AS origin FROM practices"
+                   " WHERE date>=current_date ORDER BY date,id LIMIT 12) t"],
+            capture_output=True, text=True, timeout=20).stdout.strip() or '[]')
+    except Exception as exc:                                       # noqa: BLE001
+        return [item('soon', 'range', 'the practice schedule could not be read', str(exc)[:120])]
+    team = [row for row in listing if row.get('origin') != 'section-plan']
+    if not team:
+        return out
+    nxt = team[0]
+    when = dt.date.fromisoformat(str(nxt['date']))
+    days = (when - today).days
+    if not nxt['deployed']:
+        urgency = 'now' if days <= 1 else 'soon' if days <= 7 else 'later'
+        out.append(item(urgency, 'range',
+                        f"{nxt['lesson']} on {nxt['date']} is not staged"
+                        + (' - that is today' if days == 0 else f' - {days} days away'),
+                        'a merge is not a deployment; the 0300 timer only ever does tomorrow',
+                        f"sudo c3tctl deploy --date {nxt['date']}"))
+    if days == 0:
+        boards = [row for row in listing if row.get('origin') == 'section-plan'
+                  and str(row['date']) == str(nxt['date'])]
+        if len(boards) < 4:
+            out.append(item('now', 'range',
+                            f'{len(boards)} of 4 Drill Boards built for tonight',
+                            'a plan merged after 1545 needs this by hand',
+                            'sudo c3tctl sections --date today'))
+    return out
+
+
+def platform():
+    """The things that should have run on their own, and the disk they run on."""
+    out = []
+    try:
+        failed = subprocess.run(['systemctl', 'list-units', '--failed', '--no-legend', '--plain'],
+                                capture_output=True, text=True, timeout=10).stdout.split('\n')
+        for line in failed:
+            name = line.split()[0] if line.split() else ''
+            if name.startswith('c3t'):
+                out.append(item('now', 'platform', f'{name} has failed',
+                                'it will not retry on its own', f'journalctl -u {name} -n 50'))
+    except Exception:                                              # noqa: BLE001
+        pass
+    try:
+        import shutil
+        disk = shutil.disk_usage(DATA)
+        free = round(100 * disk.free / disk.total, 1)
+        if free < 25:
+            out.append(item('now' if free < 15 else 'soon', 'platform',
+                            f'{free}% disk free',
+                            'new instances are refused below 15%',
+                            'sudo c3tctl reap --recycle-workspaces'))
+    except Exception:                                              # noqa: BLE001
+        pass
+    try:
+        import dnswatch
+        recent = dnswatch.events(days=7)
+        if recent:
+            people = sorted({row.get('uid') or row.get('ip') for row in recent})
+            out.append(item('later', 'watch',
+                            f'{len(recent)} AI lookups from {len(people)} workspace(s) this week',
+                            ', '.join(str(who) for who in people[:6]),
+                            'sudo c3tctl aiwatch --days 7'))
+    except Exception:                                              # noqa: BLE001
+        pass
+    return out
+
+
+def gather(today=None):
+    everything = []
+    for source in (pull_requests, plans_and_boxes, platform):
+        try:
+            everything.extend(source())
+        except Exception as exc:                                   # noqa: BLE001
+            everything.append(item('soon', 'error', f'{source.__name__} failed', str(exc)[:160]))
+    try:
+        everything.extend(tonight(today))
+    except Exception as exc:                                       # noqa: BLE001
+        everything.append(item('soon', 'error', 'tonight failed', str(exc)[:160]))
+    everything.sort(key=lambda row: URGENCY.index(row['urgency']))
+    return everything
+
+
+def refresh(today=None):
+    """Recompute and leave it where the login banner can read it.
+
+    The banner reads a file rather than calling any of this, because a banner that can hang
+    is a login that can hang, and two of the sources above are network calls.
+    """
+    import grp
+    payload = {'at': dt.datetime.now().astimezone().isoformat(timespec='seconds'),
+               'items': gather(today)}
+    atomic_write(STATE, json.dumps(payload, indent=2, default=str), mode=0o640)
+    try:
+        os.chown(STATE, 0, grp.getgrnam('c3t-admin').gr_gid)
+    except (KeyError, PermissionError, OSError):
+        pass
+    return payload
+
+
+def stored():
+    try:
+        return json.loads(STATE.read_text())
+    except (OSError, ValueError):
+        return {'at': None, 'items': []}
+
+
+def render(payload, colour=lambda text, *a: text):
+    lines, at = [], payload.get('at')
+    items = payload.get('items') or []
+    if not items:
+        lines.append('  Nothing is waiting on you.')
+        return lines
+    for level in URGENCY:
+        group = [row for row in items if row['urgency'] == level]
+        if not group:
+            continue
+        heading = {'now': 'BEFORE YOU LEAVE THIS TERMINAL', 'soon': 'BEFORE TONIGHT',
+                   'later': 'WHEN YOU HAVE A MOMENT'}[level]
+        lines.append('  ' + colour(heading, 'heading'))
+        for row in group:
+            lines.append('    ' + row['summary'])
+            if row.get('detail'):
+                lines.append('       ' + colour(row['detail'], 'muted'))
+            if row.get('do'):
+                lines.append('       ' + colour(row['do'], 'accent'))
+    if at:
+        lines.append('  ' + colour(f'as of {at[:16].replace("T", " ")}', 'muted'))
+    return lines
+
+
+if __name__ == '__main__':
+    if os.geteuid() != 0:
+        sys.exit('run as root')
+    print('\n'.join(render(refresh())))

@@ -1,5 +1,5 @@
 [Unit]
-Description=Carry section plans to Gitea every five minutes
+Description=Carry plans to Gitea and refresh the brief, every five minutes
 
 [Timer]
 OnBootSec=4min
