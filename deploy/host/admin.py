@@ -692,6 +692,19 @@ def backup(offhost=False):
     print(f'Backup complete: {complete}')
 
 
+def git_environment():
+    """The environment git needs to reach the public repository, or None if it cannot.
+
+    One environment for fetch and push both. Splitting them is what produced a fetch that
+    failed in silence and a push that was then refused for a reason nothing explained.
+    """
+    key = CONFIG_DIR / 'github-key'
+    if not key.is_file():
+        return None
+    return dict(os.environ, GIT_SSH_COMMAND=(
+        f'ssh -i {key} -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes'))
+
+
 def offsite(target, push=False):
     """The disaster-recovery seed: everything needed to rebuild this range, and nothing else.
 
@@ -733,8 +746,28 @@ def offsite(target, push=False):
     # Catch up with the real repository first. Without this the seed checkout drifts the
     # moment anybody commits anywhere else, and every push from then on is rejected - which
     # is discovered on the morning somebody needs the seed and not before.
-    run(['git', '-C', target, 'fetch', '--quiet', 'origin'], check=False)
-    run(['git', '-C', target, 'merge', '--ff-only', '--quiet', 'FETCH_HEAD'], check=False)
+    #
+    # The fetch needs the deploy key exactly as much as the push does. It did not have it,
+    # and because it is check=False it failed in silence: the checkout never caught up, the
+    # remote-tracking ref stayed where it was, and the push was then refused as a
+    # non-fast-forward with nothing in the output explaining why.
+    # A detached HEAD here is a seed nobody will ever see: the commits land on no branch and
+    # the next push has nothing to send. Reattach before anything else, every run.
+    if not run(['git', '-C', target, 'branch', '--show-current'],
+               capture_output=True, check=False).stdout.strip():
+        run(['git', '-C', target, 'checkout', '--quiet', '-B', 'main'], check=False)
+    environment = git_environment()
+    subprocess.run(['git', '-C', str(target), 'fetch', '--quiet', 'origin', 'main'],
+                   check=False, env=environment)
+    ahead = run(['git', '-C', target, 'merge', '--ff-only', '--quiet', 'origin/main'],
+                check=False, capture_output=True).returncode
+    if ahead:
+        # Not a fast-forward, which means this checkout carries seed commits the public
+        # repository has not got - normally because a push failed once. Everything in here is
+        # regenerated from the live host on every run, so replaying them on top is always
+        # safe and always what was wanted. A weekly unattended timer that needs a human to
+        # resolve this is a timer that goes red and stays red.
+        run(['git', '-C', target, 'rebase', '--quiet', 'origin/main'], check=False)
     restore = target / 'restore'
     restore.mkdir(exist_ok=True)
     config = read_config()
@@ -811,20 +844,22 @@ def offsite(target, push=False):
          'records - those stay in Gitea and in the local snapshot.'], check=False)
     print(f'Committed the restore seed in {target}.')
     if not push:
-        print('Not pushed. Push it yourself, or run again with --push once /etc/c3t/github-key exists.')
+        print('Not pushed. Push it yourself, or run again with --push.')
         return
-    key = CONFIG_DIR / 'github-key'
-    if not key.is_file():
+    if environment is None:
         raise ValueError(
-            'No /etc/c3t/github-key, so this host cannot push to the public repository.\n'
+            'No /etc/c3t/github-key, so this host cannot reach the public repository.\n'
             'Make one and give it write access as a deploy key:\n'
             '  sudo ssh-keygen -t ed25519 -N "" -C c3t-offsite -f /etc/c3t/github-key\n'
             '  sudo cat /etc/c3t/github-key.pub     # add to the repo as a deploy key, write on\n'
             'The commit is already made locally; push it by hand in the meantime.')
-    environment = dict(os.environ, GIT_SSH_COMMAND=(
-        f'ssh -i {key} -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes'))
-    subprocess.run(['git', '-C', str(target), 'push', 'origin', 'HEAD'],
-                   check=True, env=environment)
+    result = subprocess.run(['git', '-C', str(target), 'push', 'origin', 'HEAD:main'],
+                            check=False, env=environment)
+    if result.returncode:
+        raise ValueError(
+            f'The push was refused. {target} is ahead of the public repository in a way that '
+            'is not a fast-forward,\nwhich happens when somebody has pushed there directly. '
+            f'Reconcile it by hand:\n  sudo git -C {target} pull --rebase origin main')
     print('Pushed.')
 
 
