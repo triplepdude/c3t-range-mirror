@@ -17,6 +17,7 @@ a merge authority still merges, which is the same gate as every other change.
 """
 import argparse
 import base64
+import hashlib
 import os
 import sys
 import urllib.parse
@@ -49,7 +50,7 @@ def current(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--branch', default='publish-plan-contract')
+    parser.add_argument('--branch', help='override the content-derived branch name')
     parser.add_argument('--dry-run', action='store_true')
     args = parser.parse_args()
     if os.geteuid() != 0:
@@ -70,7 +71,14 @@ def main():
         print(f'\n{len(changed)} file(s) would be published.')
         return 0
 
-    branch, first = args.branch, True
+    # A branch name derived from what is being published, because a merge deliberately
+    # keeps its branch - deleting it is what leaves a reopened pull request with nothing to
+    # merge from - so a fixed name collides with the previous run and Gitea answers 422.
+    # Deriving it also means publishing the same content twice is the same branch.
+    digest = hashlib.sha256(''.join(sorted(
+        f'{path}:{text}' for path, (_, text) in changed.items())).encode()).hexdigest()[:8]
+    branch = args.branch or f'publish-plan-contract-{digest}'
+    first = True
     for path, (sha, wanted) in changed.items():
         body = {'message': f'Publish {path} from the platform',
                 'content': base64.b64encode(wanted.encode()).decode()}

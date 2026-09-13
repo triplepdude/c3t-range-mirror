@@ -174,28 +174,36 @@ section-<date>-<your section>          e.g. section-2026-10-14-black
 Your cadets see the drills with:
 
 ```
-c3t --exercise section-2026-10-14-black tasks
+c3t --exercise board tasks
 ```
+
+**`board` means your own section's board, today.** There is exactly one per section per
+night and it is always the one you want, so nobody types a date. The full id still works,
+and so does a number from `c3t exercises` for the team practice.
 
 **You sign each drill off.** Nothing on a board is machine-graded — there is no target to
 start, no flag to submit and no checker to run. `c3t start` on a board is refused, and that
 is the design, not a gap. The verifier is you, standing in the room:
 
 ```
-c3t --exercise section-2026-10-14-black progress --section black
-c3t --exercise section-2026-10-14-black review c25smith --task 2 --accept --reason "explained the flags"
+c3t --exercise board progress
+c3t --exercise board review
 ```
 
-`--exercise` goes **before** the command, not after it. Set a shell variable at 1714 and stop
-thinking about it:
+`--exercise` goes **before** the command, not after it. `c3t --exercise board review` with
+nothing else opens the sign-off screen: pick a cadet, pick a drill, accept or reject, say
+what you saw. Every row on every screen has a number, so pressing 2 picks the second one.
+Arrows and `j`/`k` move; on the attendance screen `h` and `l` change the status, and from
+the default of present one press of `l` is late.
+
+Typed out, for a script or a hurry:
 
 ```
-B=section-2026-10-14-black
-c3t --exercise $B review c25smith --task 2 --accept --reason "explained the flags"
+c3t --exercise board review c25smith --task 2 --accept --reason "explained the flags"
 ```
 
 If you type `c3t review ...` with no `--exercise` on a night that has boards, it is refused
-and told to name one. That refusal exists because task ids start at 1 on every instrument,
+and told to name one. `--exercise board` is the answer, every time. That refusal exists because task ids start at 1 on every instrument,
 so an unqualified review would have silently recorded your drill sign-off against the team
 PE — accepted, no warning, and wrong.
 
@@ -216,8 +224,8 @@ drills:
 each one is good for. At 1715 your cadets run:
 
 ```
-c3t --exercise section-2026-10-14-black start
-c3t --exercise section-2026-10-14-black tasks
+c3t --exercise board start
+c3t --exercise board tasks
 ```
 
 and get their own copy of that box on their own network, at `172.24.<their index>.20`. It
