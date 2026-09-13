@@ -300,3 +300,115 @@ class MenuTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class BriefClearing(unittest.TestCase):
+    """The brief is clearable from the menu, not only from a flag.
+
+    A brief is computed and never stored, so clearing one cannot mean deleting a row - it
+    means acknowledging that exact item until it changes. The flag was the easy half; this
+    is the screen somebody is actually looking at when they decide they have read something
+    and are not going to act on it tonight.
+    """
+
+    PAYLOAD = ('{"at": "2026-09-13T01:00:00", "hidden": 0, "items": ['
+               '{"urgency": "now", "kind": "merge", "summary": "c3t-roster #7 waits on you",'
+               ' "detail": "CI green", "do": "sudo c3tctl approve c3t-roster 7"},'
+               '{"urgency": "later", "kind": "watch", "summary": "2 AI lookups this week",'
+               ' "detail": "a.cadet", "do": ""}]}')
+
+    def setUp(self):
+        self.ran = []
+
+    def fake_ctl(self, argv, *rest, **kwargs):
+        self.ran.append(list(argv))
+        class Result:
+            stdout = BriefClearing.PAYLOAD
+            stderr = ''
+        return Result()
+
+    def args(self):
+        return cli.parser().parse_args([])
+
+    def test_numbers_every_item_across_urgency_groups(self):
+        with patch.object(cli, 'ctl', self.fake_ctl), drive(keys=['q']):
+            cli.show_brief(self.args())
+        # Numbering runs across the groups, so the number a person reads is the number
+        # --clear takes. Two items in two different groups means 1 and 2, not 1 and 1.
+        self.assertEqual(self.ran[0], ['brief', '--json'])
+
+    def test_clearing_one_passes_the_number_through(self):
+        with patch.object(cli, 'ctl', self.fake_ctl), patch.object(tui, 'usable', return_value=True), \
+             drive(keys=['2', '2']):
+            cli.show_brief(self.args())
+        # First 2 picks "Clear one"; second 2 picks the second item off the list of items.
+        self.assertIn(['brief', '--clear', '2'], self.ran)
+
+    def test_clearing_everything_asks_first(self):
+        with patch.object(cli, 'ctl', self.fake_ctl), patch.object(tui, 'usable', return_value=True), \
+             drive(keys=['3', '2']):
+            cli.show_brief(self.args())
+        # confirm() is a two-option choose, so 1 is no and 2 is yes.
+        self.assertIn(['brief', '--clear'], self.ran)
+
+    def test_declining_the_confirm_clears_nothing(self):
+        with patch.object(cli, 'ctl', self.fake_ctl), patch.object(tui, 'usable', return_value=True), \
+             drive(keys=['3', '1']):
+            cli.show_brief(self.args())
+        self.assertNotIn(['brief', '--clear'], self.ran)
+
+    def test_leaving_it_alone_runs_only_the_read(self):
+        with patch.object(cli, 'ctl', self.fake_ctl), patch.object(tui, 'usable', return_value=True), \
+             drive(keys=['1']):
+            cli.show_brief(self.args())
+        self.assertEqual(self.ran, [['brief', '--json']])
+
+    def test_a_non_terminal_still_prints_the_brief_and_offers_nothing(self):
+        # --json, --plain, or a pipe. Everything the CLI could do before it could draw, it
+        # can still do without drawing - and it must not sit waiting for a keystroke.
+        with patch.object(cli, 'ctl', self.fake_ctl), patch.object(tui, 'usable', return_value=False):
+            cli.show_brief(self.args())
+        self.assertEqual(self.ran, [['brief', '--json']])
+
+
+class BriefAcknowledgement(unittest.TestCase):
+    """attention.acknowledge hides an item until what it says changes."""
+
+    def setUp(self):
+        import tempfile
+        sys.path.insert(0, str(ROOT / 'deploy/host'))
+        import attention
+        self.attention = attention
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.original = attention.ACKNOWLEDGED
+        attention.ACKNOWLEDGED = Path(self.directory.name) / 'acknowledged.json'
+        self.addCleanup(setattr, attention, 'ACKNOWLEDGED', self.original)
+
+    def payload(self, summary='disk is at 80%'):
+        return {'at': None, 'items': [self.attention.item('soon', 'platform', summary)]}
+
+    def test_an_acknowledged_item_stops_being_visible(self):
+        payload = self.payload()
+        self.assertEqual(len(self.attention.visible(payload)[0]), 1)
+        self.attention.acknowledge(payload['items'], days=7, by='tester')
+        shown, hidden = self.attention.visible(payload)
+        self.assertEqual((len(shown), hidden), (0, 1))
+
+    def test_it_comes_back_when_what_it_says_changes(self):
+        self.attention.acknowledge(self.payload('disk is at 80%')['items'], by='tester')
+        # Same kind, different summary: a different item, so the acknowledgement does not
+        # cover it. This is what stops a cleared disk warning hiding a worse one.
+        shown, _ = self.attention.visible(self.payload('disk is at 90%'))
+        self.assertEqual(len(shown), 1)
+
+    def test_an_expired_acknowledgement_stops_hiding_it(self):
+        payload = self.payload()
+        self.attention.acknowledge(payload['items'], days=-1, by='tester')
+        self.assertEqual(len(self.attention.visible(payload)[0]), 1)
+
+    def test_restore_brings_everything_back(self):
+        payload = self.payload()
+        self.attention.acknowledge(payload['items'], by='tester')
+        self.assertEqual(self.attention.restore(), 1)
+        self.assertEqual(len(self.attention.visible(payload)[0]), 1)

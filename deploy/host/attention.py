@@ -231,6 +231,18 @@ def platform():
     except Exception:                                              # noqa: BLE001
         pass
     try:
+        # The demo account, while it is on. This is the record the pull request used to be:
+        # a shared key that anybody holding it can log in with is exactly the thing that
+        # should be in front of the XO and the CIC every evening until somebody turns it off.
+        decision = json.loads((Path('/etc/c3t') / 'demo-account.json').read_text())
+        if decision.get('enabled'):
+            out.append(item('later', 'platform', 'the shared demo account is ON',
+                            f"turned on by {decision.get('by', 'someone')}"
+                            f" on {(decision.get('at') or '')[:10]}; anybody holding the key can log in",
+                            'sudo c3tctl demo disable'))
+    except (OSError, ValueError):
+        pass
+    try:
         import dnswatch
         recent = dnswatch.events(days=7)
         if recent:

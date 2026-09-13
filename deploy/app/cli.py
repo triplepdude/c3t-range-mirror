@@ -514,7 +514,14 @@ def practice_date(prompt='Which date?'):
 
 
 def show_brief(args):
-    """The one list, computed now rather than read from the timer's copy."""
+    """The one list, computed now rather than read from the timer's copy.
+
+    Numbered, and it offers to clear. A brief is computed and never stored, so clearing one
+    cannot mean deleting a row - it means acknowledging that exact item so it stops appearing
+    until it changes. Offering it here matters more than the flag does: this is the screen
+    somebody is actually looking at when they decide they have read something and are not
+    going to act on it tonight.
+    """
     result = ctl(['brief', '--json'], capture=True)
     try:
         payload = json.loads(result.stdout)
@@ -523,10 +530,16 @@ def show_brief(args):
         print(result.stderr[:400])
         return
     items = payload.get('items') or []
+    hidden = payload.get('hidden') or 0
     if not items:
         print(colour('\nNothing is waiting on you.', 'ok', args.color))
+        if hidden:
+            print(colour(f'{hidden} acknowledged item(s) are hidden.', 'muted', args.color))
+            if tui.confirm('Bring them back?', default=False):
+                ctl(['brief', '--restore'], args.color)
         return
     print()
+    number = 0
     for level, heading in (('now', 'BEFORE YOU LEAVE THIS TERMINAL'),
                            ('soon', 'BEFORE TONIGHT'), ('later', 'WHEN YOU HAVE A MOMENT')):
         group = [row for row in items if row['urgency'] == level]
@@ -534,12 +547,44 @@ def show_brief(args):
             continue
         print(colour(heading, 'heading', args.color))
         for row in group:
-            print('  ' + row['summary'])
+            number += 1
+            print(colour(f'{number:>3}. ', 'muted', args.color) + row['summary'])
             if row.get('detail'):
-                print('     ' + colour(row['detail'], 'muted', args.color))
+                print('      ' + colour(row['detail'], 'muted', args.color))
             if row.get('do'):
-                print('     ' + colour(row['do'], 'accent', args.color))
+                print('      ' + colour(row['do'], 'accent', args.color))
         print()
+    if hidden:
+        print(colour(f'{hidden} acknowledged item(s) are hidden.', 'muted', args.color))
+    if not screens_on(args):
+        return
+    print(colour('An item goes away when the thing it describes does. Clearing one only hides '
+                 'it for a\nweek, and it comes back by itself if it changes.',
+                 'muted', args.color))
+    choices = [('Leave it all as it is', ''),
+               ('Clear one', 'pick it from the list'),
+               ('Clear everything shown', f'all {number} of them, for a week')]
+    if hidden:
+        choices.append(('Bring back the hidden ones', f'{hidden} acknowledged'))
+    picked = tui.choose('The brief', choices)
+    if picked in (None, 0):
+        return
+    if picked == 1:
+        # The item itself, not its number. Retyping a number you just read is a step that
+        # exists only because the flag needed one, and picking the line you are looking at
+        # is what the rest of this menu does everywhere else.
+        ordered = [row for level in ('now', 'soon', 'later')
+                   for row in items if row['urgency'] == level]
+        which = tui.choose('Which one have you read?',
+                           [(row['summary'][:64], row.get('detail', '')[:40]) for row in ordered])
+        if which is None:
+            return
+        ctl(['brief', '--clear', str(which + 1)], args.color)
+    elif picked == 2:
+        if tui.confirm(f'Acknowledge all {number} for a week?', default=False):
+            ctl(['brief', '--clear'], args.color)
+    elif picked == 3:
+        ctl(['brief', '--restore'], args.color)
 
 
 def merge_something(args):
@@ -660,15 +705,18 @@ def toggle_the_demo_account(args):
         return
     if state:
         print('\n  The shared demo account is ' + colour('ON', 'ok', args.color) + '.')
-        print(colour('  Anyone holding the key can log in. Nothing it does counts toward '
-                     'anybody\'s record.', 'muted', args.color))
+        print(colour("  Anyone holding the key can log in. Nothing it does counts toward "
+                     "anybody's record,", 'muted', args.color))
+        print(colour('  and it sits in your brief until you turn it off.', 'muted', args.color))
         if tui.confirm('Turn it off?', default=False):
             ctl(['demo', 'disable'], args.color)
         return
     print('\n  The shared demo account is ' + colour('OFF', 'muted', args.color) + '.')
-    print(colour('  Turning it on opens a pull request adding one key. The key itself is the '
-                 "platform's own,", 'muted', args.color))
-    print(colour('  made once and kept in /etc/c3t/demo-key - you hand that file to the cadet.',
+    print(colour('  For the cadet whose own key has not merged yet: they do tonight\'s work '
+                 'instead of', 'muted', args.color))
+    print(colour('  watching, and none of it counts toward anybody\'s record. It takes effect '
+                 'at once.', 'muted', args.color))
+    print(colour('  You hand out /etc/c3t/demo-key, which is the same key every time.',
                  'muted', args.color))
     if tui.confirm('Turn it on?', default=False):
         ctl(['demo', 'enable'], args.color)
@@ -775,7 +823,7 @@ def admin_tree():
             ('Open a visitor slot', 'for a named guest until a date', open_a_visitor_slot),
             ('Close a visitor slot', 'home and instance go; history stays', close_a_visitor_slot),
             ('The shared demo account', 'for a cadet whose own key has not merged yet', [
-                ('Turn it on or off', 'one press; it reads the state first',
+                ('Turn it on or off', 'takes effect at once; it reads the state first',
                  toggle_the_demo_account),
                 ('Is it on?', 'one key file on the approved branch', ctl_leaf(['demo', 'status'])),
                 ('Wipe it now', 'what the 0005 timer does nightly', reset_the_demo_account),

@@ -32,6 +32,7 @@ COMPOSE_PROJECT=c3t
 UNITS="c3t.service c3t-firewall.service c3t-dnswatch.service
        c3t-backup.service c3t-backup.timer
        c3t-offhost-backup.service c3t-offhost-backup.timer
+       c3t-offsite.service c3t-offsite.timer
        c3t-reap.service c3t-reap.timer
        c3t-deploy.service c3t-deploy.timer
        c3t-sections.service c3t-sections.timer

@@ -1072,64 +1072,81 @@ def demo_keypair():
 
 
 def demo(args):
-    """Turn the shared demo account on or off, which is one key file in c3t-roster.
+    """Turn the shared demo account on or off. One command, immediate, written down.
 
-    There is no switch for this and there cannot be one: `demo` is rejected by the roster
-    validator as an account anybody may write a row for, and the platform appends it itself.
-    What decides whether it works is whether keys/demo.pub exists on the approved branch. So
-    enabling it is a pull request adding that file and disabling it is a pull request
-    removing it, and this opens either of those from the host rather than making somebody
-    clone the repository to move one file.
+    WHAT THIS IS FOR. A cadet's roster pull request has not merged, it is 1735, and the choice
+    is between them doing tonight's work and them watching. The demo account is one shared key
+    that lets them do the work; nothing it does counts toward anybody's record.
 
-    Always a pull request, never immediate. The demo key is shared by everybody who holds
-    it, so who turned it on is exactly the kind of thing that should be written down where
-    the XO reads it.
+    WHY IT IS NOT A PULL REQUEST ANY MORE. It used to be, because the account's existence was
+    "keys/demo.pub is on the approved branch". That put a review in front of a decision no
+    reviewer would ever refuse - the alternative is a cadet sitting out - so the review bought
+    nothing and cost the only ten minutes that mattered.
+
+    What the pull request was actually buying was a record of who turned it on, and that is
+    kept. The decision is written to /etc/c3t/demo-account.json with a name and a timestamp,
+    it goes in the audit log, and for as long as the account is on it appears in the XO's and
+    the CIC's brief at every single login. A merged commit nobody re-reads is a worse record
+    than a line in the list you read every evening.
     """
-    path = DATA / 'roster/roster.yml'
-    keys = path.parent / 'keys'
-    live = (keys / 'demo.pub').is_file()
-    if args.demo_action == 'status':
-        print(f"The shared demo account is {'enabled' if live else 'disabled'}"
-              f" ({'keys/demo.pub is on ' if live else 'no keys/demo.pub on '}"
-              f"{read_config()['roster_branch']}).")
-        return
-    approved_checkout(path.parent, read_config()['roster_branch'])
-    if args.demo_action == 'enable':
-        args.key = args.key or demo_keypair()
-        from roster import key_text
-        key_text(args.key)                       # refuses anything but a bare public key
-    elif not live:
-        print('The demo account is already disabled; nothing to do.')
-        return
-    branch = 'demo-' + args.demo_action + '-' + dt.datetime.now(dt.timezone.utc).strftime('%Y%m%d%H%M%S')
-    base = read_config()['roster_branch']
-    run(['git', '-C', path.parent, 'checkout', '-b', branch])
-    # Same try/finally as visitor(), and for the same reason: this borrows the live checkout
-    # the host syncs from, and anything left on a feature branch makes every roster sync
-    # from then on refuse as 'not on the roster branch'.
+    state = CONFIG_DIR / 'demo-account.json'
     try:
-        if args.demo_action == 'enable':
-            keys.mkdir(exist_ok=True)
-            shutil.copyfile(args.key, keys / 'demo.pub')
+        decision = json.loads(state.read_text())
+    except (OSError, ValueError):
+        decision = {}
+    branch_key = (DATA / 'roster/keys/demo.pub').is_file()
+    # The same rule roster.sync applies, so status never disagrees with the account: the
+    # switch decides once it has been used, and the merged key is only the default before that.
+    live = bool(decision['enabled']) if 'enabled' in decision else branch_key
+
+    if args.demo_action == 'status':
+        if live:
+            who = decision.get('by') or 'a merged key on the roster branch'
+            when = (decision.get('at') or '')[:16].replace('T', ' ')
+            print('The shared demo account is ON.'
+                  + (f' Turned on by {who}{" at " + when if when else ""}.' if decision.get('enabled')
+                     else ' Nobody has used the switch; it is on because keys/demo.pub is '
+                          'merged on the roster branch.'))
+            print(f'Hand out {CONFIG_DIR / "demo-key"} to the cadet who needs it.')
         else:
-            run(['git', '-C', path.parent, 'rm', '--quiet', 'keys/demo.pub'])
-        run(['git', '-C', path.parent, 'add', 'keys'])
-        run(['git', '-C', path.parent, '-c', 'user.name=C3T Platform',
-             '-c', 'user.email=c3t-platform@localhost', 'commit', '-m',
-             f'{args.demo_action} the shared demo account; requested by {os.getenv("SUDO_USER", "root")}'])
-        run(['git', '-C', path.parent, 'push', '-u', 'origin', branch])
-        pull = gitea_api('/repos/c3t/c3t-roster/pulls', {
-            'head': branch, 'base': base,
-            'title': f'{args.demo_action.capitalize()} the shared demo account',
-            'body': 'Requested by ' + os.getenv('SUDO_USER', 'root') + '.\n\n'
-                    'The demo account is one shared key that a cadet whose own key has not '
-                    'merged yet can use to do the exercise rather than sit out. Nothing it '
-                    'does counts toward anybody\'s attendance or record. Enabling it is this '
-                    'file existing; disabling it is this file going away.'})
-    finally:
-        run(['git', '-C', path.parent, 'checkout', '--force', base])
-        run(['git', '-C', path.parent, 'clean', '-fd'], check=False)
-    print('The demo account is unchanged until review and merge: ' + pull['html_url'])
+            print('The shared demo account is OFF.')
+        return
+
+    if args.demo_action == 'enable':
+        key = Path(args.key) if args.key else demo_keypair()
+        from roster import key_text
+        key_text(key)                                # refuses anything but a bare public key
+        payload = {'enabled': True, 'key': str(key),
+                   'by': os.getenv('SUDO_USER', 'root'),
+                   'at': dt.datetime.now().astimezone().isoformat(timespec='seconds')}
+    else:
+        if not live:
+            print('The demo account is already off; nothing to do.')
+            return
+        payload = {'enabled': False, 'by': os.getenv('SUDO_USER', 'root'),
+                   'at': dt.datetime.now().astimezone().isoformat(timespec='seconds')}
+
+    atomic_write(state, json.dumps(payload, indent=2), mode=0o600)
+    # The journal, not the API: this has to be recorded even when the platform is the thing
+    # that is broken, which is one of the times somebody reaches for the demo account.
+    run(['logger', '-p', 'auth.notice', '-t', 'c3t',
+         f'demo account {args.demo_action}d by {payload["by"]}'], check=False)
+    __import__('roster').sync()
+    if args.demo_action == 'enable':
+        print('The shared demo account is ON, now.')
+        print(f'Hand out {CONFIG_DIR / "demo-key"}. It is the private half, root-only, and the\n'
+              'one thing a cadet needs. It stays the same key every time, so a cadet who used\n'
+              'it last month does not need a new file.')
+        if branch_key:
+            print('keys/demo.pub is also merged on the roster branch. That no longer matters: '
+                  'the switch\ndecides in both directions, and the merged file is only the '
+                  'default for a range where\nnobody has ever used it.')
+    else:
+        print('The shared demo account is OFF, now. Its home directory is untouched; '
+              '`sudo c3tctl reap --wipe-demo` clears it.')
+        if branch_key:
+            print('keys/demo.pub is still merged on the roster branch, and it stays off '
+                  'regardless:\nthe switch is what decides.')
 
 
 def visitor(args):
@@ -1545,21 +1562,31 @@ It is one permanent account at index 26 that belongs to nobody. A cadet whose ow
 not merged yet uses it to do the exercise instead of sitting out, and it is what you demo
 from on a projector. Nothing done on it counts toward anybody's attendance or record.
 
-There is no switch, because there cannot be one: the roster validator refuses `demo` as an
-account anybody may write a row for, and the platform appends it itself. What decides
-whether it works is whether keys/demo.pub exists on the approved branch. This opens the
-pull request that adds or removes that file, so nobody has to clone the repository to move
-one key around. Always reviewed, never immediate - the key is shared, so who turned it on
-belongs in writing.
+It is immediate. It used to open a pull request, because the account's existence was
+"keys/demo.pub is on the approved branch" - which put a review in front of a decision no
+reviewer would ever refuse, since the alternative is a cadet sitting out, and spent the only
+ten minutes that mattered.
 
-Rotating the key is the same command: enable again with the new file.""")
+Who turned it on is still written down, and better. The decision goes to
+/etc/c3t/demo-account.json with a name and a timestamp, into the audit log, and - for as
+long as the account is on - into the XO's and the CIC's brief at every login. A merged
+commit nobody re-reads is a worse record than a line in the list you read every evening.
+
+The key is the platform's own, made once in /etc/c3t/demo-key and reused, so a cadet who
+used it last month does not need a new file. Rotating it is the same command with --key.""",
+                        """\
+examples:
+  sudo c3tctl demo status     is it on, who turned it on, when
+  sudo c3tctl demo enable     on, now
+  sudo c3tctl demo disable    off, now
+""")
     demo_actions = demo_parser.add_subparsers(dest='demo_action', required=True, metavar='ACTION')
-    demo_actions.add_parser('status', help='whether it is on, without changing anything')
-    demo_enable = demo_actions.add_parser('enable', help='open a pull request adding keys/demo.pub')
+    demo_enable = demo_actions.add_parser('enable', help='turn it on now')
     demo_enable.add_argument('--key', type=Path, default=None, metavar='FILE',
                              help="a public key to use instead of the platform's own, which is "
                                   'made once in /etc/c3t/demo-key and reused after that')
-    demo_actions.add_parser('disable', help='open a pull request removing keys/demo.pub')
+    demo_actions.add_parser('status', help='is it on, who turned it on, and when')
+    demo_actions.add_parser('disable', help='turn it off now')
 
     briefing = add('brief', 'everything waiting on you, from every system', """\
 One list, from Gitea, the platform and systemd together.
@@ -1692,7 +1719,11 @@ The CIC gets the new records in their login banner; this is the whole file.""")
             print(f'Acknowledged {added} item(s) for {args.days} day(s). '
                   'They come back by themselves if they change.')
         if args.json:
-            print(json.dumps(payload, default=str))
+            # The menu reads this, so it must see what a person reading the brief sees.
+            # Emitting every item and leaving the filtering to the caller is how an
+            # acknowledged item reappears in one of the three surfaces and not the others.
+            shown, hidden = attention.visible(payload)
+            print(json.dumps({**payload, 'items': shown, 'hidden': hidden}, default=str))
         else:
             print('\n'.join(attention.render(
                 payload, colour=lambda text, style='accent': tint(text, style), numbered=True)))

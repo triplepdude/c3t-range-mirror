@@ -136,11 +136,44 @@ def _sync():
         user = f'visitor{index - 20:02d}'
         if user not in present:
             entries.append(dict(user=user, index=index, enabled=False, roles=['guest']))
+    # THE DEMO ACCOUNT IS A SWITCH, NOT A ROSTER FACT.
+    #
+    # It used to be "keys/demo.pub exists on the approved branch", which made turning it on a
+    # pull request. That is the wrong shape for what it is actually for: it is 1735, a cadet's
+    # own key has not merged, and the choice is between them doing tonight's work and them
+    # watching. Waiting for a review to answer that is overhead with no safety in it - the
+    # reviewer would approve every one, because the alternative is a cadet sitting out.
+    #
+    # What the pull request was really buying was a written record of who turned it on. That
+    # is kept, and kept better: the decision is in /etc/c3t/demo-account.json with a name and
+    # a timestamp, it goes in the audit log, and while it is on it sits in the XO's and the
+    # CIC's brief at every login. A merged commit nobody re-reads is a worse record than a
+    # line in the list you read every evening.
+    #
+    # A key already merged on the branch still works, so a range set up the old way does not
+    # break; the switch simply also turns it on.
+    # The switch decides, in both directions. A merged keys/demo.pub is only the default for
+    # a range where nobody has ever touched the switch - otherwise turning the account OFF
+    # would still need a pull request, which is the overhead this exists to remove.
+    demo_state = CONFIG_DIR / 'demo-account.json'
+    demo_on = (checkout / 'keys/demo.pub').is_file()
+    demo_key = checkout / 'keys/demo.pub'
+    try:
+        decision = json.loads(demo_state.read_text())
+        if 'enabled' in decision:
+            demo_on = bool(decision['enabled'])
+            if demo_on:
+                demo_key = Path(decision.get('key') or (CONFIG_DIR / 'demo-key.pub'))
+    except (OSError, ValueError):
+        pass
     entries.append(dict(user='demo', index=DEMO_INDEX, name='Shared demo account', section='red',
-                        enabled=(checkout / 'keys/demo.pub').is_file(), roles=['guest']))
+                        enabled=demo_on, roles=['guest']))
     # Validate all key material before changing the first account.
-    keys = {e['user']: key_text((CONFIG_DIR / 'visitor-keys' if e['user'] in overrides else checkout / 'keys') / (e['user'] + '.pub'))
-            for e in entries if e['enabled']}
+    def key_path(user):
+        if user == 'demo':
+            return demo_key
+        return (CONFIG_DIR / 'visitor-keys' if user in overrides else checkout / 'keys') / (user + '.pub')
+    keys = {e['user']: key_text(key_path(e['user'])) for e in entries if e['enabled']}
     cfg = read_config()
     for group in ['c3t-users', 'c3t-staff', 'c3t-admin', 'c3t-sl', *('c3t-' + s for s in SECTIONS)]:
         run(['groupadd', '-f', group])
