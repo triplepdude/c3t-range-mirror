@@ -35,6 +35,7 @@ UNITS="c3t.service c3t-firewall.service c3t-dnswatch.service
        c3t-reap.service c3t-reap.timer
        c3t-deploy.service c3t-deploy.timer
        c3t-sections.service c3t-sections.timer
+       c3t-plans.service c3t-plans.timer
        c3t-monitor.service c3t-monitor.timer
        c3t-prune.service c3t-prune.timer
        c3t-ci.service c3t-ci.timer

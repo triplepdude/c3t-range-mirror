@@ -41,6 +41,26 @@ ALTER TABLE attendance ADD COLUMN IF NOT EXISTS evidence_default boolean NOT NUL
 ALTER TABLE attendance DROP CONSTRAINT IF EXISTS attendance_status_check;
 ALTER TABLE attendance ADD CONSTRAINT attendance_status_check
   CHECK(status IN ('present','late','absent','excused'));
+-- A section training plan written at the shell rather than in git.
+--
+-- A Section Leader lives in a workspace container, and a workspace cannot reach Gitea:
+-- the firewall drops every private destination from a cadet network, and 172.31.1.2 is one.
+-- So `c3t plan` writes the plan here and the host opens the pull request, because the host
+-- is where the Gitea credential already lives and the API is the last place it should be.
+-- The XO still merges, so the gate is exactly the gate it was.
+--
+-- One row per date and section: writing the plan again replaces it and puts it back to
+-- pending, and the publisher pushes to the same branch, so the open pull request updates
+-- rather than a second one appearing beside it.
+CREATE TABLE IF NOT EXISTS section_plans (
+ practice_date date NOT NULL, section text NOT NULL CHECK(section IN ('black','gold','grey','red')),
+ uid text NOT NULL REFERENCES cadets(uid), body text NOT NULL,
+ state text NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','submitted','failed')),
+ pull_number integer, pull_url text, detail text,
+ created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(practice_date, section)
+);
+CREATE INDEX IF NOT EXISTS section_plans_pending ON section_plans(state) WHERE state='pending';
 CREATE TABLE IF NOT EXISTS tasks (
  practice_id text REFERENCES practices(id), task_id integer NOT NULL, tier text NOT NULL,
  text text NOT NULL, verify text NOT NULL CHECK(verify IN ('flag','script','artifact','manual')),

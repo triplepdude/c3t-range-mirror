@@ -107,6 +107,8 @@ def parser():
     roster.add_argument('--excused',action='append',nargs=2,metavar=('USER','REASON'),default=[])
     progress = sub.add_parser('progress'); progress.add_argument('--section')
     report = sub.add_parser('report'); report.add_argument('--week',action='store_true'); report.add_argument('--date')
+    plan = sub.add_parser('plan'); plan.add_argument('--date'); plan.add_argument('--file')
+    plan.add_argument('--show',action='store_true',help='just print what you have written so far')
     review = sub.add_parser('review'); review.add_argument('uid',nargs='?'); review.add_argument('--task',type=int)
     review.add_argument('--download',metavar='SHA256'); review.add_argument('--output',metavar='FILE')
     decision = review.add_mutually_exclusive_group(); decision.add_argument('--accept',action='store_true'); decision.add_argument('--reject',action='store_true')
@@ -200,6 +202,9 @@ def display(value, mode='auto'):
         print('\nName one before the command, by number:  c3t --exercise 7 tasks')
         print('Your own section board today:            c3t --exercise board tasks')
         return
+    if value.get('queued'):
+        print(colour('[OK] '+value['message'],'ok',mode))
+        return
     if value.get('rebuilt'):
         print(colour('[OK] '+value['message'],'ok',mode))
         if value.get('ip'):
@@ -228,6 +233,115 @@ def menu(state, mode):
     print('  c3t status / history      your record\n  c3t reset / extend        manage instance lifetime\n  c3t web                   single-use dashboard link\n  c3t exercises             deployed exercises\n  c3t help COMMAND          detailed usage')
     if set(state['account']['roles']).intersection(('section_leader','xo','cic','platform_owner')):
         print('\nSection Leader commands: c3t help sl')
+
+def write_plan(args, state):
+    """Ask for a section training plan, one question at a time.
+
+    A Section Leader should not have to learn YAML, a repository layout and a git workflow
+    to write down three drills. They answer, this sends the answers, and the host opens the
+    pull request - because a workspace cannot reach Gitea and should not hold a credential
+    for it. The XO still merges; nothing about the gate changes.
+    """
+    limits = state['limits']
+    upcoming = [d for d in state['dates']]
+    if not upcoming:
+        print('No practice dates are scheduled.')
+        return None
+    pick = tui.choose('Which practice night?',
+                      [(str(d['date']), (d['lesson'] or '')
+                        + ('   already written' if d['written'] else '')) for d in upcoming],
+                      hint='a number picks it, enter chooses, q cancels')
+    if pick is None:
+        return None
+    date = str(upcoming[pick]['date'])
+    lesson = upcoming[pick]['lesson']
+
+    names = sorted(state['targets'])
+    options = [('no target', 'three drills you sign off yourself, as boards were')]
+    options += [(name, state['targets'][name]['summary']) for name in names]
+    pick = tui.choose(f'A box for the block? ({state["section"]} section, {date})', options,
+                      hint='a number picks it, enter chooses, q cancels')
+    if pick is None:
+        return None
+    target = names[pick - 1] if pick else None
+    if target:
+        print(f"\n  {target}: {state['targets'][target].get('good_for','')}")
+        ports = state['targets'][target].get('ports')
+        if ports:
+            print(f"  open ports: {', '.join(str(port) for port in ports)}")
+
+    heading = colour(f"{limits['drills']} drills for {date}", 'heading', args.color)
+    print('\n' + heading + '  ' + colour(lesson or '', 'muted', args.color))
+    print(f"Each one line, at most {limits['drill_chars']} characters, plain ASCII.")
+    print('A drill is a task with an outcome you can see from across the room.\n')
+    drills = []
+    while len(drills) < limits['drills']:
+        text = tui.ask(f'  drill {len(drills) + 1}')
+        if not text:
+            print('  A drill cannot be blank. q at the next menu backs out.')
+            continue
+        if len(text) > limits['drill_chars']:
+            print(f'  That is {len(text)} characters; the limit is {limits["drill_chars"]}. '
+                  'It has to fit one line on your slide.')
+            continue
+        if not text.isascii():
+            print('  Plain ASCII only. Smart quotes pasted from a document are the usual cause.')
+            continue
+        verify = 'manual'
+        if target:
+            answer = tui.choose(f'Drill {len(drills) + 1}: how is it graded?',
+                                [('you sign it off', 'you watched them do it'),
+                                 ('a flag on the box', 'the platform plants one and grades it')])
+            if answer is None:
+                return None
+            verify = 'flag' if answer else 'manual'
+        drills.append({'text': text, 'verify': verify})
+
+    focus = tui.ask('  focus, replaces the topic on your slide (enter to skip)')[:limits['focus_chars']]
+    notes = tui.ask('  a note for your slide (enter to skip)')[:limits['notes_chars']]
+
+    fields = {'date': date, 'drills': drills, 'target': target,
+              'focus': focus or None, 'notes': notes or None}
+    print('\n' + colour(f'sections/{date}/{state["section"]}.yml', 'heading', args.color))
+    for line in preview(fields, state):
+        print('  ' + line)
+    if tui.choose('Send it?', [('not yet', 'nothing is written'),
+                               ('send it', 'the host opens the pull request; the XO merges')]) != 1:
+        print('Nothing was sent.')
+        return None
+    return fields
+
+
+def preview(fields, state):
+    """The file as it will read, assembled the same way the platform assembles it."""
+    lines = ['drills:']
+    for drill in fields['drills']:
+        if drill['verify'] == 'flag':
+            lines += [f'  - text: "{drill["text"]}"', '    verify: flag']
+        else:
+            lines.append(f'  - "{drill["text"]}"')
+    for key in ('focus', 'notes'):
+        if fields.get(key):
+            lines.append(f'{key}: "{fields[key]}"')
+    lines.append(f'submitted_by: "{state["name"]}"')
+    if fields.get('target'):
+        lines.append(f'target: "{fields["target"]}"')
+    return lines
+
+
+def show_plans(state, mode):
+    print(colour(f'{state["section"].upper()} SECTION PLANS', 'heading', mode))
+    if not state['plans']:
+        print('  Nothing written yet. Run c3t plan to write one.')
+        return
+    for row in state['plans']:
+        where = row.get('pull_url') or ''
+        mark = {'pending': 'waiting for the host to open the pull request',
+                'submitted': f"pull request #{row.get('pull_number')} {where}",
+                'failed': 'FAILED: ' + str(row.get('detail') or '')}[row['state']]
+        print(f"  {row['practice_date']}  {row['state']:<10} {mark}")
+    print('\n  Written is not merged. The XO merges it, and merge is the approval.')
+
 
 def screens_on(args):
     """Whether this invocation gets a screen rather than a print.
@@ -479,6 +593,26 @@ names a target is also something your cadets can `c3t start`.
                         return 0
                 else:
                     result = draft
+        elif command=='plan':
+            state = request('plan')
+            if args.show:
+                show_plans(state,args.color); return 0
+            if args.file:
+                # Somebody who would rather write the YAML themselves. Same endpoint, same
+                # validator, same pull request; they just skipped the questions.
+                import yaml as _yaml
+                data = _yaml.safe_load(Path(args.file).read_text()) or {}
+                if not args.date:
+                    p.error('--file needs --date')
+                fields = {'date':args.date,'drills':data.get('drills'),'target':data.get('target'),
+                          'focus':data.get('focus'),'notes':data.get('notes')}
+            elif screens_on(args):
+                fields = write_plan(args,state)
+                if fields is None:
+                    return 0
+            else:
+                p.error('c3t plan needs a terminal, or --file PLAN.yml --date DATE')
+            result = request('plan',fields)
         elif command=='review':
             if args.download:
                 if not args.output:

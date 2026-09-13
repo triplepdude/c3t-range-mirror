@@ -1,0 +1,10 @@
+[Unit]
+Description=Open pull requests for section plans written with c3t plan
+Requires=c3t.service
+After=c3t.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/flock -n /run/c3t-plans.lock /usr/local/sbin/c3tctl plans
+TimeoutStartSec=300

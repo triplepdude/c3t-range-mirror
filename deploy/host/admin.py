@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Host-only administration. All platform writes require the root-owned host token."""
 import argparse
+import base64
 import csv
 import datetime as dt
 import hashlib
@@ -373,6 +374,85 @@ def stage_board(definition, target):
     return staged
 
 
+def publish_plans():
+    """Open or update the pull request for every plan a Section Leader wrote at the shell.
+
+    This is the half of `c3t plan` that cannot live in the API. A workspace cannot reach
+    Gitea, and the API is the last component that should hold a credential for it, so the
+    plan is stored and this - running as root on the host where the credential already is -
+    turns it into a pull request against c3t-lessons. The XO still merges it.
+
+    One branch per date and section, so a Section Leader who writes the plan again updates
+    the pull request already open rather than opening a second one beside it.
+
+    A plan that fails here is marked failed with the reason, and `c3t plan --show` prints
+    that reason to the person who wrote it. Silence would leave somebody believing they had
+    submitted something.
+    """
+    sys.path.insert(0, str(SOURCE))
+    import sectionplans
+    pending = request('/internal/plans')['plans']
+    if not pending:
+        return []
+    done = []
+    for row in pending:
+        date, section = str(row['practice_date']), row['section']
+        path = f'sections/{date}/{section}.yml'
+        try:
+            # Validated again here, against this host's copy of the validator rather than
+            # the API image's. They are the same file, and this is the one that has to be
+            # right, because what goes past this line is what the XO reads.
+            sectionplans.validate_blob(path, row['body'])
+            pull = plan_pull_request(path, date, section, row)
+            payload = {'practice_date': date, 'section': section, 'state': 'submitted',
+                       'pull_number': pull['number'], 'pull_url': pull.get('html_url')}
+            print(f"  ++ {path}  pull request #{pull['number']}  by {row['uid']}")
+        except Exception as exc:                                   # noqa: BLE001
+            payload = {'practice_date': date, 'section': section, 'state': 'failed',
+                       'detail': str(exc)[:400]}
+            print(f'  !! {path}: {exc}', file=sys.stderr)
+        request('/internal/plans/result', payload)
+        done.append(payload)
+    return done
+
+
+def plan_pull_request(path, date, section, row):
+    """Write the plan onto its own branch and make sure a pull request points at it."""
+    repository = '/repos/c3t/c3t-lessons'
+    branch = f'plan-{date}-{section}'
+    encoded = base64.b64encode(row['body'].encode()).decode()
+    quoted = urllib.parse.quote(path)
+    existing = None
+    try:
+        existing = gitea_api(f'{repository}/contents/{quoted}?ref={urllib.parse.quote(branch)}')
+    except Exception:                                              # noqa: BLE001 - no branch yet
+        pass
+    body = {'message': f'{section.capitalize()} drills for {date}', 'content': encoded}
+    if existing:
+        gitea_api(f'{repository}/contents/{quoted}',
+                  {**body, 'branch': branch, 'sha': existing['sha']}, method='PUT')
+    else:
+        try:
+            gitea_api(f'{repository}/contents/{quoted}',
+                      {**body, 'branch': 'main', 'new_branch': branch}, method='POST')
+        except Exception:                                          # branch exists, file does not
+            gitea_api(f'{repository}/contents/{quoted}', {**body, 'branch': branch}, method='POST')
+    for pull in gitea_api(f'{repository}/pulls?state=open&limit=50'):
+        if pull['head']['ref'] == branch:
+            return pull
+    return gitea_api(f'{repository}/pulls', {
+        'head': branch, 'base': 'main',
+        'title': f'{section.capitalize()} drills for {date}',
+        'body': f"""Written by {row['uid']} with `c3t plan` and carried here by the platform, because a
+workspace cannot reach Gitea and the API holds no credential for it.
+
+The file was validated twice before it arrived: once by the API as it was written, and once
+by the host against its own copy of the validator. CI runs the same one again.
+
+Merging it prints {section} section's slide for {date} and creates their Drill Board."""},
+        method='POST')
+
+
 def section_boards(day):
     """Compile the merged section plans for one date into Drill Boards.
 
@@ -692,6 +772,7 @@ a practice day, and what runs each of these for you:
   1700   you, by hand           doctor --network       five minutes that saves the block
   1750   the night's PE runs; targets carry a 130-minute TTL and die at 2000
   every 5 min    c3t-roster.timer, c3t-monitor.timer   roster sync, monitor
+                 c3t-plans.timer     plans    `c3t plan` becomes a pull request
   every 10 min   c3t-reap.timer                        reap
 
 so running these by hand is for when the timer has not come round yet, or has failed.
@@ -702,6 +783,7 @@ examples:
   sudo c3tctl deploy --date 21SEP2026
   sudo c3tctl report --week
   sudo c3tctl aiwatch --days 7
+  sudo c3tctl plans
   sudo c3tctl thm set a.cadet 55 --path NCL
   sudo c3tctl visitor enable visitor01 --name 'A Visitor' --section gold \\
        --key /root/visitor.pub --expires 2026-10-15 --approval pr
@@ -966,6 +1048,16 @@ decides, and an unset policy is an error rather than a guess.""")
             item.add_argument('--expires', required=True, metavar='DATE',
                               help='ISO date; access ends at the start of that day')
 
+    add('plans', 'open pull requests for plans written with `c3t plan`', """\
+Turn every section training plan a Section Leader wrote at the shell into a pull request.
+
+`c3t plan` asks them the questions and stores the answers, because a workspace cannot
+reach Gitea and the API is the last component that should hold a credential for it. This
+runs as root, where the credential already is, and opens or updates the pull request.
+c3t-plans.timer does it every five minutes, so this is for when you do not want to wait.
+
+It does not merge anything. The XO still reads and merges, exactly as before.""")
+
     watch = add('aiwatch', 'what the range asked for that looks like an AI assistant', """\
 Print what cadet workspaces have looked up, or connected to, that names an AI platform.
 
@@ -1017,6 +1109,8 @@ The CIC gets the new records in their login banner; this is the whole file.""")
         backup(args.offhost)
     elif args.command == 'monitor':
         monitor()
+    elif args.command == 'plans':
+        publish_plans()
     elif args.command == 'aiwatch':
         __import__('dnswatch').report(args)
     elif args.command == 'approve':

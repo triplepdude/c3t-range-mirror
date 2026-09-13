@@ -17,7 +17,7 @@ from psycopg.types.json import Jsonb
 
 from .common import (MAX_ROSTER_INDEX, SECTIONS, TIERS, audit, can_view, db, digest, flag, get_cadet, is_admin,
                      is_staff, local_date, now, parse_time, require_staff, secret, sign_session)
-from . import queries
+from . import plans, queries
 
 app = FastAPI(title='C3T range API', docs_url=None, redoc_url=None, openapi_url=None)
 MAX_ARTIFACT = 10 * 1024 * 1024
@@ -276,6 +276,25 @@ def async_load(body: dict):
             conn.execute('INSERT INTO thm_targets(window_id,section,path,percent) VALUES(%s,%s,%s,%s) ON CONFLICT(window_id,section) DO UPDATE SET path=EXCLUDED.path,percent=EXCLUDED.percent', (t['window_id'],t['section'],t['path'],int(t['percent'])))
     return {'loaded':True,'retired':sorted(retired),'kept_with_claims':sorted(kept)}
 
+@app.get('/internal/plans', dependencies=[Depends(host_auth)])
+def internal_plans():
+    with db() as conn:
+        return {'plans':conn.execute("SELECT practice_date,section,uid,body,pull_number FROM section_plans"
+                                     " WHERE state='pending' ORDER BY practice_date,section").fetchall()}
+
+@app.post('/internal/plans/result', dependencies=[Depends(host_auth)])
+def internal_plan_result(body: dict):
+    state = body.get('state')
+    if state not in ('submitted','failed'):
+        raise ValueError('A plan result is submitted or failed')
+    with db() as conn:
+        conn.execute('UPDATE section_plans SET state=%s,pull_number=%s,pull_url=%s,detail=%s,updated_at=now()'
+                     ' WHERE practice_date=%s AND section=%s',
+                     (state,body.get('pull_number'),body.get('pull_url'),body.get('detail'),
+                      body['practice_date'],body['section']))
+        audit(conn,'c3t-platform','plan.'+state,{k:body.get(k) for k in ('practice_date','section','pull_number','detail')})
+    return {'recorded':True}
+
 @app.post('/internal/health-state', dependencies=[Depends(host_auth)])
 def health_state(body: dict):
     with db() as conn:
@@ -387,6 +406,18 @@ def read_command(command: str, exercise_id: str | None = None, uid: str | None =
         if command=='report':
             require_staff(a)
             return queries.report(conn,a,date,week)
+        if command=='plan':
+            require_staff(a)
+            mine = conn.execute('SELECT practice_date,section,state,pull_number,pull_url,detail,body,updated_at'
+                                ' FROM section_plans WHERE section=%s ORDER BY practice_date',(a['section'],)).fetchall()
+            have = {str(row['practice_date']) for row in mine}
+            dates = conn.execute("SELECT id,date,lesson FROM practices WHERE date>=%s"
+                                 " AND (definition IS NULL OR definition->>'origin' IS DISTINCT FROM 'section-plan')"
+                                 ' ORDER BY date LIMIT 8',(local_date(),)).fetchall()
+            for row in dates:
+                row['written'] = str(row['date']) in have
+            return {'section':a['section'],'name':a['full_name'],'dates':dates,'plans':mine,
+                    'targets':plans.targets(),'limits':plans.limits()}
         if command=='exercises':
             return {'exercises':numbered(conn,conn.execute('SELECT id,date,lesson,kind,definition IS NOT NULL deployed,definition->>\'opens\' opens,definition->>\'closes\' closes,definition->>\'origin\' origin,definition->>\'section\' section FROM practices ORDER BY date,id').fetchall())}
         try:
@@ -434,6 +465,26 @@ def write_command(command: str, body: dict, a: dict = Depends(actor)):
             return thm_set(conn,a,body)
         if command.startswith('htb/'):
             return htb_write(conn,a,command[4:],body)
+        if command=='plan':
+            require_staff(a)
+            date = str(body.get('date') or '').strip()
+            if not conn.execute("SELECT 1 FROM practices WHERE date=%s"
+                                " AND (definition IS NULL OR definition->>'origin' IS DISTINCT FROM 'section-plan')",
+                                (date,)).fetchone():
+                raise ValueError(f'{date or "That"} is not a practice date. `c3t plan` lists the ones that are.')
+            text = plans.validated({**body,'submitted_by':body.get('submitted_by') or a['full_name']},
+                                   a['section'],date)
+            # Same branch every time for a date and section, so writing the plan again
+            # updates the pull request that is already open instead of opening a second.
+            conn.execute('INSERT INTO section_plans(practice_date,section,uid,body,state,detail)'
+                         " VALUES(%s,%s,%s,%s,'pending',NULL)"
+                         ' ON CONFLICT(practice_date,section) DO UPDATE SET uid=EXCLUDED.uid,'
+                         " body=EXCLUDED.body,state='pending',detail=NULL,updated_at=now()",
+                         (date,a['section'],a['uid'],text))
+            audit(conn,a['uid'],'plan.write',{'date':date,'section':a['section']})
+            return {'queued':True,'date':date,'section':a['section'],'body':text,
+                    'message':'Held for the host to open the pull request, within five minutes. '
+                              'Run c3t plan again to see it land, and the XO still merges it.'}
         if command=='reset':
             # A cadet should be able to rebuild their own container on a Tuesday. It used
             # to need an open practice, because reset meant "rebuild the instance", so on
