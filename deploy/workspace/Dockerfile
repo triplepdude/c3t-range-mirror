@@ -19,9 +19,14 @@ RUN install -d -m 0755 /run/sudo \
        > /etc/sudoers.d/c3t-cadet \
     && chmod 0440 /etc/sudoers.d/c3t-cadet \
     && visudo -cf /etc/sudoers.d/c3t-cadet
-COPY deploy/app/cli.py deploy/app/colours.py deploy/app/tui.py /opt/c3t/app/
+COPY deploy/app/cli.py deploy/app/colours.py deploy/app/tui.py deploy/app/preferences.py /opt/c3t/app/
 COPY deploy/app/c3t /usr/local/bin/c3t
 RUN chmod 755 /usr/local/bin/c3t && touch /opt/c3t/app/__init__.py
+# vim, because a cadet who lands in an editor they cannot leave loses ten minutes of a
+# thirty-minute block, and vim is the one every writeup guide on the internet assumes. It is
+# only a default: ~/.config/c3t/profile overrides it, that file lives in the bind-mounted
+# home so it survives every rebuild, and `c3t profile --edit` creates it.
+COPY deploy/workspace/profile.sh /etc/profile.d/c3t-environment.sh
 ENV PYTHONPATH=/opt/c3t C3T_API_URL=http://172.21.0.10:8000 C3T_TOKEN_FILE=/run/c3t/token
 WORKDIR /home/cadet
 CMD ["sleep", "infinity"]

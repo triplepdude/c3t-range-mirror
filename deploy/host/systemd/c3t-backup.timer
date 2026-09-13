@@ -2,7 +2,7 @@
 Description=Back up C3T records and content
 
 [Timer]
-OnCalendar=*-*-* 02:00:00
+OnCalendar=Sun *-*-* 02:00:00
 Persistent=true
 RandomizedDelaySec=20
 

@@ -16,9 +16,11 @@ import urllib.request
 try:
     from .colours import colour, supports_colour
     from . import tui
+    from . import preferences
 except ImportError:
     from colours import colour, supports_colour
     import tui
+    import preferences
 
 ATTESTATION = 'I affirm that I will use no AI and receive no assistance during this assessment.'
 
@@ -61,7 +63,7 @@ def edit_notes(filename=None):
     if not DRAFT.exists():
         DRAFT.write_text('',encoding='utf-8')
     # $EDITOR is an argv string, never a shell command.
-    result = subprocess.run(shlex.split(os.getenv('EDITOR','nano'))+[str(DRAFT)],check=False)
+    result = subprocess.run(preferences.editor()+[str(DRAFT)],check=False)
     if result.returncode:
         raise RuntimeError(f'Editor failed; your draft is kept at {DRAFT}')
     return DRAFT.read_text(encoding='utf-8')
@@ -92,8 +94,10 @@ def parser():
     p.add_argument('--plain',action='store_true',
                    help='Never draw a screen; print and exit, the way flags always did')
     sub = p.add_subparsers(dest='command')
-    for name in ('status','start','tasks','reset','extend','history','web','exercises','async'):
+    for name in ('status','start','tasks','reset','extend','history','web','exercises','async','evidence'):
         sub.add_parser(name)
+    prof = sub.add_parser('profile')
+    prof.add_argument('--edit',action='store_true',help='open it in your editor, creating it first')
     help_cmd = sub.add_parser('help')
     help_cmd.add_argument('topic',nargs='?')
     flag = sub.add_parser('submit'); flag.add_argument('task_id',type=int); flag.add_argument('flag')
@@ -227,7 +231,7 @@ def display(value, mode='auto'):
 def menu(state, mode):
     display(state,mode)
     print('\n'+colour('START HERE','heading',mode))
-    print('  c3t start                 start your exercise\n  c3t tasks                 task list and completion\n  c3t submit N FLAG         hand in a flag\n  c3t check N               verify your work\n  c3t upload N FILE         hand in an artifact\n  c3t notes                 write the required deliverable')
+    print('  c3t start                 start your exercise\n  c3t tasks                 task list and completion\n  c3t submit N FLAG         hand in a flag\n  c3t check N               verify your work\n  c3t upload N FILE         hand in an artifact\n  c3t evidence              a link to upload a screenshot from your laptop\n  c3t notes                 write the required deliverable')
     print('\n'+colour('ASYNCHRONOUS','heading',mode))
     print('  c3t htb                   current box and claim\n  c3t htb root --notes      submit writeup and mark complete\n  c3t thm PERCENT           report path progress\n  c3t async                 visible asynchronous progress')
     print('\n'+colour('ANY TIME','heading',mode))
@@ -635,22 +639,39 @@ def close_a_visitor_slot(args):
     ctl(['visitor', 'disable', slot], args.color)
 
 
-def enable_the_demo_account(args):
-    """One shared key, for the cadet whose own has not merged yet."""
+def demo_is_on():
+    """True, False, or None when the host could not say."""
     result = ctl(['demo', 'status'], capture=True)
-    print('\n  ' + (result.stdout.strip() or 'could not be read'))
-    key = tui.ask('  absolute path to the shared demo public key, on this host')
-    if not key:
+    text = (result.stdout or '').lower()
+    return True if 'is enabled' in text else False if 'is disabled' in text else None
+
+
+def toggle_the_demo_account(args):
+    """One item, because there is only ever one thing to do to it.
+
+    Two menu entries - enable and disable - made the reader work out which one applied before
+    they could press anything, and one of the two was always wrong. This reads the state
+    first and offers the other one.
+    """
+    state = demo_is_on()
+    if state is None:
+        print(colour('\n  The demo account state could not be read from the roster checkout.',
+                     'fail', args.color))
         return
-    print(colour('  This opens a pull request; the demo account is unchanged until it '
-                 'merges.', 'muted', args.color))
-    if tui.confirm('Ask to enable the demo account?', default=False):
-        ctl(['demo', 'enable', '--key', key], args.color)
-
-
-def disable_the_demo_account(args):
-    if tui.confirm('Ask to disable the shared demo account?', default=False):
-        ctl(['demo', 'disable'], args.color)
+    if state:
+        print('\n  The shared demo account is ' + colour('ON', 'ok', args.color) + '.')
+        print(colour('  Anyone holding the key can log in. Nothing it does counts toward '
+                     'anybody\'s record.', 'muted', args.color))
+        if tui.confirm('Turn it off?', default=False):
+            ctl(['demo', 'disable'], args.color)
+        return
+    print('\n  The shared demo account is ' + colour('OFF', 'muted', args.color) + '.')
+    print(colour('  Turning it on opens a pull request adding one key. The key itself is the '
+                 "platform's own,", 'muted', args.color))
+    print(colour('  made once and kept in /etc/c3t/demo-key - you hand that file to the cadet.',
+                 'muted', args.color))
+    if tui.confirm('Turn it on?', default=False):
+        ctl(['demo', 'enable'], args.color)
 
 
 def answer_a_box_request(args):
@@ -754,11 +775,9 @@ def admin_tree():
             ('Open a visitor slot', 'for a named guest until a date', open_a_visitor_slot),
             ('Close a visitor slot', 'home and instance go; history stays', close_a_visitor_slot),
             ('The shared demo account', 'for a cadet whose own key has not merged yet', [
+                ('Turn it on or off', 'one press; it reads the state first',
+                 toggle_the_demo_account),
                 ('Is it on?', 'one key file on the approved branch', ctl_leaf(['demo', 'status'])),
-                ('Ask to enable it', 'opens a pull request adding the shared key',
-                 enable_the_demo_account),
-                ('Ask to disable it', 'opens a pull request removing it',
-                 disable_the_demo_account),
                 ('Wipe it now', 'what the 0005 timer does nightly', reset_the_demo_account),
             ]),
         ]),
@@ -935,6 +954,8 @@ def cadet_tree():
             ('Claim the user flag', '', cli_leaf(['htb', 'user'])),
             ('Claim root and write it up', 'opens your editor for the writeup',
              cli_leaf(['htb', 'root', '--notes'])),
+            ('Hand in a screenshot', 'opens on your laptop, not this box',
+             cli_leaf(['evidence'])),
             ('Report a THM percentage', '', cli_leaf('thm')),
             ('Everything asynchronous', '', cli_leaf(['async'])),
         ]),
@@ -942,6 +963,7 @@ def cadet_tree():
             ('Status', 'tonight at a glance', cli_leaf(['status'])),
             ('History', 'every submission and every night', cli_leaf(['history'])),
             ('Dashboard link', 'single use, good for five minutes', cli_leaf(['web'])),
+            ('Hand in a screenshot', 'a link to open on your laptop', cli_leaf(['evidence'])),
             ('Every exercise', 'and the number that names it', cli_leaf(['exercises'])),
         ]),
         ('Rebuild my workspace', 'any night; your home directory survives', cli_leaf('reset')),
@@ -1017,6 +1039,13 @@ def main(argv=None):
     p = parser()
     args = p.parse_args(argv)
     command = args.command
+    # A preference written once in ~/.config/c3t/profile behaves exactly like the flag, and
+    # the flag still wins: somebody who typed --color never gets told their file disagreed.
+    chosen = preferences.read()
+    if args.color == 'auto' and chosen['colour'] != 'auto':
+        args.color = chosen['colour']
+    if chosen['screens'] == 'off':
+        args.plain = True
     tui.PLAIN = not supports_colour(args.color)
     if command=='help':
         if args.topic=='sl':
@@ -1067,6 +1096,23 @@ names a target is also something your cadets can `c3t start`.
             result = request(command,query=query)
         elif command in ('start','reset','extend','web'):
             result = request(command,body)
+        elif command=='profile':
+            target = preferences.create()
+            if args.edit:
+                subprocess.run(preferences.editor()+[str(target)],check=False)
+            result = {'file':str(target),**preferences.read(),
+                      'note':'edit the file, or c3t profile --edit; a cadet home survives every rebuild'}
+        elif command=='evidence':
+            # A screenshot cannot be copied onto this range: scp and sftp are closed so that
+            # every session goes through c3t-login and becomes attendance. So the file never
+            # comes to the box - the box hands out a link and the laptop that already has the
+            # screenshot uploads it. Same sign-in link the dashboard uses, landing elsewhere.
+            result = request('web',body)
+            link = result.get('url','')
+            result = {'open_this_on_the_laptop_with_the_screenshot': link + '?next=drop',
+                      'good_for': 'five minutes to open, twelve hours to keep using',
+                      'accepts': 'images, PDF, packet captures and text, up to 10 MB',
+                      'afterwards': 'c3t download <hash> -o shot.png puts it on this box too'}
         elif command in ('submit','check','upload'):
             body['task_id'] = args.task_id
             if command=='submit':

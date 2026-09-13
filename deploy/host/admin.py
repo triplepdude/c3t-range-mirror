@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -23,7 +24,8 @@ import ssl
 import yaml
 
 import catalogue
-from common import CONFIG_DIR, DATA, SOURCE, atomic_write, compose, read_config, request, run
+from common import (CONFIG_DIR, DATA, SOURCE, atomic_write, compose, meter, read_config,
+                    request, run, tint)
 
 
 def approved_checkout(path, branch, fetch=True):
@@ -702,39 +704,177 @@ def monitor():
     print(json.dumps(payload, indent=2))
 
 
-def doctor(network=False):
-    failures = []
-    def quota_check():
-        import re
-        # check=False: `quotaon -p` reports all three quota types and exits non-zero if any
-        # one of them is off, so on any filesystem without ext4 project quotas - which
-        # bootstrap never enables and the design never asks for - it exits 2 while user and
-        # group quotas are both on. The line below is the actual verdict.
-        output = run(['quotaon', '-p', read_config()['quota_mount']],
-                     capture_output=True, check=False).stdout
-        if not re.search(r'user quota on .+ is on', output):
-            raise ValueError('User quotas are not enabled')
-    checks = [('compose', lambda: compose('ps', '--all')),
-              ('runner', lambda: print(request('/health', runner=True))),
-              ('API', lambda: print(request('/health'))),
-              ('disk', monitor),
-              ('sshd', lambda: run(['sshd', '-t'])),
-              ('quota', quota_check),
-              ('firewall', lambda: run(['iptables', '-C', 'DOCKER-USER', '-j', 'C3T-FORWARD'])),
-              ('workspace image', lambda: run(['docker', 'image', 'inspect', 'c3t-workspace:local'], capture_output=True))]
-    if network:
-        checks.append(('live isolation', lambda: run([SOURCE / '.venv/bin/python', SOURCE / 'deploy/host/probe_network.py'])))
-    for name, action in checks:
+def check_compose():
+    listing = compose('ps', '--all', '--format', '{{.Service}}\t{{.State}}', capture_output=True).stdout
+    rows = [line.split('\t') for line in listing.splitlines() if '\t' in line]
+    unhealthy = [name for name, state in rows if state != 'running']
+    if unhealthy:
+        raise ValueError(', '.join(f'{name} is {state}' for name, state in rows if state != 'running'))
+    return f'{len(rows)} services running'
+
+
+def check_api():
+    health = request('/health')
+    if health.get('status') not in (None, 'ok', 'healthy'):
+        raise ValueError(str(health))
+    return 'database reachable' if health.get('database') else 'responding'
+
+
+def check_runner():
+    health = request('/health', runner=True)
+    count = health.get('instances')
+    return 'no instances running' if not count else f'{count} instance(s) running'
+
+
+def check_disk():
+    usage = shutil.disk_usage(DATA)
+    free = round(100 * usage.free / usage.total, 1)
+    size = f'{free}% free of {usage.total // 2 ** 30}G'
+    if free < 15:
+        raise ValueError(size + '; the runner refuses new instances below 15%')
+    if free < 25:
+        return size + ' - below 25%, reap or recycle before tonight'
+    return size
+
+
+def check_quotas():
+    # check=False: `quotaon -p` reports all three quota types and exits non-zero if any one
+    # of them is off, so on any filesystem without ext4 project quotas - which bootstrap
+    # never enables and the design never asks for - it exits 2 while user and group quotas
+    # are both on. The line below is the actual verdict.
+    mount = read_config()['quota_mount']
+    output = run(['quotaon', '-p', mount], capture_output=True, check=False).stdout
+    if not re.search(r'user quota on .+ is on', output):
+        raise ValueError('user quotas are not enabled')
+    return f'user quotas on {mount}'
+
+
+def check_firewall():
+    run(['iptables', '-C', 'DOCKER-USER', '-j', 'C3T-FORWARD'], capture_output=True)
+    rules = run(['iptables', '-S', 'C3T-ACCESS'], capture_output=True, check=False).stdout.splitlines()
+    return f'DOCKER-USER hooked, {max(0, len(rules) - 1)} live access rule(s)'
+
+
+def check_workspace_image():
+    created = run(['docker', 'image', 'inspect', '--format', '{{.Created}}', 'c3t-workspace:local'],
+                  capture_output=True).stdout.strip()
+    return 'built ' + created[:10]
+
+
+def check_units():
+    """Every C3T unit systemd is unhappy about, which nothing else here would notice.
+
+    A timer that stopped firing is the quietest failure this platform has: the roster stops
+    syncing, or the backup stops running, and everything else keeps working perfectly until
+    the night somebody needs the thing that did not happen.
+    """
+    failed = run(['systemctl', 'list-units', '--state=failed', '--no-legend', '--plain', 'c3t-*'],
+                 capture_output=True, check=False).stdout.split()
+    names = [word for word in failed if word.startswith('c3t-')]
+    if names:
+        raise ValueError('failed: ' + ', '.join(names) + ' (journalctl -u ' + names[0] + ' -n 50)')
+    timers = run(['systemctl', 'list-timers', '--no-legend', '--plain', 'c3t-*'],
+                 capture_output=True, check=False).stdout.splitlines()
+    return f'{len([t for t in timers if t.strip()])} timers scheduled, none failed'
+
+
+def check_backup():
+    """When the last complete snapshot was taken, and whether that is recent enough.
+
+    Backups run weekly now, so the threshold is nine days: a missed Sunday shows up as a
+    warning on the Monday rather than a fortnight later.
+    """
+    base = Path('/var/lib/c3t/backups')
+    stamps = []
+    for entry in base.iterdir() if base.is_dir() else []:
         try:
-            action()
-            print(f'PASS {name}')
-        except Exception as exc:
-            failures.append(name)
-            print(f'FAIL {name}: {exc}', file=sys.stderr)
+            stamps.append(dt.datetime.strptime(entry.name, '%Y%m%dT%H%M%SZ').replace(tzinfo=dt.timezone.utc))
+        except ValueError:
+            continue
+    if not stamps:
+        raise ValueError('no complete backup has ever been taken')
+    age = (dt.datetime.now(dt.timezone.utc) - max(stamps)).days
+    wording = 'today' if age == 0 else f'{age} day(s) ago'
+    if age > 9:
+        raise ValueError(f'newest snapshot is {age} days old; the weekly timer is not running')
+    return f'{len(stamps)} kept, newest {wording}'
+
+
+def check_isolation():
+    run([SOURCE / '.venv/bin/python', SOURCE / 'deploy/host/probe_network.py'], capture_output=True)
+    return 'cadets separated, targets have no route off host'
+
+
+# Grouped the way somebody reads them at 1700: is it up, is the host sound, will tonight
+# work, and - only when asked for - are the isolation properties actually true right now.
+CHECKS = (
+    ('Services', (('compose project', check_compose), ('API', check_api), ('runner', check_runner))),
+    ('This host', (('disk', check_disk), ('sshd config', lambda: (run(['sshd', '-t']), 'valid')[1]),
+                   ('user quotas', check_quotas), ('firewall', check_firewall))),
+    ('Tonight', (('workspace image', check_workspace_image), ('scheduled units', check_units),
+                 ('backups', check_backup))),
+)
+
+
+def doctor(network=False):
+    groups = list(CHECKS)
+    if network:
+        groups = groups + [('Live isolation', (('isolation probes', check_isolation),))]
+    width = max(len(name) for _, checks in groups for name, _ in checks)
+    failures, passed, total = [], 0, sum(len(checks) for _, checks in groups)
+    print()
+    print('  ' + tint('C3T HEALTH CHECK', 'heading') + tint(
+        '   ' + os.uname().nodename + '  ' + dt.datetime.now().strftime('%d %b %Y %H:%M'), 'muted'))
+    for heading, checks in groups:
+        print()
+        print('  ' + tint(heading.upper(), 'muted'))
+        for name, action in checks:
+            started = time.monotonic()
+            try:
+                detail = action() or ''
+                passed += 1
+                mark, style = 'ok  ', 'ok'
+            except Exception as exc:                                   # noqa: BLE001
+                failures.append(name)
+                detail, mark, style = str(exc).strip().splitlines()[0][:90], 'FAIL', 'fail'
+            took = time.monotonic() - started
+            print(f'    {tint(mark, style)}  {name.ljust(width)}  {tint(detail, "muted")}'
+                  + (tint(f'  {took:.1f}s', 'muted') if took >= 1 else ''))
+    print()
+    style = 'fail' if failures else 'ok'
+    print('  ' + tint(meter(passed, total), style) + f'  {passed} of {total} checks passed')
+    if failures:
+        print('  ' + tint('Failed: ' + ', '.join(failures), 'fail'))
     if not network:
-        print('Live isolation was NOT tested. Run c3tctl doctor --network before accepting the host.')
+        print('  ' + tint('Live isolation was not tested.', 'warn')
+              + tint('  sudo c3tctl doctor --network', 'accent'))
+    print()
     if failures:
         raise ValueError('Failed checks: ' + ', '.join(failures))
+
+
+def demo_keypair():
+    """The platform's own demo key, made once and kept.
+
+    Turning the demo account on used to require somebody to produce a public key first, which
+    is a strange thing to ask of the one person who would be turning it on - it is 1735, a
+    cadet's roster pull request has not merged, and the answer cannot be "go and generate an
+    SSH key pair". So the platform holds the pair: the public half goes in the pull request,
+    the private half stays root-only in /etc/c3t and is handed to the cadet by the person who
+    turned it on. Made once and reused, so the account can go on and off all season without
+    every cadet who ever used it needing a new file.
+    """
+    private = CONFIG_DIR / 'demo-key'
+    public = CONFIG_DIR / 'demo-key.pub'
+    if not public.is_file():
+        private.unlink(missing_ok=True)
+        run(['ssh-keygen', '-t', 'ed25519', '-N', '', '-C', 'c3t-demo-account',
+             '-f', str(private)], capture_output=True)
+        private.chmod(0o600)
+        public.chmod(0o644)
+        print(f'Made the shared demo key pair. Hand out {private} - it is the one thing a\n'
+              f'cadet needs to use the demo account, and it never leaves this host otherwise.')
+    return public
 
 
 def demo(args):
@@ -761,6 +901,7 @@ def demo(args):
         return
     approved_checkout(path.parent, read_config()['roster_branch'])
     if args.demo_action == 'enable':
+        args.key = args.key or demo_keypair()
         from roster import key_text
         key_text(args.key)                       # refuses anything but a bare public key
     elif not live:
@@ -1085,7 +1226,14 @@ identity ledger. A directory is only labelled complete when it is, and finished 
 carry SHA-256 manifests with 30-day retention.
 
 Protect the destination: a backup holds flag and session credentials as well as training
-records. c3t-backup.timer runs this at 0200."""
+records.
+
+c3t-backup.timer runs this at 0200 on Sundays and two snapshots are kept, which is the last
+two weeks. It was nightly with thirty days kept, which rewrote several gigabytes of dump and
+rsync every night for a range whose records only change on the two evenings a week it is
+used. c3t-offhost-backup.timer copies the finished snapshot away at 0400 the same morning.
+`c3tctl doctor` fails if the newest snapshot is more than nine days old, so a Sunday that
+does not run is visible on the Monday."""
         ).add_argument('--offhost', action='store_true',
                        help='also rsync the finished snapshot to offhost_backup in config.yml')
 
@@ -1187,8 +1335,9 @@ Rotating the key is the same command: enable again with the new file.""")
     demo_actions = demo_parser.add_subparsers(dest='demo_action', required=True, metavar='ACTION')
     demo_actions.add_parser('status', help='whether it is on, without changing anything')
     demo_enable = demo_actions.add_parser('enable', help='open a pull request adding keys/demo.pub')
-    demo_enable.add_argument('--key', type=Path, required=True, metavar='FILE',
-                             help='absolute path to the shared public key')
+    demo_enable.add_argument('--key', type=Path, default=None, metavar='FILE',
+                             help="a public key to use instead of the platform's own, which is "
+                                  'made once in /etc/c3t/demo-key and reused after that')
     demo_actions.add_parser('disable', help='open a pull request removing keys/demo.pub')
 
     briefing = add('brief', 'everything waiting on you, from every system', """\
@@ -1200,10 +1349,33 @@ joined them up, so the way you found out tonight's exercise was never staged was
 was 1750 and nobody could start it.
 
 The same list is printed in your login banner and in the `c3t` menu. There is one
-computation behind all three, so they cannot tell you different things.""")
+computation behind all three, so they cannot tell you different things.
+
+CLEARING ONE. A brief is computed from Gitea, the platform and systemd every five minutes,
+so there is no row to delete - an item goes away when the thing it describes does. Merge the
+pull request and it is gone. For the ones you have read and are choosing not to act on yet,
+--clear acknowledges them: that exact item is hidden for seven days, and it comes back by
+itself if it changes, because the acknowledgement is keyed to what the item says. A renamed
+pull request, a disk warning crossing the next threshold, or a second section filing a plan
+are all different items and all reappear.""", """\
+examples:
+  sudo c3tctl brief                     what is waiting, numbered
+  sudo c3tctl brief --clear 3           acknowledge item 3 for a week
+  sudo c3tctl brief --clear 3 5 6       acknowledge several at once
+  sudo c3tctl brief --clear             acknowledge everything shown
+  sudo c3tctl brief --clear 4 --days 1  until tomorrow only
+  sudo c3tctl brief --restore           bring every acknowledged item back
+""")
     briefing.add_argument('--json', action='store_true', help='machine-readable, for the menu')
     briefing.add_argument('--refresh', action='store_true',
                           help='recompute rather than reading the cached copy')
+    briefing.add_argument('--clear', nargs='*', type=int, metavar='N', default=None,
+                          help='acknowledge item N, several numbers, or every item when given '
+                               'no number, so it stops appearing until it changes')
+    briefing.add_argument('--days', type=int, default=7, metavar='DAYS',
+                          help='how long an acknowledgement lasts, default 7 days')
+    briefing.add_argument('--restore', action='store_true',
+                          help='bring every acknowledged item back')
 
     add('plans', 'open pull requests for plans written with `c3t plan`', """\
 Turn every section training plan a Section Leader wrote at the shell into a pull request.
@@ -1284,11 +1456,25 @@ The CIC gets the new records in their login banner; this is the whole file.""")
         monitor()
     elif args.command == 'brief':
         import attention
-        payload = attention.refresh() if (args.refresh or args.json) else attention.stored()
+        if args.restore:
+            print(f'{attention.restore()} acknowledged item(s) restored.')
+        fresh = args.refresh or args.json or args.clear is not None
+        payload = attention.refresh() if fresh else attention.stored()
+        if args.clear is not None:
+            shown, _ = attention.visible(payload)
+            unknown = [n for n in args.clear if not 1 <= n <= len(shown)]
+            if unknown:
+                raise ValueError('no item numbered ' + ', '.join(str(n) for n in unknown)
+                                 + f'; the brief has {len(shown)} item(s)')
+            chosen = [shown[n - 1] for n in args.clear] if args.clear else shown
+            added = attention.acknowledge(chosen, days=args.days, by=os.getenv('SUDO_USER', 'root'))
+            print(f'Acknowledged {added} item(s) for {args.days} day(s). '
+                  'They come back by themselves if they change.')
         if args.json:
             print(json.dumps(payload, default=str))
         else:
-            print('\n'.join(attention.render(payload)))
+            print('\n'.join(attention.render(
+                payload, colour=lambda text, style='accent': tint(text, style), numbered=True)))
     elif args.command == 'plans':
         publish_plans()
         # The same five minutes that carries plans over refreshes what the login banner

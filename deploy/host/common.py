@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import urllib.request
 import urllib.error
 
@@ -54,3 +55,36 @@ def request(path, data=None, runner=False):
 def compose(*args, **kwargs):
     return run(['docker', 'compose', '--env-file', CONFIG_DIR / 'compose.env',
                 '-f', SOURCE / 'deploy/compose.yml', *args], **kwargs)
+
+
+# ----------------------------------------------------------------------------------------
+# Drawing for a person, not for a pipe.
+#
+# Every one of these degrades to plain ASCII the moment nobody is watching, so a command's
+# output is the same text whether it is read on a terminal or captured into a file, a ticket
+# or a journal entry. Colour that survives redirection is colour somebody has to strip.
+
+STYLES = {'ok': '\033[38;5;78m', 'fail': '\033[38;5;203m', 'warn': '\033[38;5;214m',
+          'muted': '\033[38;5;245m', 'accent': '\033[38;5;137m', 'heading': '\033[1m'}
+
+
+def watching(stream=None):
+    """True when a person is looking at this, which is the only time to draw anything."""
+    stream = stream or sys.stdout
+    try:
+        return not os.environ.get('NO_COLOR') and os.environ.get('TERM') != 'dumb' and stream.isatty()
+    except (AttributeError, ValueError):
+        return False
+
+
+def tint(text, style='accent', stream=None):
+    if not watching(stream):
+        return str(text)
+    return STYLES[style] + str(text) + '\033[0m'
+
+
+def meter(done, total, width=22, stream=None):
+    """A proportion, drawn. Blocks for a terminal, hashes for anything else."""
+    filled = 0 if not total else min(width, round(width * done / total))
+    full, empty = ('\u2588', '\u2591') if watching(stream) else ('#', '-')
+    return '[' + full * filled + empty * (width - filled) + ']'

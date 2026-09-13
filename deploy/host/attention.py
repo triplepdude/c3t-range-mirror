@@ -25,6 +25,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import DATA, atomic_write, read_config, request
 
 STATE = DATA / 'attention.json'
+# Acknowledged items. A brief is computed, never stored, so "clear this" cannot mean delete a
+# row - there is no row. It means: I have seen this one, stop showing it to me until it
+# changes. The key is the kind and the summary together, so a pull request that gets a new
+# title, a disk warning that crosses another threshold, or a plan that gains a second section
+# is a different item and comes back on its own. Nothing is hidden forever: every acknowledgement
+# carries an expiry, and `--restore` brings the lot back.
+ACKNOWLEDGED = DATA / 'attention-acknowledged.json'
 REPOSITORIES = ('c3t-roster', 'c3t-lessons', 'c3t-exercises')
 # now, soon, later: what to do before you leave the terminal, before tonight, and sometime.
 URGENCY = ('now', 'soon', 'later')
@@ -32,6 +39,70 @@ URGENCY = ('now', 'soon', 'later')
 
 def item(urgency, kind, summary, detail='', do=''):
     return {'urgency': urgency, 'kind': kind, 'summary': summary, 'detail': detail, 'do': do}
+
+
+def key(row):
+    import hashlib
+    return hashlib.sha256((row['kind'] + '|' + row['summary']).encode()).hexdigest()[:16]
+
+
+def acknowledged(now=None):
+    """The live acknowledgements, with the expired ones already dropped."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    try:
+        stored_keys = json.loads(ACKNOWLEDGED.read_text())
+    except (OSError, ValueError):
+        return {}
+    live = {}
+    for digest, row in (stored_keys or {}).items():
+        try:
+            if dt.datetime.fromisoformat(row['until']) > now:
+                live[digest] = row
+        except (KeyError, TypeError, ValueError):
+            continue
+    return live
+
+
+def acknowledge(rows, days=7, by='root'):
+    """Mark these items seen. Returns how many were newly acknowledged."""
+    import grp
+    live = acknowledged()
+    until = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=days)).isoformat()
+    added = 0
+    for row in rows:
+        digest = key(row)
+        if digest not in live:
+            added += 1
+        live[digest] = {'until': until, 'by': by, 'summary': row['summary'], 'kind': row['kind']}
+    atomic_write(ACKNOWLEDGED, json.dumps(live, indent=2), mode=0o640)
+    try:
+        os.chown(ACKNOWLEDGED, 0, grp.getgrnam('c3t-admin').gr_gid)
+    except (KeyError, PermissionError, OSError):
+        pass
+    return added
+
+
+def restore():
+    """Bring everything back, including things acknowledged five minutes ago."""
+    count = len(acknowledged())
+    try:
+        ACKNOWLEDGED.unlink()
+    except OSError:
+        pass
+    return count
+
+
+def visible(payload):
+    """What is left after acknowledgements, and what was hidden, in one pass.
+
+    Returned as a pair so every caller numbers the same list. The number a person types into
+    `--acknowledge` has to be the number they read, and that only holds if the filtering and
+    the numbering happen together, once.
+    """
+    live = acknowledged()
+    rows = payload.get('items') or []
+    shown = [row for row in rows if key(row) not in live]
+    return shown, len(rows) - len(shown)
 
 
 def pull_requests():
@@ -212,25 +283,33 @@ def stored():
         return {'at': None, 'items': []}
 
 
-def render(payload, colour=lambda text, *a: text):
+def render(payload, colour=lambda text, *a: text, numbered=False):
     lines, at = [], payload.get('at')
-    items = payload.get('items') or []
+    items, hidden = visible(payload)
     if not items:
-        lines.append('  Nothing is waiting on you.')
+        lines.append('  Nothing is waiting on you.' if not hidden
+                     else f'  Nothing is waiting on you. {hidden} acknowledged item(s) are hidden.')
         return lines
+    order = {row['urgency']: [] for row in items}
+    for index, row in enumerate(items, 1):
+        order[row['urgency']].append((index, row))
     for level in URGENCY:
-        group = [row for row in items if row['urgency'] == level]
+        group = order.get(level) or []
         if not group:
             continue
         heading = {'now': 'BEFORE YOU LEAVE THIS TERMINAL', 'soon': 'BEFORE TONIGHT',
                    'later': 'WHEN YOU HAVE A MOMENT'}[level]
         lines.append('  ' + colour(heading, 'heading'))
-        for row in group:
-            lines.append('    ' + row['summary'])
+        for index, row in group:
+            label = colour(f'{index:>2}. ', 'muted') if numbered else '    '
+            lines.append('    ' + label + row['summary'])
             if row.get('detail'):
-                lines.append('       ' + colour(row['detail'], 'muted'))
+                lines.append('         ' + colour(row['detail'], 'muted'))
             if row.get('do'):
-                lines.append('       ' + colour(row['do'], 'accent'))
+                lines.append('         ' + colour(row['do'], 'accent'))
+    if hidden:
+        lines.append('  ' + colour(f'{hidden} acknowledged item(s) hidden - '
+                                   'sudo c3tctl brief --restore', 'muted'))
     if at:
         lines.append('  ' + colour(f'as of {at[:16].replace("T", " ")}', 'muted'))
     return lines

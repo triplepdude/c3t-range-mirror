@@ -94,6 +94,7 @@ visudo -cf /opt/c3t/deploy/host/sudoers
 install -m 0440 /opt/c3t/deploy/host/sudoers /etc/sudoers.d/c3t
 install -m 0644 /opt/c3t/deploy/host/sshd.conf /etc/ssh/sshd_config.d/00-c3t.conf
 install -m 0644 /opt/c3t/deploy/host/profile-motd.sh /etc/profile.d/c3t-motd.sh
+install -m 0644 /opt/c3t/deploy/host/profile-environment.sh /etc/profile.d/c3t-environment.sh
 # Ubuntu's own message of the day is a product tour, and the five accounts that reach a
 # shell here are operating a range, not evaluating a distribution. The operational ones -
 # pending updates, a required reboot, a scheduled fsck - are left in place.

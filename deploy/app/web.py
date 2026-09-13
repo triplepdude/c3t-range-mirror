@@ -68,8 +68,13 @@ def tonight(request: Request):
     return render('Tonight',data,stale=stale,projector=request.query_params.get('projector')=='1',
                   error='No previous snapshot is available yet.' if not data else None)
 
+# Where a sign-in link is allowed to land. An allowlist and not a path, because `next` comes
+# out of a URL a cadet was handed and an open redirect on a page that mints session cookies is
+# how a credential ends up somewhere else.
+LANDINGS = {'detail': '/detail/', 'drop': '/drop'}
+
 @app.get('/auth/{token}')
-def exchange(token: str, request: Request):
+def exchange(token: str, request: Request, next: str = 'detail'):
     redirect = tls_redirect(request)
     if redirect:
         return redirect
@@ -83,7 +88,7 @@ def exchange(token: str, request: Request):
         response_data = response.json()
     except (httpx.HTTPError,ValueError):
         return render('Sign in',error='The API is unavailable. Existing browser sessions can still view the dashboard.',stale=True,status=503)
-    result = RedirectResponse('/detail/',status_code=303)
+    result = RedirectResponse(LANDINGS.get(next,'/detail/'),status_code=303)
     result.set_cookie('c3t_session',response_data['session'],max_age=12*3600,secure=True,httponly=True,samesite='strict')
     result.headers['Cache-Control']='no-store'
     result.headers['Referrer-Policy']='no-referrer'

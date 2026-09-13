@@ -16,7 +16,8 @@ import httpx
 from psycopg.types.json import Jsonb
 
 from .common import (MAX_ROSTER_INDEX, SECTIONS, TIERS, audit, can_view, db, digest, flag, get_cadet, is_admin,
-                     is_staff, local_date, now, parse_time, require_staff, secret, sign_session)
+                     is_staff, local_date, now, parse_time, read_session, require_staff, secret,
+                     sign_session)
 from . import plans, queries
 
 app = FastAPI(title='C3T range API', docs_url=None, redoc_url=None, openapi_url=None)
@@ -798,3 +799,198 @@ def htb_write(conn,a,action,body):
     conn.execute('INSERT INTO htb_progress(window_id,uid,state,user_at,root_at,writeup) VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT(window_id,uid) DO UPDATE SET state=EXCLUDED.state,user_at=coalesce(htb_progress.user_at,EXCLUDED.user_at),root_at=coalesce(htb_progress.root_at,EXCLUDED.root_at),writeup=coalesce(EXCLUDED.writeup,htb_progress.writeup),confirmed_by=NULL,confirmed_at=NULL,updated_at=now()', (window,uid,state,now() if action in ('user','root') else None,now() if action=='root' else None,writeup))
     audit(conn,uid,'htb.'+action,{'window':window,'state':state})
     return {'window':window,'state':state,'source':'self'}
+
+
+# ------------------------------------------------------------------------------------------
+# THE DROP PAGE.
+#
+# A cadet cannot copy a file onto this range. c3t-shell refuses SSH_ORIGINAL_COMMAND, so scp
+# and sftp are both closed, and that is deliberate: the force-shell is what guarantees every
+# session goes through c3t-login and becomes attendance. The cost of it is that a screenshot -
+# the single most common thing an HTB writeup needs - had nowhere to go.
+#
+# So the file never touches the box. `c3t evidence` prints a link, the cadet opens it on the
+# laptop that has the screenshot, and the file goes from that laptop into the record. What
+# lands is an artifact, stored by exactly the code path `c3t upload` already uses, and if they
+# do want it on the box afterwards `c3t download <hash>` fetches it.
+#
+# AUTHENTICATION is the browser session `c3t web` already issues: SSH-proven, twelve hours,
+# revoked with the account. No new credential and no new secret. The POST additionally
+# requires a JSON content type and a header only same-origin script can set, so a page on
+# another site cannot post on a signed-in cadet's behalf even if a browser ignored SameSite.
+
+DROP_TYPES = {'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'gif': 'image/gif',
+              'webp': 'image/webp', 'pdf': 'application/pdf', 'txt': 'text/plain',
+              'log': 'text/plain', 'md': 'text/plain', 'pcap': 'application/vnd.tcpdump.pcap',
+              'pcapng': 'application/vnd.tcpdump.pcap'}
+
+DROP_PAGE = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hand in evidence - C3T</title>
+<style>
+ :root {{ color-scheme: dark; --ink:#e8e6e1; --dim:#8a8a8a; --gold:#bf9a6a; --ok:#5fbf7f;
+          --bad:#e05252; --panel:#1b1c1e; --edge:#2e3033; }}
+ body {{ margin:0; background:#121314; color:var(--ink); font:15px/1.55 ui-sans-serif,system-ui,sans-serif; }}
+ main {{ max-width:34rem; margin:0 auto; padding:2rem 1rem 4rem; }}
+ h1 {{ font-size:1.35rem; margin:0 0 .2rem; letter-spacing:.01em; }}
+ .who {{ color:var(--dim); margin:0 0 1.6rem; font-size:.92rem; }}
+ fieldset {{ border:1px solid var(--edge); border-radius:10px; padding:1rem 1.1rem 1.2rem; margin:0 0 1rem; background:var(--panel); }}
+ legend {{ color:var(--gold); font-size:.78rem; letter-spacing:.09em; text-transform:uppercase; padding:0 .4rem; }}
+ label {{ display:block; margin:.45rem 0; }}
+ input[type=file] {{ width:100%; padding:.7rem 0; }}
+ textarea {{ width:100%; box-sizing:border-box; background:#141517; color:var(--ink);
+             border:1px solid var(--edge); border-radius:6px; padding:.55rem; font:inherit; min-height:4.5rem; }}
+ button {{ background:var(--gold); color:#161616; border:0; border-radius:6px; padding:.7rem 1.4rem;
+           font:600 15px/1 inherit; cursor:pointer; }}
+ button[disabled] {{ opacity:.5; cursor:default; }}
+ #said {{ margin-top:1rem; min-height:1.4rem; }}
+ .ok {{ color:var(--ok); }} .bad {{ color:var(--bad); }} .dim {{ color:var(--dim); }}
+ code {{ font-family:ui-monospace,monospace; font-size:.86em; word-break:break-all; }}
+</style></head><body><main>
+<h1>Hand in evidence</h1>
+<p class="who">{name} &middot; {section} section &middot; this link expires with your browser session</p>
+<form id="drop">
+ <fieldset><legend>The file</legend>
+  <input id="file" type="file" accept="image/*,.pdf,.txt,.log,.md,.pcap,.pcapng" required>
+  <p class="dim">Up to 10 MB. Screenshot, photo of a screen, capture or notes.</p>
+ </fieldset>
+ <fieldset><legend>What it is for</legend>
+  <label><input type="radio" name="purpose" value="htb" checked> My Hack The Box box, {window}</label>
+  <label><input type="radio" name="purpose" value="keep"> Just keep it, I will attach it myself</label>
+ </fieldset>
+ <fieldset><legend>Note, optional</legend>
+  <textarea id="note" maxlength="600" placeholder="What this shows."></textarea>
+ </fieldset>
+ <button id="go" type="submit">Hand it in</button>
+</form>
+<p id="said"></p>
+<script src="/drop/app.js"></script>
+</main></body></html>"""
+
+DROP_SCRIPT = """'use strict';
+// External rather than inline: the range's Content-Security-Policy is default-src 'self'
+// with no unsafe-inline for script, which is the right setting for a page whose URLs carry
+// credentials. So this file is served from the same origin instead of being loosened.
+var form = document.getElementById('drop'), said = document.getElementById('said'),
+    go = document.getElementById('go');
+function say(text, kind) { said.textContent = text; said.className = kind || ''; }
+form.addEventListener('submit', function (event) {
+  event.preventDefault();
+  var file = document.getElementById('file').files[0];
+  if (!file) { say('Choose a file first.', 'bad'); return; }
+  if (file.size > 10 * 1024 * 1024) { say('That file is over 10 MB.', 'bad'); return; }
+  var reader = new FileReader();
+  reader.onerror = function () { say('The browser could not read that file.', 'bad'); };
+  reader.onload = function () {
+    go.disabled = true;
+    say('Sending ' + file.name + '...', 'dim');
+    fetch('/drop', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-C3T-Drop': '1' },
+      body: JSON.stringify({
+        filename: file.name,
+        data: String(reader.result).split(',')[1],
+        purpose: form.querySelector('input[name=purpose]:checked').value,
+        note: document.getElementById('note').value
+      })
+    }).then(function (response) {
+      return response.json().then(function (body) { return { ok: response.ok, body: body }; });
+    }).then(function (result) {
+      go.disabled = false;
+      if (!result.ok) { say(result.body.detail || 'The range refused that upload.', 'bad'); return; }
+      said.className = 'ok';
+      said.textContent = result.body.message + ' ';
+      var mark = document.createElement('code');
+      mark.textContent = result.body.artifact_hash;
+      said.appendChild(mark);
+    }).catch(function () {
+      go.disabled = false;
+      say('Could not reach the range. Check the VPN and try again.', 'bad');
+    });
+  };
+  reader.readAsDataURL(file);
+});
+"""
+
+
+def drop_actor(request):
+    """Whoever the browser session says this is, refusing a revoked account."""
+    session = read_session(request.cookies.get('c3t_session', ''))
+    with db() as conn:
+        cadet = get_cadet(conn, session['uid'])
+        if not cadet['active'] or cadet['auth_version'] != session['version']:
+            raise HTTPException(401, 'Account or session revoked. Run c3t web again from SSH.')
+        return cadet
+
+
+@app.get('/drop/app.js')
+def drop_script():
+    from fastapi.responses import Response
+    return Response(DROP_SCRIPT, media_type='application/javascript',
+                    headers={'Cache-Control': 'no-store'})
+
+
+@app.get('/drop')
+def drop_page(request: Request):
+    from fastapi.responses import HTMLResponse
+    try:
+        cadet = drop_actor(request)
+    except HTTPException:
+        return HTMLResponse(
+            '<!doctype html><meta charset="utf-8"><title>Sign in - C3T</title>'
+            '<body style="background:#121314;color:#e8e6e1;font:15px/1.6 system-ui;padding:2rem">'
+            '<h1 style="font-size:1.2rem">Not signed in</h1>'
+            '<p>Run <code>c3t evidence</code> in your SSH session and open the link it prints.</p>',
+            status_code=401, headers={'Cache-Control': 'no-store'})
+    label = 'this window'
+    try:
+        with db() as conn:
+            row = conn.execute('SELECT id FROM htb_windows WHERE opens<=%s AND closes>=%s '
+                               'ORDER BY opens DESC LIMIT 1', (local_date(), local_date())).fetchone()
+        if row:
+            label = row['id']
+    except Exception:                                                  # noqa: BLE001
+        pass
+    import html as _html
+    return HTMLResponse(DROP_PAGE.format(name=_html.escape(cadet['full_name'] or cadet['uid']),
+                                         section=_html.escape(cadet['section'] or 'no'),
+                                         window=_html.escape(label)),
+                        headers={'Cache-Control': 'no-store'})
+
+
+@app.post('/drop')
+async def drop_upload(request: Request):
+    if request.headers.get('x-c3t-drop') != '1':
+        raise HTTPException(400, 'Use the drop page; this endpoint is not a form target.')
+    cadet = drop_actor(request)
+    body = await request.json()
+    name = str(body.get('filename') or 'evidence')[-120:]
+    suffix = name.rsplit('.', 1)[-1].lower() if '.' in name else ''
+    if suffix not in DROP_TYPES:
+        raise HTTPException(422, 'Hand in an image, a PDF, a capture or a text file. '
+                                 'Archives and executables are not accepted here.')
+    sha, _ = store_artifact(body)
+    purpose = body.get('purpose')
+    note = (body.get('note') or '').strip()[:600]
+    with db() as conn:
+        window = conn.execute('SELECT id FROM htb_windows WHERE opens<=%s AND closes>=%s ORDER BY opens DESC LIMIT 1',
+                              (local_date(), local_date())).fetchone()
+        if purpose == 'htb' and window:
+            existing = conn.execute('SELECT 1 FROM htb_progress WHERE window_id=%s AND uid=%s',
+                                    (window['id'], cadet['uid'])).fetchone()
+            if existing:
+                conn.execute('UPDATE htb_progress SET evidence_path=%s,updated_at=now() WHERE window_id=%s AND uid=%s',
+                             (sha, window['id'], cadet['uid']))
+            else:
+                conn.execute("INSERT INTO htb_progress(window_id,uid,state,evidence_path) VALUES(%s,%s,'not_started',%s)",
+                             (window['id'], cadet['uid'], sha))
+            message = f"Filed against {window['id']}. Your Section Leader sees it at review. Reference"
+        else:
+            if purpose == 'htb':
+                message = 'Stored, but no HTB window is open today, so it is not filed against one. Reference'
+            else:
+                message = 'Stored. Attach it with c3t upload, or fetch it on the box with c3t download. Reference'
+        audit(conn, cadet['uid'], 'evidence.drop',
+              {'artifact_hash': sha, 'filename': name, 'purpose': purpose, 'note': note})
+    return {'artifact_hash': sha, 'message': message}
