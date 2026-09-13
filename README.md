@@ -86,6 +86,8 @@ C3T_PLAN_DIR=~/c3t-lessons/sections make one DATE=2026-10-14
 | `teardown.sh` | Take it down, choosing explicitly whether the records survive. |
 | `restore/` | The rebuild seed: pinned image digests, the configuration shape, row counts and the recovery procedure. Written by `c3tctl offsite`, never by hand. |
 | `docs/MANUALS.md` | The four role manuals — cadet, Section Leader, XO, CIC — and where to find them. |
+| `docs/IDEAS.md` | A working list of ways to improve the range. Things leave it by being built or by being struck out with a reason. |
+| `docs/INFRASTRUCTURE-REVIEW.md` | An engineering read of the platform's state, dated. A snapshot, not a standing claim. |
 
 ## How a deck is assembled
 
