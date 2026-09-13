@@ -243,12 +243,16 @@ target: linux-box
 drills:
   - "Name every listening port and the version each one claims to be"
   - "Find the one SUID binary that is not part of the stock set"
-  - text: "Read the flag out of /opt/drill/flags and hand it in"
+  - text: "Name the SUID binary that is not part of the stock set"
+    verify: answer
+    answers: ["/usr/local/bin/find", "find"]
+  - text: "Escalate with it and read the flag only root can see"
     verify: flag
+    where: root-home
 ```
 
-`sections/TARGETS.yml` in this repository lists every target you may name and says what
-each one is good for. At 1715 your cadets run:
+`sections/TARGETS.yml` in this repository lists every target you may name, what each one is
+good for, and where a flag can be hidden on it. At 1715 your cadets run:
 
 ```
 c3t --exercise board start
@@ -259,18 +263,42 @@ and get their own copy of that box on their own network, at `172.24.<their index
 runs for the length of the block and is cleaned up on its own. One cadet's box is not
 another's: they cannot break each other's, and nothing they do to it reaches the range.
 
-**A drill with `verify: flag` grades itself.** The platform plants a flag inside the
-target that is different for every cadet, and `c3t submit N flag{...}` accepts or rejects
-it with no sign-off from you. That is the whole of machine grading available here, and it
-is enough for "find the thing and prove you found it". Everything else is still your
-signature, which is the right instrument for "explain what you saw".
+### Three ways a drill can be graded
 
-**What you cannot do, and why it is not an oversight.** You pick a target from the list.
-You cannot name an image, write a Dockerfile, ship a script, or say where a flag goes.
-That boundary is the reason the rest of this needs nobody's approval: a plan is data all
-the way down, so there is no version of a bad plan that runs code on the range. If the
-catalogue has nothing that fits your drill, that is a real gap - ask the XO for a new
-entry rather than working around it, and say what the drill needs it to do.
+**You sign it off.** The default, and still the right instrument for "explain what you
+saw". Nothing beats standing there.
+
+**They answer a question.** You type what a correct answer looks like, and `c3t submit`
+compares what the cadet types against it. Up to five accepted answers, capitalisation and
+spacing ignored unless you ask for exact. This is the one that changes what a board can do:
+"name the SUID binary that is not stock" is machine-graded by you typing the answer, and it
+needs no box at all. It is also not a pattern or a script — you write the answers, the
+platform compares strings — which is exactly why you are allowed to write it.
+
+**They find a flag.** The platform hides a flag that differs for every cadet in whichever
+place you chose, and grades `c3t submit` on its own. You pick the place by name from that
+box's list: the drill directory where a cadet is told to look, root's home behind the SUID
+escalation, a user's home, among the logs. You never write a path. `c3t plan` then shows
+you the exact path it will use and offers to put it in the drill text.
+
+Mix them. A good night is often one you sign off, one answered, one flag.
+
+### When the catalogue has nothing that fits
+
+Say so, in `c3t plan`: the last entry in the box list is **ask for a different box**. Put in
+a line about what it should be and any detail that matters, and it goes straight into the
+CIC's login banner and stays there until somebody answers it. You will see the answer, and
+any note they left, in `c3t plan --show`.
+
+That is better than the two things people do otherwise, which are writing a drill that does
+not fit the box they were given, or dropping the idea. Both of those are invisible to the
+person who could have built it.
+
+**What you cannot do, and why it is not an oversight.** You pick a target from the list and
+a hiding place from that target's list. You cannot name an image, write a Dockerfile, ship
+a script, or write a filesystem path. That boundary is the reason none of this needs
+anybody's approval: a plan is data all the way down, so there is no version of a bad plan
+that runs code on the range.
 
 Three things a board deliberately is not:
 

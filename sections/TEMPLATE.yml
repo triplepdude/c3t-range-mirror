@@ -19,14 +19,25 @@ drills:
   - ""
   - ""
 
-  # A drill can instead be written out, which is how you ask for a flag:
+  # A drill can instead be written out, which is how you ask the platform to
+  # grade it for you. Two ways, and neither needs you to write any code.
   #
-  #   - text: "Read the flag out of /opt/drill/flags and hand it in"
+  #   - text: "Name the SUID binary that is not part of the stock set"
+  #     verify: answer
+  #     answers: ["/usr/local/bin/find", "find"]     # up to five
+  #     exact: false                                 # optional; false ignores case
+  #
+  # You type what you will accept and the platform compares what a cadet types
+  # with c3t submit. Capitalisation and spacing are ignored unless exact: true.
+  # This needs no target - a board with no box can still grade itself.
+  #
+  #   - text: "Escalate and read the flag only root can see"
   #     verify: flag
+  #     where: root-home                             # a place from TARGETS.yml
   #
-  # The platform plants a flag that is different for every cadet, inside the
-  # target, and grades `c3t submit N flag{...}` on its own. You do not write a
-  # path and you do not write a checker. It needs a target, below.
+  # The platform plants a flag that differs for every cadet in that place and
+  # grades it. You choose the hiding place by name; you never write a path, and
+  # the flag drill needs a target, below.
 
 # OPTIONAL. Put a real box on your drills for the 1715 block.
 #

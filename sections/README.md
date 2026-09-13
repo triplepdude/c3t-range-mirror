@@ -15,10 +15,20 @@ A plan may also name a **target** from `TARGETS.yml`, and a drill may ask for a 
 target: linux-box
 drills:
   - "Name every listening port and the version each one claims to be"
-  - "Find the one SUID binary that is not part of the stock set"
-  - text: "Read the flag out of /opt/drill/flags and hand it in"
+  - text: "Name the one SUID binary that is not part of the stock set"
+    verify: answer
+    answers: ["/usr/local/bin/find", "find"]
+  - text: "Escalate with it and read the flag only root can see"
     verify: flag
+    where: root-home
 ```
+
+Three gradings, and none of them is code. You sign it off; or you type what a correct
+answer looks like and the platform compares it; or the platform hides a per-cadet flag in
+one of the places `TARGETS.yml` lists for that box. An answered drill needs no box at all.
+
+Easiest by far: run `c3t plan` in your workspace and answer the questions. It writes this
+file, shows it to you, and the platform opens the pull request.
 
 You pick a target by name. You never name an image, write a Dockerfile or ship a script,
 and there is no way to do any of those from here - which is exactly why naming one needs
