@@ -1,7 +1,7 @@
 PY  ?= python3
 OUT ?= out
 
-.PHONY: all one check test export clean
+.PHONY: all one check test export manuals clean
 
 ## Build every practice deck into out/
 all:
@@ -19,6 +19,10 @@ check:
 
 test:
 	$(PY) -m unittest discover -s tests -p 'test_generator*.py'
+
+## Rebuild the four role manuals as Word documents into out/manuals.
+manuals:
+	PYTHONPATH=/tmp/c3t-libs $(PY) docs/manualgen.py --out "$(OUT)/manuals"
 
 ## Produce exact PE authoring drafts and calendar/HTB seed data for the server.
 export:

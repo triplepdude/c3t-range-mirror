@@ -1,0 +1,653 @@
+"""The four role manuals, as prose.
+
+Rendered to Word by docs/manualgen.py. Kept as text and not as four .docx files so that a
+change to what somebody has to do shows up in a diff as a change to the sentence that says
+so. If you change the platform and not this file, you have made the manual wrong.
+
+Markup: `# ## ###` headings, `- ` bullets, `1. ` numbers, `| a | b |` tables, ``` blocks,
+`> ` callouts, `**bold**` and `inline code`. That is the whole vocabulary, on purpose.
+"""
+
+FOOTER = 'C3T AY27 - BFE-Server 172.31.1.2 - rebuild with: make manuals'
+
+CADET = {
+    'filename': 'C3T-Cadet-Handbook.docx',
+    'eyebrow': 'Cyber Competition Team - AY27',
+    'title': 'Cadet Handbook',
+    'subtitle': 'Everything you need for a practice night, in the order you need it.',
+    'accent': '2F5D50',
+    'footer': FOOTER,
+    'body': r"""
+## The night, in one paragraph
+
+Practice runs 1630 to 1820. You connect to the range, your Section Leader takes attendance,
+the whole team gets the main lesson, your section gets its own block, and the last half hour
+is the practical exercise you hand in before you leave. You do all of it from one SSH session
+and one command: `c3t`.
+
+> Attendance opens at **1620**, ten minutes before the night. Log in early and it counts.
+
+## Getting on the range, the first time
+
+1. Connect to the EECSNet VPN. Nothing below works without it.
+2. Make an SSH key if you have not: `ssh-keygen -t ed25519`. The file ending `.pub` is the
+   public half - that is the one you hand over. The other one never leaves your laptop.
+3. Open a pull request adding your `.pub` file to the `c3t-roster` repository in Gitea.
+4. Wait for it to merge. Within five minutes of the merge your account exists.
+5. `ssh yourname@172.31.1.2`
+
+Your username is your first initial, a dot, and your surname: `a.cadet`. If your key has not
+merged yet, ask your Section Leader for the shared demo account so you can do the work
+tonight - it just does not count toward your record.
+
+### If the login fails
+
+| What you see | What it means |
+|---|---|
+| Connection timed out | The VPN is down, or you are not on it |
+| Permission denied (publickey) | Your key has not merged yet, or you are offering a different key |
+| Account disabled or roster out of sync | Your row left the roster. Ask the XO |
+| Range unavailable | The platform is down. Your Section Leader has the paper version |
+
+## The one command
+
+Type `c3t` and press Return. You get a menu. Move with the **arrow keys** or **h j k l**, or
+just press the **number** beside the thing you want. Escape goes back, `q` quits.
+
+Every menu item is a real command, and the menu prints the command before it runs it. After a
+few weeks you will be typing them directly, which is the point.
+
+| Command | What it does |
+|---|---|
+| `c3t status` | Tonight at a glance: are you marked present, what is open, what is left |
+| `c3t start` | Starts tonight's exercise and brings up your target if it has one |
+| `c3t tasks` | The task list, and which ones you have finished |
+| `c3t submit 3 FLAG` | Hand in a flag or a one-line answer for task 3 |
+| `c3t check 3` | Run the automated checker against your work on task 3 |
+| `c3t upload 3 file` | Hand in a file for task 3 |
+| `c3t notes` | Write the deliverable. Opens your editor |
+| `c3t evidence` | A link to upload a screenshot from your laptop |
+| `c3t extend` | Buy your target more time |
+| `c3t reset` | Rebuild your workspace. Your files survive |
+| `c3t history` | Every submission and every night you have trained |
+| `c3t htb` | Where you are on your Hack The Box box |
+| `c3t help` | The whole list |
+
+## Your workspace
+
+You do not get a shell on the server. You get your own container, on your own network, with
+Kali tools, `sudo` without a password, and a home directory that is yours.
+
+- **Your home directory survives everything.** `c3t reset`, the nightly rebuild at 0005, a
+  crash. Anything in `/home/cadet` is kept.
+- **Anything you install does not.** The container is rebuilt from the image every night, so
+  a package you `apt install` is gone in the morning. Reinstall it, or script it.
+- **You have 10 GB.** At 10 GB you get a warning; at 11 GB writes start failing. `du -sh *`
+  in your home tells you what is big.
+- **You cannot reach another cadet.** Not their workspace, not their target. That is enforced
+  in the firewall, not by politeness.
+- **scp and sftp are closed.** Use `c3t evidence` to get a file in, and
+  `c3t download <hash> -o name` to get one back out.
+
+## Flags are yours alone
+
+Every flag is computed from your account, the exercise and the task number. Two cadets
+working the same task get different flags, and handing in somebody else's is rejected by the
+platform before a human ever sees it. There is no version of copying a flag that works, so
+the only thing it can do is put your name next to an attempt to cheat.
+
+## Tiers: what you actually have to do
+
+Tasks are labelled `all`, `grey+`, `gold+` or `black`. The sections are a ladder - red, then
+grey, then gold, then black - and a higher section does everything below it too.
+
+| Your section | The tasks you are required to finish |
+|---|---|
+| Red | every `all` task |
+| Grey | `all` and `grey+` |
+| Gold | `all`, `grey+` and `gold+` |
+| Black | everything, including `black` |
+
+Anyone may attempt anything above their tier and it counts. Nobody is stopped from trying.
+
+## The practical exercise, 1750 to 1820
+
+The PE is mandatory and it is what your Section Leader signs off before you are released. Two
+things get you through it:
+
+- Hand in each task as you finish it, not all at the end. A crash at 1815 costs you nothing
+  if the work is already in.
+- `c3t notes` writes the deliverable. It opens **vim**. If that is not your editor, run
+  `c3t profile --edit` once and change the `editor` line - the file lives in your home, so it
+  survives every rebuild.
+
+> Your draft is kept at `~/.c3t-draft.md`. If the submission fails, the writing is still
+> there. Nothing you typed is ever thrown away because the network blinked.
+
+## Between practices: HTB and TryHackMe
+
+Each section has a Hack The Box machine per window and a TryHackMe path. It is asynchronous
+work and it is graded.
+
+```
+c3t htb              where you are, and how many days are left
+c3t htb start        you have begun
+c3t htb user         you have the user flag
+c3t htb root --notes root, and it opens the editor for your writeup
+c3t evidence         a link to upload the screenshot from your laptop
+c3t thm 55           you are 55% through your path
+```
+
+A claim is not a completion. Your Section Leader reads the writeup and confirms it. A root
+claim without a writeup is refused by the platform - that is not a policy somebody enforces,
+it is a thing the command will not do.
+
+Whether AI is allowed on a given box is set per window and per section, and it is printed in
+`c3t htb`. Read it before you start.
+
+## No AI during practice
+
+Between 1630 and 1820 there is no AI assistance, and DNS lookups to the well-known AI
+platforms from range workspaces are logged and reported to the CIC. This is not a trap; it is
+written here so nobody can say they did not know. Ask the person next to you instead - that is
+what the room is for.
+
+## Making it yours
+
+`c3t profile --edit` writes `~/.config/c3t/profile`, where you set your editor, whether there
+is colour, and whether the menus draw at all. It is plain text with the defaults commented,
+it lives in your home directory, and it survives every rebuild.
+
+## When something is wrong
+
+| Symptom | Do this |
+|---|---|
+| The target will not come up | `c3t reset`, then `c3t start`. Then tell your Section Leader |
+| A checker says no and you are sure | `c3t upload` the evidence and tell your SL. A human can override any verifier |
+| You ran out of disk | `du -sh ~/*`, delete what is big, then `c3t reset` |
+| You deleted something important | Your home is backed up weekly, not continuously. Tell the XO today, not next week |
+| The whole range is down | Your Section Leader has the paper version of tonight's PE. The night goes ahead |
+""",
+}
+
+SECTION_LEADER = {
+    'filename': 'C3T-Section-Leader-Field-Manual.docx',
+    'eyebrow': 'Cyber Competition Team - AY27',
+    'title': 'Section Leader Field Manual',
+    'subtitle': 'You sign for your people, you teach your own block, and you grade what they hand you.',
+    'accent': '8A5A2B',
+    'footer': FOOTER,
+    'body': r"""
+## What you own
+
+Four things, and nobody else does them for you:
+
+1. **Attendance.** You are not confirming a screen. You are signing for your people.
+2. **The 1715 block.** Thirty-five minutes, your section, at your section's level.
+3. **Sign-offs.** The PE and the Hack The Box claims. A claim is not a completion until you
+   say it is.
+4. **The report to the XO at 1630** - roster, uniform and equipment, AAR status, plan status,
+   award nomination.
+
+> Your section is a rung on one ladder: red, grey, gold, black. Black must be able to do
+> everything red can. Teach up from the floor, never sideways.
+
+## The night
+
+| Time | You |
+|---|---|
+| 1620 | Attendance opens. Logins from now on count |
+| 1630 | `c3t roster`, then report to the XO |
+| 1635-1715 | Main lesson, whole team. You are a cadet in the room |
+| 1715-1750 | Your block. Your Drill Board, or your own three drills |
+| 1750-1820 | The PE. You grade and release |
+
+## Attendance
+
+`c3t roster` opens a screen. The rows are already filled in from who actually logged in -
+that is evidence, not a guess - and you correct it.
+
+| Key | What it does |
+|---|---|
+| arrows or `j` `k` | Move between cadets |
+| `p` `l` `x` `a` | Present, late, excused, absent |
+| left / right or `h` `l` | Cycle through the four |
+| `e` | Write a note - required for excused, and read by the XO |
+| a digit | Jump straight to that row |
+| `u` | Undo a row back to what the platform had |
+| `s` | Save |
+| Escape | Leave without saving |
+
+Then `c3t roster confirm`. Until you confirm, nothing is signed.
+
+Typed, when you are in a hurry:
+
+```
+c3t roster confirm --present a.cadet --late s.smith \
+                   --excused z.ning "ACFT retest"
+```
+
+Excused needs a reason. That is not bureaucracy: it is the thing the XO reads when somebody
+has missed three nights and nobody remembers why.
+
+## Your 1715 block
+
+You have two ways to run it, and they are not equal.
+
+### Just teach it
+
+Show up and teach. The deck already has three default drills for your section, written for
+your level. Nothing is required of you in advance. This is a perfectly good week.
+
+### Write a plan
+
+A plan replaces those three drills with your own, puts them on the projector, and becomes a
+**Drill Board** on the range at 1715 - a real thing your cadets run `c3t` against, that you
+sign off individually.
+
+```
+c3t plan
+```
+
+That is the whole interface. It asks you questions - the date, your three drills, what each
+one is checked by, whether you want a box - and writes the answer. It validates before it
+stores, so you find out about a mistake while you are sitting there, not the night it runs.
+
+`c3t plan --show` prints what you have written so far. Run `c3t plan` again for the same date
+and it updates the same pull request.
+
+### What "checked by" means
+
+For each drill you pick one of three, and the difference is who does the checking:
+
+| Grading | What the cadet does | Who decides |
+|---|---|---|
+| **You look at it** | Shows you the work | You, in the room |
+| **A flag on the box** | Finds a string and hands it in | The platform, instantly |
+| **An answer you name** | Types a short answer | The platform, against the answers you listed |
+
+A flag is per-cadet: the platform computes a different one for every account and plants it,
+so a copied flag is rejected before you ever hear about it. An answer is matched with
+whitespace collapsed and case ignored, so `FIND` and `find` both pass, and you list every
+form you would accept.
+
+### Asking for a box
+
+You do not write a machine. You name one:
+
+```
+target: linux-box     services to find, users to enumerate, SUID to abuse
+target: web-box       a login, a search box, and headers worth reading
+```
+
+Your cadets each get their own copy, on their own network, for the block. If you want
+something the catalogue does not have, describe it in words - `c3t` has a box request that
+goes to the CIC, who builds it. You never write a Dockerfile and you never name an image.
+That is the line: we trust you with the training, and the platform keeps you away from the
+parts where a typo takes the range down.
+
+### What happens after you write one
+
+1. You run `c3t plan`. It is stored.
+2. Within five minutes the platform opens a pull request in `c3t-lessons`.
+3. The XO reads it and merges it.
+4. At 1545 the platform compiles it into your Drill Board.
+5. At 1715 your cadets run `c3t --exercise board tasks`.
+
+A plan that is not merged is not a board. If it is 1600 and yours has not merged, ask the XO
+now, and teach it off the projector if it does not land - the block runs either way.
+
+## Grading the PE
+
+`c3t progress` shows your section, task by task. You never pass `--section`: the platform
+already knows which one is yours.
+
+```
+c3t review                  pick a cadet, pick a task, accept or reject
+c3t review a.cadet --task 2 --accept --reason "explained the flags"
+```
+
+Say what you saw. The reason is the record, and in three months it is the only thing that
+tells anybody why.
+
+You can override any automated verifier in either direction. The machine is faster than you
+and you are right more often than it is.
+
+### The offline bundle
+
+Every exercise has one, and it is also your answer key: what a correct answer looks like for
+each task, the usual place cadets get stuck, and what to collect at the end. Read it before
+1750. If the range is down, that sheet **is** the night - the block goes ahead on paper.
+
+## Hack The Box
+
+`c3t htb review` is the same shape as the PE review. A cadet claims, you read the writeup, you
+confirm or reject.
+
+- A root claim without a writeup is refused by the platform, not by you.
+- Any new claim clears an existing sign-off, so a cadet cannot re-claim their way past you.
+- Whether AI was allowed is set per window and per section. Check it before you confirm.
+
+## The five things that go wrong
+
+| It happens | You do |
+|---|---|
+| A cadet's key never merged | Shared demo account tonight, chase the pull request tomorrow |
+| Your plan did not merge | Teach off the projector. The block does not depend on the range |
+| A target will not start | `c3t reset` then `c3t start`. Then tell the XO |
+| A verifier is wrong | `c3t review ... --accept --reason` and move on |
+| The range is down entirely | The offline bundle. Collect names against tasks on paper, give it to the XO the same night |
+
+> Nothing on this page requires the range to be up. That is deliberate. The range makes the
+> night better; it is not what makes the night happen.
+""",
+}
+
+XO = {
+    'filename': 'C3T-Executive-Officer-Manual.docx',
+    'eyebrow': 'Cyber Competition Team - AY27',
+    'title': 'Executive Officer Manual',
+    'subtitle': 'You own the machine that runs the programme. Five minutes at 1700 prevents most of what goes wrong.',
+    'accent': '2C4A6E',
+    'footer': FOOTER,
+    'body': r"""
+## Start here, every time
+
+```
+sudo c3tctl brief
+```
+
+One list, from Gitea, the platform and systemd together, sorted into what to do before you
+leave the terminal, what to do before tonight, and what can wait. The same list is in your
+login banner and in the `c3t` menu - one computation behind all three, so they cannot tell
+you different things.
+
+An item goes away when the thing it describes does. For the ones you have read and are not
+acting on yet:
+
+```
+sudo c3tctl brief --clear 3       acknowledge item 3 for a week
+sudo c3tctl brief --clear         acknowledge everything shown
+sudo c3tctl brief --restore       bring it all back
+```
+
+An acknowledgement is keyed to what the item says, so a renamed pull request or a disk warning
+crossing the next threshold comes back on its own.
+
+## The 1700 check
+
+```
+sudo c3tctl doctor
+```
+
+Services, this host, tonight. It checks the compose project, the API, the runner, free disk,
+sshd, user quotas, the firewall hook, the workspace image, whether any C3T unit has failed,
+and how old the newest backup is. It takes about five seconds and it is the single highest
+value thing on this page.
+
+`sudo c3tctl doctor --network` additionally proves the isolation properties live: that two
+cadets cannot reach each other, that a workspace reaches the API and nothing else, and that a
+target has no route off the host. It needs at least one cadet workspace to exist.
+
+## Your week
+
+| When | What |
+|---|---|
+| Daily 1630 | Take the four confirmed rosters from the Section Leaders |
+| Daily 1700 | `sudo c3tctl doctor`, then stage tonight if the brief says it is not staged |
+| Weekly | Merge each section's training plan in `c3t-lessons` |
+| Weekly | Collect AARs; produce the consolidated report for the CIC |
+| Weekly | Collect award nominations from Section Leaders |
+| Per practice | Deploy tonight's exercise if the 0300 timer has not |
+
+## Two queues, and they are not the same queue
+
+| Repository | A pull request causes | Who reads it |
+|---|---|---|
+| `c3t-lessons` | A YAML parse, and a Drill Board at 1715 | You, weekly |
+| `c3t-exercises` | Code running in a sealed KVM worker | You, before it can ever be staged |
+| `c3t-roster` | An account existing | You, whenever one arrives |
+
+Merging a plan is low-risk and frequent. Merging an exercise is the gate on everything the
+range will execute. Do not let the frequency of the first make the second feel routine.
+
+### Merging without leaving the host
+
+```
+sudo c3tctl approve --list              what is open, and whether CI is green
+sudo c3tctl approve c3t-roster 3        approve it and merge it
+```
+
+It is a real review under your own account, recorded on the pull request, and CI must still be
+green. It needs your own Gitea token in `/etc/c3t/gitea-approver-token`, made once. Run it
+with no arguments and it tells you how.
+
+> You cannot approve your own work, at any privilege level. That is Gitea's rule and it is not
+> one the platform can or should route around. Your own changes go to the CIC or a coach.
+
+## Staging a night
+
+A merge is not a deployment. `c3t-deploy.timer` stages tomorrow at 0300; anything merged after
+that is yours to stage:
+
+```
+sudo c3tctl sections --date 21SEP      compile merged plans into Drill Boards
+sudo c3tctl deploy --date 21SEP2026    stage the approved exercise
+```
+
+`deploy` refuses unless the exact merged commit carries a green `c3t/exercise` status posted by
+the platform account. It never rebuilds a Dockerfile or pulls a tag after approval. If it
+refuses, the answer is to fix the exercise, not to work around the refusal.
+
+## People
+
+```
+sudo c3tctl roster sync                              apply the merged roster now
+sudo c3tctl visitor enable visitor01 --name 'A Guest' --section gold \
+     --key /root/guest.pub --expires 2026-10-15 --approval pr
+sudo c3tctl visitor list
+sudo c3tctl demo status                              the shared demo account
+```
+
+The roster syncs itself within five minutes of a merge; that command is for when you do not
+want to wait. Visitor slots are indices 21 to 25 and they expire on the date you set - the
+reaper wipes the home. The shared demo account is one key file on the approved branch, and
+turning it on opens a pull request, because who turned it on is exactly the kind of thing that
+should be written down.
+
+## The reports
+
+```
+sudo c3tctl report --week          the consolidated report for the CIC
+sudo c3tctl report --date 21SEP    one night
+sudo c3tctl export --semester fall26 > fall26.json
+```
+
+Sections are replayed from the section a cadet was in on the night in question, not the one
+they are in today, so an old report does not change when the roster does.
+
+## Backups, and what they are for
+
+| What | When | Kept |
+|---|---|---|
+| Full snapshot | Sunday 0200 | Two weeks |
+| Public rebuild seed | Sunday 0300 | Forever, in git history |
+| Off-host copy | Sunday 0400, if configured | As long as the destination keeps it |
+
+The snapshot is a Postgres dump, Gitea's own dump, the artifacts, the checkouts and the
+secrets. It holds every cadet's record and the secret their flags derive from. Protect the
+destination accordingly.
+
+The rebuild seed is the other half: pinned image digests, the configuration shape, row counts
+and the commit this host was running, committed to the public repository. GitHub holds the
+machine, Gitea holds the people. `restore/RESTORE.md` in that repository is the recovery
+procedure, and it is rewritten every week so it cannot drift.
+
+> A backup nobody has restored is a belief, not a backup. Restore one into a scratch database
+> once this semester, before you need to.
+
+## When something is wrong
+
+```
+systemctl --failed                     which unit is unhappy
+journalctl -u c3t-roster -n 50         and why
+sudo c3tctl doctor                     the host checks
+sudo c3tctl reap --recycle-workspaces  rebuild every workspace from the image
+sudo c3tctl teardown --date 21SEP2026  destroy tonight's targets; records untouched
+```
+
+Nothing in that list destroys a record. `teardown` takes down what is running; submissions,
+attendance and notes all survive it.
+
+## What is not yours
+
+Merging your own work, section-level teaching decisions, and the programme. The CIC owns what
+the next block of lessons has to fix. You own whether the machine is ready for it.
+""",
+}
+
+CIC = {
+    'filename': 'C3T-Cadet-In-Charge-Manual.docx',
+    'eyebrow': 'Cyber Competition Team - AY27',
+    'title': 'Cadet in Charge Manual',
+    'subtitle': 'You own the programme. The platform exists so you can see it clearly and change it cheaply.',
+    'accent': '6B2D3C',
+    'footer': FOOTER,
+    'body': r"""
+## What only you do
+
+The XO owns the machine. The Section Leaders own their sections. You own the **programme**:
+what is taught, in what order, to whom, and whether it is working. Nobody else is looking at
+that, and the platform is built to make it visible.
+
+| When | What |
+|---|---|
+| Daily 1630 | Agenda to the team: changes to tonight, competitions, admin |
+| Daily | Introduce the lesson and close the night. Host the guest on a guest night |
+| Weekly | Read the XO's consolidated report. Decide what the next block has to fix |
+| Monthly | With the XO, select the Cyber Excellence Coin - **or withhold it** |
+| Per event | Approve CTF participation, submit ETPs early, own the competition calendar |
+| Semesterly | Own the reassessment and the spring plan that follows from it |
+
+## One prompt
+
+On the host, type `c3t`. The menu opens with **The platform**, and under it every
+administrative action grouped the way you would look for it. It shells out to the same
+commands you would type and prints each one first, so the menu teaches the command line
+rather than hiding it.
+
+| Group | What is in it |
+|---|---|
+| What is waiting on you | The brief, from Gitea, the platform and systemd together |
+| Merge a pull request | All three repositories, with CI state shown |
+| Tonight's range | Stage, build the boards, check the range, tear it down |
+| People | Roster sync, visitor slots, the shared demo account |
+| Plans and boxes | Carry plans to Gitea, answer a box request |
+| Records | Reports and exports |
+| The machine | Timers, disk, the units underneath |
+
+Menus are nine entries or fewer, so a single digit always acts immediately.
+
+## Adding somebody who is not a cadet
+
+### A visitor
+
+A guest, a coach, a cadet from another team. Five slots, indices 21 to 25, each with an expiry
+you set. The menu walks you through slot, name, section, key and date; the reaper wipes the
+home when it expires.
+
+```
+sudo c3tctl visitor enable visitor01 --name 'A Guest' --section gold \
+     --key /root/guest.pub --expires 2026-10-15 --approval pr
+sudo c3tctl visitor list
+sudo c3tctl visitor disable visitor01
+```
+
+### The shared demo account
+
+One key everybody shares, for the cadet whose own key has not merged yet. They can do the
+night's work; none of it counts toward anybody's record.
+
+It is one menu item that reads its own state and offers the other one. Turning it on opens a
+pull request adding one key file - always a pull request, because the key is shared and who
+turned it on should be written down. The key itself is the platform's own, made once and kept
+root-only in `/etc/c3t/demo-key`; you hand that file to the cadet.
+
+## Reading the season
+
+The `/season` view on the dashboard is the thing built for your job: which lessons landed,
+which sections are drifting, and what next term should look like.
+
+```
+sudo c3tctl report --week              the week
+sudo c3tctl export --semester fall26   everything, as JSON
+```
+
+Sections are replayed from the section a cadet was in on the night in question. An old report
+does not change when the roster does, which is what makes a semester's worth of them
+comparable.
+
+Three questions worth asking it every week:
+
+- **Which tier is the floor failing?** If `all` tasks are being missed, the main lesson is
+  pitched wrong, not the section block.
+- **Which section is drifting?** A section whose `grey+` completion falls while the others
+  hold is a teaching problem, not a cadet problem.
+- **Who has stopped showing up?** Attendance with excusal notes is the early warning. Three
+  nights is a conversation; six is a decision.
+
+## Boxes Section Leaders ask for
+
+A Section Leader cannot write a machine, and that is deliberate. What they can do is describe
+one in words, which arrives in your brief:
+
+```
+sudo c3tctl targets              what has been asked for
+```
+
+You answer it: build it into the catalogue, offer an existing box instead, or say no and say
+why. A box in `deploy/targets/catalogue.yml` becomes a name any plan may use from then on, so
+one build serves every section for the rest of the season.
+
+## The AI rule
+
+There is no AI assistance between 1630 and 1820. DNS lookups to the well-known AI platforms
+from range workspaces are logged, and the week's count is in your brief at every login.
+
+```
+sudo c3tctl aiwatch --days 7
+```
+
+It is a signal, not a verdict: a lookup is a machine resolving a name, which is not the same as
+a cadet asking a question. Use it to start a conversation, never to end one.
+
+## Merge authority
+
+Five accounts may merge: you, the XO, and the three coaches. Everybody else opens a pull
+request one of those five has to read. Repository administration - the power to rewrite that
+rule - stays with you and the coaches.
+
+Gitea refuses self-approval at every privilege level, which means the merge allowlist is the
+whole gate and there is no configuration in which somebody merges their own work. When you
+change a rule, change it in `/etc/c3t/config.yml` so a re-bootstrap cannot revert it, and say
+in the comment when and on whose decision.
+
+## The thing most likely to hurt you
+
+One person understands this platform end to end. Everything else on this page is recoverable;
+that is not.
+
+- The four manuals, the brief and every `--help` exist so the system explains itself. Keep them
+  true: a manual that describes last month's platform is worse than none.
+- `restore/RESTORE.md` in the public repository is the rebuild procedure, rewritten weekly by
+  the platform so it cannot drift. Read it once while nothing is wrong.
+- Make the XO run `c3tctl doctor` and a merge themselves, every week, from the beginning. The
+  first time somebody does either should not be the week you are unavailable.
+
+> The range is not the programme. It makes a good night better and it makes a bad night
+> survivable. Every role manual here can run a practice with the range switched off, and that
+> is the property to protect above all the others.
+""",
+}
+
+MANUALS = {'cadet': CADET, 'sl': SECTION_LEADER, 'xo': XO, 'cic': CIC}

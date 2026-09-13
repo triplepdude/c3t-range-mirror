@@ -1,26 +1,31 @@
-# The three manuals
+# The four role manuals
 
-One per role, written against what the platform actually does rather than what it was
-planned to do. They share a layout on purpose: the same document in three registers, so
-somebody moving from cadet to Section Leader to XO is not learning a new shape each time.
+One manual per role. They share a layout so moving between roles is not learning a new shape,
+and they differ in accent so three open tabs are tellable apart.
 
-| Manual | For | Covers |
+| Role | Document | What it is for |
 |---|---|---|
-| Cadet Handbook | every cadet | getting on the range, the workspace, the night, how work is counted, HTB and THM, the rules |
-| Section Leader Field Manual | the four Section Leaders | the 1715 block, attendance, sign-offs, writing next week's drills with `c3t plan`, targets and flags |
-| Executive Officer Manual | the XO | the merge queue, the 1700 check, the week, people, the deck, the timers, the limits |
+| Cadet | `C3T-Cadet-Handbook.docx` | Getting on the range, the one command, the night, HTB and THM |
+| Section Leader | `C3T-Section-Leader-Field-Manual.docx` | Attendance, the 1715 block, writing a plan, grading |
+| Executive Officer | `C3T-Executive-Officer-Manual.docx` | The brief, the 1700 check, the two merge queues, staging, backups |
+| Cadet in Charge | `C3T-Cadet-In-Charge-Manual.docx` | The platform menu, visitors and the demo account, reading the season |
 
-They are published as private pages; the CIC holds the links and shares them. They are not
-wired into the CLI, because a private link printed to a cadet who cannot open it is worse
-than no link.
+## Building them
 
-## Keeping them true
+    make manuals
 
-Each is built from the platform tree rather than from memory, and the facts in them were
-read out of the code. When a command changes, the manual is wrong until somebody fixes it,
-and the footer of each page says so in as many words: if the page and the platform
-disagree, the platform is right.
+The text lives in [`manuals.py`](manuals.py) and is rendered by
+[`manualgen.py`](manualgen.py). They are deliberately not four `.docx` files in the
+repository: a manual that is a binary blob drifts, and nobody can see the difference in a
+diff. A pull request that changes what a Section Leader has to do shows up as a change to
+the sentence that says so.
 
-The Section Leader manual has a second home: `docs/Section-Leader-Guide.md` is published
-into `c3t-lessons` as `AUTHORING.md` by `deploy/gitea/publish-lessons.py`, so a Section
-Leader with a clone of that repository has the authoring half without a link.
+Rendering needs `python-docx`:
+
+    pip install --target /tmp/c3t-libs python-docx
+
+## The rule for keeping them true
+
+If you change the platform and not `manuals.py`, you have made the manual wrong. A manual
+that describes last month's platform is worse than no manual, because somebody will follow
+it at 1750 on a practice night.
