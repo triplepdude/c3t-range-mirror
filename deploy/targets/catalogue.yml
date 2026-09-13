@@ -31,9 +31,26 @@ targets:
     ttl_minutes: 45
     mem_limit: 256m
     cpus: 0.5
-    # Where the platform plants a per-cadet flag for a `verify: flag` drill. Never from the
-    # plan: the Section Leader chooses that a drill is flag-verified, not where it lives.
+    # Where a per-cadet flag can be planted. A Section Leader picks one of these by its
+    # key and the platform builds the path; the plan never writes a path of its own. The
+    # labels are what they read when choosing, so they say where a cadet would go looking.
     flag_dir: /opt/drill/flags
+    flag_places:
+      - key: drill-dir
+        label: the drill directory, where a cadet is told to look
+        dir: /opt/drill/flags
+      - key: root-home
+        label: root's home, reachable only after the SUID escalation
+        dir: /root
+      - key: user-home
+        label: a user's home directory, /home/jhicks
+        dir: /home/jhicks
+      - key: logs
+        label: among the log files in /var/log
+        dir: /var/log
+      - key: shared
+        label: the world-writable share in /srv/shared
+        dir: /srv/shared
     open_ports: [22, 80, 8080, 9001]
 
   web-box:
@@ -47,4 +64,14 @@ targets:
     mem_limit: 256m
     cpus: 0.5
     flag_dir: /opt/drill/flags
+    flag_places:
+      - key: drill-dir
+        label: the drill directory, where a cadet is told to look
+        dir: /opt/drill/flags
+      - key: root-home
+        label: root's home, only after a foothold on the box
+        dir: /root
+      - key: app-dir
+        label: beside the application source in /opt/drill
+        dir: /opt/drill
     open_ports: [80]

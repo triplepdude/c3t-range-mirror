@@ -63,10 +63,36 @@ CREATE TABLE IF NOT EXISTS section_plans (
 CREATE INDEX IF NOT EXISTS section_plans_pending ON section_plans(state) WHERE state='pending';
 CREATE TABLE IF NOT EXISTS tasks (
  practice_id text REFERENCES practices(id), task_id integer NOT NULL, tier text NOT NULL,
- text text NOT NULL, verify text NOT NULL CHECK(verify IN ('flag','script','artifact','manual')),
+ text text NOT NULL, verify text NOT NULL CHECK(verify IN ('flag','answer','script','artifact','manual')),
  points integer NOT NULL DEFAULT 10 CHECK(points >= 0), definition jsonb NOT NULL,
  PRIMARY KEY(practice_id,task_id)
 );
+-- 'answer' arrived after the first databases were built, and a CHECK is fixed at CREATE
+-- TABLE time, so an existing one still refuses it however the line above now reads.
+ALTER TABLE tasks DROP CONSTRAINT IF EXISTS tasks_verify_check;
+ALTER TABLE tasks ADD CONSTRAINT tasks_verify_check
+  CHECK(verify IN ('flag','answer','script','artifact','manual'));
+
+-- A box a Section Leader wanted and the catalogue did not have.
+--
+-- The catalogue is deliberately a short list somebody reviewed, which means a Section
+-- Leader will regularly want something that is not on it. Without somewhere to say so the
+-- only options are to write a drill that does not fit the box, or to give up quietly, and
+-- neither of those reaches anybody who could fix it. This does: an open request is printed
+-- in the CIC's login banner until it is closed.
+CREATE TABLE IF NOT EXISTS target_requests (
+ id bigserial PRIMARY KEY,
+ uid text NOT NULL REFERENCES cadets(uid),
+ section text NOT NULL CHECK(section IN ('black','gold','grey','red')),
+ practice_date date, summary text NOT NULL, detail text,
+ state text NOT NULL DEFAULT 'open' CHECK(state IN ('open','building','done','declined')),
+ -- Free text, not a reference to cadets. Whoever closes a request is running c3tctl as
+ -- root on the host, and that account is often the platform owner's own, which is
+ -- deliberately not on the roster. A foreign key here refused the first real close.
+ note text, decided_by text,
+ created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS target_requests_open ON target_requests(state) WHERE state IN ('open','building');
 CREATE TABLE IF NOT EXISTS submissions (
  id bigserial PRIMARY KEY, practice_id text NOT NULL, task_id integer NOT NULL,
  uid text NOT NULL REFERENCES cadets(uid), submitted_at timestamptz NOT NULL DEFAULT now(),

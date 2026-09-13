@@ -164,6 +164,39 @@ def ai_watch(user, roles):
     return out
 
 
+def box_requests(roles):
+    """Boxes Section Leaders have asked for and nobody has answered yet.
+
+    Shown every login rather than once, because this is a list of work rather than a feed:
+    it stays in front of the CIC until the request is closed, which is the only thing that
+    makes asking worth a Section Leader's time.
+
+    Read from a file the plans timer refreshes, not from the database. The banner has to
+    stay local and fast; a login that waits on a query is a login that can hang.
+    """
+    if 'cic' not in roles and 'platform_owner' not in roles:
+        return []
+    try:
+        rows = json.loads((Path('/srv/c3t/target-requests.json')).read_text())
+    except (OSError, ValueError):
+        return []
+    rows = [row for row in rows if row.get('state') in ('open', 'building')]
+    if not rows:
+        return []
+    gold, navy, dim = paint(GOLD), paint(NAVY), paint(DIM)
+    out = ['  ' + navy(f'{"BOX ASKS":<12}') + gold(f'{len(rows)} open')
+           + '  ' + dim('a Section Leader wants a target the catalogue does not have')]
+    for row in rows[:5]:
+        wanted = f"  for {row['practice_date']}" if row.get('practice_date') else ''
+        out.append('              ' + f"#{row['id']} {row.get('section', ''):<6} "
+                   + f"{row.get('uid', ''):<16}" + dim(row.get('state', '')))
+        out.append('                 ' + str(row.get('summary', ''))[:64] + dim(wanted))
+    if len(rows) > 5:
+        out.append('              ' + dim(f'and {len(rows) - 5} more'))
+    out.append('              ' + dim('sudo c3tctl targets'))
+    return out
+
+
 def banner(user, today=None):
     today = today or dt.date.today()
     try:
@@ -205,10 +238,11 @@ def banner(user, today=None):
     label, box = htb_for(section, today)
     if label:
         row('HTB', f"{box}   {dim(label)}")
-    watch = ai_watch(user, set(me.get('roles', [])))
-    if watch:
-        lines.append('')
-        lines.extend(watch)
+    for extra in (box_requests(set(me.get('roles', []))),
+                  ai_watch(user, set(me.get('roles', [])))):
+        if extra:
+            lines.append('')
+            lines.extend(extra)
 
     lines.append('')
     return '\n'.join(lines) + '\n'

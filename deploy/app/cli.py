@@ -234,16 +234,106 @@ def menu(state, mode):
     if set(state['account']['roles']).intersection(('section_leader','xo','cic','platform_owner')):
         print('\nSection Leader commands: c3t help sl')
 
+def ask_for_a_box(args, state, date):
+    """Nothing in the catalogue fits. Say what would, and it reaches the CIC at their login.
+
+    A Section Leader who wants a box the list does not have has exactly two options without
+    this: write a drill that does not fit the box they were given, or drop the idea. Both
+    are invisible to the person who could have built it.
+    """
+    print('\n  The catalogue is a short list somebody reviewed, so wanting something else is')
+    print('  normal. Say what the box should be and it goes to the CIC.')
+    summary = tui.ask('  in one line, what should the box be')
+    if len(summary.strip()) < 10:
+        print('  Nothing asked for.')
+        return
+    detail = tui.ask('  anything more: services, what a cadet should be able to do (enter to skip)')
+    result = request('target-request', {'summary': summary, 'detail': detail, 'date': date})
+    print(colour('  [OK] ' + result['message'], 'ok', args.color))
+
+
+def choose_grading(args, state, index, text, target):
+    """How this drill is graded, in words. Returns the drill spec, or None if they backed out.
+
+    Three kinds, and the reason there are three is that a flag alone is not enough. A flag
+    answers "did you get there". Most drills are "what did you find", and for those the
+    Section Leader already knows the answer and should be able to type it now rather than
+    stand over five cadets at 1748.
+    """
+    options = [('you sign it off', 'you watched them do it'),
+               ('they answer a question', 'you type the answer now; the platform compares it')]
+    if target:
+        options.append(('they find a flag on the box', 'the platform hides one per cadet'))
+    pick = tui.choose(f'Drill {index}: how is it graded?', options)
+    if pick is None:
+        return None
+    if pick == 0:
+        return {'text': text, 'verify': 'manual'}
+
+    if pick == 1:
+        print(f'\n  "{text}"')
+        print('  What should a cadet type for c3t submit to accept it?')
+        answers = []
+        while len(answers) < 5:
+            answer = tui.ask('  accepted answer' if not answers else '  another (enter to stop)')
+            if not answer:
+                break
+            if len(answer) > state['limits']['answer_chars']:
+                print(f"  At most {state['limits']['answer_chars']} characters.")
+                continue
+            answers.append(answer)
+        if not answers:
+            print('  An answered drill needs at least one answer.')
+            return choose_grading(args, state, index, text, target)
+        exact = tui.choose('Does capitalisation matter?',
+                           [('no', 'find, FIND and Find are all accepted'),
+                            ('yes', 'exactly as you typed it')])
+        if exact is None:
+            return None
+        return {'text': text, 'verify': 'answer', 'answers': answers, 'exact': bool(exact)}
+
+    place = choose_place(state, target, index)
+    if place is None:
+        return None
+    spec = {'text': text, 'verify': 'flag', 'where': place['key']}
+    path = f"{str(place['dir']).rstrip('/')}/drill{index}.txt"
+    print('\n  The flag will be at ' + colour(path, 'accent', args.color)
+          + ', different for every cadet.')
+    if place['key'] != 'drill-dir':
+        print('  They can only read it once they have got that far, which is the drill.')
+    add = tui.choose('Add the path to the drill text, so they know where to look?',
+                     [('no', 'the drill already says, or you want them to find it'),
+                      ('yes', f'appends "the flag is at {path}"')])
+    if add is None:
+        return None
+    if add:
+        longer = f'{text} (the flag is at {path})'
+        if len(longer) > state['limits']['drill_chars']:
+            print('  That would run the drill past the line limit, so it was left as written.')
+        else:
+            spec['text'] = longer
+    return spec
+
+
+def choose_place(state, target, index):
+    places = state['targets'][target].get('flag_places') or []
+    if not places:
+        return {'key': 'drill-dir', 'dir': '/opt/drill/flags'}
+    pick = tui.choose(f'Drill {index}: where should the flag be?',
+                      [(place['key'], place.get('label', '')) for place in places])
+    return None if pick is None else places[pick]
+
+
 def write_plan(args, state):
     """Ask for a section training plan, one question at a time.
 
     A Section Leader should not have to learn YAML, a repository layout and a git workflow
     to write down three drills. They answer, this sends the answers, and the host opens the
-    pull request - because a workspace cannot reach Gitea and should not hold a credential
+    pull request, because a workspace cannot reach Gitea and should not hold a credential
     for it. The XO still merges; nothing about the gate changes.
     """
     limits = state['limits']
-    upcoming = [d for d in state['dates']]
+    upcoming = list(state['dates'])
     if not upcoming:
         print('No practice dates are scheduled.')
         return None
@@ -257,13 +347,19 @@ def write_plan(args, state):
     lesson = upcoming[pick]['lesson']
 
     names = sorted(state['targets'])
-    options = [('no target', 'three drills you sign off yourself, as boards were')]
-    options += [(name, state['targets'][name]['summary']) for name in names]
-    pick = tui.choose(f'A box for the block? ({state["section"]} section, {date})', options,
-                      hint='a number picks it, enter chooses, q cancels')
-    if pick is None:
-        return None
-    target = names[pick - 1] if pick else None
+    while True:
+        options = [('no box', 'three drills you sign off or answer, as boards were')]
+        options += [(name, state['targets'][name]['summary']) for name in names]
+        options.append(('ask for a different box', 'none of these fit; tell the CIC what would'))
+        pick = tui.choose(f'A box for the block? ({state["section"]} section, {date})', options,
+                          hint='a number picks it, enter chooses, q cancels')
+        if pick is None:
+            return None
+        if pick == len(options) - 1:
+            ask_for_a_box(args, state, date)
+            continue
+        target = names[pick - 1] if pick else None
+        break
     if target:
         print(f"\n  {target}: {state['targets'][target].get('good_for','')}")
         ports = state['targets'][target].get('ports')
@@ -287,24 +383,19 @@ def write_plan(args, state):
         if not text.isascii():
             print('  Plain ASCII only. Smart quotes pasted from a document are the usual cause.')
             continue
-        verify = 'manual'
-        if target:
-            answer = tui.choose(f'Drill {len(drills) + 1}: how is it graded?',
-                                [('you sign it off', 'you watched them do it'),
-                                 ('a flag on the box', 'the platform plants one and grades it')])
-            if answer is None:
-                return None
-            verify = 'flag' if answer else 'manual'
-        drills.append({'text': text, 'verify': verify})
+        spec = choose_grading(args, state, len(drills) + 1, text, target)
+        if spec is None:
+            return None
+        drills.append(spec)
 
     focus = tui.ask('  focus, replaces the topic on your slide (enter to skip)')[:limits['focus_chars']]
     notes = tui.ask('  a note for your slide (enter to skip)')[:limits['notes_chars']]
 
     fields = {'date': date, 'drills': drills, 'target': target,
               'focus': focus or None, 'notes': notes or None}
-    print('\n' + colour(f'sections/{date}/{state["section"]}.yml', 'heading', args.color))
-    for line in preview(fields, state):
-        print('  ' + line)
+    print('\n' + colour(f'{state["section"].upper()} SECTION, {date}', 'heading', args.color))
+    for line in plain_summary(fields, state, args.color):
+        print(line)
     if tui.choose('Send it?', [('not yet', 'nothing is written'),
                                ('send it', 'the host opens the pull request; the XO merges')]) != 1:
         print('Nothing was sent.')
@@ -312,25 +403,40 @@ def write_plan(args, state):
     return fields
 
 
-def preview(fields, state):
-    """The file as it will read, assembled the same way the platform assembles it."""
-    lines = ['drills:']
-    for drill in fields['drills']:
-        if drill['verify'] == 'flag':
-            lines += [f'  - text: "{drill["text"]}"', '    verify: flag']
-        else:
-            lines.append(f'  - "{drill["text"]}"')
-    for key in ('focus', 'notes'):
-        if fields.get(key):
-            lines.append(f'{key}: "{fields[key]}"')
-    lines.append(f'submitted_by: "{state["name"]}"')
+def plain_summary(fields, state, mode):
+    """The plan read back in words, because it was written in words."""
+    lines = []
     if fields.get('target'):
-        lines.append(f'target: "{fields["target"]}"')
+        lines.append('  Box: ' + colour(fields['target'], 'accent', mode)
+                     + '  ' + state['targets'][fields['target']]['summary'])
+    else:
+        lines.append('  ' + colour('No box', 'muted', mode) + '  drills only')
+    for index, drill in enumerate(fields['drills'], 1):
+        if drill['verify'] == 'manual':
+            how = 'you sign it off'
+        elif drill['verify'] == 'answer':
+            how = ('accepts: ' + ', '.join(drill['answers'])
+                   + ('' if drill.get('exact') else '   any capitalisation'))
+        else:
+            place = next((p for p in state['targets'][fields['target']].get('flag_places') or []
+                          if p['key'] == drill.get('where')), {'dir': '/opt/drill/flags'})
+            how = f"flag at {str(place['dir']).rstrip('/')}/drill{index}.txt"
+        lines.append(f'  {index}. {drill["text"]}')
+        lines.append('     ' + colour(how, 'muted', mode))
+    if fields.get('focus'):
+        lines.append('  Focus: ' + fields['focus'])
+    if fields.get('notes'):
+        lines.append('  Note:  ' + fields['notes'])
     return lines
 
 
 def show_plans(state, mode):
     print(colour(f'{state["section"].upper()} SECTION PLANS', 'heading', mode))
+    if state.get('requests'):
+        for row in state['requests']:
+            note = f"  {row['note']}" if row.get('note') else ''
+            print(f"  box request #{row['id']}  {row['state']:<9} {str(row['summary'])[:52]}{note}")
+        print()
     if not state['plans']:
         print('  Nothing written yet. Run c3t plan to write one.')
         return

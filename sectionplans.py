@@ -53,6 +53,9 @@ MAX_DRILL_LEN = 105
 MAX_FOCUS_LEN = 70
 MAX_NOTES_LEN = 180
 MAX_NAME_LEN = 60
+MAX_ANSWER_LEN = 80
+MAX_ANSWERS = 5
+VERIFIERS = ("manual", "flag", "answer")
 
 # A plan with range: true also becomes a Drill Board on BFE-Server. Default true, because
 # a Section Leader who writes three drills means to run them; range: false is the opt-out
@@ -68,7 +71,7 @@ CATALOGUE_FILES = ("sections/TARGETS.yml", "deploy/targets/catalogue.yml")
 
 
 def catalogue():
-    """The targets this checkout knows about, as {key: summary}, possibly empty.
+    """The targets this checkout knows about, as {key: entry}, possibly empty.
 
     Looked up rather than required, because this same file is `check.py` inside a bare
     c3t-lessons checkout where the platform tree does not exist. When it finds nothing it
@@ -87,7 +90,7 @@ def catalogue():
                 with open(path, encoding="utf-8") as handle:
                     data = yaml.safe_load(handle) or {}
                 entries = data.get("targets") or {}
-                return {key: (value or {}).get("summary", "") for key, value in entries.items()}
+                return {key: value or {} for key, value in entries.items()}
             except Exception:                       # an unreadable catalogue is not a plan error
                 return {}
     return {}
@@ -100,6 +103,52 @@ def board_id(date, section):
 
 class PlanError(Exception):
     pass
+
+
+def _flag_place(index, where, target, known):
+    """Which hiding place a flag drill named, checked against the published list.
+
+    A place key rather than a path, so the plan never writes one. Checked here when the
+    published catalogue is at hand, and again on the host, which is the copy that decides.
+    """
+    if where is None:
+        return "drill-dir"
+    if not isinstance(where, str) or not TARGET_KEY.fullmatch(where.strip()):
+        raise PlanError(f"drill {index}: 'where:' is one place name, such as root-home")
+    where = where.strip()
+    places = [str(place.get("key")) for place in (known.get(target, {}).get("flag_places") or [])
+              if isinstance(place, dict)]
+    if places and where not in places:
+        raise PlanError(f"drill {index}: '{target}' has no flag place called '{where}'. "
+                        "Available: " + ", ".join(sorted(places)))
+    return where
+
+
+def _answers(index, answers):
+    """What an answer-graded drill will accept. One string, or a few.
+
+    The point of this verifier is that a Section Leader can machine-grade "name the SUID
+    binary" without writing anything but the answer. So the accepted set is theirs, the
+    comparison ignores case and surrounding space unless they ask otherwise, and nothing
+    they write is ever executed or interpreted.
+    """
+    if isinstance(answers, str):
+        answers = [answers]
+    if not isinstance(answers, list) or not answers:
+        raise PlanError(f"drill {index}: 'verify: answer' needs an 'answers:' list of what to accept")
+    if len(answers) > MAX_ANSWERS:
+        raise PlanError(f"drill {index}: at most {MAX_ANSWERS} accepted answers")
+    out = []
+    for answer in answers:
+        if not isinstance(answer, str) or not answer.strip():
+            raise PlanError(f"drill {index}: an accepted answer cannot be blank")
+        answer = " ".join(answer.split())
+        if len(answer) > MAX_ANSWER_LEN:
+            raise PlanError(f"drill {index}: an answer is at most {MAX_ANSWER_LEN} characters")
+        if not answer.isascii() or any(ord(c) < 32 or ord(c) == 127 for c in answer):
+            raise PlanError(f"drill {index}: answers must be plain ASCII")
+        out.append(answer)
+    return out
 
 
 def _validate(path, data):
@@ -118,12 +167,12 @@ def _validate(path, data):
     if len(drills) != MAX_DRILLS:
         raise PlanError(f"expected exactly {MAX_DRILLS} drills, found {len(drills)}")
 
+    known = catalogue()
     target = data.get("target")
     if target is not None:
         if not isinstance(target, str) or not TARGET_KEY.fullmatch(target.strip()):
             raise PlanError("'target:' must be one name from the catalogue, such as linux-box")
         target = target.strip()
-        known = catalogue()
         if known and target not in known:
             raise PlanError(f"'target: {target}' is not in the catalogue. Available: "
                             + ", ".join(sorted(known)))
@@ -132,17 +181,26 @@ def _validate(path, data):
     for i, dr in enumerate(drills, 1):
         # A drill is a line of text, or that same line with `verify: flag` under it. Both
         # forms carry exactly one string the projector prints and the board grades.
-        verify = "manual"
+        verify, spec = "manual", {}
         if isinstance(dr, dict):
-            unknown = set(dr) - {"text", "verify"}
+            unknown = set(dr) - {"text", "verify", "where", "answers", "exact"}
             if unknown:
                 raise PlanError(f"drill {i} has unknown key(s): {', '.join(sorted(map(str, unknown)))}")
             verify = dr.get("verify", "manual")
-            if verify not in ("manual", "flag"):
-                raise PlanError(f"drill {i}: 'verify:' must be manual or flag")
-            if verify == "flag" and not target:
-                raise PlanError(f"drill {i} is verified by a flag, so the plan needs a "
-                                "'target:' for the platform to plant it in")
+            if verify not in VERIFIERS:
+                raise PlanError(f"drill {i}: 'verify:' must be one of {', '.join(VERIFIERS)}")
+            if verify == "flag":
+                if not target:
+                    raise PlanError(f"drill {i} is verified by a flag, so the plan needs a "
+                                    "'target:' for the platform to plant it in")
+                spec["where"] = _flag_place(i, dr.get("where"), target, known)
+            elif dr.get("where"):
+                raise PlanError(f"drill {i}: 'where:' only means something for a flag")
+            if verify == "answer":
+                spec["answers"] = _answers(i, dr.get("answers"))
+                spec["exact"] = bool(dr.get("exact", False))
+            elif dr.get("answers") is not None:
+                raise PlanError(f"drill {i}: 'answers:' needs 'verify: answer'")
             dr = dr.get("text")
         if not isinstance(dr, str) or not dr.strip():
             raise PlanError(f"drill {i} is empty or not a string")
@@ -157,7 +215,7 @@ def _validate(path, data):
         if hit:
             raise PlanError(f"drill {i} still contains placeholder text {hit.group(0)!r}")
         out.append(dr)
-        specs.append({"text": dr, "verify": verify})
+        specs.append({"text": dr, "verify": verify, **spec})
 
     # drills stays a plain list of strings because the deck, the slide and every existing
     # caller read it that way; drill_specs carries the part only the board needs.

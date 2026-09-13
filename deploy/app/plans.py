@@ -23,11 +23,12 @@ def limits():
     """The numbers the wizard enforces while somebody is typing, from one source."""
     return {'drills': sectionplans.MAX_DRILLS, 'drill_chars': sectionplans.MAX_DRILL_LEN,
             'focus_chars': sectionplans.MAX_FOCUS_LEN, 'notes_chars': sectionplans.MAX_NOTES_LEN,
-            'name_chars': sectionplans.MAX_NAME_LEN}
+            'name_chars': sectionplans.MAX_NAME_LEN, 'answer_chars': sectionplans.MAX_ANSWER_LEN,
+            'answers': sectionplans.MAX_ANSWERS}
 
 
 def targets():
-    """Every target a plan may name, as the wizard offers them."""
+    """Every target a plan may name, with the places a flag can go, as the wizard offers them."""
     known = {}
     try:
         import yaml
@@ -39,7 +40,8 @@ def targets():
                 for key, entry in (data.get('targets') or {}).items():
                     known[key] = {'summary': (entry or {}).get('summary', ''),
                                   'good_for': (entry or {}).get('good_for', ''),
-                                  'ports': (entry or {}).get('ports') or []}
+                                  'ports': (entry or {}).get('ports') or [],
+                                  'flag_places': (entry or {}).get('flag_places') or []}
                 break
     except Exception:                                 # noqa: BLE001 - a missing list is not an error
         return {}
@@ -60,15 +62,29 @@ def compose(fields):
             raise ValueError(f'Drill {index} is not text')
         text = ' '.join(str(drill.get('text', '')).split())
         verify = drill.get('verify', 'manual')
-        if verify not in ('manual', 'flag'):
-            raise ValueError(f'Drill {index}: a drill is signed off by hand or verified by a flag')
+        if verify not in sectionplans.VERIFIERS:
+            raise ValueError(f'Drill {index}: a drill is signed off by hand, found as a flag, '
+                             'or answered')
         if verify == 'flag' and not target:
             raise ValueError(f'Drill {index} is verified by a flag, so the plan needs a target')
-        if verify == 'flag':
-            lines.append(f'  - text: {json.dumps(text)}')
-            lines.append('    verify: flag')
-        else:
+        if verify == 'manual':
             lines.append(f'  - {json.dumps(text)}')
+            continue
+        lines.append(f'  - text: {json.dumps(text)}')
+        lines.append(f'    verify: {verify}')
+        if verify == 'flag' and drill.get('where'):
+            lines.append(f'    where: {json.dumps(str(drill["where"]))}')
+        if verify == 'answer':
+            answers = drill.get('answers')
+            if isinstance(answers, str):
+                answers = [answers]
+            if not answers:
+                raise ValueError(f'Drill {index} is answered, so it needs at least one answer')
+            lines.append('    answers:')
+            for answer in answers:
+                lines.append(f'      - {json.dumps(str(answer))}')
+            if drill.get('exact'):
+                lines.append('    exact: true')
     for field in ('focus', 'notes', 'submitted_by'):
         value = ' '.join(str(fields.get(field) or '').split())
         if value:

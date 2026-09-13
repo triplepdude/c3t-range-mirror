@@ -233,8 +233,10 @@ def validate_exercise(path):
         ids.add(task["id"])
         if task.get("tier") not in ("all", "gold+", "grey+", "black") or not task.get("text"):
             raise RunnerError("Every task needs text and a valid tier")
-        if task.get("verify") not in ("flag", "script", "artifact", "manual"):
+        if task.get("verify") not in ("flag", "answer", "script", "artifact", "manual"):
             raise RunnerError("Unknown verification type")
+        if task.get("verify") == "answer" and not task.get("answers"):
+            raise RunnerError("An answered task has to say what it accepts")
         if task.get("verify") == "script" and not task.get("check"):
             raise RunnerError("Script tasks require a checker")
         if task.get("check"):

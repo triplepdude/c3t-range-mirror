@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'deploy'))
 sys.path.insert(0, str(ROOT / 'deploy/app'))
 
 import plans                                                          # noqa: E402
@@ -126,3 +127,107 @@ class PublisherTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class AnswerDrillTests(unittest.TestCase):
+    """The verifier a Section Leader can write, because writing it is typing the answer."""
+
+    def spec(self, **over):
+        base = {'drills': ['One drill', 'Two drill',
+                           {'text': 'Name the SUID binary', 'verify': 'answer',
+                            'answers': ['/usr/local/bin/find', 'find']}]}
+        return {**base, **over}
+
+    def test_it_round_trips_through_the_validator(self):
+        body = plans.validated(self.spec(), 'black', '2026-10-14')
+        parsed = sectionplans.validate_blob('sections/2026-10-14/black.yml', body)
+        self.assertEqual(parsed['drill_specs'][2]['answers'], ['/usr/local/bin/find', 'find'])
+        self.assertFalse(parsed['drill_specs'][2]['exact'])
+
+    def test_an_answered_drill_needs_no_target(self):
+        """The point: a board with no box can still grade itself."""
+        body = plans.validated(self.spec(), 'black', '2026-10-14')
+        self.assertNotIn('target:', body)
+
+    def test_an_answered_drill_with_nothing_to_accept_is_refused(self):
+        with self.assertRaises(ValueError):
+            plans.validated(self.spec(drills=['a', 'b', {'text': 'c', 'verify': 'answer'}]),
+                            'black', '2026-10-14')
+
+    def test_too_many_accepted_answers_is_refused(self):
+        many = [f'answer {n}' for n in range(sectionplans.MAX_ANSWERS + 1)]
+        with self.assertRaises(ValueError):
+            plans.validated(self.spec(drills=['a', 'b', {'text': 'c', 'verify': 'answer',
+                                                         'answers': many}]),
+                            'black', '2026-10-14')
+
+    def test_grading_ignores_case_and_spacing_unless_told_otherwise(self):
+        from app import api
+        task = {'verify': 'answer', 'definition': {'answers': ['/usr/local/bin/find', 'find']}}
+        for given in ('find', 'FIND', '  Find  ', '/usr/local/bin/find'):
+            self.assertTrue(api.grade_answer(task, given)[0], given)
+        self.assertFalse(api.grade_answer(task, 'nmap')[0])
+
+    def test_exact_means_exact(self):
+        from app import api
+        task = {'verify': 'answer', 'definition': {'answers': ['Nimbus'], 'answer_exact': True}}
+        self.assertTrue(api.grade_answer(task, 'Nimbus')[0])
+        self.assertFalse(api.grade_answer(task, 'nimbus')[0])
+
+    def test_a_drill_with_no_answers_refuses_rather_than_accepting_everything(self):
+        from app import api
+        with self.assertRaises(ValueError):
+            api.grade_answer({'verify': 'answer', 'definition': {}}, 'anything')
+
+    def test_the_answer_never_travels_with_the_task_list(self):
+        """Task text is not access-controlled anywhere here, so the answer lives in the
+        task definition, and task_grid returns named fields rather than the definition."""
+        from app import queries
+        import inspect
+        source = inspect.getsource(queries.task_grid)
+        self.assertIn("'text': task['text']", source)
+        self.assertNotIn("'definition'", source)
+
+
+class FlagPlaceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(ROOT / 'deploy/host'))
+        import catalogue
+        cls.catalogue = catalogue
+
+    def test_every_published_place_resolves_to_a_path(self):
+        for key in self.catalogue.load():
+            for place in self.catalogue.places(key):
+                path = self.catalogue.flag_location(key, 2, place['key'])
+                self.assertTrue(path.startswith('/'), path)
+                self.assertTrue(path.endswith('/drill2.txt'), path)
+
+    def test_a_place_the_target_does_not_have_is_refused(self):
+        with self.assertRaises(ValueError):
+            self.catalogue.flag_location('linux-box', 1, 'somewhere-else')
+
+    def test_a_plan_cannot_write_a_path_only_a_place(self):
+        """The whole argument for letting a plan place a flag. A key is looked up; a path
+        would be a plan choosing where the target's root writes."""
+        with self.assertRaises(Exception):
+            sectionplans._validate('x', {'target': 'linux-box', 'drills': [
+                'a', 'b', {'text': 'c', 'verify': 'flag', 'where': '/etc/shadow'}]})
+
+    def test_the_board_task_builds_the_path_from_the_catalogue(self):
+        import admin
+        task = admin.board_task(3, {'text': 'Find it', 'verify': 'flag', 'where': 'root-home'},
+                                'linux-box')
+        self.assertEqual(task['flag_location'], '/root/drill3.txt')
+
+    def test_the_board_task_carries_the_accepted_answers(self):
+        import admin
+        task = admin.board_task(2, {'text': 'Name it', 'verify': 'answer',
+                                    'answers': ['find'], 'exact': True}, None)
+        self.assertEqual(task['answers'], ['find'])
+        self.assertTrue(task['answer_exact'])
+
+    def test_an_answered_board_task_with_no_answers_is_refused(self):
+        import admin
+        with self.assertRaises(ValueError):
+            admin.board_task(2, {'text': 'Name it', 'verify': 'answer'}, None)

@@ -178,7 +178,7 @@ def validate_definition(d):
         if task['id'] in ids or not isinstance(task['id'],int) or task['id']<=0:
             raise ValueError('Task IDs must be unique positive integers')
         ids.add(task['id'])
-        if task['tier'] not in TIERS or task['verify'] not in ('flag','script','artifact','manual'):
+        if task['tier'] not in TIERS or task['verify'] not in ('flag','answer','script','artifact','manual'):
             raise ValueError('Invalid tier or verifier')
         if task['verify']=='script' and not task.get('check'):
             raise ValueError('Script tasks require a checker')
@@ -194,8 +194,10 @@ def validate_definition(d):
         if d.get('origin')=='section-plan':
             if task.get('check'):
                 raise ValueError('A Drill Board never carries a checker path')
-            if task['verify'] not in ('manual','flag'):
-                raise ValueError('Drill Board tasks are signed off by hand or verified by a planted flag')
+            if task['verify'] not in ('manual','flag','answer'):
+                raise ValueError('A Drill Board task is signed off by hand, found as a flag, or answered')
+            if task['verify']=='answer' and not task.get('answers'):
+                raise ValueError('An answered drill has to say what it accepts')
     if not ids:
         raise ValueError('An exercise needs at least one task')
     if d['mode']=='assessment':
@@ -275,6 +277,27 @@ def async_load(body: dict):
         for t in body.get('targets',[]):
             conn.execute('INSERT INTO thm_targets(window_id,section,path,percent) VALUES(%s,%s,%s,%s) ON CONFLICT(window_id,section) DO UPDATE SET path=EXCLUDED.path,percent=EXCLUDED.percent', (t['window_id'],t['section'],t['path'],int(t['percent'])))
     return {'loaded':True,'retired':sorted(retired),'kept_with_claims':sorted(kept)}
+
+@app.get('/internal/target-requests', dependencies=[Depends(host_auth)])
+def internal_target_requests():
+    with db() as conn:
+        return {'requests':conn.execute(
+            'SELECT r.id,r.uid,c.full_name,r.section,r.practice_date,r.summary,r.detail,r.state,'
+            ' r.note,r.created_at FROM target_requests r JOIN cadets c ON c.uid=r.uid'
+            " WHERE r.state IN ('open','building') ORDER BY r.created_at").fetchall()}
+
+@app.post('/internal/target-requests/decide', dependencies=[Depends(host_auth)])
+def internal_target_decide(body: dict):
+    state = body.get('state')
+    if state not in ('open','building','done','declined'):
+        raise ValueError('A box request is open, building, done or declined')
+    with db() as conn:
+        conn.execute('UPDATE target_requests SET state=%s,note=%s,decided_by=%s,updated_at=now()'
+                     ' WHERE id=%s',(state,str(body.get('note') or '')[:400] or None,
+                                     str(body.get('decided_by') or '')[:64] or None,int(body['id'])))
+        audit(conn,body.get('decided_by') or 'c3t-platform','target.'+state,
+              {'id':body['id'],'note':body.get('note')})
+    return {'recorded':True}
 
 @app.get('/internal/plans', dependencies=[Depends(host_auth)])
 def internal_plans():
@@ -416,8 +439,10 @@ def read_command(command: str, exercise_id: str | None = None, uid: str | None =
                                  ' ORDER BY date LIMIT 8',(local_date(),)).fetchall()
             for row in dates:
                 row['written'] = str(row['date']) in have
+            asked = conn.execute('SELECT id,summary,state,note,practice_date,created_at FROM target_requests'
+                                 ' WHERE uid=%s ORDER BY created_at DESC LIMIT 10',(a['uid'],)).fetchall()
             return {'section':a['section'],'name':a['full_name'],'dates':dates,'plans':mine,
-                    'targets':plans.targets(),'limits':plans.limits()}
+                    'targets':plans.targets(),'limits':plans.limits(),'requests':asked}
         if command=='exercises':
             return {'exercises':numbered(conn,conn.execute('SELECT id,date,lesson,kind,definition IS NOT NULL deployed,definition->>\'opens\' opens,definition->>\'closes\' closes,definition->>\'origin\' origin,definition->>\'section\' section FROM practices ORDER BY date,id').fetchall())}
         try:
@@ -485,6 +510,20 @@ def write_command(command: str, body: dict, a: dict = Depends(actor)):
             return {'queued':True,'date':date,'section':a['section'],'body':text,
                     'message':'Held for the host to open the pull request, within five minutes. '
                               'Run c3t plan again to see it land, and the XO still merges it.'}
+        if command=='target-request':
+            require_staff(a)
+            summary = ' '.join(str(body.get('summary') or '').split())[:180]
+            detail = ' '.join(str(body.get('detail') or '').split())[:1200]
+            if len(summary) < 10:
+                raise ValueError('Say in a line what the box should be, so somebody can build it.')
+            date = str(body.get('date') or '').strip() or None
+            row = conn.execute('INSERT INTO target_requests(uid,section,practice_date,summary,detail)'
+                               ' VALUES(%s,%s,%s,%s,%s) RETURNING id',
+                               (a['uid'],a['section'],date,summary,detail)).fetchone()
+            audit(conn,a['uid'],'target.request',{'id':row['id'],'summary':summary})
+            return {'requested':True,'id':row['id'],
+                    'message':'Asked for. The CIC sees it at their next login, and you will see '
+                              'it in c3t plan --show until it is answered.'}
         if command=='reset':
             # A cadet should be able to rebuild their own container on a Tuesday. It used
             # to need an open practice, because reset meant "rebuild the instance", so on
@@ -570,6 +609,25 @@ def require_named_instrument(conn,a,p):
     mine = next((b['id'] for b in boards if b['id'].endswith('-'+a['section'])),boards[0]['id'])
     raise HTTPException(409,f"This date has section Drill Boards as well as the team practice, so name the one you mean. Your board: c3t --exercise {mine} review UID --task N --accept --reason \"...\" - the team practice is --exercise {p['id']}.")
 
+def grade_answer(task,given):
+    """Compare what a cadet typed with what the drill accepts.
+
+    Whitespace is collapsed and case ignored unless the plan asked for exact, because the
+    alternative is a cadet who found the right answer being told they did not. Nothing here
+    is a regular expression or a pattern: a Section Leader writes the answers and this
+    compares strings, which is what makes the verifier safe to let them write.
+    """
+    definition = task['definition'] or {}
+    accepted = [str(answer) for answer in (definition.get('answers') or [])]
+    if not accepted:
+        raise ValueError('This drill is answer-graded but carries no accepted answer; tell your Section Leader.')
+    exact = bool(definition.get('answer_exact'))
+    def shape(value):
+        value = ' '.join(str(value).split())
+        return value if exact else value.casefold()
+    hit = shape(given) in {shape(answer) for answer in accepted}
+    return hit,('Answer accepted' if hit else 'Not what this drill is looking for; try again.')
+
 def numbered(conn,rows):
     """Stamp each row with the number a cadet types after --exercise."""
     index = queries.numbers(conn)
@@ -652,10 +710,14 @@ def submit(conn,a,p,command,body):
         if not conn.execute('SELECT 1 FROM instances WHERE practice_id=%s AND uid=%s',(p['id'],uid)).fetchone():
             raise HTTPException(409,'Run c3t start before submitting work.')
         if command=='submit':
-            if task['verify']!='flag':
-                raise ValueError('This task is not flag-verified; use check or upload.')
-            accepted = hmac.compare_digest(str(body.get('flag','')),flag(uid,p['id'],task_id))
-            evidence = 'Per-account flag accepted' if accepted else 'Flag rejected for this account'
+            if task['verify'] not in ('flag','answer'):
+                raise ValueError('This task is not answered at the command line; use check or upload.')
+            given = str(body.get('flag',''))
+            if task['verify']=='answer':
+                accepted,evidence = grade_answer(task,given)
+            else:
+                accepted = hmac.compare_digest(given,flag(uid,p['id'],task_id))
+                evidence = 'Per-account flag accepted' if accepted else 'Flag rejected for this account'
         elif command=='check':
             if task['verify']!='script':
                 raise ValueError('This task is not script-verified.')

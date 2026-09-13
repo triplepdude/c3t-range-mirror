@@ -336,13 +336,24 @@ def board_definition(day, section, plan, sha):
 
 
 def board_task(index, spec, target):
-    """One drill as one task. The only field the plan decides is the text and manual/flag."""
+    """One drill as one task.
+
+    What the plan decides: the words, how it is graded, which of the catalogue's hiding
+    places a flag goes in, and what an answer drill accepts. What it never decides: a path,
+    an image, or anything that is run. The path below is built here from the catalogue.
+    """
     task = {'id': index, 'text': spec['text'], 'tier': 'all',
             'verify': spec.get('verify', 'manual'), 'points': 10}
     if task['verify'] == 'flag':
         if not target:
             raise ValueError(f'drill {index} is flag-verified but the plan names no target')
-        task['flag_location'] = catalogue.flag_location(target, index)
+        task['flag_location'] = catalogue.flag_location(target, index, spec.get('where'))
+    if task['verify'] == 'answer':
+        answers = [str(answer) for answer in (spec.get('answers') or [])]
+        if not answers:
+            raise ValueError(f'drill {index} is answered but the plan lists no accepted answer')
+        task['answers'] = answers
+        task['answer_exact'] = bool(spec.get('exact'))
     return task
 
 
@@ -414,6 +425,54 @@ def publish_plans():
         request('/internal/plans/result', payload)
         done.append(payload)
     return done
+
+
+def mirror_target_requests():
+    """Write the open box requests where the login banner can read them.
+
+    The banner is deliberately local and fast - roster state and the schedule and nothing
+    else - because a banner that can hang is a login that can hang. So this keeps a small
+    file beside the AI watch ledger, refreshed by the same five-minute timer that carries
+    plans to Gitea, and motd.py reads that rather than the database.
+    """
+    import grp
+    try:
+        requests = request('/internal/target-requests')['requests']
+    except Exception as exc:                                        # noqa: BLE001
+        print(f'  !! box requests not refreshed: {exc}', file=sys.stderr)
+        return []
+    path = DATA / 'target-requests.json'
+    atomic_write(path, json.dumps(requests, indent=2, default=str), mode=0o640)
+    try:
+        os.chown(path, 0, grp.getgrnam('c3t-admin').gr_gid)
+    except (KeyError, PermissionError, OSError):
+        pass
+    return requests
+
+
+def target_requests(args):
+    """`c3tctl targets`: what Section Leaders have asked for, and closing one out."""
+    if args.action == 'list':
+        rows = request('/internal/target-requests')['requests']
+        if not rows:
+            print('No open box requests.')
+            return
+        for row in rows:
+            when = str(row['created_at'])[:10]
+            print(f"  #{row['id']}  {row['section']:<6} {row['uid']:<18} {row['state']:<9} {when}")
+            print(f"      {row['summary']}")
+            if row.get('detail'):
+                print(f"      {row['detail']}")
+            if row.get('practice_date'):
+                print(f"      wanted for {row['practice_date']}")
+        print('\n  sudo c3tctl targets building|done|declined N --note "..."')
+        return
+    if not args.number:
+        raise ValueError('Name the request number, as shown by `sudo c3tctl targets list`')
+    print(request('/internal/target-requests/decide',
+                  {'id': args.number, 'state': args.action, 'note': args.note,
+                   'decided_by': os.environ.get('SUDO_USER') or 'c3t-platform'}))
+    mirror_target_requests()
 
 
 def plan_pull_request(path, date, section, row):
@@ -784,6 +843,7 @@ examples:
   sudo c3tctl report --week
   sudo c3tctl aiwatch --days 7
   sudo c3tctl plans
+  sudo c3tctl targets
   sudo c3tctl thm set a.cadet 55 --path NCL
   sudo c3tctl visitor enable visitor01 --name 'A Visitor' --section gold \\
        --key /root/visitor.pub --expires 2026-10-15 --approval pr
@@ -1058,6 +1118,22 @@ c3t-plans.timer does it every five minutes, so this is for when you do not want 
 
 It does not merge anything. The XO still reads and merges, exactly as before.""")
 
+    boxes = add('targets', 'box requests Section Leaders have made', """\
+What Section Leaders have asked the target catalogue to grow, and closing one out.
+
+The catalogue is deliberately a short reviewed list, so a Section Leader will regularly
+want something that is not on it. `c3t plan` lets them say so instead of writing a drill
+that does not fit the box or giving up quietly, and every open request is printed in the
+CIC's login banner until somebody answers it.
+
+Answering it means either building the target - a Dockerfile under deploy/targets and an
+entry in deploy/targets/catalogue.yml - or saying why not. Either way close the request,
+because an unanswered one stays in the banner.""")
+    boxes.add_argument('action', nargs='?', default='list',
+                       choices=['list', 'building', 'done', 'declined'])
+    boxes.add_argument('number', nargs='?', type=int, metavar='N', help='the request number')
+    boxes.add_argument('--note', help='what you did, or why not; the asker sees it')
+
     watch = add('aiwatch', 'what the range asked for that looks like an AI assistant', """\
 Print what cadet workspaces have looked up, or connected to, that names an AI platform.
 
@@ -1111,6 +1187,9 @@ The CIC gets the new records in their login banner; this is the whole file.""")
         monitor()
     elif args.command == 'plans':
         publish_plans()
+        mirror_target_requests()
+    elif args.command == 'targets':
+        target_requests(args)
     elif args.command == 'aiwatch':
         __import__('dnswatch').report(args)
     elif args.command == 'approve':

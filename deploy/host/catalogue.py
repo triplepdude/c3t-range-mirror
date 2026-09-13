@@ -77,12 +77,36 @@ def compose(key, path=None):
     return yaml.safe_dump({'services': {'target': service}}, sort_keys=True)
 
 
-def flag_location(key, index, path=None):
-    """Where a `verify: flag` drill's flag is planted. From the catalogue, never the plan."""
+def places(key, path=None):
+    """Where a flag may be hidden on this target, as [{key, label, dir}].
+
+    Always includes the default, so a plan that names no place still works and so the
+    wizard always has something to offer.
+    """
     found = entry(key, path)
-    directory = str(found.get('flag_dir', '/opt/drill/flags'))
-    if not directory.startswith('/') or '..' in directory.split('/'):
-        raise ValueError(f"catalogue entry '{key}' has an unusable flag_dir")
+    default = {'key': 'drill-dir', 'label': 'the drill directory',
+               'dir': str(found.get('flag_dir', '/opt/drill/flags'))}
+    listed = [dict(place) for place in (found.get('flag_places') or []) if isinstance(place, dict)]
+    if not any(place.get('key') == default['key'] for place in listed):
+        listed.insert(0, default)
+    return listed
+
+
+def flag_location(key, index, place=None, path=None):
+    """Where a `verify: flag` drill's flag is planted.
+
+    The plan contributes a place key and the drill number; every character of the path
+    comes from the catalogue. A plan that could write the path itself would be a plan that
+    could write anywhere the target's root can, which is the thing this design refuses.
+    """
+    available = {found['key']: found for found in places(key, path) if found.get('key')}
+    chosen = available.get(place or 'drill-dir')
+    if chosen is None:
+        raise ValueError(f"target '{key}' has no flag place called '{place}'; "
+                         'available: ' + ', '.join(sorted(available)))
+    directory = str(chosen.get('dir', ''))
+    if not directory.startswith('/') or '..' in directory.split('/') or '\n' in directory:
+        raise ValueError(f"catalogue entry '{key}' has an unusable flag place '{place}'")
     return f"{directory.rstrip('/')}/drill{int(index)}.txt"
 
 
@@ -114,7 +138,15 @@ def published(path=None):
                    f"    summary: {found.get('summary', '')}\n"
                    f"    good_for: {good}\n"
                    f"    ports: {list(found.get('open_ports') or [])}\n"
-                   f"    minutes: {found.get('ttl_minutes', 45)}\n")
+                   f"    minutes: {found.get('ttl_minutes', 45)}\n"
+                   "    flag_places:\n")
+        for place in places(key, path):
+            # The directory goes out too. It is not a secret - the drill text has to tell a
+            # cadet where to look - and the wizard needs it to show the exact path it is
+            # about to hand them.
+            out.append(f"      - key: {place['key']}\n"
+                       f"        label: {' '.join(str(place.get('label', '')).split())}\n"
+                       f"        dir: {place.get('dir', '')}\n")
     return ''.join(out)
 
 
