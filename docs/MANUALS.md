@@ -10,6 +10,11 @@ and they differ in accent so three open tabs are tellable apart.
 | Executive Officer | `C3T-Executive-Officer-Manual.docx` | The brief, the 1700 check, the two merge queues, staging, backups |
 | Cadet in Charge | `C3T-Cadet-In-Charge-Manual.docx` | The platform menu, visitors and the demo account, reading the season |
 
+Alongside them, [`INFRASTRUCTURE-REVIEW.md`](INFRASTRUCTURE-REVIEW.md) is an engineering read
+of the platform's state, rendered the same way. It is dated on purpose: every figure in it was
+taken off the live host on the day it was written, so it is a snapshot and not a standing
+claim. Rewrite it, do not patch it.
+
 ## Building them
 
     make manuals
