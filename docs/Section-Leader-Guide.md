@@ -139,7 +139,33 @@ what is wrong with it. You do not need the XO to read a log for you.
 
 ## Submitting it
 
-Same pull request workflow you used to submit your SSH key. If that worked, this works.
+### The short way: `c3t plan`
+
+You are already logged in to the range every practice night. From your workspace:
+
+```
+c3t plan
+```
+
+It asks which night, whether you want a box, your three drills and how each one is graded,
+and a focus line. It shows you the file it is about to write, and you confirm. That is the
+whole of it: no clone, no branch, no YAML, no git.
+
+Your workspace cannot reach Gitea, and that is deliberate — nothing on a cadet network gets
+a route back to the server. So the platform holds what you wrote and opens the pull request
+for you from the host, within five minutes. `c3t plan --show` tells you where it got to and
+gives you the link.
+
+Writing the plan again before it merges is the ordinary thing to do. It updates the same
+pull request rather than opening a second one, so change your mind as often as you like.
+
+**It still goes to the XO.** Nothing here merges anything. Merge is the approval, exactly as
+it was.
+
+### The long way, which still works
+
+If you would rather write the file yourself, the pull request workflow you used to submit
+your SSH key is unchanged:
 
 ```
 git checkout -b black-2026-10-14
@@ -149,7 +175,8 @@ git push -u origin black-2026-10-14
 ```
 
 Open the PR against `main`. The XO reviews and merges. **Merge is the approval** — there is no
-separate email.
+separate email. `c3t plan --file plan.yml --date 2026-10-14` is the middle road: your own
+YAML, carried over by the platform.
 
 Notes on the pull request itself:
 
