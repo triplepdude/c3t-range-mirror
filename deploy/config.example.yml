@@ -29,6 +29,12 @@ backup_retention_days: 14
 # installer then leaves c3t-offhost-backup.timer switched off instead of enabling a unit
 # that can only fail. Local backups at 0200 are unaffected either way.
 offhost_backup: null
+# A git checkout of the public platform repository, which `c3tctl offsite` writes the rebuild
+# seed into every Sunday. GitHub holds the machine - pinned image digests, the configuration
+# shape, row counts, the commit this host ran - and Gitea holds the people. Set it to a path,
+# or to the string disabled to record that this range deliberately keeps no public seed. Left
+# null, c3t-offsite.timer fails loudly rather than believing in a seed that does not exist.
+offsite_repo: null
 platform_admins: []
 # Explicit policy choice required before enabling visitors: immediate or pr.
 # immediate records a root-owned audit log; pr waits for XO review and CI.

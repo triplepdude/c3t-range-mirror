@@ -692,6 +692,200 @@ def backup(offhost=False):
     print(f'Backup complete: {complete}')
 
 
+def offsite(target, push=False):
+    """The disaster-recovery seed: everything needed to rebuild this range, and nothing else.
+
+    THE DIVISION. GitHub holds the machine. Gitea holds the people.
+
+    A full backup - the Postgres dump, the Gitea dump, the artifacts, /etc/c3t - contains
+    every cadet's name, their record, their key, and the secrets that derive their flags.
+    That belongs on this host and on whatever off-host copy the config names, and nowhere a
+    public git forge can see it. What a public repository can usefully hold is the other
+    half: the pinned image digests, the calendar, the target catalogue, the exact
+    configuration shape and the commit the platform was running. With those and a fresh
+    Ubuntu host, ./deploy.sh stands the whole thing up empty in one command, and the people
+    and their records come back from the Gitea dump on top.
+
+    So this writes a small, reviewable, diffable tree - a few tens of kilobytes that a human
+    can read in a pull request - rather than an opaque archive nobody will ever open until
+    the morning they need it and find it does not restore.
+
+    WHAT IS DELIBERATELY NOT HERE: names, keys, flags, tokens, artifacts, submissions,
+    attendance, section plans, and anything under /etc/c3t. The counts in summary.json are
+    there so a restore can be checked against what was lost, and they name nobody.
+    """
+    if target is None:
+        # Three states, the same as offhost_backup and for the same reason. null means
+        # nobody has set this up and it fails loudly; 'disabled' is a decision somebody made
+        # and wrote down, and exits cleanly; a path is the checkout to write into.
+        configured = read_config().get('offsite_repo')
+        if configured == 'disabled':
+            print('offsite_repo is disabled in config.yml; no public rebuild seed is kept.')
+            return
+        if not configured:
+            raise ValueError('No --into and no offsite_repo in /etc/c3t/config.yml. Set it to a '
+                             'git checkout of the public platform repository, or to the string '
+                             'disabled to say the range deliberately keeps no public seed.')
+        target = configured
+    target = Path(target)
+    if not (target / '.git').is_dir():
+        raise ValueError(f'{target} is not a git checkout of the platform repository')
+    # Catch up with the real repository first. Without this the seed checkout drifts the
+    # moment anybody commits anywhere else, and every push from then on is rejected - which
+    # is discovered on the morning somebody needs the seed and not before.
+    run(['git', '-C', target, 'fetch', '--quiet', 'origin'], check=False)
+    run(['git', '-C', target, 'merge', '--ff-only', '--quiet', 'FETCH_HEAD'], check=False)
+    restore = target / 'restore'
+    restore.mkdir(exist_ok=True)
+    config = read_config()
+    # Structural configuration only. The three keys that carry a person's name come out:
+    # who the owner is and who may merge is exactly the kind of thing that belongs in the
+    # Gitea side of the split, and a restore does not need them to come up.
+    redacted = {key: value for key, value in config.items()
+                if key not in ('owner', 'merge_authorities', 'platform_admins')}
+    redacted['owner'] = 'SET THIS: the platform owner, named in every disk warning'
+    redacted['merge_authorities'] = 'SET THIS: the accounts allowed to merge, from c3t-roster'
+    redacted['platform_admins'] = []
+    atomic_write(restore / 'config.yml', yaml.safe_dump(redacted, sort_keys=False), mode=0o644)
+
+    # The exact images this range is running, by digest. Without these a rebuild is a
+    # different range that happens to have the same shape.
+    pins = {}
+    for line in (CONFIG_DIR / 'compose.env').read_text().splitlines():
+        name, _, value = line.partition('=')
+        if name.endswith('_IMAGE') and value:
+            pins[name] = value
+    atomic_write(restore / 'images.lock', ''.join(f'{k}={v}\n' for k, v in sorted(pins.items())), mode=0o644)
+    shutil.copyfile(CONFIG_DIR / 'ci-images.lock', restore / 'ci-images.lock')
+    (restore / 'ci-images.lock').chmod(0o644)
+
+    # The calendar, the windows and the catalogue: the content-shaped state that lives in the
+    # database rather than in this repository, and that a fresh install has to be told.
+    # Counted straight out of the database rather than through an export, because an export
+    # is a document about people and this is a number about rows. Nothing here names anybody.
+    tables = ('cadets', 'practices', 'tasks', 'attendance', 'submissions', 'notes',
+              'htb_windows', 'htb_progress', 'thm_progress', 'section_plans')
+    query = ' UNION ALL '.join(f"SELECT '{name}', count(*) FROM {name}" for name in tables)
+    counts = {}
+    try:
+        rows = compose('exec', '-T', 'c3t-db', 'psql', '-U', 'postgres', '-d', 'c3t',
+                       '-At', '-F', '\t', '-c', query, capture_output=True).stdout
+        counts = {line.split('\t')[0]: int(line.split('\t')[1])
+                  for line in rows.splitlines() if '\t' in line}
+    except (subprocess.CalledProcessError, OSError, ValueError, IndexError):
+        counts = {}
+    commit = 'unknown'
+    try:
+        commit = (SOURCE / '.platform-commit').read_text().strip() or 'unknown'
+    except OSError:
+        pass
+    summary = {
+        'taken_at': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'),
+        'host': os.uname().nodename,
+        'platform_commit': commit,
+        'row_counts': counts,
+        'note': 'Counts only, so a restore can be checked against what was lost. No names.',
+    }
+    atomic_write(restore / 'summary.json', json.dumps(summary, indent=2) + '\n', mode=0o644)
+
+    last = DATA / 'last-deploy.json'
+    if last.exists():
+        shutil.copyfile(last, restore / 'last-deploy.json')
+        (restore / 'last-deploy.json').chmod(0o644)
+
+    atomic_write(restore / 'RESTORE.md', RESTORE_GUIDE, mode=0o644)
+
+    author = os.getenv('SUDO_USER', 'root')
+    run(['git', '-C', target, 'add', 'restore'], check=False)
+    changed = run(['git', '-C', target, 'status', '--porcelain', 'restore'],
+                  capture_output=True, check=False).stdout.strip()
+    if not changed:
+        print(f'The seed in {restore} is already current; nothing to commit.')
+        return
+    run(['git', '-C', target, '-c', 'user.name=C3T Platform',
+         '-c', 'user.email=c3t-platform@localhost', 'commit', '-m',
+         'Refresh the restore seed from ' + summary['host'] + ' on '
+         + summary['taken_at'][:10] + '\n\nWritten by c3tctl offsite, requested by '
+         + author + '. Machine state only: pinned image digests, the configuration shape, '
+         'the calendar counts and the commit this host was running. No names, no keys, no '
+         'records - those stay in Gitea and in the local snapshot.'], check=False)
+    print(f'Committed the restore seed in {target}.')
+    if not push:
+        print('Not pushed. Push it yourself, or run again with --push once /etc/c3t/github-key exists.')
+        return
+    key = CONFIG_DIR / 'github-key'
+    if not key.is_file():
+        raise ValueError(
+            'No /etc/c3t/github-key, so this host cannot push to the public repository.\n'
+            'Make one and give it write access as a deploy key:\n'
+            '  sudo ssh-keygen -t ed25519 -N "" -C c3t-offsite -f /etc/c3t/github-key\n'
+            '  sudo cat /etc/c3t/github-key.pub     # add to the repo as a deploy key, write on\n'
+            'The commit is already made locally; push it by hand in the meantime.')
+    environment = dict(os.environ, GIT_SSH_COMMAND=(
+        f'ssh -i {key} -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes'))
+    subprocess.run(['git', '-C', str(target), 'push', 'origin', 'HEAD'],
+                   check=True, env=environment)
+    print('Pushed.')
+
+
+RESTORE_GUIDE = """\
+# Rebuilding this range
+
+This directory is the machine half of BFE-Server. It is written by `sudo c3tctl offsite` and
+it holds no names, no keys, no flags and no records. Those live in Gitea and in the snapshot
+under /var/lib/c3t/backups, and they are restored on top of what this builds.
+
+## From nothing to a running, empty range
+
+    git clone <this repository> bfe && cd bfe
+    sudo cp restore/config.yml /etc/c3t/config.yml    # then edit owner and merge_authorities
+    sudo cp restore/ci-images.lock /etc/c3t/ci-images.lock
+    sudo ./deploy.sh
+
+`deploy.sh` runs four phases: bootstrap (packages, /opt/c3t, secrets, TLS, quotas, sshd,
+sudoers, systemd units, the libvirt range network, the compose stack and every timer), gitea
+(the c3t organisation and its three repositories with branch protection), schedule (the 25
+practice dates and their HTB windows), and doctor --network (live isolation probes). It
+refuses a host that still has containers or VMs on it, and deletes nothing if it does.
+
+`restore/images.lock` names the exact image digests the old host was running. Bootstrap pins
+its own; if you need this range to be the same range and not merely the same shape, put those
+digests into /etc/c3t/compose.env before bringing the stack up.
+
+## Putting the people back
+
+    sudo c3tctl roster sync
+
+That is enough for a new season: accounts come from the merged main of c3t-roster, which is
+in Gitea and not here.
+
+For the same season with its records, restore the newest snapshot from /var/lib/c3t/backups
+or wherever the off-host copy went, before the roster sync:
+
+    sudo docker compose ... exec -T c3t-db pg_restore -U postgres -d c3t --clean /path/c3t.dump
+    sudo -u git gitea restore-repo --repo_dir /path/gitea.zip    # see Gitea's own docs
+    sudo rsync -a /path/artifacts/ /srv/c3t/artifacts/
+    sudo tar -xzf /path/secrets.tar.gz -C /etc                  # flag derivation, session keys
+
+Check it landed against `restore/summary.json`, which carries the row counts at the time the
+seed was written.
+
+## What is not here, and where it is
+
+| Thing | Where it lives |
+|---|---|
+| Cadet names, sections, roles, public keys | Gitea: `c3t-roster` |
+| Exercise manifests, targets, verifiers | Gitea: `c3t-exercises` |
+| Section training plans | Gitea: `c3t-lessons` |
+| Attendance, submissions, HTB and THM records | Postgres, in the snapshot |
+| Artifacts a cadet handed in | /srv/c3t/artifacts, in the snapshot |
+| Flag derivation secret, session keys, tokens | /etc/c3t, in the snapshot, root-only |
+
+The split is deliberate. A public repository that can rebuild the machine is useful to
+everybody and dangerous to nobody. A public repository holding a cadet's record is neither.
+"""
+
+
 def monitor():
     disk = shutil.disk_usage(DATA)
     free = round(100 * disk.free / disk.total, 1)
@@ -1237,6 +1431,33 @@ does not run is visible on the Monday."""
         ).add_argument('--offhost', action='store_true',
                        help='also rsync the finished snapshot to offhost_backup in config.yml')
 
+    seedling = add('offsite', 'write the rebuild seed into the public repository', """\
+Write the machine half of this range into a checkout of the public platform repository.
+
+GitHub holds the machine; Gitea holds the people. A full snapshot carries every cadet's
+name, record, key and the secret their flags derive from, and that belongs on this host and
+on the off-host copy, not on a public forge. What a public repository can usefully hold is
+the other half - pinned image digests, the configuration shape, the calendar row counts and
+the commit this host was running - so that a fresh Ubuntu box plus ./deploy.sh is a working
+empty range, and the snapshot restores the people on top of it.
+
+It writes restore/ as a few tens of kilobytes of readable, diffable text, commits it, and
+with --push sends it using the deploy key in /etc/c3t/github-key. Without that key it stops
+after the commit and tells you how to make one. restore/RESTORE.md is the recovery
+procedure and is rewritten every time, so it can never drift from the platform it describes.
+
+c3t-offsite.timer runs this weekly, after the Sunday backup.""",
+                   """\
+examples:
+  sudo c3tctl offsite --into /opt/c3t-public
+  sudo c3tctl offsite --into /opt/c3t-public --push
+""")
+    seedling.add_argument('--into', type=Path, default=None, metavar='DIR',
+                          help='a git checkout of the public platform repository; defaults to '
+                               'offsite_repo in config.yml')
+    seedling.add_argument('--push', action='store_true',
+                          help='push with the deploy key in /etc/c3t/github-key')
+
     add('export', "dump a semester's records as JSON", """\
 Write every record for a semester to stdout as JSON, for the CIC's end-of-term review.
 
@@ -1490,6 +1711,8 @@ The CIC gets the new records in their login banner; this is the whole file.""")
         visitor(args)
     elif args.command == 'demo':
         demo(args)
+    elif args.command == 'offsite':
+        offsite(args.into, args.push)
     elif args.command == 'export':
         print(json.dumps(request('/internal/export?semester=' + urllib.parse.quote(args.semester)), indent=2))
     elif args.command == 'report':

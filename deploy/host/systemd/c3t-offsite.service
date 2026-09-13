@@ -1,0 +1,7 @@
+[Unit]
+Description=Write the C3T rebuild seed into the public repository
+After=c3t-backup.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/flock -n /run/c3t-offsite.lock /usr/local/sbin/c3tctl offsite --push

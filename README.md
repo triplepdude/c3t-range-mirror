@@ -4,15 +4,33 @@ Everything behind C3T's AY27 training programme, in one repository:
 
 1. **The slide deck generator** — source for all 25 synchronous practice decks. The decks are
    build artifacts and are not tracked; edit the content here and rebuild.
-2. **The design documentation** for **BFE-Server** (BitsForEveryone, `172.31.1.2`) — the
-   attendance and practical-exercise platform, in [`docs/`](docs/).
-3. **The deployment scripts** for BFE-Server itself, in [`deploy/`](deploy/).
+2. **The whole of BFE-Server** (BitsForEveryone, `172.31.1.2`) — the attendance and
+   practical-exercise platform: its design in [`docs/`](docs/) and every line that runs it in
+   [`deploy/`](deploy/).
+3. **The rebuild seed** in [`restore/`](restore/) — the pinned image digests, configuration
+   shape and row counts of the live host, refreshed weekly.
 
-Challenge content — the per-practice exercise definitions and their targets — does **not**
-live here. It lives in the BFE Gitea instance, where Section Leaders author it and the XO
-approves it by merge. This repository is the programme; Gitea is the challenges.
+A clone of this repository and one Ubuntu machine is a complete range. `sudo ./deploy.sh`
+installs the host, provisions Gitea and its three repositories, seeds the calendar and runs
+the live isolation probes. Nothing else is needed to get to a working, empty BFE-Server.
 
-Three Gitea repositories, in decreasing order of what a writer can cause: `c3t-exercises`
+## The split: this repository holds the machine, Gitea holds the people
+
+| Here, in public | In Gitea, on the range |
+|---|---|
+| Every line of the platform, and the installer | Who exists, their section, their public key (`c3t-roster`) |
+| The lesson decks and the practice calendar | The runnable exercises and their targets (`c3t-exercises`) |
+| The section-plan template and validator | The section training plans themselves (`c3t-lessons`) |
+| The target catalogue a plan may name | Attendance, submissions, HTB and THM records |
+| Pinned image digests and the restore procedure | Artifacts cadets handed in, and every secret |
+
+The line is drawn where it is because a public repository that can rebuild the machine is
+useful to everybody and dangerous to nobody, and a public repository holding a cadet's record
+is neither. `sudo c3tctl offsite` maintains the public half; `sudo c3tctl backup` maintains
+the private one. See [`restore/RESTORE.md`](restore/RESTORE.md) for the recovery procedure,
+which that command rewrites every week so it cannot drift from the platform it describes.
+
+The three Gitea repositories, in decreasing order of what a writer can cause: `c3t-exercises`
 (runnable targets and verifiers; a pull request executes in a sealed KVM worker),
 `c3t-lessons` (section training plans; a pull request causes a YAML parse), and `c3t-roster`
 (who exists and their public keys). The `sections/` tree here is the source of what is seeded
@@ -65,6 +83,8 @@ C3T_PLAN_DIR=~/c3t-lessons/sections make one DATE=2026-10-14
 | `deploy/` | Deployment scripts and compose files for BFE-Server. |
 | `deploy.sh` | One command to stand the server up: the installer plus the follow-ups. |
 | `teardown.sh` | Take it down, choosing explicitly whether the records survive. |
+| `restore/` | The rebuild seed: pinned image digests, the configuration shape, row counts and the recovery procedure. Written by `c3tctl offsite`, never by hand. |
+| `docs/MANUALS.md` | The four role manuals — cadet, Section Leader, XO, CIC — and where to find them. |
 
 ## How a deck is assembled
 
@@ -180,15 +200,17 @@ drifting, and what next term should look like. Nobody else is looking at that.
 | When | What |
 |---|---|
 | Daily, 1630 | Take the confirmed rosters from the four Section Leaders |
-| Weekly | Approve or deny each section's training plan — **this means merging the pull request** in the exercise repo |
+| Weekly | Approve or deny each section's training plan — **this means merging the pull request** in `c3t-lessons`, which is a separate queue from the exercise repository |
 | Weekly | Collect AARs; produce the consolidated report for the CIC |
 | Weekly | Collect award nominations from Section Leaders |
 | Weekly | Submit the PT practice schedule NLT recall, built around section-vs-section competition |
 | Monthly | With the CIC, select the coin |
 | Per practice day | `c3tctl doctor` at 1700. Deploy tonight's exercise. This is five minutes that prevents the most common failure |
 
-The XO is the approval authority for exercises. An exercise that has not passed CI and been
-merged does not run — no exceptions on the night, because a broken verifier at 1755 costs the
+The XO is the approval authority for both queues, and they are not the same queue. A section
+plan in `c3t-lessons` causes a YAML parse and becomes a Drill Board; an exercise in
+`c3t-exercises` runs code in a sealed KVM worker before it can be staged. An exercise that has
+not passed CI and been merged does not run — no exceptions on the night, because a broken verifier at 1755 costs the
 whole block.
 
 ### Section Leader — owns their section's training and their section's record

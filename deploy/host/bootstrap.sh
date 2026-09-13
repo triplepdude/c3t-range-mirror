@@ -28,6 +28,12 @@ if [[ $repo != /opt/c3t ]]; then
     # the two NOPASSWD sudoers rules - so whoever owns the checkout would own root.
     rsync -a --chown=root:root --chmod=go-w \
         --exclude .git --exclude .venv --exclude out --exclude .env --exclude __pycache__ "$repo/" /opt/c3t/
+    # .git is excluded on purpose - root executes from this tree and a checkout root can
+    # write to is a checkout that owns root - so the one fact from it worth keeping is
+    # written out here. `c3tctl offsite` puts this in the rebuild seed, which is how a
+    # restore knows which commit the range it is replacing was actually running.
+    git -C "$repo" rev-parse HEAD > /opt/c3t/.platform-commit 2>/dev/null || true
+    chmod 0644 /opt/c3t/.platform-commit 2>/dev/null || true
 fi
 python3 -m venv /opt/c3t/.venv
 /opt/c3t/.venv/bin/pip install -r /opt/c3t/requirements.txt -r /opt/c3t/deploy/app/requirements.txt
@@ -170,6 +176,12 @@ if [[ $(python3 -c "import yaml;print(yaml.safe_load(open('/etc/c3t/config.yml')
     systemctl disable --now c3t-offhost-backup.timer 2>/dev/null || true
 else
     systemctl enable --now c3t-offhost-backup.timer
+fi
+# The public rebuild seed, on the same three-state rule as the off-host copy above.
+if [[ $(python3 -c "import yaml;print(yaml.safe_load(open('/etc/c3t/config.yml')).get('offsite_repo'))") == disabled ]]; then
+    systemctl disable --now c3t-offsite.timer 2>/dev/null || true
+else
+    systemctl enable --now c3t-offsite.timer
 fi
 echo 'Platform started. Keep this SSH session open until a second administrator login succeeds.'
 echo 'Next: sudo /opt/c3t/.venv/bin/python /opt/c3t/deploy/gitea/bootstrap.py'

@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh the C3T rebuild seed weekly
+
+[Timer]
+OnCalendar=Sun *-*-* 03:00:00
+Persistent=true
+RandomizedDelaySec=20
+
+[Install]
+WantedBy=timers.target
