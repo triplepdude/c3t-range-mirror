@@ -5,6 +5,50 @@ from statistics import median
 from fastapi import HTTPException
 from .common import SECTIONS, can_view, get_cadet, is_admin, is_staff, local_date, now, parse_time, required
 
+# A team practice is what a night is; the four section Drill Boards are instruments inside
+# it. Numbering only the practices keeps a number stable for the season: a board appearing
+# on its own date would otherwise renumber every night after it, and a cadet who wrote 7 on
+# their hand would be pointed at something else the following week.
+NUMBERED = ("SELECT id,date FROM practices WHERE definition IS NULL"
+            " OR definition->>'origin' IS DISTINCT FROM 'section-plan' ORDER BY date,id")
+
+
+def numbers(conn):
+    """{id: number} and {number: id} for every team practice, oldest first."""
+    rows = conn.execute(NUMBERED).fetchall()
+    return {row['id']: index for index, row in enumerate(rows, 1)}
+
+
+def resolve(conn, value, actor=None):
+    """Turn what somebody typed after --exercise into an exercise id.
+
+    Three spellings, because 2026-09-21-linux-cli-networking is not something anybody types
+    twice. A number is the practice's place in the season. The word `board` is the caller's
+    own section's board for today, which is the only board they ever want. Anything else is
+    taken literally, so every id that worked before still works.
+    """
+    if value is None:
+        return None
+    value = str(value).strip()
+    if value in ('board', 'drills', 'mine'):
+        if not actor:
+            raise HTTPException(404, 'Name a board with --exercise section-<date>-<section>.')
+        row = conn.execute("SELECT id FROM practices WHERE date=%s"
+                           " AND definition->>'origin'='section-plan' AND definition->>'section'=%s",
+                           (local_date(), actor['section'])).fetchone()
+        if not row:
+            raise HTTPException(404, f"No {actor['section']} Drill Board today. "
+                                     + pick_one(conn))
+        return row['id']
+    if value.isdigit():
+        rows = conn.execute(NUMBERED).fetchall()
+        index = int(value)
+        if not 1 <= index <= len(rows):
+            raise HTTPException(404, f'There is no exercise {index}. ' + pick_one(conn))
+        return rows[index - 1]['id']
+    return value
+
+
 def pick_one(conn, asked=None):
     """What to name with --exercise, said out loud.
 
@@ -29,7 +73,8 @@ def pick_one(conn, asked=None):
     return unknown + 'Nothing is scheduled. `c3t exercises` lists what exists.'
 
 
-def practice(conn, exercise_id=None, require_open=False):
+def practice(conn, exercise_id=None, require_open=False, actor=None):
+    exercise_id = resolve(conn, exercise_id, actor)
     if exercise_id:
         row = conn.execute('SELECT * FROM practices WHERE id=%s', (exercise_id,)).fetchone()
     else:

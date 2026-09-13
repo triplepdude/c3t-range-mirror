@@ -388,15 +388,15 @@ def read_command(command: str, exercise_id: str | None = None, uid: str | None =
             require_staff(a)
             return queries.report(conn,a,date,week)
         if command=='exercises':
-            return {'exercises':conn.execute('SELECT id,date,lesson,kind,definition IS NOT NULL deployed,definition->>\'opens\' opens,definition->>\'closes\' closes FROM practices ORDER BY date').fetchall()}
+            return {'exercises':numbered(conn,conn.execute('SELECT id,date,lesson,kind,definition IS NOT NULL deployed,definition->>\'opens\' opens,definition->>\'closes\' closes,definition->>\'origin\' origin,definition->>\'section\' section FROM practices ORDER BY date,id').fetchall())}
         try:
-            p = queries.practice(conn,exercise_id)
+            p = queries.practice(conn,exercise_id,actor=a)
         except HTTPException as exc:
             if command!='status' or exc.status_code!=404:
                 raise
             return {'account':{k:a[k] for k in ('uid','full_name','section','roles')},
                     'practice':{'id':None,'lesson':'No practice scheduled today','date':local_date(),'window_start':None,'window_end':None},
-                    'available':conn.execute("SELECT id,date,lesson,definition IS NOT NULL deployed FROM practices WHERE date>=%s ORDER BY date,id LIMIT 5",(local_date(),)).fetchall(),
+                    'available':numbered(conn,conn.execute("SELECT id,date,lesson,definition IS NOT NULL deployed FROM practices WHERE date>=%s ORDER BY date,id LIMIT 5",(local_date(),)).fetchall()),
                     'progress':{'required_complete':0,'required_total':0,'notes_required':False,'notes_submitted':False},
                     'attendance':'No practice window active','async':queries.async_rows(conn,{**a,'roles':['guest']}),
                     'demo_warning':'DEMO account: work never reaches a personal record.' if a['uid']=='demo' else None}
@@ -434,7 +434,13 @@ def write_command(command: str, body: dict, a: dict = Depends(actor)):
             return thm_set(conn,a,body)
         if command.startswith('htb/'):
             return htb_write(conn,a,command[4:],body)
-        p = queries.practice(conn,body.get('exercise_id'),require_open=command not in ('roster/confirm','review','attest'))
+        if command=='reset':
+            # A cadet should be able to rebuild their own container on a Tuesday. It used
+            # to need an open practice, because reset meant "rebuild the instance", so on
+            # every night that was not a practice night the one repair they can perform
+            # themselves answered "no scheduled practice" and left them stuck.
+            return rebuild(conn,a,body.get('exercise_id'))
+        p = queries.practice(conn,body.get('exercise_id'),require_open=command not in ('roster/confirm','review','attest'),actor=a)
         if command=='review' and not body.get('exercise_id'):
             require_named_instrument(conn,a,p)
         if command=='roster/confirm':
@@ -512,6 +518,34 @@ def require_named_instrument(conn,a,p):
         return
     mine = next((b['id'] for b in boards if b['id'].endswith('-'+a['section'])),boards[0]['id'])
     raise HTTPException(409,f"This date has section Drill Boards as well as the team practice, so name the one you mean. Your board: c3t --exercise {mine} review UID --task N --accept --reason \"...\" - the team practice is --exercise {p['id']}.")
+
+def numbered(conn,rows):
+    """Stamp each row with the number a cadet types after --exercise."""
+    index = queries.numbers(conn)
+    for row in rows:
+        row['number'] = index.get(row['id'])
+    return rows
+
+def rebuild(conn,a,exercise_id=None):
+    """Rebuild this cadet's workspace, and their instance too when one is running.
+
+    The workspace half never depends on a practice: it is the cadet's own container, the
+    thing that goes wrong, and the only repair they can make without an administrator.
+    Their home directory is a bind mount and survives all of it.
+    """
+    try:
+        p = queries.practice(conn,exercise_id,require_open=True,actor=a)
+    except HTTPException:
+        p = None
+    if p and p['definition'].get('origin')=='section-plan' and p['definition']['target']['profile']=='none':
+        p = None
+    if p and conn.execute('SELECT 1 FROM instances WHERE practice_id=%s AND uid=%s AND destroyed_at IS NULL',(p['id'],a['uid'])).fetchone():
+        return instance_action(conn,a,p,'reset')
+    result = runner('/rebuild',{'uid':a['uid'],'index':a['roster_index'],'unix_uid':a['unix_uid'],
+                                'unix_gid':a['unix_gid'],'section':a['section']})
+    audit(conn,a['uid'],'workspace.rebuild',{'practice':p['id'] if p else None})
+    return {**result,'rebuilt':True,
+            'message':'Workspace rebuilt from the image. Your home directory is untouched.'}
 
 def instance_action(conn,a,p,command):
     if p['definition'].get('origin')=='section-plan' and p['definition']['target']['profile']=='none':

@@ -120,6 +120,40 @@ class TerminalSizeTests(unittest.TestCase):
             self.assertGreaterEqual(screen.rows(), 10)
 
 
+class NumberShortcutTests(unittest.TestCase):
+    """A number picks a row. On a short list it acts on the first digit."""
+
+    def test_a_single_digit_settles_when_no_longer_number_could_be_valid(self):
+        typed = tui.Digits(8)
+        self.assertEqual(typed.press('3'), (2, True))
+
+    def test_a_longer_list_waits_for_the_second_digit(self):
+        typed = tui.Digits(25)
+        self.assertEqual(typed.press('1'), (0, False))     # moves to 1, still open
+        self.assertEqual(typed.press('2'), (11, True))     # 12, and no 12x exists
+        self.assertEqual(typed.pending, '')
+
+    def test_a_number_past_the_end_is_dropped_rather_than_obeyed(self):
+        typed = tui.Digits(4)
+        self.assertEqual(typed.press('9'), (None, True))
+        self.assertEqual(typed.press('0'), (None, True))
+
+    def test_a_number_picks_straight_out_of_a_menu(self):
+        with drive(['2']):
+            self.assertEqual(tui.choose('pick', ['one', 'two', 'three']), 1)
+
+    def test_a_number_jumps_to_a_cadet_on_the_attendance_screen(self):
+        with drive(['2', 'a', 's']):                       # jump to b.two, mark absent, save
+            decided = tui.attendance(ROSTER, 'ATTENDANCE')
+        self.assertEqual(decided['b.two']['status'], 'absent')
+
+    def test_h_and_l_cycle_the_status(self):
+        with drive(['l', 's']):
+            self.assertEqual(tui.attendance(ROSTER, 'ATTENDANCE')['a.one']['status'], 'late')
+        with drive(['h', 's']):
+            self.assertEqual(tui.attendance(ROSTER, 'ATTENDANCE')['a.one']['status'], 'absent')
+
+
 class AttendanceScreenTests(unittest.TestCase):
     def test_only_rows_a_human_touched_come_back(self):
         """The whole point. A row nobody touched is left to login evidence, so a later run

@@ -459,3 +459,45 @@ def test_an_invented_status_is_still_refused(monkeypatch):
     with pytest.raises(ValueError):
         api.write_command('roster/confirm',{'statuses':{'a.one':{'status':'tardy'}}},
                           cadet('sl','gold',['section_leader']))
+
+
+def test_a_number_names_a_practice_and_a_board_is_never_numbered():
+    # A number has to mean the same thing next week. Numbering the Drill Boards too would
+    # renumber every night after the first board appeared, and a cadet who wrote 7 on
+    # their hand would be pointed at something else.
+    rows = [{'id':'2026-09-21-a','date':'2026-09-21'},{'id':'2026-09-23-b','date':'2026-09-23'}]
+    conn = FakeConn({'SELECT id,date FROM practices':rows})
+    assert queries.resolve(conn,'2')=='2026-09-23-b'
+    assert queries.resolve(conn,'2026-09-21-a')=='2026-09-21-a'   # the full id still works
+    assert queries.resolve(conn,None) is None
+    assert "definition->>'origin' IS DISTINCT FROM 'section-plan'" in queries.NUMBERED
+
+def test_a_number_nobody_has_is_refused_with_the_list():
+    conn = FakeConn({'SELECT id,date FROM practices':[{'id':'x','date':'2026-09-21'}],
+                     'SELECT id FROM practices':[], 'SELECT id,date FROM practices WHERE date>=':[]})
+    with pytest.raises(HTTPException) as caught:
+        queries.resolve(conn,'9')
+    assert caught.value.status_code==404
+    assert 'c3t exercises' in caught.value.detail
+
+def test_board_means_your_own_section_today():
+    conn = FakeConn({'SELECT id FROM practices WHERE date=':[{'id':'section-2026-09-21-gold'}]})
+    assert queries.resolve(conn,'board',cadet('sl','gold',['section_leader']))=='section-2026-09-21-gold'
+
+def test_rebuilding_a_workspace_does_not_need_a_practice(monkeypatch):
+    # The one repair a cadet can make without an administrator used to answer "no
+    # scheduled practice" on every night that was not a practice night.
+    import contextlib
+    conn = FakeConn({'INSERT INTO audit_log':[]})
+    monkeypatch.setattr(api.queries,'practice',
+                        lambda *a,**k: (_ for _ in ()).throw(HTTPException(404,'none')))
+    monkeypatch.setattr(api,'db',lambda: contextlib.nullcontext(conn))
+    sent = {}
+    def fake_runner(endpoint,payload=None):
+        sent['endpoint'],sent['payload'] = endpoint,payload
+        return {'workspace':'c3t-ws-a.one'}
+    monkeypatch.setattr(api,'runner',fake_runner)
+    who = {**cadet('a.one','gold'),'roster_index':4,'unix_uid':5004,'unix_gid':5004}
+    out = api.write_command('reset',{},who)
+    assert sent['endpoint']=='/rebuild'
+    assert out['rebuilt'] and 'home directory' in out['message']

@@ -150,6 +150,38 @@ class Screen:
         return typed or default
 
 
+class Digits:
+    """Typing a row number, for lists longer than one keystroke can address.
+
+    A digit moves straight to that row. When no longer number could be valid - the list
+    has eight items and you pressed 3 - it acts at once, which is what makes short menus
+    feel like a numbered menu rather than a text field. On a longer list it waits, so 1
+    then 2 is twelve rather than one, and enter or a pause settles it.
+    """
+
+    def __init__(self, count):
+        self.count = count
+        self.pending = ''
+
+    def press(self, key):
+        """Returns (row index or None, settled). Row is 0-based."""
+        self.pending += key
+        value = int(self.pending)
+        if value == 0 or value > self.count:
+            self.pending = ''
+            return None, True
+        settled = value * 10 > self.count
+        if settled:
+            self.pending = ''
+        return value - 1, settled
+
+    def clear(self):
+        self.pending = ''
+
+    def label(self):
+        return f'  typing {self.pending}...' if self.pending else ''
+
+
 def viewport(count, cursor, room):
     """Which slice of a long list to show, keeping the cursor inside it."""
     if count <= room:
@@ -169,6 +201,7 @@ def choose(title, options, hint=None, start=0):
         return None
     with Screen() as screen:
         cursor = max(0, min(start, len(options) - 1))
+        typed = Digits(len(options))
         while True:
             room = max(3, screen.rows() - 6)
             top, bottom = viewport(len(options), cursor, room)
@@ -179,15 +212,27 @@ def choose(title, options, hint=None, start=0):
                 here = index == cursor
                 # A nested reset ends the highlight halfway along the row, so a selected row
                 # is assembled with no inner colour at all and reversed whole.
-                body = f' {">" if here else " "} {label}'
+                number = f'{index + 1:>2}'
+                body = f' {">" if here else " "} {number if here else dim(number)} {label}'
                 if detail:
                     body += '  ' + (detail if here else dim(detail))
-                lines.append(reverse(body) if here else body)
+                lines.append(reverse(f' {">" if here else " "} {number} {label}'
+                                     + ('  ' + detail if detail else '')) if here else body)
             if bottom < len(options) or top > 0:
                 lines.append(dim(f'   showing {top + 1}-{bottom} of {len(options)}'))
-            lines += ['', dim(hint or 'up/down to move, enter to choose, q to cancel')]
+            lines += ['', dim(hint or 'a number picks it, arrows or j/k move, enter chooses, q cancels')
+                          + typed.label()]
             screen.paint(lines)
             key = screen.key()
+            if key.isdigit():
+                row, settled = typed.press(key)
+                if row is not None:
+                    cursor = row
+                    if settled:
+                        screen.done()
+                        return cursor
+                continue
+            typed.clear()
             if key in (UP, 'k'):
                 cursor = (cursor - 1) % len(options)
             elif key in (DOWN, 'j'):
@@ -334,44 +379,60 @@ def attendance(roster, heading, window=None):
 
     with Screen() as screen:
         cursor = 0
+        typed = Digits(len(state))
         while True:
             room = max(3, screen.rows() - 9)
             top, bottom = viewport(len(state), cursor, room)
             lines = [bold(heading)]
             if window:
                 lines.append(dim(f'attendance window {window}'))
-            lines += ['', dim(f'   {"CADET".ljust(width)}  SEEN   STATUS    NOTE')]
+            lines += ['', dim(f'    #  {"CADET".ljust(width)}  SEEN   STATUS    NOTE')]
             for index in range(top, bottom):
                 row, here = state[index], index == cursor
                 mark = '*' if row['touched'] else ' '
                 status = row['status'].upper().ljust(8)
                 if not here:
                     status = tint(status, STATUS_STYLE[row['status']])
-                body = (f' {">" if here else " "} {row["uid"].ljust(width)}  '
-                        f'{row["seen"]:5}  {status}{mark} {row["reason"][:34]}')
-                lines.append(reverse(body) if here else body)
+                number = f'{index + 1:>2}'
+                body = (f' {">" if here else " "} {number if here else dim(number)} '
+                        f'{row["uid"].ljust(width)}  {row["seen"]:5}  {status}{mark} {row["reason"][:34]}')
+                if here:
+                    body = reverse(f' > {number} {row["uid"].ljust(width)}  {row["seen"]:5}  '
+                                   f'{row["status"].upper().ljust(8)}{mark} {row["reason"][:34]}')
+                lines.append(body)
             if bottom < len(state) or top > 0:
                 lines.append(dim(f'   showing {top + 1}-{bottom} of {len(state)}'))
             lines += ['']
             if problem:
                 lines.append(tint('   ' + problem, 'fail'))
                 problem = ''
-            lines += [dim('   left/right or p l x a set status   e note   u back to login evidence'),
-                      dim('   s save   q cancel   * means you decided it, blank means login evidence')]
+            lines += [dim('   a number jumps to a cadet   arrows or j/k move   h/l change status'),
+                      dim('   p present  x excused  a absent  e note  u back to login evidence'),
+                      dim('   s save   q cancel   * means you decided it, blank means login evidence')
+                      + typed.label()]
             screen.paint(lines)
 
             key = screen.key()
+            row = state[cursor]
+            if key.isdigit():
+                jump, _ = typed.press(key)
+                if jump is not None:
+                    cursor = jump
+                continue
+            typed.clear()
             row = state[cursor]
             if key in (UP, 'k'):
                 cursor = (cursor - 1) % len(state)
             elif key in (DOWN, 'j'):
                 cursor = (cursor + 1) % len(state)
-            elif key in (LEFT, RIGHT):
-                step = 1 if key == RIGHT else -1
+            elif key in (LEFT, RIGHT, 'h', 'l'):
+                # h and l are the vim pair, and from the default of present one press of l
+                # gives late, which is the one this exists for.
+                step = 1 if key in (RIGHT, 'l') else -1
                 row['status'] = STATUSES[(STATUSES.index(row['status']) + step) % len(STATUSES)]
                 row['touched'] = True
-            elif key in ('p', 'l', 'x', 'a'):
-                row['status'] = {'p': 'present', 'l': 'late', 'x': 'excused', 'a': 'absent'}[key]
+            elif key in ('p', 'x', 'a'):
+                row['status'] = {'p': 'present', 'x': 'excused', 'a': 'absent'}[key]
                 row['touched'] = True
             elif key in ('e', '\r', '\n'):
                 row['reason'] = screen.ask(f'  note for {row["uid"]}', row['reason'])[:200]

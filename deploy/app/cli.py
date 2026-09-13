@@ -84,7 +84,9 @@ def file_data(filename):
 def parser():
     p = argparse.ArgumentParser(prog='c3t',description='C3T BFE-Server terminal training log')
     p.add_argument('--color',choices=('auto','always','never'),default='auto')
-    p.add_argument('--exercise',help='Select an open exercise ID; useful on review days')
+    p.add_argument('--exercise',metavar='N|board|ID',
+                   help='Which exercise: its number from `c3t exercises`, the word board '
+                        'for your own section\'s Drill Board today, or the full id')
     p.add_argument('--json',action='store_true',help='Machine-readable output')
     p.add_argument('--plain',action='store_true',
                    help='Never draw a screen; print and exit, the way flags always did')
@@ -145,8 +147,9 @@ def display(value, mode='auto'):
             print(colour('WHAT IS COMING','heading',mode))
             for item in value['available']:
                 mark = 'ready' if item.get('deployed') else 'not staged yet'
-                print(f"  {item['date']}  {item['id']:<38} {dim_note(mark,mode)}")
-            print('\n  Name one any time with:  c3t --exercise ID tasks')
+                number = f"{item['number']:>3}" if item.get('number') else '  -'
+                print(f"  {number}  {item['date']}  {str(item.get('lesson') or item['id'])[:34]:<34} {dim_note(mark,mode)}")
+            print('\n  Name one any time by number:  c3t --exercise 2 tasks')
             print('  Tonight, without a practice: c3t htb | c3t async | c3t thm | c3t history | c3t exercises')
         if g['notes_required'] and not g['notes_submitted']:
             print(colour('Deliverable needed: c3t notes','warning',mode))
@@ -185,14 +188,22 @@ def display(value, mode='auto'):
         print('still work: c3t roster confirm [--present U] [--late U] [--absent U] [--excused U REASON]')
         return
     if 'exercises' in value:
-        print(colour('DATE        EXERCISE ID                             STATE','heading',mode))
+        print(colour('  #  DATE        LESSON                             STATE','heading',mode))
         for item in value['exercises']:
             state = 'ready' if item.get('deployed') else 'not staged'
-            window = ''
-            if item.get('opens') and item.get('closes'):
-                window = f"  {str(item['opens'])[:10]} to {str(item['closes'])[:10]}"
-            print(f"  {item['date']}  {item['id']:<38} {state}{window}")
-        print('\nName one before the command:  c3t --exercise ID tasks')
+            number = f"{item['number']:>3}" if item.get('number') else '  -'
+            name = item.get('lesson') or item['id']
+            if item.get('origin') == 'section-plan':
+                name, number = f"{(item.get('section') or '').capitalize()} drills", '  -'
+            print(f"{number}  {item['date']}  {str(name)[:33]:<33}  {state}")
+            print(f"     {dim_note(item['id'],mode)}")
+        print('\nName one before the command, by number:  c3t --exercise 7 tasks')
+        print('Your own section board today:            c3t --exercise board tasks')
+        return
+    if value.get('rebuilt'):
+        print(colour('[OK] '+value['message'],'ok',mode))
+        if value.get('ip'):
+            print(f"Workspace {value.get('workspace','')} at {value['ip']}")
         return
     if 'url' in value:
         print(value['url']); print(value['message']); return
@@ -392,10 +403,14 @@ The same things, typed, for a script or a hurry:
   c3t htb review a.cadet --confirm | --reject --reason TEXT
   c3t thm set a.cadet 55 --path NCL
 
-Your 1715 Drill Board is an exercise id, and --exercise goes BEFORE the command:
-  c3t --exercise section-YYYY-MM-DD-SECTION roster
-  c3t --exercise section-YYYY-MM-DD-SECTION review
-The id is on your section slide. Drills are signed off by you; there is nothing to start.
+--exercise goes BEFORE the command, and takes a short name:
+
+  c3t --exercise board roster        your own section's Drill Board, today
+  c3t --exercise board review        sign off a drill on it
+  c3t --exercise 7 tasks             practice number 7; `c3t exercises` lists them
+
+The full id still works everywhere. Drills you sign off yourself; a board whose plan
+names a target is also something your cadets can `c3t start`.
 --plain anywhere prints and exits instead of drawing a screen.""")
         elif args.topic:
             p.parse_args([args.topic,'--help'])

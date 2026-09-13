@@ -972,6 +972,22 @@ class Runner:
             self.remove_container(name)
             return self.start(request)
 
+    def rebuild(self, request):
+        """Rebuild one cadet's workspace container, with no exercise involved.
+
+        reset() below needs a manifest, because it resets an instance and the workspace
+        together. This is the other half on its own, for the nights that are not practice
+        nights: destroy the container, build a new one from the current image. The home
+        directory is a bind mount and is not touched, which is the entire contract.
+        """
+        # The account lock, not lifecycle(): lifecycle resolves an exercise manifest first,
+        # and the whole point of this call is that there is no exercise. workspace() takes
+        # the same lock again, which is why it is an RLock.
+        with self.operation(self.account_key(request)):
+            user = self.identity(request)["user"]
+            self.remove_container(f"c3t-ws-{user}")
+            return self.workspace(request)
+
     def extend(self, request):
         with self.lifecycle(request):
             user = request.get("user", request.get("uid"))
@@ -1122,7 +1138,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             request = json.loads(self.rfile.read(length)) if length else {}
             if not isinstance(request, dict):
                 raise RunnerError("Expected JSON object")
-            actions = {"/disable": "disable", "/stage": "stage", "/workspace": "workspace", "/start": "start", "/reset": "reset", "/verify": "verify",
+            actions = {"/disable": "disable", "/stage": "stage", "/workspace": "workspace", "/start": "start", "/reset": "reset", "/rebuild": "rebuild", "/verify": "verify",
                        "/check": "verify", "/extend": "extend", "/reap": "reap", "/teardown": "teardown"}
             if self.command == "GET" and self.path == "/health":
                 return self.respond(200, self.server.runner.health())
