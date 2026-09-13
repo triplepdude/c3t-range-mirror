@@ -1,0 +1,19 @@
+server_ip: 172.31.1.2
+timezone: America/New_York
+data_root: /srv/c3t
+source_root: /opt/c3t
+quota_mount: /
+quota_soft_kib: 10485760
+quota_hard_kib: 11534336
+exercise_branch: main
+roster_branch: main
+lesson_branch: main
+backup_retention_days: 14
+offhost_backup: disabled
+offsite_repo: /opt/c3t-public
+visitor_approval: pr
+merge_approvals: 0
+workspace_layer_kib: 10485760
+owner: 'SET THIS: the platform owner, named in every disk warning'
+merge_authorities: 'SET THIS: the accounts allowed to merge, from c3t-roster'
+platform_admins: []

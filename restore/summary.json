@@ -1,0 +1,18 @@
+{
+  "taken_at": "2026-09-13T04:28:51+00:00",
+  "host": "bitsforeveryone",
+  "platform_commit": "060690613a51fed03ecb9d7ade60f90f8968fa86",
+  "row_counts": {
+    "cadets": 34,
+    "practices": 25,
+    "tasks": 0,
+    "attendance": 15,
+    "submissions": 0,
+    "notes": 0,
+    "htb_windows": 5,
+    "htb_progress": 0,
+    "thm_progress": 0,
+    "section_plans": 0
+  },
+  "note": "Counts only, so a restore can be checked against what was lost. No names."
+}

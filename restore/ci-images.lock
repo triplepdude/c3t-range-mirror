@@ -1,0 +1,20 @@
+# Operator-approved base images for exercise CI. A candidate's own ci/images.lock must be
+# a subset of this file. CI never pulls: each image below is already loaded on this host,
+# and run-job.sh ships only the ones a given exercise asks for into the sealed worker.
+#
+# To add one:
+#   sudo docker pull <image>:<tag>
+#   sudo docker image inspect <image>:<tag> --format '{{index .RepoDigests 0}}'
+# and paste the resulting line here. Digests are immutable; re-pulling a moved tag needs
+# a deliberate edit, which is the point.
+
+# A plain Linux box to attack or harden. 22.04 matches the host and the VM goldens.
+ubuntu@sha256:829f6df217bcbae2b371026e81711d1a787c61b2967ad09d015063663ebafbf7
+ubuntu@sha256:224a1869083a311ef3f13648a154ba79832fbef6364d31493642ca03082da254
+
+# A smaller base when the target does not need Ubuntu's package set.
+debian@sha256:88200866dfff7ea7f5cbcb6ec7c8a701889efe6fe859fe64d6990e4b07ea4171
+
+# Web and service targets. Same digests the platform itself runs, so no extra pull.
+python@sha256:782412e85d0f0984994c290652577d4018aff08145c85b262bb63dc0c7522254
+nginx@sha256:d5792f71a9496b833bc08ea834a758c46e2b6a6306c10f4be926f38a656cdc1c
