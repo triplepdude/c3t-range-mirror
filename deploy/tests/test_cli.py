@@ -346,14 +346,14 @@ class BriefClearing(unittest.TestCase):
 
     def test_clearing_everything_asks_first(self):
         with patch.object(cli, 'ctl', self.fake_ctl), patch.object(tui, 'usable', return_value=True), \
-             drive(keys=['3', '2']):
+             drive(keys=['4', '2']):
             cli.show_brief(self.args())
         # confirm() is a two-option choose, so 1 is no and 2 is yes.
         self.assertIn(['brief', '--clear'], self.ran)
 
     def test_declining_the_confirm_clears_nothing(self):
         with patch.object(cli, 'ctl', self.fake_ctl), patch.object(tui, 'usable', return_value=True), \
-             drive(keys=['3', '1']):
+             drive(keys=['4', '1']):
             cli.show_brief(self.args())
         self.assertNotIn(['brief', '--clear'], self.ran)
 
@@ -362,6 +362,14 @@ class BriefClearing(unittest.TestCase):
              drive(keys=['1']):
             cli.show_brief(self.args())
         self.assertEqual(self.ran, [['brief', '--json']])
+
+    def test_removing_one_is_a_different_flag_from_clearing_it(self):
+        with patch.object(cli, 'ctl', self.fake_ctl), patch.object(tui, 'usable', return_value=True), \
+             drive(keys=['3', '1']):
+            cli.show_brief(self.args())
+        # 3 picks "Remove one for good", then 1 picks the first item.
+        self.assertIn(['brief', '--remove', '1'], self.ran)
+        self.assertNotIn(['brief', '--clear', '1'], self.ran)
 
     def test_a_non_terminal_still_prints_the_brief_and_offers_nothing(self):
         # --json, --plain, or a pipe. Everything the CLI could do before it could draw, it

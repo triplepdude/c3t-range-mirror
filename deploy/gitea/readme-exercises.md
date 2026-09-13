@@ -76,7 +76,7 @@ Export the authoritative task text rather than retyping it, so the deck and the 
 drift:
 
 ```sh
-cd ~/ay27-practical-lessons
+cd ~/c3t-range
 make export                                     # writes out/range/exercises/<date-slug>/
 cp -r "out/range/exercises/2026-10-14-nmap" ~/c3t-exercises/exercises/
 ```
@@ -130,7 +130,7 @@ pull requests and no job merges them, and a merge is still not a deployment.
 Keep the task text in step with the deck:
 
 ```sh
-cd ~/ay27-practical-lessons
+cd ~/c3t-range
 python3 export_lessons.py --verify ~/c3t-exercises/exercises
 ```
 

@@ -126,9 +126,9 @@ be pointed at a clone of this repository, or the projector shows last week's def
 the range shows tonight's plan:
 
 ```sh
-git -C ~/ay27-practical-lessons pull                    # generator, lesson content, calendar
+git -C ~/c3t-range pull                    # generator, lesson content, calendar
 git -C ~/c3t-lessons pull                               # every plan merged since the last build
-cd ~/ay27-practical-lessons
+cd ~/c3t-range
 C3T_PLAN_DIR=~/c3t-lessons/sections make one DATE=2026-10-14
 ```
 

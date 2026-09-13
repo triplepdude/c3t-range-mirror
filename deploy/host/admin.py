@@ -1100,6 +1100,14 @@ def demo(args):
     live = bool(decision['enabled']) if 'enabled' in decision else branch_key
 
     if args.demo_action == 'status':
+        if getattr(args, 'json', False):
+            # The menu reads this. It used to grep the sentence below for "is enabled", which
+            # broke the moment the sentence was reworded - so the machine-readable answer is
+            # its own thing and the prose is free to change.
+            print(json.dumps({'enabled': live, 'by': decision.get('by'), 'at': decision.get('at'),
+                              'source': 'switch' if 'enabled' in decision else 'roster branch',
+                              'key': str(CONFIG_DIR / 'demo-key')}))
+            return
         if live:
             who = decision.get('by') or 'a merged key on the roster branch'
             when = (decision.get('at') or '')[:16].replace('T', ' ')
@@ -1585,7 +1593,8 @@ examples:
     demo_enable.add_argument('--key', type=Path, default=None, metavar='FILE',
                              help="a public key to use instead of the platform's own, which is "
                                   'made once in /etc/c3t/demo-key and reused after that')
-    demo_actions.add_parser('status', help='is it on, who turned it on, and when')
+    demo_status = demo_actions.add_parser('status', help='is it on, who turned it on, and when')
+    demo_status.add_argument('--json', action='store_true', help='machine-readable, for the menu')
     demo_actions.add_parser('disable', help='turn it off now')
 
     briefing = add('brief', 'everything waiting on you, from every system', """\
@@ -1601,18 +1610,29 @@ computation behind all three, so they cannot tell you different things.
 
 CLEARING ONE. A brief is computed from Gitea, the platform and systemd every five minutes,
 so there is no row to delete - an item goes away when the thing it describes does. Merge the
-pull request and it is gone. For the ones you have read and are choosing not to act on yet,
---clear acknowledges them: that exact item is hidden for seven days, and it comes back by
-itself if it changes, because the acknowledgement is keyed to what the item says. A renamed
-pull request, a disk warning crossing the next threshold, or a second section filing a plan
-are all different items and all reappear.""", """\
+pull request and it is gone.
+
+For the ones you have read and are choosing not to act on yet, there are two answers:
+
+  --clear   snooze it. Hidden for seven days, then it is back. This is the one to reach for,
+            because the thing you were not going to do tonight is usually a thing you will
+            have to do next week.
+  --remove  remove it. It does not come back when the week is up.
+
+Both are keyed to what the item says, not to some hidden row id, so either way it reappears
+the moment it changes: a renamed pull request, a disk warning crossing the next threshold, or
+a second section filing a plan are different items. That is deliberate and it is not an
+escape hatch you can close - an item you removed at 25% disk is not the item at 15%, and the
+second one is precisely the one you want in front of you.""", """\
 examples:
   sudo c3tctl brief                     what is waiting, numbered
   sudo c3tctl brief --clear 3           acknowledge item 3 for a week
   sudo c3tctl brief --clear 3 5 6       acknowledge several at once
   sudo c3tctl brief --clear             acknowledge everything shown
   sudo c3tctl brief --clear 4 --days 1  until tomorrow only
-  sudo c3tctl brief --restore           bring every acknowledged item back
+  sudo c3tctl brief --remove 2          remove item 2 for good
+  sudo c3tctl brief --remove            remove everything shown
+  sudo c3tctl brief --restore           bring back everything cleared or removed
 """)
     briefing.add_argument('--json', action='store_true', help='machine-readable, for the menu')
     briefing.add_argument('--refresh', action='store_true',
@@ -1622,8 +1642,11 @@ examples:
                                'no number, so it stops appearing until it changes')
     briefing.add_argument('--days', type=int, default=7, metavar='DAYS',
                           help='how long an acknowledgement lasts, default 7 days')
+    briefing.add_argument('--remove', nargs='*', type=int, metavar='N', default=None,
+                          help='remove item N for good rather than for a week. It still comes '
+                               'back if what it says changes, which is what you want')
     briefing.add_argument('--restore', action='store_true',
-                          help='bring every acknowledged item back')
+                          help='bring back everything cleared or removed')
 
     add('plans', 'open pull requests for plans written with `c3t plan`', """\
 Turn every section training plan a Section Leader wrote at the shell into a pull request.
@@ -1706,18 +1729,26 @@ The CIC gets the new records in their login banner; this is the whole file.""")
         import attention
         if args.restore:
             print(f'{attention.restore()} acknowledged item(s) restored.')
-        fresh = args.refresh or args.json or args.clear is not None
+        wanted = args.clear if args.clear is not None else args.remove
+        forever = args.clear is None and args.remove is not None
+        fresh = args.refresh or args.json or wanted is not None
         payload = attention.refresh() if fresh else attention.stored()
-        if args.clear is not None:
+        if args.clear is not None and args.remove is not None:
+            raise ValueError('--clear snoozes and --remove removes; pick one')
+        if wanted is not None:
             shown, _ = attention.visible(payload)
-            unknown = [n for n in args.clear if not 1 <= n <= len(shown)]
+            unknown = [n for n in wanted if not 1 <= n <= len(shown)]
             if unknown:
                 raise ValueError('no item numbered ' + ', '.join(str(n) for n in unknown)
                                  + f'; the brief has {len(shown)} item(s)')
-            chosen = [shown[n - 1] for n in args.clear] if args.clear else shown
-            added = attention.acknowledge(chosen, days=args.days, by=os.getenv('SUDO_USER', 'root'))
-            print(f'Acknowledged {added} item(s) for {args.days} day(s). '
-                  'They come back by themselves if they change.')
+            chosen = [shown[n - 1] for n in wanted] if wanted else shown
+            added = attention.acknowledge(chosen, days=args.days, forever=forever,
+                                          by=os.getenv('SUDO_USER', 'root'))
+            if forever:
+                print(f'Removed {added} item(s). They come back only if what they say changes.')
+            else:
+                print(f'Cleared {added} item(s) for {args.days} day(s). '
+                      'They come back by themselves.')
         if args.json:
             # The menu reads this, so it must see what a person reading the brief sees.
             # Emitting every item and leaving the filtering to the caller is how an

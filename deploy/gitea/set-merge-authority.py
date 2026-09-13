@@ -3,7 +3,7 @@
 
 Run as root on BFE-Server:
 
-    sudo python3 ~/ay27-practical-lessons/deploy/gitea/set-merge-authority.py
+    sudo python3 ~/c3t-range/deploy/gitea/set-merge-authority.py
 
 It is safe to re-run; it sets the same state every time.
 

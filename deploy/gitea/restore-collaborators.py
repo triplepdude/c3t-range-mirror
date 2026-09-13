@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Give the team back access to the repositories the reset took it away from.
 
-    sudo python3 ~/ay27-practical-lessons/deploy/gitea/restore-collaborators.py
+    sudo python3 ~/c3t-range/deploy/gitea/restore-collaborators.py
 
 Safe to re-run; it sets the same access every time.
 

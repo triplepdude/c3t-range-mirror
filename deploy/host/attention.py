@@ -56,24 +56,35 @@ def acknowledged(now=None):
     live = {}
     for digest, row in (stored_keys or {}).items():
         try:
-            if dt.datetime.fromisoformat(row['until']) > now:
+            # until: null is a removal and never expires. A row we cannot read the date of is
+            # dropped rather than kept, so a corrupt file shows you too much, never too little.
+            if row['until'] is None or dt.datetime.fromisoformat(row['until']) > now:
                 live[digest] = row
         except (KeyError, TypeError, ValueError):
             continue
     return live
 
 
-def acknowledge(rows, days=7, by='root'):
-    """Mark these items seen. Returns how many were newly acknowledged."""
+def acknowledge(rows, days=7, by='root', forever=False):
+    """Mark these items seen. Returns how many were newly acknowledged.
+
+    `forever` is a removal rather than a snooze: the item does not come back when the week is
+    up. It still comes back if what it says changes, because the key is the kind and the
+    summary together and there is no way to make it otherwise - which is the right behaviour.
+    A disk warning you removed at 25% is not the same item as the one at 15%, and the second
+    one is exactly the one you want to see.
+    """
     import grp
     live = acknowledged()
-    until = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=days)).isoformat()
+    until = (None if forever
+             else (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=days)).isoformat())
     added = 0
     for row in rows:
         digest = key(row)
         if digest not in live:
             added += 1
-        live[digest] = {'until': until, 'by': by, 'summary': row['summary'], 'kind': row['kind']}
+        live[digest] = {'until': until, 'by': by, 'summary': row['summary'], 'kind': row['kind'],
+                        'at': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')}
     atomic_write(ACKNOWLEDGED, json.dumps(live, indent=2), mode=0o640)
     try:
         os.chown(ACKNOWLEDGED, 0, grp.getgrnam('c3t-admin').gr_gid)
@@ -90,6 +101,23 @@ def restore():
     except OSError:
         pass
     return count
+
+
+def hidden_counts():
+    """How many are snoozed and how many are removed, for a footer that says which."""
+    live = acknowledged()
+    removed = sum(1 for row in live.values() if row.get('until') is None)
+    return len(live) - removed, removed
+
+
+def hidden_label():
+    snoozed, removed = hidden_counts()
+    parts = []
+    if snoozed:
+        parts.append(f'{snoozed} cleared')
+    if removed:
+        parts.append(f'{removed} removed')
+    return ' and '.join(parts)
 
 
 def visible(payload):
@@ -299,8 +327,11 @@ def render(payload, colour=lambda text, *a: text, numbered=False):
     lines, at = [], payload.get('at')
     items, hidden = visible(payload)
     if not items:
-        lines.append('  Nothing is waiting on you.' if not hidden
-                     else f'  Nothing is waiting on you. {hidden} acknowledged item(s) are hidden.')
+        if not hidden:
+            lines.append('  Nothing is waiting on you.')
+        else:
+            lines.append('  Nothing is waiting on you. ' + hidden_label()
+                         + ' - sudo c3tctl brief --restore')
         return lines
     order = {row['urgency']: [] for row in items}
     for index, row in enumerate(items, 1):
@@ -320,8 +351,7 @@ def render(payload, colour=lambda text, *a: text, numbered=False):
             if row.get('do'):
                 lines.append('         ' + colour(row['do'], 'accent'))
     if hidden:
-        lines.append('  ' + colour(f'{hidden} acknowledged item(s) hidden - '
-                                   'sudo c3tctl brief --restore', 'muted'))
+        lines.append('  ' + colour(hidden_label() + ' - sudo c3tctl brief --restore', 'muted'))
     if at:
         lines.append('  ' + colour(f'as of {at[:16].replace("T", " ")}', 'muted'))
     return lines

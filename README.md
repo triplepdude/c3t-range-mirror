@@ -1,6 +1,7 @@
-# ay27-practical-lessons
+# c3t-range
 
-Everything behind C3T's AY27 training programme, in one repository:
+**BFE-Server and the AY27 training programme.** Everything behind C3T's training, in one
+repository:
 
 1. **The slide deck generator** — source for all 25 synchronous practice decks. The decks are
    build artifacts and are not tracked; edit the content here and rebuild.

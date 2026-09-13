@@ -558,32 +558,35 @@ def show_brief(args):
         print(colour(f'{hidden} acknowledged item(s) are hidden.', 'muted', args.color))
     if not screens_on(args):
         return
-    print(colour('An item goes away when the thing it describes does. Clearing one only hides '
-                 'it for a\nweek, and it comes back by itself if it changes.',
-                 'muted', args.color))
+    print(colour('An item goes away when the thing it describes does. Clearing one hides it for '
+                 'a week;\nremoving one hides it for good. Either way it returns if what it '
+                 'says changes.', 'muted', args.color))
     choices = [('Leave it all as it is', ''),
-               ('Clear one', 'pick it from the list'),
+               ('Clear one for a week', 'pick it from the list; it comes back'),
+               ('Remove one for good', 'pick it from the list; it does not'),
                ('Clear everything shown', f'all {number} of them, for a week')]
     if hidden:
-        choices.append(('Bring back the hidden ones', f'{hidden} acknowledged'))
+        choices.append(('Bring back what is hidden', f'{hidden} item(s)'))
     picked = tui.choose('The brief', choices)
     if picked in (None, 0):
         return
-    if picked == 1:
+    if picked in (1, 2):
         # The item itself, not its number. Retyping a number you just read is a step that
         # exists only because the flag needed one, and picking the line you are looking at
         # is what the rest of this menu does everywhere else.
         ordered = [row for level in ('now', 'soon', 'later')
                    for row in items if row['urgency'] == level]
-        which = tui.choose('Which one have you read?',
+        title = ('Which one for a week?' if picked == 1
+                 else 'Which one for good? It still returns if what it says changes.')
+        which = tui.choose(title,
                            [(row['summary'][:64], row.get('detail', '')[:40]) for row in ordered])
         if which is None:
             return
-        ctl(['brief', '--clear', str(which + 1)], args.color)
-    elif picked == 2:
-        if tui.confirm(f'Acknowledge all {number} for a week?', default=False):
-            ctl(['brief', '--clear'], args.color)
+        ctl(['brief', '--clear' if picked == 1 else '--remove', str(which + 1)], args.color)
     elif picked == 3:
+        if tui.confirm(f'Clear all {number} for a week?', default=False):
+            ctl(['brief', '--clear'], args.color)
+    elif picked == 4:
         ctl(['brief', '--restore'], args.color)
 
 
@@ -684,11 +687,19 @@ def close_a_visitor_slot(args):
     ctl(['visitor', 'disable', slot], args.color)
 
 
-def demo_is_on():
-    """True, False, or None when the host could not say."""
-    result = ctl(['demo', 'status'], capture=True)
-    text = (result.stdout or '').lower()
-    return True if 'is enabled' in text else False if 'is disabled' in text else None
+def demo_state():
+    """What the host says about the demo account, or None when it could not say.
+
+    Reads the machine-readable answer rather than grepping the sentence. The first version of
+    this grepped for "is enabled", and rewording that sentence silently turned the menu item
+    into an error message - which is the argument against parsing prose, made once, at the
+    cost of a menu somebody needed at 1735.
+    """
+    result = ctl(['demo', 'status', '--json'], capture=True)
+    try:
+        return json.loads(result.stdout)
+    except (ValueError, AttributeError):
+        return None
 
 
 def toggle_the_demo_account(args):
@@ -698,16 +709,21 @@ def toggle_the_demo_account(args):
     they could press anything, and one of the two was always wrong. This reads the state
     first and offers the other one.
     """
-    state = demo_is_on()
+    state = demo_state()
     if state is None:
-        print(colour('\n  The demo account state could not be read from the roster checkout.',
-                     'fail', args.color))
+        print(colour('\n  The host could not report the demo account state.', 'fail', args.color))
+        print(colour('  sudo c3tctl demo status   says why', 'accent', args.color))
         return
-    if state:
+    if state.get('enabled'):
         print('\n  The shared demo account is ' + colour('ON', 'ok', args.color) + '.')
         print(colour("  Anyone holding the key can log in. Nothing it does counts toward "
                      "anybody's record,", 'muted', args.color))
+        who = state.get('by')
+        when = (state.get('at') or '')[:10]
         print(colour('  and it sits in your brief until you turn it off.', 'muted', args.color))
+        if who:
+            print(colour(f'  Turned on by {who}{" on " + when if when else ""}.',
+                         'muted', args.color))
         if tui.confirm('Turn it off?', default=False):
             ctl(['demo', 'disable'], args.color)
         return
@@ -716,8 +732,8 @@ def toggle_the_demo_account(args):
                  'instead of', 'muted', args.color))
     print(colour('  watching, and none of it counts toward anybody\'s record. It takes effect '
                  'at once.', 'muted', args.color))
-    print(colour('  You hand out /etc/c3t/demo-key, which is the same key every time.',
-                 'muted', args.color))
+    print(colour(f'  You hand out {state.get("key", "/etc/c3t/demo-key")}, which is the same key '
+                 'every time.', 'muted', args.color))
     if tui.confirm('Turn it on?', default=False):
         ctl(['demo', 'enable'], args.color)
 
