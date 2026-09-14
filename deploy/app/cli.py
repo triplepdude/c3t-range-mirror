@@ -655,9 +655,29 @@ def open_a_visitor_slot(args):
                           for key in SECTIONS])
     if section is None:
         return
-    key = tui.ask('  absolute path to their public key file, on this host')
-    if not key:
+    # Three ways in, because a visitor is usually somebody standing next to you with a laptop
+    # and not a git account. Generating is first because it is the common case: a guest from
+    # another team has no key on this range and the fastest correct answer is to make one.
+    route = tui.choose('How are you giving them a key?', [
+        ('Generate one here', 'prints the private half for you to hand over'),
+        ('Paste their public key', 'the ssh-ed25519 ... line they sent you'),
+        ('A file on this host', 'the absolute path to their .pub'),
+    ])
+    if route is None:
         return
+    key_argv = []
+    if route == 0:
+        key_argv = ['--generate']
+    elif route == 1:
+        pasted = tui.ask('  paste the public key line')
+        if not pasted:
+            return
+        key_argv = ['--key-text', pasted]
+    else:
+        key = tui.ask('  absolute path to their public key file, on this host')
+        if not key:
+            return
+        key_argv = ['--key', key]
     expires = tui.ask('  access ends at the start of which day, as 2026-10-15')
     # Strict ISO here and nowhere else on this CLI, because the roster validator parses it
     # with fromisoformat. A date it cannot read fails late, and a date already past makes a
@@ -671,7 +691,7 @@ def open_a_visitor_slot(args):
     if not tui.confirm(f'Open {slot}?', default=False):
         return
     ctl(['visitor', 'enable', slot, '--name', name, '--section', SECTIONS[section],
-         '--key', key, '--expires', expires], args.color)
+         '--expires', expires] + key_argv, args.color)
 
 
 def close_a_visitor_slot(args):

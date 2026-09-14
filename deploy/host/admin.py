@@ -958,7 +958,9 @@ def check_runner():
 def check_disk():
     usage = shutil.disk_usage(DATA)
     free = round(100 * usage.free / usage.total, 1)
-    size = f'{free}% free of {usage.total // 2 ** 30}G'
+    used = usage.total - usage.free
+    size = (meter(used, usage.total, width=12) + f' {free}% free of '
+            f'{usage.total // 2 ** 30}G')
     if free < 15:
         raise ValueError(size + '; the runner refuses new instances below 15%')
     if free < 25:
@@ -1045,37 +1047,64 @@ CHECKS = (
 )
 
 
+def bar(done, total, width=20):
+    """A proportion, drawn. Blocks when a person is watching, hashes when nobody is."""
+    return meter(done, total, width=width)
+
+
 def doctor(network=False):
+    """The 1700 check, laid out to be read at a glance rather than parsed.
+
+    Every group carries its own bar, because the useful question at 1659 is not "how many
+    checks passed" but "which part of this is unhappy" - and a group that is 3/4 wants the eye
+    before a group that is 4/4. Disk gets a real utilisation bar, since it is the one check
+    whose answer is a proportion rather than a yes.
+    """
     groups = list(CHECKS)
     if network:
         groups = groups + [('Live isolation', (('isolation probes', check_isolation),))]
     width = max(len(name) for _, checks in groups for name, _ in checks)
     failures, passed, total = [], 0, sum(len(checks) for _, checks in groups)
+    started_all = time.monotonic()
+
     print()
-    print('  ' + tint('C3T HEALTH CHECK', 'heading') + tint(
-        '   ' + os.uname().nodename + '  ' + dt.datetime.now().strftime('%d %b %Y %H:%M'), 'muted'))
+    stamp = os.uname().nodename + '  ' + dt.datetime.now().strftime('%d %b %Y %H:%M')
+    print('  ' + tint('C3T HEALTH CHECK', 'heading') + '   ' + tint(stamp, 'muted'))
+    print('  ' + tint('-' * 74, 'muted'))
+
     for heading, checks in groups:
-        print()
-        print('  ' + tint(heading.upper(), 'muted'))
+        results = []
         for name, action in checks:
             started = time.monotonic()
             try:
-                detail = action() or ''
-                passed += 1
-                mark, style = 'ok  ', 'ok'
+                detail, ok = (action() or ''), True
             except Exception as exc:                                   # noqa: BLE001
+                detail, ok = str(exc).strip().splitlines()[0][:86], False
                 failures.append(name)
-                detail, mark, style = str(exc).strip().splitlines()[0][:90], 'FAIL', 'fail'
-            took = time.monotonic() - started
-            print(f'    {tint(mark, style)}  {name.ljust(width)}  {tint(detail, "muted")}'
-                  + (tint(f'  {took:.1f}s', 'muted') if took >= 1 else ''))
+            results.append((name, detail, ok, time.monotonic() - started))
+        good = sum(1 for *_, ok, _ in results if ok)
+        passed += good
+        print()
+        style = 'ok' if good == len(results) else 'fail'
+        print('  ' + tint(f'{heading.upper():<18}', 'heading')
+              + tint(bar(good, len(results)), style)
+              + tint(f'  {good}/{len(results)}', style))
+        for name, detail, ok, took in results:
+            mark = tint('  ok  ', 'ok') if ok else tint(' FAIL ', 'fail')
+            slow = tint(f'  {took:.1f}s', 'muted') if took >= 1 else ''
+            print(f'   {mark} {name.ljust(width)}  {tint(detail, "muted") if ok else tint(detail, "fail")}{slow}')
+
     print()
-    style = 'fail' if failures else 'ok'
-    print('  ' + tint(meter(passed, total), style) + f'  {passed} of {total} checks passed')
+    print('  ' + tint('-' * 74, 'muted'))
+    style = 'ok' if not failures else 'fail'
+    verdict = 'ALL CHECKS PASSED' if not failures else f'{len(failures)} CHECK(S) FAILED'
+    print('  ' + tint(f'{verdict:<18}', style) + tint(bar(passed, total), style)
+          + tint(f'  {passed}/{total}', style)
+          + tint(f'   {time.monotonic() - started_all:.1f}s', 'muted'))
     if failures:
         print('  ' + tint('Failed: ' + ', '.join(failures), 'fail'))
     if not network:
-        print('  ' + tint('Live isolation was not tested.', 'warn')
+        print('  ' + tint('Live isolation not tested.', 'warn')
               + tint('  sudo c3tctl doctor --network', 'accent'))
     print()
     if failures:
@@ -1192,6 +1221,61 @@ def demo(args):
                   'regardless:\nthe switch is what decides.')
 
 
+def visitor_public_key(args):
+    """The guest's public key, however it arrived, as a validated file on disk.
+
+    Three ways in, because a visitor is usually somebody standing next to you with a laptop
+    and not a git account. They have a key and can send you the file; or they have one and can
+    paste the line into a chat window; or they have none at all, which is the common case for
+    a guest from another team, and then the fastest correct answer is to make one here and
+    hand them the private half.
+
+    All three end at the same place: a bare public key in a root-only directory, validated by
+    the same roster.key_text that refuses anything carrying authorized_keys options.
+    """
+    from roster import key_text
+    key_dir = CONFIG_DIR / 'visitor-keys'
+    key_dir.mkdir(mode=0o700, exist_ok=True)
+
+    if args.key:
+        key_text(args.key)                               # refuses anything but a bare public key
+        return args.key
+
+    public = key_dir / (args.user + '.pub')
+    if args.key_text:
+        atomic_write(public, args.key_text.strip() + '\n', mode=0o644)
+        try:
+            key_text(public)
+        except ValueError:
+            public.unlink(missing_ok=True)
+            raise
+        return public
+
+    private = key_dir / args.user
+    # A slot is reused across guests, so a fresh pair per enable is the point: the person who
+    # held it last term must not still be able to log in as this term's visitor.
+    private.unlink(missing_ok=True)
+    public.unlink(missing_ok=True)
+    run(['ssh-keygen', '-t', 'ed25519', '-N', '', '-C', f'c3t-{args.user}',
+         '-f', str(private)], capture_output=True)
+    private.chmod(0o600)
+    public.chmod(0o644)
+    key_text(public)
+    print()
+    print(f'Made a new key pair for {args.user}. Give the guest the private half below, and')
+    print('nothing else. It is also kept root-only at ' + str(private) + '.')
+    print('Anyone holding it can log in as this slot until it expires.')
+    print()
+    print('-' * 72)
+    print(private.read_text().rstrip())
+    print('-' * 72)
+    print()
+    print('They save that as a file, chmod 600 it, and connect with:')
+    print(f'    ssh -i <that file> {args.user}@' + str(read_config().get('server_ip', '172.31.1.2')))
+    print()
+    return public
+
+
 def visitor(args):
     import yaml
     path = DATA / 'roster/roster.yml'
@@ -1210,8 +1294,7 @@ def visitor(args):
         row = {'user': args.user, 'index': 20 + int(args.user[-2:])}
         rows.append(row)
     if args.visitor_action == 'enable':
-        from roster import key_text
-        key_text(args.key)
+        args.key = visitor_public_key(args)
         row.update(name=args.name, section=args.section, expires=args.expires, enabled=True)
     else:
         row['enabled'] = False
@@ -1615,8 +1698,14 @@ decides, and an unset policy is an error rather than a guess.""")
             item.add_argument('--name', required=True, help="the guest's real name, for the record")
             item.add_argument('--section', choices=['black', 'gold', 'grey', 'red'], required=True,
                               help='which section they sit with')
-            item.add_argument('--key', type=Path, required=True, metavar='FILE',
-                              help='absolute path to their bare SSH public key')
+            key_source = item.add_mutually_exclusive_group(required=True)
+            key_source.add_argument('--key', type=Path, metavar='FILE',
+                                    help='absolute path to a file holding their public key')
+            key_source.add_argument('--key-text', metavar='TEXT', dest='key_text',
+                                    help='the public key itself, pasted: "ssh-ed25519 AAAA... name"')
+            key_source.add_argument('--generate', action='store_true',
+                                    help='make a key pair here and print the private half to '
+                                         'hand to them, for a guest who has none')
             item.add_argument('--expires', required=True, metavar='DATE',
                               help='ISO date; access ends at the start of that day')
 

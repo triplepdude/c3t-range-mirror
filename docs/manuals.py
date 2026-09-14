@@ -458,14 +458,17 @@ refuses, the answer is to fix the exercise, not to work around the refusal.
 ```
 sudo c3tctl roster sync                              apply the merged roster now
 sudo c3tctl visitor enable visitor01 --name 'A Guest' --section gold \
-     --key /root/guest.pub --expires 2026-10-15 --approval pr
+     --expires 2026-10-15 --generate     they have no key; this makes one
 sudo c3tctl visitor list
 sudo c3tctl demo status                              the shared demo account
 ```
 
 The roster syncs itself within five minutes of a merge; that command is for when you do not
 want to wait. Visitor slots are indices 21 to 25 and they expire on the date you set - the
-reaper wipes the home. The shared demo account takes effect at once: who turned it on is
+reaper wipes the home. A guest usually has no key on this range, so `--generate` makes a pair
+and prints the private half for you to hand them. `--key-text 'ssh-ed25519 AAAA... them'`
+takes a line they pasted to you, and `--key FILE` reads one off disk. All three end at the
+same place: a bare public key, validated by the roster's own checker. The shared demo account takes effect at once: who turned it on is
 written to `/etc/c3t/demo-account.json` and to the journal, and it sits in your brief for as
 long as it is on.
 
@@ -600,11 +603,13 @@ Menus are nine entries or fewer, so a single digit always acts immediately.
 
 A guest, a coach, a cadet from another team. Five slots, indices 21 to 25, each with an expiry
 you set. The menu walks you through slot, name, section, key and date; the reaper wipes the
-home when it expires.
+home when it expires. On the key the menu offers three routes: generate one here
+and print the private half to hand over, paste the line they sent you, or read a file on this
+host. Generating is first because a guest from another team usually has no key on this range.
 
 ```
 sudo c3tctl visitor enable visitor01 --name 'A Guest' --section gold \
-     --key /root/guest.pub --expires 2026-10-15 --approval pr
+     --expires 2026-10-15 --generate     they have no key; this makes one
 sudo c3tctl visitor list
 sudo c3tctl visitor disable visitor01
 ```
