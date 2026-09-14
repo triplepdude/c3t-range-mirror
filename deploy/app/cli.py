@@ -856,6 +856,8 @@ def admin_tree():
             ('Tear down a night', "destroys that night's running targets", tear_down_a_date),
         ]),
         ('People', 'the roster, visitors and the demo account', [
+            ('Show the roster', 'every section, and who can actually log in',
+             ctl_leaf(['roster', 'show'])),
             ('Sync the roster now', 'rather than waiting for the five-minute timer',
              ctl_leaf(['roster', 'sync'])),
             ('Show the visitor slots', 'all five, and who holds them', ctl_leaf(['visitor', 'list'])),

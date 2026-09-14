@@ -1139,6 +1139,106 @@ def doctor(network=False):
         raise ValueError('Failed checks: ' + ', '.join(failures))
 
 
+ROLE_LABEL = {'cic': 'CIC', 'xo': 'XO', 'section_leader': 'Section Leader',
+              'platform_owner': 'Coach', 'guest': 'guest'}
+LADDER = ('black', 'gold', 'grey', 'red')
+
+
+def roster_alternates():
+    """Who is on the roster without a training section, from the file's own alternates block.
+
+    They are parked at red because an enabled account needs a section for a tier minimum to
+    exist, which makes them indistinguishable from red section in the applied state. The
+    roster file does distinguish them, under its own heading, so that is what is read. If the
+    heading ever goes, this returns nothing and they simply appear in red, which is where the
+    platform genuinely puts them.
+    """
+    try:
+        lines = (DATA / 'roster/roster.yml').read_text().splitlines()
+    except OSError:
+        return set()
+    names, inside = set(), False
+    for line in lines:
+        if line.strip().startswith('# ---- '):
+            inside = 'alternate' in line.lower()
+            continue
+        if inside:
+            match = re.search(r'\{user:\s*([a-z0-9.]+)', line)
+            if match:
+                names.add(match.group(1))
+    return names
+
+
+def roster_show(as_json=False):
+    """Who is on the roster, by section, and who can actually log in.
+
+    The second half is the point. An account exists the moment the roster names it - it gets
+    its permanent index, its home and its quota - and it still cannot log in until a public
+    key is merged for it. Those two states look identical everywhere else on this platform,
+    and the gap between them is what decides whether a section has a leader on the night.
+    """
+    rows = json.loads((DATA / 'roster-state.json').read_text())
+    if as_json:
+        print(json.dumps(rows, indent=2))
+        return
+    spare = roster_alternates()
+    cadets = [r for r in rows if not r['uid'].startswith('visitor') and r['uid'] != 'demo'
+              and 'platform_owner' not in (r['roles'] or []) and r['uid'] not in spare]
+    alternates = [r for r in rows if r['uid'] in spare]
+    coaches = [r for r in rows if 'platform_owner' in (r['roles'] or [])]
+    visitors = [r for r in rows if r['uid'].startswith('visitor')]
+    live = sum(1 for r in cadets if r['active'])
+
+    print()
+    print('  ' + tint('ROSTER', 'heading')
+          + tint(f'   {len(cadets)} assigned, {live} can log in', 'muted'))
+    for section in LADDER:
+        members = [r for r in cadets if r['section'] == section]
+        if not members:
+            continue
+        # Section Leader first, then roster order, which is the order the sections were built.
+        members.sort(key=lambda r: (0 if 'section_leader' in (r['roles'] or []) else 1, r['index']))
+        able = sum(1 for r in members if r['active'])
+        style = 'ok' if able == len(members) else 'warn' if able else 'fail'
+        print()
+        print('  ' + tint(f'{section.upper():<8}', 'heading')
+              + tint(meter(able, len(members), width=14), style)
+              + tint(f'  {able} of {len(members)} can log in', style))
+        for row in members:
+            role = next((ROLE_LABEL[r] for r in (row['roles'] or []) if r in ROLE_LABEL), '')
+            state = tint('ok', 'ok') if row['active'] else tint('NO KEY', 'fail')
+            print(f"    {row['uid']:<19}{(row['full_name'] or '')[:24]:<26}{role:<16}{state}")
+    if alternates:
+        print()
+        print('  ' + tint(f'{"SPARE":<8}', 'heading')
+              + tint('  no training section; they sit at red until assigned', 'muted'))
+        for row in sorted(alternates, key=lambda r: r['index']):
+            state = tint('ok', 'ok') if row['active'] else tint('no key', 'muted')
+            print(f"    {row['uid']:<19}{(row['full_name'] or '')[:24]:<26}{'':<16}{state}")
+    if coaches:
+        print()
+        print('  ' + tint(f'{"COACHES":<8}', 'heading')
+              + tint('  not on a section roster; they hold the host', 'muted'))
+        for row in sorted(coaches, key=lambda r: r['index']):
+            state = tint('ok', 'ok') if row['active'] else tint('no key', 'muted')
+            print(f"    {row['uid']:<19}{(row['full_name'] or '')[:24]:<26}{'Coach':<16}{state}")
+    open_slots = [r for r in visitors if r['active']]
+    print()
+    print('  ' + tint(f'{"VISITORS":<8}', 'heading')
+          + tint('  ' + (', '.join(r['uid'] for r in open_slots) if open_slots
+                         else 'no slot is open'), 'muted'))
+    missing = [r for r in cadets if not r['active']]
+    if missing:
+        print()
+        blocked = [r for r in missing if set(r['roles'] or []) & {'section_leader', 'xo', 'cic'}]
+        print('  ' + tint(f'{len(missing)} cadet(s) have no merged key and cannot log in.', 'warn'))
+        if blocked:
+            print('  ' + tint('Including ' + ', '.join(
+                f"{r['uid']} ({next(ROLE_LABEL[x] for x in r['roles'] if x in ROLE_LABEL)})"
+                for r in blocked) + '.', 'fail'))
+    print()
+
+
 def demo_keypair():
     """The platform's own demo key, made once and kept.
 
@@ -1506,7 +1606,7 @@ A date with no merged plans is not an error - the 1715 block runs off the projec
         ).add_argument('--date', type=date_arg, required=True, metavar='DATE',
                        help='practice date. ' + DATES)
 
-    add('roster', 'apply the XO-merged roster to this host', """\
+    roster_parser = add('roster', 'apply or show the roster', """\
 Fetch the merged main of c3t-roster and make the host match it.
 
 Creates Unix accounts, home directories and disk quotas, writes each cadet's
@@ -1519,8 +1619,16 @@ Nothing here invents a cadet. An entry with enabled: false gets its permanent in
 account and its quota, and an empty authorized_keys - so it grants nobody anything.
 
 c3t-roster.timer runs this every five minutes and c3t-roster.path on any change, so a
-merged roster lands within five minutes without anyone typing this."""
-        ).add_argument('action', choices=['sync'], help='only sync is supported')
+merged roster lands within five minutes without anyone typing this.
+
+`show` changes nothing: it prints who is on the roster, by section, and who can actually log
+in. An account exists the moment the roster names it and still cannot log in until a key is
+merged for it, and the difference between those two is what decides whether a section has a
+leader on the night.""")
+    roster_parser.add_argument('action', choices=['sync', 'show'],
+                               help='sync applies the merged roster; show only prints it')
+    roster_parser.add_argument('--json', action='store_true',
+                               help='the raw rows, for a script rather than a person')
 
     add('schedule', 'load the practice calendar into the database', """\
 Rebuild the calendar seed from schedule.py and load it.
@@ -1909,6 +2017,8 @@ The CIC gets the new records in their login banner; this is the whole file.""")
         for _, doc in manifest_files(DATA / 'exercises', args.date):
             print(request('/teardown', {'exercise': doc['id']}, runner=True))
             request('/internal/instances-destroyed', {'exercise_id': doc['id'], 'reason': 'admin teardown'})
+    elif args.command == 'roster' and args.action == 'show':
+        roster_show(args.json)
     elif args.command == 'roster':
         __import__('roster').sync()
     elif args.command == 'schedule':

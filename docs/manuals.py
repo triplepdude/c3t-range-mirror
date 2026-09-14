@@ -456,6 +456,7 @@ refuses, the answer is to fix the exercise, not to work around the refusal.
 ## People
 
 ```
+sudo c3tctl roster show                              who is on it, and who can log in
 sudo c3tctl roster sync                              apply the merged roster now
 sudo c3tctl visitor enable visitor01 --name 'A Guest' --section gold \
      --expires 2026-10-15 --generate     they have no key; this makes one
@@ -587,7 +588,7 @@ rather than hiding it.
 | What is waiting on you | The brief, from Gitea, the platform and systemd together |
 | Merge a pull request | All three repositories, with CI state shown |
 | Tonight's range | Stage, build the boards, check the range, tear it down |
-| People | Roster sync, visitor slots, the shared demo account |
+| People | The roster and who can log in, roster sync, visitor slots, the shared demo account |
 | Plans and boxes | Carry plans to Gitea, answer a box request |
 | Records | Reports and exports |
 | The machine | Timers, disk, the units underneath |
