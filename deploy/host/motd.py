@@ -180,7 +180,17 @@ def waiting_on_you(roles):
         payload = json.loads(Path('/srv/c3t/attention.json').read_text())
     except (OSError, ValueError):
         return []
-    items = payload.get('items') or []
+    # The stored payload holds every item; acknowledgements are applied when it is read, so
+    # that --restore can bring one back without recomputing. This has to apply them too.
+    # Reading the raw list here was the whole defect: `c3tctl brief` hid an item somebody had
+    # cleared and the banner went on printing it, which is precisely the two-surfaces-
+    # disagreeing problem the single computation exists to prevent.
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import attention
+        items, _ = attention.visible(payload)
+    except Exception:                                              # noqa: BLE001
+        items = payload.get('items') or []
     if not items:
         return []
     gold, navy, dim = paint(GOLD), paint(NAVY), paint(DIM)

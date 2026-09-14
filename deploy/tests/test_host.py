@@ -442,3 +442,80 @@ class SectionBoardTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class OneBriefThreeSurfacesTests(unittest.TestCase):
+    """The login banner, `c3tctl brief` and the menu must never disagree.
+
+    The whole reason attention.py exists is that these three used to be three computations,
+    so a banner could say tonight was staged while the menu said it was not. One computation
+    fixed that - and then acknowledgements reintroduced the split by a different route: the
+    stored payload holds every item, the filter is applied when it is read, and the banner
+    was reading the raw list. It hid an item in `c3tctl brief` and went on printing it at
+    login, which is the same defect wearing a different hat.
+
+    So this asserts the property rather than the implementation: whatever is visible to one
+    surface is visible to all of them.
+    """
+
+    def setUp(self):
+        self.attention = module('attention', ROOT / 'deploy/host/attention.py')
+        # motd does `import attention` itself. Without this the test would hold one module
+        # object and motd another, so the fixture below would patch a store nobody reads.
+        sys.modules['attention'] = self.attention
+        self.addCleanup(sys.modules.pop, 'attention', None)
+        self.motd = module('motd', ROOT / 'deploy/host/motd.py')
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.attention.ACKNOWLEDGED = Path(self.directory.name) / 'acknowledged.json'
+        self.payload = {
+            'at': '2026-09-14T10:00:00',
+            'items': [
+                self.attention.item('now', 'merge', 'c3t-roster #7 waits on you'),
+                self.attention.item('soon', 'range', 'Linux CLI on 2026-09-16 is not staged'),
+                self.attention.item('later', 'watch', '2 AI lookups this week'),
+            ],
+        }
+
+    def banner_summaries(self, payload):
+        """What the login banner would actually print, stripped of colour."""
+        import json as _json
+        import re
+        real_read = Path.read_text
+
+        def read(self, *args, **kwargs):
+            if str(self) == '/srv/c3t/attention.json':
+                return _json.dumps(payload)
+            return real_read(self, *args, **kwargs)
+
+        with patch.object(Path, 'read_text', read), patch.dict('os.environ', {'NO_COLOR': '1'}):
+            lines = self.motd.waiting_on_you({'cic'})
+        return [re.sub(r'\x1b\[[0-9;]*m', '', line).strip() for line in lines]
+
+    def test_an_acknowledged_item_disappears_from_the_banner_too(self):
+        shown, _ = self.attention.visible(self.payload)
+        self.assertEqual(len(shown), 3)
+        printed = ' '.join(self.banner_summaries(self.payload))
+        self.assertIn('not staged', printed)
+
+        self.attention.acknowledge([self.payload['items'][1]], days=7, by='tester')
+
+        shown, hidden = self.attention.visible(self.payload)
+        self.assertEqual((len(shown), hidden), (2, 1))
+        printed = ' '.join(self.banner_summaries(self.payload))
+        self.assertNotIn('not staged', printed,
+                         'the banner printed an item `c3tctl brief` is hiding')
+
+    def test_clearing_everything_empties_the_banner(self):
+        self.attention.acknowledge(self.payload['items'], days=7, by='tester')
+        self.assertEqual(self.attention.visible(self.payload)[0], [])
+        self.assertEqual(self.banner_summaries(self.payload), [],
+                         'the banner still had something to say when the brief did not')
+
+    def test_restoring_brings_it_back_to_both(self):
+        self.attention.acknowledge(self.payload['items'], days=7, by='tester')
+        self.attention.restore()
+        self.assertEqual(len(self.attention.visible(self.payload)[0]), 3)
+        printed = ' '.join(self.banner_summaries(self.payload))
+        for row in self.payload['items']:
+            self.assertIn(row['summary'][:28], printed)
