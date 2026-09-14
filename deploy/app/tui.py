@@ -31,6 +31,20 @@ ESC = '\033'
 UP, DOWN, RIGHT, LEFT = 'up', 'down', 'right', 'left'
 
 
+def width():
+    """How wide the terminal is, for text that wraps rather than draws.
+
+    shutil.get_terminal_size returns a literal 0 on Python 3.10 when there is no tty - the
+    fallback-on-zero only arrived in 3.11 - and a zero width collapses every wrapped line to
+    one word per line. The `or 80` is that bug, not a preference.
+    """
+    import shutil
+    try:
+        return shutil.get_terminal_size().columns or 80
+    except (OSError, ValueError):
+        return 80
+
+
 def usable(mode='auto'):
     """Whether to draw a screen at all. When in doubt, do not."""
     if mode == 'never' or os.environ.get('C3T_NO_TUI'):

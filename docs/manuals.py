@@ -70,7 +70,14 @@ few weeks you will be typing them directly, which is the point.
 | `c3t extend` | Buy your target more time |
 | `c3t reset` | Rebuild your workspace. Your files survive |
 | `c3t history` | Every submission and every night you have trained |
+| `c3t exercises` | Every exercise, and the short number that names it |
+| `c3t --exercise 7 tasks` | Work a different night by its number |
+| `c3t hint 2` | Take a hint on a task, recorded against your work |
+| `c3t attest` | The no-AI affirmation, before an assessment night |
+| `c3t async` | Everything asynchronous: HTB, TryHackMe, what is due |
+| `c3t web` | A single-use link to the dashboard, good for five minutes |
 | `c3t htb` | Where you are on your Hack The Box box |
+| `c3t howto` | This handbook, in your terminal. `c3t howto sl` reads another role's |
 | `c3t help` | The whole list |
 
 ## Your workspace
@@ -87,7 +94,7 @@ Kali tools, `sudo` without a password, and a home directory that is yours.
 - **You cannot reach another cadet.** Not their workspace, not their target. That is enforced
   in the firewall, not by politeness.
 - **scp and sftp are closed.** Use `c3t evidence` to get a file in, and
-  `c3t download <hash> -o name` to get one back out.
+  `c3t review --download <hash> --output name` to get one back out.
 
 ## Flags are yours alone
 
@@ -191,6 +198,9 @@ Four things, and nobody else does them for you:
 
 > Your section is a rung on one ladder: red, grey, gold, black. Black must be able to do
 > everything red can. Teach up from the floor, never sideways.
+
+This manual is also a command: `c3t howto` prints it in whatever terminal you are sitting at,
+and `c3t howto cadet` shows you what your cadets were told.
 
 ## The night
 
@@ -305,6 +315,7 @@ already knows which one is yours.
 ```
 c3t review                  pick a cadet, pick a task, accept or reject
 c3t review a.cadet --task 2 --accept --reason "explained the flags"
+c3t report --week           your section's week, for the AAR you owe the XO
 ```
 
 Say what you saw. The reason is the record, and in three months it is the only thing that
@@ -356,6 +367,9 @@ XO = {
 ```
 sudo c3tctl brief
 ```
+
+`c3t howto` prints this manual in your terminal, and `c3t howto cic` or `c3t howto sl` shows
+you what the other roles were told.
 
 One list, from Gitea, the platform and systemd together, sorted into what to do before you
 leave the terminal, what to do before tonight, and what can wait. The same list is in your
@@ -451,9 +465,9 @@ sudo c3tctl demo status                              the shared demo account
 
 The roster syncs itself within five minutes of a merge; that command is for when you do not
 want to wait. Visitor slots are indices 21 to 25 and they expire on the date you set - the
-reaper wipes the home. The shared demo account is one key file on the approved branch, and
-turning it on opens a pull request, because who turned it on is exactly the kind of thing that
-should be written down.
+reaper wipes the home. The shared demo account takes effect at once: who turned it on is
+written to `/etc/c3t/demo-account.json` and to the journal, and it sits in your brief for as
+long as it is on.
 
 ## The reports
 
@@ -461,7 +475,33 @@ should be written down.
 sudo c3tctl report --week          the consolidated report for the CIC
 sudo c3tctl report --date 21SEP    one night
 sudo c3tctl export --semester fall26 > fall26.json
+sudo c3tctl plans                  carry section plans to Gitea now
+sudo c3tctl backup                 a snapshot now, rather than waiting for Sunday
+sudo c3tctl monitor                take a health reading for the dashboard
+sudo c3tctl htb load FILE          load a reviewed Hack The Box export
+sudo c3tctl thm set a.cadet 55 --path NCL     record a TryHackMe percentage
+sudo c3tctl schedule sync          teach the range a changed calendar
+sudo c3tctl retire --exercise ID   drop a staged exercise the calendar dropped
 ```
+
+### When the calendar changes
+
+Dates move. Use `practices.py` in the platform repository rather than editing `schedule.py` by
+hand - it keeps the weekday and the HTB window index in step with the new date and prints the
+four commands that carry the change outward, in the order they have to happen.
+
+```
+python3 practices.py list                 every date, its lesson, lead and HTB window
+python3 practices.py move 21SEP 22SEP     one practice to another date
+python3 practices.py swap 21SEP 23SEP     exchange two
+python3 practices.py lead 21SEP LeaderC      change who teaches it
+```
+
+Then `make check`, `make export`, `make`, a pull request, and `sudo c3tctl schedule sync`.
+
+A practice that already holds attendance is history and should not move. If a night was staged
+before the lesson changed, `sudo c3tctl retire --exercise <id>` removes the old one - it
+refuses the moment anybody's work is attached, and names what it holds.
 
 Sections are replayed from the section a cadet was in on the night in question, not the one
 they are in today, so an old report does not change when the roster does.
@@ -478,10 +518,13 @@ The snapshot is a Postgres dump, Gitea's own dump, the artifacts, the checkouts 
 secrets. It holds every cadet's record and the secret their flags derive from. Protect the
 destination accordingly.
 
-The rebuild seed is the other half: pinned image digests, the configuration shape, row counts
-and the commit this host was running, committed to the public repository. GitHub holds the
-machine, Gitea holds the people. `restore/RESTORE.md` in that repository is the recovery
-procedure, and it is rewritten every week so it cannot drift.
+The rebuild seed is the other half, written by `sudo c3tctl offsite --push`: pinned image
+digests, the configuration shape with the name-bearing keys blanked, row counts and the commit
+this host was running, committed to the public `c3t-range` repository on GitHub. GitHub holds
+the machine, Gitea holds the people. `restore/RESTORE.md` in that repository is the recovery
+procedure, and `offsite` rewrites it every run so it cannot drift from the platform it
+describes. `c3t-offsite.timer` does this at 0300 on Sundays using the deploy key in
+`/etc/c3t/github-key`.
 
 > A backup nobody has restored is a belief, not a backup. Restore one into a scratch database
 > once this semester, before you need to.
@@ -548,6 +591,9 @@ rather than hiding it.
 
 Menus are nine entries or fewer, so a single digit always acts immediately.
 
+`c3t howto` prints this manual wherever you are, and `c3t howto xo`, `c3t howto sl` and
+`c3t howto cadet` show you exactly what everybody else was told.
+
 ## Adding somebody who is not a cadet
 
 ### A visitor
@@ -568,10 +614,13 @@ sudo c3tctl visitor disable visitor01
 One key everybody shares, for the cadet whose own key has not merged yet. They can do the
 night's work; none of it counts toward anybody's record.
 
-It is one menu item that reads its own state and offers the other one. Turning it on opens a
-pull request adding one key file - always a pull request, because the key is shared and who
-turned it on should be written down. The key itself is the platform's own, made once and kept
-root-only in `/etc/c3t/demo-key`; you hand that file to the cadet.
+It is one menu item that reads its own state and offers the other one, and it takes effect at
+once. It used to open a pull request, which put a review in front of a decision no reviewer was
+ever going to refuse - the alternative is a cadet sitting out - and spent the ten minutes that
+mattered. Who turned it on is still written down and written down better: the decision goes to
+`/etc/c3t/demo-account.json` with a name and a time, every flip goes to the journal, and while
+it is on it appears in your brief and the XO's at every login. The key is the platform's own,
+made once and kept root-only in `/etc/c3t/demo-key`; you hand that file to the cadet.
 
 ## Reading the season
 

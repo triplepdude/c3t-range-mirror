@@ -96,6 +96,9 @@ def parser():
     sub = p.add_subparsers(dest='command')
     for name in ('status','start','tasks','reset','extend','history','web','exercises','async','evidence'):
         sub.add_parser(name)
+    guide = sub.add_parser('howto')
+    guide.add_argument('role', nargs='?', choices=('cadet', 'sl', 'xo', 'cic'),
+                       help='read another role\'s manual; yours is the default')
     prof = sub.add_parser('profile')
     prof.add_argument('--edit',action='store_true',help='open it in your editor, creating it first')
     help_cmd = sub.add_parser('help')
@@ -231,7 +234,7 @@ def display(value, mode='auto'):
 def menu(state, mode):
     display(state,mode)
     print('\n'+colour('START HERE','heading',mode))
-    print('  c3t start                 start your exercise\n  c3t tasks                 task list and completion\n  c3t submit N FLAG         hand in a flag\n  c3t check N               verify your work\n  c3t upload N FILE         hand in an artifact\n  c3t evidence              a link to upload a screenshot from your laptop\n  c3t notes                 write the required deliverable')
+    print('  c3t start                 start your exercise\n  c3t tasks                 task list and completion\n  c3t submit N FLAG         hand in a flag\n  c3t check N               verify your work\n  c3t upload N FILE         hand in an artifact\n  c3t evidence              a link to upload a screenshot from your laptop\n  c3t notes                 write the required deliverable\n  c3t howto                 the manual for your role')
     print('\n'+colour('ASYNCHRONOUS','heading',mode))
     print('  c3t htb                   current box and claim\n  c3t htb root --notes      submit writeup and mark complete\n  c3t thm PERCENT           report path progress\n  c3t async                 visible asynchronous progress')
     print('\n'+colour('ANY TIME','heading',mode))
@@ -540,8 +543,8 @@ def show_brief(args):
         return
     print()
     number = 0
-    for level, heading in (('now', 'BEFORE YOU LEAVE THIS TERMINAL'),
-                           ('soon', 'BEFORE TONIGHT'), ('later', 'WHEN YOU HAVE A MOMENT')):
+    for level, heading in (('now', 'ACTION REQUIRED NOW'),
+                           ('soon', 'BEFORE TONIGHT'), ('later', 'WHEN TIME ALLOWS')):
         group = [row for row in items if row['urgency'] == level]
         if not group:
             continue
@@ -558,12 +561,12 @@ def show_brief(args):
         print(colour(f'{hidden} acknowledged item(s) are hidden.', 'muted', args.color))
     if not screens_on(args):
         return
-    print(colour('An item goes away when the thing it describes does. Clearing one hides it for '
-                 'a week;\nremoving one hides it for good. Either way it returns if what it '
-                 'says changes.', 'muted', args.color))
+    print(colour('An item clears itself when the condition it reports is resolved. Clearing one '
+                 'hides it\nfor a week; removing one hides it indefinitely. Either returns if '
+                 'its content changes.', 'muted', args.color))
     choices = [('Leave it all as it is', ''),
-               ('Clear one for a week', 'pick it from the list; it comes back'),
-               ('Remove one for good', 'pick it from the list; it does not'),
+               ('Clear one for a week', 'select it from the list. It returns in seven days'),
+               ('Remove one for good', 'select it from the list. It does not return'),
                ('Clear everything shown', f'all {number} of them, for a week')]
     if hidden:
         choices.append(('Bring back what is hidden', f'{hidden} item(s)'))
@@ -826,9 +829,9 @@ def admin_tree():
         ('What is waiting on you', 'Gitea, the platform and systemd in one list', show_brief),
         ('Merge a pull request', 'all three repositories, with the CI state', merge_something),
         ("Tonight's range", 'stage it, build the boards, check it', [
-            ('Stage an exercise for a night', 'a merge is not a deployment', stage_an_exercise),
-            ('Build the Drill Boards', 'for a plan merged after 1545', build_the_boards),
-            ('Check the range', 'the five minutes before 1700 that saves the block',
+            ('Stage an exercise for a night', 'approval does not stage it; this does', stage_an_exercise),
+            ('Build the Drill Boards', 'required for a plan merged after 1545', build_the_boards),
+            ('Check the range', 'full checks including the live isolation probes',
              ctl_leaf(['doctor', '--network'])),
             ('Tear down a night', "destroys that night's running targets", tear_down_a_date),
         ]),
@@ -837,17 +840,17 @@ def admin_tree():
              ctl_leaf(['roster', 'sync'])),
             ('Show the visitor slots', 'all five, and who holds them', ctl_leaf(['visitor', 'list'])),
             ('Open a visitor slot', 'for a named guest until a date', open_a_visitor_slot),
-            ('Close a visitor slot', 'home and instance go; history stays', close_a_visitor_slot),
+            ('Close a visitor slot', 'removes the home and instance. Records are kept', close_a_visitor_slot),
             ('The shared demo account', 'for a cadet whose own key has not merged yet', [
                 ('Turn it on or off', 'takes effect at once; it reads the state first',
                  toggle_the_demo_account),
-                ('Is it on?', 'one key file on the approved branch', ctl_leaf(['demo', 'status'])),
-                ('Wipe it now', 'what the 0005 timer does nightly', reset_the_demo_account),
+                ('Is it on?', 'state, who enabled it, and when', ctl_leaf(['demo', 'status'])),
+                ('Wipe it now', 'clears its home directory, as the 0005 timer does', reset_the_demo_account),
             ]),
         ]),
         ('Plans and boxes', 'what Section Leaders have sent you', [
             ('Carry written plans to Gitea', 'opens or updates their pull requests', ctl_leaf(['plans'])),
-            ('Show box requests', 'what they want the catalogue to grow', ctl_leaf(['targets', 'list'])),
+            ('Show box requests', 'targets Section Leaders have asked for', ctl_leaf(['targets', 'list'])),
             ('Answer a box request', 'building, done or declined, with a note',
              answer_a_box_request),
         ]),
@@ -862,11 +865,139 @@ def admin_tree():
             ('Health check', 'capacity and disk, recorded', ctl_leaf(['monitor'])),
             ('Host checks', 'without the live network probes', ctl_leaf(['doctor'])),
             ('Back up now', 'database, Gitea and the identity files', ctl_leaf(['backup'])),
-            ('Reap expired instances', 'what the ten-minute timer does', ctl_leaf(['reap'])),
+            ('Reap expired instances', 'as the ten-minute timer does', ctl_leaf(['reap'])),
             ('Rebuild every workspace', 'from the current image', rebuild_every_workspace),
             ('Reload the schedule', 'after editing schedule.py', ctl_leaf(['schedule', 'sync'])),
         ]),
     ]
+
+
+def show_manual(manual, args):
+    """Render the role manual in a terminal, from the same prose the Word document uses.
+
+    The markup is deliberately thin - headings, bullets, numbers, tables, code, callouts - so
+    this renderer is thin too. What it mostly does is get out of the way: a manual read at
+    1750 wants the same shape on paper and on screen, so a reader who has seen one recognises
+    the other.
+    """
+    mode = args.color
+    width = min(88, max(60, tui.width()))
+    print()
+    print('  ' + colour(manual['title'].upper(), 'heading', mode))
+    print('  ' + colour(manual['subtitle'], 'muted', mode))
+    if manual.get('role') != manual.get('yours'):
+        print('  ' + colour(f"This is the {manual['role']} manual. Yours is "
+                            f"{manual['yours']}: c3t howto {manual['yours']}", 'accent', mode))
+    print()
+    rows, in_code, blank = [], False, False
+    for line in unwrap_manual(manual['body'].splitlines()):
+        stripped = line.strip()
+        if stripped.startswith('```'):
+            in_code = not in_code
+            continue
+        if in_code:
+            print('      ' + colour(line, 'accent', mode))
+            continue
+        if stripped.startswith('|'):
+            rows.append([cell.strip() for cell in stripped.strip('|').split('|')])
+            continue
+        if rows:
+            print_table(rows, mode)
+            rows = []
+        if not stripped:
+            blank = True
+            continue
+        if blank:
+            print()
+            blank = False
+        if stripped.startswith('## '):
+            print('  ' + colour(stripped[3:], 'heading', mode))
+            print('  ' + colour('-' * min(len(stripped) - 3, width - 2), 'muted', mode))
+        elif stripped.startswith('### '):
+            print('  ' + colour(stripped[4:], 'heading', mode))
+        elif stripped.startswith('> '):
+            for piece in wrap_plain(stripped[2:], width - 6):
+                print('    ' + colour('| ' + piece, 'accent', mode))
+        elif stripped.startswith('- '):
+            body = wrap_plain(plain(stripped[2:]), width - 6)
+            print('    - ' + body[0])
+            for piece in body[1:]:
+                print('      ' + piece)
+        else:
+            for piece in wrap_plain(plain(stripped), width - 4):
+                print('  ' + piece)
+    if rows:
+        print_table(rows, mode)
+    print()
+    print('  ' + colour('The same text as the Word manual. Others: '
+                        + ', '.join(manual.get('available', [])), 'muted', mode))
+    print()
+
+
+def unwrap_manual(lines):
+    """Join a paragraph that was hard-wrapped in the source back into one line.
+
+    The prose is wrapped at about 95 columns so a diff reads a sentence at a time. The
+    terminal does its own wrapping at whatever width it has, so a source line break inside a
+    paragraph must not become a line break here - otherwise every paragraph comes out ragged,
+    with three words on one line and twelve on the next.
+    """
+    starts = ('#', '-', '|', '>', '```')
+    joined, current = [], None
+    for line in lines:
+        stripped = line.strip()
+        fresh = (not stripped or stripped.startswith(starts)
+                 or re.match(r'^\d+\. ', stripped))
+        if current is not None and not fresh:
+            current += ' ' + stripped
+            continue
+        if current is not None and current.startswith('>') and stripped.startswith('> '):
+            current += ' ' + stripped[2:]
+            continue
+        if current is not None:
+            joined.append(current)
+            current = None
+        if stripped.startswith('```') or stripped.startswith(('#', '|')) or not stripped:
+            joined.append(line)
+        else:
+            current = stripped
+    if current is not None:
+        joined.append(current)
+    return joined
+
+
+def plain(text):
+    """Strip the markup the terminal has no use for, keeping the words."""
+    return text.replace('**', '').replace('`', '')
+
+
+def wrap_plain(text, width):
+    import textwrap
+    return textwrap.wrap(text, width) or ['']
+
+
+def print_table(rows, mode):
+    rows = [row for row in rows if not set(''.join(row).strip()) <= set('-: ')]
+    if not rows:
+        return
+    columns = max(len(row) for row in rows)
+    rows = [row + [''] * (columns - len(row)) for row in rows]
+    widths = [max(len(plain(row[i])) for row in rows) for i in range(columns)]
+    room = min(88, max(60, tui.width())) - 4 - 3 * (columns - 1)
+    while sum(widths) > room and max(widths) > 12:
+        widths[widths.index(max(widths))] -= 1
+    print()
+    for index, row in enumerate(rows):
+        cells = []
+        for value, size in zip(row, widths):
+            text = plain(value)
+            if len(text) > size:
+                cut = text[:size - 1]
+                text = (cut.rsplit(' ', 1)[0] if ' ' in cut[-12:] else cut) + '+'
+            cells.append(text.ljust(size))
+        line = '  ' + '   '.join(cells).rstrip()
+        print(colour(line, 'heading', mode) if index == 0 else line)
+    print()
 
 
 def screens_on(args):
@@ -1028,6 +1159,8 @@ def cadet_tree():
             ('History', 'every submission and every night', cli_leaf(['history'])),
             ('Dashboard link', 'single use, good for five minutes', cli_leaf(['web'])),
             ('Hand in a screenshot', 'a link to open on your laptop', cli_leaf(['evidence'])),
+            ('Read your manual', 'the handbook for your role, in this terminal',
+             cli_leaf(['howto'])),
             ('Every exercise', 'and the number that names it', cli_leaf(['exercises'])),
         ]),
         ('Rebuild my workspace', 'any night; your home directory survives', cli_leaf('reset')),
@@ -1160,6 +1293,13 @@ names a target is also something your cadets can `c3t start`.
             result = request(command,query=query)
         elif command in ('start','reset','extend','web'):
             result = request(command,body)
+        elif command=='howto':
+            result = request('howto', query={'which': args.role})
+            if args.json:
+                pass
+            else:
+                show_manual(result, args)
+                return 0
         elif command=='profile':
             target = preferences.create()
             if args.edit:
@@ -1176,7 +1316,8 @@ names a target is also something your cadets can `c3t start`.
             result = {'open_this_on_the_laptop_with_the_screenshot': link + '?next=drop',
                       'good_for': 'five minutes to open, twelve hours to keep using',
                       'accepts': 'images, PDF, packet captures and text, up to 10 MB',
-                      'afterwards': 'c3t download <hash> -o shot.png puts it on this box too'}
+                      'afterwards': 'c3t review --download <hash> --output shot.png '
+                                    'puts it on this box too'}
         elif command in ('submit','check','upload'):
             body['task_id'] = args.task_id
             if command=='submit':

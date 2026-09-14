@@ -1817,9 +1817,6 @@ The CIC gets the new records in their login banner; this is the whole file.""")
                 payload, colour=lambda text, style='accent': tint(text, style), numbered=True)))
     elif args.command == 'plans':
         publish_plans()
-        # The same five minutes that carries plans over refreshes what the login banner
-        # shows, so the banner and this command are never describing different mornings.
-        __import__('attention').refresh()
     elif args.command == 'targets':
         target_requests(args)
     elif args.command == 'aiwatch':
@@ -1856,6 +1853,33 @@ The CIC gets the new records in their login banner; this is the whole file.""")
                 raise ValueError('THM rows require uid, path, and percent 0..100')
         for row in rows:
             print(request('/internal/thm', row))
+    settle(args.command)
+
+
+# Commands that change something the brief reports on. After one of these the cached brief is
+# stale, and the cached copy is the one the login banner and a plain `c3tctl brief` read - so
+# without this, staging tonight's exercise and then looking at the brief still showed it as
+# not staged, for up to the five minutes until the timer next ran. An item has to stop being
+# listed the moment the thing it reports is dealt with, or the list stops being trusted.
+CHANGES_THE_BRIEF = frozenset({
+    'deploy', 'teardown', 'sections', 'roster', 'schedule', 'reap', 'approve',
+    'visitor', 'demo', 'retire', 'htb', 'thm', 'backup', 'plans', 'targets',
+})
+
+
+def settle(command):
+    """Recompute the cached brief after a command that changed what it reports.
+
+    Never allowed to fail the command it follows: the work is already done and committed by
+    the time this runs, and a brief that could not be rewritten is a stale list, not a failed
+    deployment.
+    """
+    if command not in CHANGES_THE_BRIEF:
+        return
+    try:
+        __import__('attention').refresh()
+    except Exception:                                              # noqa: BLE001
+        pass
 
 
 if __name__ == '__main__':

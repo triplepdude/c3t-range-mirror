@@ -408,7 +408,13 @@ def store_artifact(body):
 @app.get('/v1/{command}')
 def read_command(command: str, exercise_id: str | None = None, uid: str | None = None,
                  section: str | None = None, date: str | None = None, week: bool = False,
-                 window_id: str | None = None, artifact_hash: str | None = None, a: dict = Depends(actor)):
+                 window_id: str | None = None, artifact_hash: str | None = None,
+                 which: str | None = None, a: dict = Depends(actor)):
+    # Answered before the database is opened, and before any practice is resolved. A manual is
+    # the thing somebody reaches for when the night is not going to plan, so it must not depend
+    # on there being a practice today - which is exactly what a route below this one would.
+    if command == 'howto':
+        return howto_for(a, which)
     with db() as conn:
         if command=='artifact':
             if not artifact_hash or not re.fullmatch(r'[a-f0-9]{64}',artifact_hash):
@@ -812,7 +818,7 @@ def htb_write(conn,a,action,body):
 # So the file never touches the box. `c3t evidence` prints a link, the cadet opens it on the
 # laptop that has the screenshot, and the file goes from that laptop into the record. What
 # lands is an artifact, stored by exactly the code path `c3t upload` already uses, and if they
-# do want it on the box afterwards `c3t download <hash>` fetches it.
+# do want it on the box afterwards `c3t review --download <hash>` fetches it.
 #
 # AUTHENTICATION is the browser session `c3t web` already issues: SSH-proven, twelve hours,
 # revoked with the account. No new credential and no new secret. The POST additionally
@@ -990,10 +996,58 @@ async def drop_upload(request: Request):
             if purpose == 'htb':
                 message = 'Stored, but no HTB window is open today, so it is not filed against one. Reference'
             else:
-                message = 'Stored. Attach it with c3t upload, or fetch it on the box with c3t download. Reference'
+                message = ('Stored. Attach it with c3t upload, or fetch it on the box with '
+                           'c3t review --download. Reference')
         audit(conn, cadet['uid'], 'evidence.drop',
               {'artifact_hash': sha, 'filename': name, 'purpose': purpose, 'note': note})
     return {'artifact_hash': sha, 'message': message}
+
+
+# ------------------------------------------------------------------------------------------
+# `c3t howto`: the role manual, served from the one place it is written.
+#
+# The manuals are prose in docs/manuals.py and Word documents on the way out, which is right
+# for a document somebody prints and hands to a cadre. But the person who needs it most is
+# holding a terminal at 1750 and does not have the file, and a manual you have to go and find
+# is a manual nobody reads. So the same text is served here.
+#
+# One source, not two. If it is wrong here it is wrong in the Word document, and a test in
+# tests/test_manuals.py fails the build when either one names a command that does not exist.
+
+ROLE_MANUAL = (('cic', 'cic'), ('xo', 'xo'), ('platform_owner', 'xo'),
+               ('section_leader', 'sl'), ('coach', 'sl'))
+
+
+def manual_for(roles):
+    """Which manual this account's roles earn them. Falls through to the cadet handbook."""
+    for role, manual in ROLE_MANUAL:
+        if role in (roles or []):
+            return manual
+    return 'cadet'
+
+
+def howto_for(a, which=None):
+    # Same two-step as plans.py: a sibling inside the package in the image, a top-level module
+    # when this runs from the source tree. Neither /opt/c3t nor /opt/c3t/app is on sys.path in
+    # the container, so the bare import alone finds nothing.
+    try:
+        from . import manuals
+    except ImportError:                                # running from the source tree
+        try:
+            import manuals
+        except ImportError:
+            raise HTTPException(503, 'The role manuals are not installed in this image.')
+    mine = manual_for(a.get('roles'))
+    # Anybody may read any of them. There is nothing in a manual that is not also in --help,
+    # and a Section Leader who wants to read what their cadets were told should just read it.
+    chosen = (which or mine).lower()
+    if chosen not in manuals.MANUALS:
+        raise HTTPException(404, 'No manual called ' + chosen
+                            + '. There are four: ' + ', '.join(sorted(manuals.MANUALS)))
+    manual = manuals.MANUALS[chosen]
+    return {'role': chosen, 'yours': mine, 'title': manual['title'],
+            'subtitle': manual['subtitle'], 'body': manual['body'],
+            'available': sorted(manuals.MANUALS)}
 
 
 @app.post('/internal/retire-exercise', dependencies=[Depends(host_auth)])

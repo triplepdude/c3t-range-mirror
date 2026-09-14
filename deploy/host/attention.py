@@ -161,7 +161,7 @@ def pull_requests():
             who = (pull.get('user') or {}).get('login', '?')
             row = item(urgency, 'merge',
                        f"{repository} #{pull['number']}: {pull.get('title', '')}",
-                       f"opened by {who}, check {state}",
+                       f'Opened by {who}. CI check: {state}.',
                        f"sudo c3tctl approve {repository} {pull['number']}")
             # Carried as fields as well as prose, so the menu can offer the merge itself
             # rather than making somebody read a command line and retype it.
@@ -176,10 +176,10 @@ def plans_and_boxes():
     try:
         for row in request('/internal/plans')['plans']:
             out.append(item('soon', 'plan',
-                            f"{row['section']} plan for {row['practice_date']} is waiting to be carried over",
-                            f"written by {row['uid']}", 'sudo c3tctl plans'))
+                            f"{row['section'].capitalize()} section plan for {row['practice_date']} awaits publication",
+                            f"Submitted by {row['uid']}.", 'sudo c3tctl plans'))
     except Exception as exc:                                       # noqa: BLE001
-        out.append(item('soon', 'plan', 'pending plans could not be read', str(exc)[:120]))
+        out.append(item('soon', 'plan', 'Pending section plans could not be read', str(exc)[:120]))
     try:
         for row in request('/internal/target-requests')['requests']:
             out.append(item('later', 'box',
@@ -188,7 +188,7 @@ def plans_and_boxes():
                                                         if row.get('practice_date') else ''),
                             f"sudo c3tctl targets done {row['id']} --note \"...\""))
     except Exception as exc:                                       # noqa: BLE001
-        out.append(item('later', 'box', 'box requests could not be read', str(exc)[:120]))
+        out.append(item('later', 'box', 'Target requests could not be read', str(exc)[:120]))
     return out
 
 
@@ -209,7 +209,7 @@ def tonight(today=None):
                    " WHERE date>=current_date ORDER BY date,id LIMIT 12) t"],
             capture_output=True, text=True, timeout=20).stdout.strip() or '[]')
     except Exception as exc:                                       # noqa: BLE001
-        return [item('soon', 'range', 'the practice schedule could not be read', str(exc)[:120])]
+        return [item('soon', 'range', 'Practice schedule could not be read', str(exc)[:120])]
     team = [row for row in listing if row.get('origin') != 'section-plan']
     if not team:
         return out
@@ -221,15 +221,15 @@ def tonight(today=None):
         out.append(item(urgency, 'range',
                         f"{nxt['lesson']} on {nxt['date']} is not staged"
                         + (' - that is today' if days == 0 else f' - {days} days away'),
-                        'a merge is not a deployment; the 0300 timer only ever does tomorrow',
+                        'Approved but not staged. c3t-deploy.timer stages the following day at 0300.',
                         f"sudo c3tctl deploy --date {nxt['date']}"))
     if days == 0:
         boards = [row for row in listing if row.get('origin') == 'section-plan'
                   and str(row['date']) == str(nxt['date'])]
         if len(boards) < 4:
             out.append(item('now', 'range',
-                            f'{len(boards)} of 4 Drill Boards built for tonight',
-                            'a plan merged after 1545 needs this by hand',
+                            f'{len(boards)} of 4 Drill Boards compiled for tonight',
+                            'c3t-sections.timer compiles boards at 1545. A plan merged after that needs a manual run.',
                             'sudo c3tctl sections --date today'))
     return out
 
@@ -243,8 +243,8 @@ def platform():
         for line in failed:
             name = line.split()[0] if line.split() else ''
             if name.startswith('c3t'):
-                out.append(item('now', 'platform', f'{name} has failed',
-                                'it will not retry on its own', f'journalctl -u {name} -n 50'))
+                out.append(item('now', 'platform', f'{name} failed',
+                                'The unit will not retry without intervention.', f'journalctl -u {name} -n 50'))
     except Exception:                                              # noqa: BLE001
         pass
     try:
@@ -253,8 +253,8 @@ def platform():
         free = round(100 * disk.free / disk.total, 1)
         if free < 25:
             out.append(item('now' if free < 15 else 'soon', 'platform',
-                            f'{free}% disk free',
-                            'new instances are refused below 15%',
+                            f'Disk at {free}% free',
+                            'The runner refuses new instances below 15% free.',
                             'sudo c3tctl reap --recycle-workspaces'))
     except Exception:                                              # noqa: BLE001
         pass
@@ -264,9 +264,9 @@ def platform():
         # should be in front of the XO and the CIC every evening until somebody turns it off.
         decision = json.loads((Path('/etc/c3t') / 'demo-account.json').read_text())
         if decision.get('enabled'):
-            out.append(item('later', 'platform', 'the shared demo account is ON',
-                            f"turned on by {decision.get('by', 'someone')}"
-                            f" on {(decision.get('at') or '')[:10]}; anybody holding the key can log in",
+            out.append(item('later', 'platform', 'Shared demo account is enabled',
+                            f"Enabled by {decision.get('by', 'an operator')} on "
+                            f"{(decision.get('at') or '')[:10]}. The key is shared: any holder can authenticate.",
                             'sudo c3tctl demo disable'))
     except (OSError, ValueError):
         pass
@@ -276,7 +276,7 @@ def platform():
         if recent:
             people = sorted({row.get('uid') or row.get('ip') for row in recent})
             out.append(item('later', 'watch',
-                            f'{len(recent)} AI lookups from {len(people)} workspace(s) this week',
+                            f'{len(recent)} AI platform lookup(s) from {len(people)} workspace(s) in 7 days',
                             ', '.join(str(who) for who in people[:6]),
                             'sudo c3tctl aiwatch --days 7'))
     except Exception:                                              # noqa: BLE001
@@ -290,11 +290,11 @@ def gather(today=None):
         try:
             everything.extend(source())
         except Exception as exc:                                   # noqa: BLE001
-            everything.append(item('soon', 'error', f'{source.__name__} failed', str(exc)[:160]))
+            everything.append(item('soon', 'error', f'Brief section "{source.__name__}" could not be computed', str(exc)[:160]))
     try:
         everything.extend(tonight(today))
     except Exception as exc:                                       # noqa: BLE001
-        everything.append(item('soon', 'error', 'tonight failed', str(exc)[:160]))
+        everything.append(item('soon', 'error', 'Brief section "tonight" could not be computed', str(exc)[:160]))
     everything.sort(key=lambda row: URGENCY.index(row['urgency']))
     return everything
 
@@ -340,8 +340,8 @@ def render(payload, colour=lambda text, *a: text, numbered=False):
         group = order.get(level) or []
         if not group:
             continue
-        heading = {'now': 'BEFORE YOU LEAVE THIS TERMINAL', 'soon': 'BEFORE TONIGHT',
-                   'later': 'WHEN YOU HAVE A MOMENT'}[level]
+        heading = {'now': 'ACTION REQUIRED NOW', 'soon': 'BEFORE TONIGHT',
+                   'later': 'WHEN TIME ALLOWS'}[level]
         lines.append('  ' + colour(heading, 'heading'))
         for index, row in group:
             label = colour(f'{index:>2}. ', 'muted') if numbered else '    '

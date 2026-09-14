@@ -10,6 +10,10 @@ COPY deploy/app /opt/c3t/app
 # Copies rather than imports: this image holds the application and nothing else of the tree.
 COPY sectionplans.py /opt/c3t/app/sectionplans.py
 COPY sections/TARGETS.yml /opt/c3t/app/sections/TARGETS.yml
+# The role manuals, because `c3t howto` serves them and the person who needs one is holding a
+# terminal, not a Word document. Same file the .docx files are rendered from, so there is one
+# source and a failing test when it drifts from the commands that exist.
+COPY docs/manuals.py /opt/c3t/app/manuals.py
 USER 10001:10001
 EXPOSE 8000
 CMD ["uvicorn", "app.api:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
