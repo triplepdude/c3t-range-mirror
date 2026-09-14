@@ -1,9 +1,9 @@
 {
   "date": "2026-09-21",
-  "commit": "8809c3e9ab4fdfc4e6b3f5b7e28e181be22f3204",
-  "ci_url": "https://172.31.1.2/git/c3t/c3t-exercises/commit/8809c3e9ab4fdfc4e6b3f5b7e28e181be22f3204",
+  "commit": "5950786ff5c48a47dc7c1f5cddfa6f7f7ad51ba8",
+  "ci_url": "https://172.31.1.2/git/c3t/c3t-exercises/commit/5950786ff5c48a47dc7c1f5cddfa6f7f7ad51ba8",
   "exercises": [
-    "2026-09-21-linux-cli-networking"
+    "2026-09-21-networking"
   ],
-  "deployed_at": "2026-09-13T05:14:48.040552+00:00"
+  "deployed_at": "2026-09-14T14:10:50.138986+00:00"
 }
