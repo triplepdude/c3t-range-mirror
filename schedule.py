@@ -13,7 +13,7 @@ SECTIONS = [
 # HTB biweekly windows: window label -> {section_key: (machine, category, difficulty, ai_allowed)}
 HTB_WINDOWS = [
     # Five windows, not six. Box 1 runs six weeks rather than two: accounts only existed
-    # from the 11SEP intro meeting, the first content lesson is 21SEP, and a fortnight that
+    # from the 11SEP intro meeting, the first content lesson is 16SEP, and a fortnight that
     # started before anybody could log in is not a fortnight. The four after it divide what
     # is left of the season, and the sixth set - TrustFall, Abducted, Pterodactyl and the
     # Responder/Three Starting Point pair - is not run this year.
@@ -55,7 +55,8 @@ HTB_WINDOWS = [
 # date is ISO. htb_window indexes HTB_WINDOWS. lesson_slug maps to content/<slug>.py for kind==lesson.
 DAYS = [
     dict(date="2026-09-11", kind="intro", day="Fri", topic="Intro Meeting", leader=None, htb=0, special="INTRO"),
-    dict(date="2026-09-21", kind="lesson", day="Mon", topic="Networking & Linux CLI", leader="LeaderB", slug="linux-cli-networking", htb=0, equipment=True),
+    dict(date="2026-09-16", kind="lesson", day="Wed", topic="Linux CLI", leader="LeaderB", slug="linux-cli", htb=0, equipment=True),
+    dict(date="2026-09-21", kind="lesson", day="Mon", topic="Networking", leader="LeaderB", slug="networking", htb=0),
     dict(date="2026-09-23", kind="lesson", day="Wed", topic="HTTP Requests & Web", leader="LeaderD", slug="http-web", htb=0),
     dict(date="2026-09-29", kind="lesson", day="Tue", topic="Encoding & Data Representation", leader="LeaderC", slug="encoding", htb=0),
     dict(date="2026-10-01", kind="lesson", day="Thu", topic="Python Scripting", leader="LeaderA", slug="python-scripting", htb=0),

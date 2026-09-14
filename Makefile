@@ -1,7 +1,7 @@
 PY  ?= python3
 OUT ?= out
 
-.PHONY: all one check test export manuals clean
+.PHONY: all one check test export manuals dates clean
 
 ## Build every practice deck into out/
 all:
@@ -19,6 +19,10 @@ check:
 
 test:
 	$(PY) -m unittest discover -s tests -p 'test_generator*.py'
+
+## Show the practice calendar. Change it with: python3 practices.py move 21SEP 22SEP
+dates:
+	@$(PY) practices.py list
 
 ## Rebuild the four role manuals as Word documents into out/manuals.
 manuals:

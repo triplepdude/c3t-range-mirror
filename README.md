@@ -68,7 +68,8 @@ C3T_PLAN_DIR=~/c3t-lessons/sections make one DATE=2026-10-14
 
 | Path | What it is |
 |---|---|
-| `schedule.py` | The practice calendar: every practice day, its lesson, lead, HTB window and section assignments. **Start here** to change dates or leaders. |
+| `schedule.py` | The practice calendar: every practice day, its lesson, lead, HTB window and section assignments. Edit it with `practices.py` rather than by hand. |
+| `practices.py` | Change the calendar safely: `list`, `move`, `swap`, `add`, `remove`, `lead`. Keeps the weekday and the HTB window index in step with the date, preserves the comments, and prints the four commands that carry the change out to the range. |
 | `content/<slug>.py` | One lesson's content — objectives, concepts, demo, cheat sheet, section drills, practical exercise. One file per topic. |
 | `content/SCHEMA.md` | The contract every lesson file must satisfy, including the character limits that keep text inside the slides. Read before writing a new lesson. |
 | `specials.py` | The non-lesson days: intro, review Saturdays, reassessment, and the guest RF workshop. |
@@ -154,8 +155,25 @@ the Ubuntu host and are listed in the deployment runbook.
 
 ## Changing things
 
-**A date or a lead moved** — edit `schedule.py`, rebuild. Awards slides and "next practice"
-links recompute themselves.
+**A date or a lead moved** — use `practices.py`, then rebuild:
+
+```bash
+python3 practices.py list                 every date, its lesson, lead and HTB window
+python3 practices.py move 21SEP 22SEP     one practice to a different date
+python3 practices.py swap 21SEP 23SEP     exchange two
+python3 practices.py lead 21SEP LeaderC      change who teaches it
+python3 practices.py add 16SEP --topic "Linux CLI" --lead LeaderB --slug linux-cli
+python3 practices.py remove 16SEP
+```
+
+It edits `schedule.py` in place, keeps `day` and the HTB window index in step with the new
+date, keeps the file in date order, preserves the comments, and prints the four commands that
+carry the change outward — `make check`, `make export`, `make`, and `c3tctl schedule sync` —
+in the order they have to happen. Awards slides and "next practice" links recompute themselves.
+
+A practice that already holds attendance is history and should not move. `practices.py` cannot
+see the database, so it warns and names the check rather than refusing; the range itself
+refuses to retire a practice that holds records.
 
 **A lesson's content** — edit `content/<slug>.py` against `SCHEMA.md`, rebuild that one date.
 

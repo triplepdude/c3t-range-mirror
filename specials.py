@@ -81,7 +81,7 @@ SPECIALS = {
                  "BFE-Server - BitsForEveryone - is our own server at 172.31.1.2, reached by SSH",
                  "No website, no password. You authenticate with an SSH key you generate today",
                  "You get a Kali shell of your own on it. Everything 1750-1820 runs there",
-                 "From 21SEP your login on a practice day is the draft roll, confirmed by your SL",
+                 "From 16SEP your login on a practice day is the draft roll, confirmed by your SL",
              ],
              depth="Tasks are checked by the server, not by eye. Flags are unique to you, so a flag "
                    "that worked for someone else is rejected and logged.",
@@ -228,7 +228,7 @@ SPECIALS = {
              edges=["draft roll", "whole team", "your level", "the PE"],
              caption="Your login opens the day and your Section Leader's sign-off closes it.",
              notes=[
-                 "From 21SEP the login is the roll. It is a draft until your SL confirms it.",
+                 "From 16SEP the login is the roll. It is a draft until your SL confirms it.",
                  "Conditional release begins at 1750 once you are signed off, not automatically at 1820.",
              ]),
     ],
@@ -309,10 +309,10 @@ SPECIALS = {
         ],
     },
     range_strip=("ssh you@172.31.1.2  >  c3t",
-                 "First login today - the full workflow starts 21SEP"),
+                 "First login today - the full workflow starts 16SEP"),
     pe=dict(title="Accounts, Keys and Discord",
             scenario="Nobody leaves today without a key submitted, both platform accounts live, and "
-                     "the Discord joined. Every practice from 21SEP forward starts with an SSH login, "
+                     "the Discord joined. Every practice from 16SEP forward starts with an SSH login, "
                      "so if your laptop is going to fight you, it fights you today.",
             tasks=[
                 "Join the team Discord at discord.gg/uFejyaqYR and set your nickname to your last name",
@@ -328,7 +328,7 @@ SPECIALS = {
     next_practice="Tue, 15 SEP 2026\nIntervention Training\nNo slides, no BFE-Server login",
     reminder_label="Before you leave",
     reminder="Join the Discord at discord.gg/uFejyaqYR. Your roster pull request must be open "
-             "today - the XO merges keys before 21SEP.",
+             "today - the XO merges keys before 16SEP.",
     closeout=[
         "Join the team Discord: discord.gg/uFejyaqYR",
         "Section Leaders: confirm every cadet in your section has an open roster pull request",
@@ -530,7 +530,7 @@ SPECIALS = {
         ("Your notes from this semester", "The lessons, your writeups, your HTB boxes"),
         ("TryHackMe - your assigned path", "tryhackme.com"),
         ("HTB Academy", "academy.hackthebox.com"),
-        ("Previous practice decks", "Every lesson from 21SEP onward"),
+        ("Previous practice decks", "Every lesson from 16SEP onward"),
     ],
     checks=[
         ("Can you use notes or AI during the assessment?",

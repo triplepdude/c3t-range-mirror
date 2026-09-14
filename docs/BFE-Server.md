@@ -955,7 +955,7 @@ is the difference between a server that idles and one that falls over.
 |---|---|---|---|
 | `none` | Task runs in the cadet's own workspace | free | Encoding (29 SEP), Python (1 OCT), Bash (6 OCT), File Analysis (7 OCT), Rev (2 NOV), Packet Analysis (29 OCT), Forensics (24 NOV) |
 | `shared` | One container, everyone reaches it | ~500 MB total | HTTP/Web (23 SEP), Burp (15 OCT), Web Vulns (20 OCT), Auth & Session (22 OCT), Nmap (14 OCT) |
-| `personal` | Per-cadet container, spawned on `c3t start`, TTL-destroyed | ~1 GB × headcount | Linux CLI (21 SEP), Docker (8 OCT), Priv Esc (12 NOV), Password Cracking (16 NOV) |
+| `personal` | Per-cadet container, spawned on `c3t start`, TTL-destroyed | ~1 GB × headcount | Linux CLI (16 SEP), Networking (21 SEP), Docker (8 OCT), Priv Esc (12 NOV), Password Cracking (16 NOV) |
 | `vm` | libvirt domain from a golden qcow2 with a per-cadet overlay | ~2 GB overlay each | Defensive & Hardening (3 NOV), the Samba AD lab, anything needing a real kernel or a full init |
 
 **Shared targets get broken.** A cadet who roots a shared box ruins it for everyone. Use

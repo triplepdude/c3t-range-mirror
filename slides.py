@@ -159,7 +159,7 @@ def accountability_slide(d, extras=None, first_practice=False):
     r.font.color.rgb = CODEAC
     r2 = p.add_run()
     r2.text = ("   - nobody has a key on BFE-Server before today's PE.  Section LDRs "
-               "take accountability by name and hand the XO a written list.  From 21SEP "
+               "take accountability by name and hand the XO a written list.  From 16SEP "
                "your SSH login is the draft roll."
                if first_practice else
                "   on arrival - that is the draft roster.  Section LDRs: "

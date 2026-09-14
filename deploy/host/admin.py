@@ -1518,6 +1518,28 @@ examples:
     seedling.add_argument('--push', action='store_true',
                           help='push with the deploy key in /etc/c3t/github-key')
 
+    retire = add('retire', 'remove a deployed exercise the calendar no longer contains', """\
+Remove a deployed exercise that is no longer on the calendar.
+
+`schedule sync` deliberately never touches a deployed exercise: it retires only rows it could
+have created itself, which keeps a calendar reseed from silently deleting a staged night. That
+is the right rule, and it leaves one gap - when a lesson changes after it has been staged, the
+old practice sits on the same date as the new one and nothing removes it, so a date lookup has
+two rows to choose between.
+
+This is the deliberate act that removes one. It refuses the moment anybody's work is attached:
+attendance, a submission, a running instance, a note or an attestation. Tasks alone are not a
+record - the deployment wrote them, not a cadet - and they go with it.
+
+It also unstages the read-only copy under /srv/c3t/exercises, so the files and the database
+agree afterwards.""",
+                 """\
+examples:
+  sudo c3tctl retire --exercise 2026-09-21-linux-cli-networking
+""")
+    retire.add_argument('--exercise', required=True, metavar='ID',
+                        help='the exercise id, as `c3t exercises` prints it')
+
     add('export', "dump a semester's records as JSON", """\
 Write every record for a semester to stdout as JSON, for the CIC's end-of-term review.
 
@@ -1810,6 +1832,15 @@ The CIC gets the new records in their login banner; this is the whole file.""")
         demo(args)
     elif args.command == 'offsite':
         offsite(args.into, args.push)
+    elif args.command == 'retire':
+        result = request('/internal/retire-exercise',
+                         {'id': args.exercise, 'actor': os.getenv('SUDO_USER', 'root')})
+        staged = DATA / 'exercises/exercises' / args.exercise
+        if staged.is_dir() and not staged.is_symlink():
+            run(['chmod', '-R', 'u+w', staged], check=False)
+            shutil.rmtree(staged, ignore_errors=True)
+            result['unstaged'] = str(staged)
+        print(json.dumps(result, indent=2))
     elif args.command == 'export':
         print(json.dumps(request('/internal/export?semester=' + urllib.parse.quote(args.semester)), indent=2))
     elif args.command == 'report':

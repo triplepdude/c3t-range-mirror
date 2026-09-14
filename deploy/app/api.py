@@ -994,3 +994,45 @@ async def drop_upload(request: Request):
         audit(conn, cadet['uid'], 'evidence.drop',
               {'artifact_hash': sha, 'filename': name, 'purpose': purpose, 'note': note})
     return {'artifact_hash': sha, 'message': message}
+
+
+@app.post('/internal/retire-exercise', dependencies=[Depends(host_auth)])
+def retire_exercise(body: dict):
+    """Remove a deployed exercise that the calendar no longer contains.
+
+    WHY THIS IS SEPARATE FROM schedule sync. That endpoint retires only rows it could have
+    created itself - `definition IS NULL` - which deliberately excludes every deployed
+    exercise and every section Drill Board. That exclusion is right: a deployed exercise is
+    not a scheduling mistake and a calendar reseed must never silently delete one.
+
+    But a lesson can change after it has been staged. When it does, the old practice sits on
+    the same date as the new one and nothing removes it, which leaves two rows a date lookup
+    has to choose between. This is the deliberate act that removes one, and it refuses the
+    moment anybody's work is attached to it - attendance, a submission, a running instance, a
+    note or an attestation. Tasks alone are not a record: they were written by the deployment,
+    not by a cadet, and they go with it.
+    """
+    exercise = str(body.get('id') or '')
+    if not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,119}', exercise):
+        raise HTTPException(404, 'Unknown exercise')
+    with db() as conn:
+        row = conn.execute('SELECT id, date, definition IS NOT NULL AS deployed FROM practices WHERE id=%s',
+                           (exercise,)).fetchone()
+        if not row:
+            raise HTTPException(404, f'No practice called {exercise}')
+        held = {}
+        for table in ('attendance', 'attendance_events', 'submissions', 'instances', 'notes', 'attestations'):
+            count = conn.execute(f'SELECT count(*) AS n FROM {table} WHERE practice_id=%s',
+                                 (exercise,)).fetchone()['n']
+            if count:
+                held[table] = count
+        if held:
+            raise ValueError(
+                f'{exercise} holds ' + ', '.join(f'{n} {name}' for name, n in held.items())
+                + '. That is somebody\'s record and this will not delete it. Move the calendar '
+                  'around it, or export the semester first.')
+        tasks = conn.execute('DELETE FROM tasks WHERE practice_id=%s RETURNING task_id', (exercise,)).fetchall()
+        conn.execute('DELETE FROM practices WHERE id=%s', (exercise,))
+        audit(conn, body.get('actor') or 'host', 'exercise.retire',
+              {'id': exercise, 'date': str(row['date']), 'tasks': len(tasks)})
+    return {'retired': exercise, 'tasks_removed': len(tasks)}
