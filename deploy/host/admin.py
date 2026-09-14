@@ -921,16 +921,44 @@ everybody and dangerous to nobody. A public repository holding a cadet's record 
 """
 
 
-def monitor():
+def monitor(as_json=False):
+    """Take a capacity reading, record it for the dashboard, and say what it found.
+
+    The reading is the same either way; only the rendering changes. It printed the raw JSON
+    payload, which is the right thing to hand a machine and the wrong thing to put in front of
+    the person who chose "Health check" from a menu.
+    """
     disk = shutil.disk_usage(DATA)
     free = round(100 * disk.free / disk.total, 1)
     health = request('/health', runner=True)
-    payload = {'disk_free_percent': free, 'running_instances': health.get('instances'), 'runner': health, 'checked_at': dt.datetime.now(dt.timezone.utc).isoformat()}
+    payload = {'disk_free_percent': free, 'running_instances': health.get('instances'),
+               'runner': health, 'checked_at': dt.datetime.now(dt.timezone.utc).isoformat()}
     request('/internal/health-state', {'name': 'range', 'data': payload})
+    if as_json:
+        print(json.dumps(payload, indent=2))
+    else:
+        used = disk.total - disk.free
+        running = health.get('instances') or 0
+        cap = int(os.environ.get('C3T_MAX_INSTANCES', '50'))
+        print()
+        print('  ' + tint('CAPACITY', 'heading') + '   '
+              + tint(os.uname().nodename + '  ' + dt.datetime.now().strftime('%d %b %Y %H:%M'), 'muted'))
+        print()
+        style = 'ok' if free >= 25 else 'warn' if free >= 20 else 'fail'
+        print('    disk       ' + tint(meter(used, disk.total), style)
+              + f'  {free}% free'
+              + tint(f'   {disk.free // 2 ** 30}G of {disk.total // 2 ** 30}G', 'muted'))
+        print('    instances  ' + tint(meter(running, cap), 'ok' if running < cap else 'fail')
+              + f'  {running} running' + tint(f'   ceiling {cap}', 'muted'))
+        print('    runner     ' + (tint('responding', 'ok') if health.get('ok')
+                                   else tint('NOT RESPONDING', 'fail')))
+        print()
+        print('  ' + tint('Recorded for the dashboard. c3t-monitor.timer does this every five '
+                          'minutes.', 'muted'))
+        print()
     if free < 20:
         run(['logger', '-p', 'daemon.err', '-t', 'c3t', f'Disk {free}% free: contact {read_config()["owner"]}'])
         raise ValueError(f'Only {free}% disk free; contact {read_config()["owner"]}')
-    print(json.dumps(payload, indent=2))
 
 
 def check_compose():
@@ -1280,8 +1308,36 @@ def visitor(args):
     import yaml
     path = DATA / 'roster/roster.yml'
     if args.visitor_action == 'list':
-        rows = json.loads((DATA / 'roster-state.json').read_text())
-        print(json.dumps([r for r in rows if r['uid'].startswith('visitor')], indent=2))
+        rows = [r for r in json.loads((DATA / 'roster-state.json').read_text())
+                if r['uid'].startswith('visitor')]
+        if getattr(args, 'json', False):
+            print(json.dumps(rows, indent=2))
+            return
+        overrides_path = CONFIG_DIR / 'visitor-overrides.json'
+        try:
+            overrides = json.loads(overrides_path.read_text())
+        except (OSError, ValueError):
+            overrides = {}
+        print()
+        print('  ' + tint('VISITOR SLOTS', 'heading')
+              + tint('   five permanent slots, indices 21 to 25', 'muted'))
+        print()
+        print('  ' + tint(f'{"SLOT":<11}{"STATE":<9}{"GUEST":<26}{"SECTION":<9}EXPIRES', 'muted'))
+        for row in sorted(rows, key=lambda r: r['uid']):
+            record = overrides.get(row['uid'], {})
+            live = bool(row.get('active'))
+            state = tint('open', 'ok') if live else tint('free', 'muted')
+            name = (record.get('name') or row.get('full_name') or '') if live else ''
+            if name == row['uid']:
+                name = ''
+            expires = str(record.get('expires') or '') if live else ''
+            section = (record.get('section') or row.get('section') or '') if live else ''
+            print(f"  {row['uid']:<11}{state}{'':<5}{name[:25]:<26}{section:<9}{expires}")
+        print()
+        if not any(r.get('active') for r in rows):
+            print('  ' + tint('No slot is open. c3tctl visitor enable <slot> --generate opens one.',
+                              'muted'))
+            print()
         return
     mode = args.approval or read_config().get('visitor_approval')
     if mode not in ('immediate', 'pr'):
@@ -1535,7 +1591,9 @@ Records free disk and the runner's view of running instances. Below 20% free it 
 a warning naming the platform owner and exits non-zero; the runner independently refuses
 to start new targets below 15%.
 
-c3t-monitor.timer runs this every five minutes.""")
+c3t-monitor.timer runs this every five minutes."""
+        ).add_argument('--json', action='store_true',
+                       help='the raw reading, for a script rather than a person')
 
     add('doctor', 'check the platform, and the range if asked', """\
 The 1700 check. Five minutes that prevents the most common failure.
@@ -1638,6 +1696,8 @@ Sections are replayed from the section a cadet was in on the night in question, 
 one they are in today, so an old report does not change when the roster does.""")
     report.add_argument('--week', action='store_true', help='the last seven days')
     report.add_argument('--date', metavar='DATE', help='a single practice date instead')
+    report.add_argument('--json', action='store_true',
+                        help='the whole payload rather than the AAR text')
 
     htb = add('htb', 'load reviewed HTB claims', """\
 Load a reviewed HTB export into the platform.
@@ -1682,8 +1742,9 @@ nothing until the XO merges it. --approval immediate records a root-owned overri
 audit entry and takes effect at once. If neither is given, visitor_approval in config.yml
 decides, and an unset policy is an error rather than a guess.""")
     v = visitor_parser.add_subparsers(dest='visitor_action', required=True, metavar='ACTION')
-    v.add_parser('list', help='show the five slots and their state',
-                 description='Show each visitor slot and whether it is enabled.')
+    listing = v.add_parser('list', help='show the five slots and their state',
+                           description='Show each visitor slot and whether it is enabled.')
+    listing.add_argument('--json', action='store_true', help='the raw rows, for a script')
     for cmd in ('enable', 'disable'):
         item = v.add_parser(
             cmd, help=f'{cmd} one visitor slot',
@@ -1870,7 +1931,7 @@ The CIC gets the new records in their login banner; this is the whole file.""")
     elif args.command == 'backup':
         backup(args.offhost)
     elif args.command == 'monitor':
-        monitor()
+        monitor(args.json)
     elif args.command == 'brief':
         import attention
         if args.restore:
@@ -1931,7 +1992,19 @@ The CIC gets the new records in their login banner; this is the whole file.""")
         print(json.dumps(request('/internal/export?semester=' + urllib.parse.quote(args.semester)), indent=2))
     elif args.command == 'report':
         query = urllib.parse.urlencode({'week': str(args.week).lower(), **({'date': args.date} if args.date else {})})
-        print(json.dumps(request('/internal/report?' + query), indent=2))
+        payload = request('/internal/report?' + query)
+        # The API already composes the AAR text; printing the envelope around it and leaving
+        # the reader to find it was the bug. --json still hands over the whole payload.
+        if args.json or not payload.get('text'):
+            print(json.dumps(payload, indent=2))
+        else:
+            print()
+            print(payload['text'].rstrip())
+            behind = payload.get('behind') or []
+            if behind:
+                print()
+                print('  ' + tint(f'{len(behind)} cadet(s) behind or missing a deliverable.', 'warn'))
+            print()
     elif args.command == 'htb':
         print(request('/internal/async-load', json.loads(args.sheet.read_text())))
     elif args.command == 'thm':

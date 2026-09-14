@@ -882,8 +882,8 @@ def admin_tree():
             ('Set a THM percentage', 'for one cadet on one path', set_a_thm_percentage),
         ]),
         ('The machine', 'timers, backups, disk', [
-            ('Health check', 'capacity and disk, recorded', ctl_leaf(['monitor'])),
-            ('Host checks', 'without the live network probes', ctl_leaf(['doctor'])),
+            ('Capacity now', 'disk, running instances, runner', ctl_leaf(['monitor'])),
+            ('Health check', 'every check except the live network probes', ctl_leaf(['doctor'])),
             ('Back up now', 'database, Gitea and the identity files', ctl_leaf(['backup'])),
             ('Reap expired instances', 'as the ten-minute timer does', ctl_leaf(['reap'])),
             ('Rebuild every workspace', 'from the current image', rebuild_every_workspace),
