@@ -286,11 +286,23 @@ form you would accept.
 You do not write a machine. You name one:
 
 ```
-target: linux-box     services to find, users to enumerate, SUID to abuse
-target: web-box       a login, a search box, and headers worth reading
+target: api-box         bearer tokens, ids nobody checks, errors that say too much
+target: capture-box     broadcast chatter to sniff and a saved capture to open
+target: creds-box       an account export to crack, and the service it opens
+target: crypto-box      a timed encoding gauntlet that needs a script, not typing
+target: files-box       files that lie about what they are, and a parameter that reads paths
+target: git-box         a site deployed with its .git attached, and a deleted credential
+target: hardening-box   a host that publishes its own configuration, with real findings in it
+target: linux-box       services to find, users to enumerate, a backup agent to abuse
+target: service-box     raw line protocols on lying ports, and one only a UDP scan finds
+target: web-box         a login, a search box, and an export that reads files
 ```
 
-Your cadets each get their own copy, on their own network, for the block. If you want
+Your cadets each get their own copy, on their own network, for the block. Each box's entry in
+`sections/TARGETS.yml` lists the places a flag can be hidden on it, and every one of those
+places is somewhere a cadet can actually get a file out of over the network - your cadets
+never get a shell on a box, so the label on each place tells you the route to write the drill
+to. If you want
 something the catalogue does not have, describe it in words - `c3t` has a box request that
 goes to the CIC, who builds it. You never write a Dockerfile and you never name an image.
 That is the line: we trust you with the training, and the platform keeps you away from the
@@ -626,7 +638,9 @@ ever going to refuse - the alternative is a cadet sitting out - and spent the te
 mattered. Who turned it on is still written down and written down better: the decision goes to
 `/etc/c3t/demo-account.json` with a name and a time, every flip goes to the journal, and while
 it is on it appears in your brief and the XO's at every login. The key is the platform's own,
-made once and kept root-only in `/etc/c3t/demo-key`; you hand that file to the cadet.
+made once and kept in `/etc/c3t/demo-key`, and its private half is published in `c3t-roster`
+as `keys/demo-key`. Every cadet can read that, so there is nothing for you to send: they clone,
+`install -m 600` it, and log in. The switch is still yours.
 
 ## Reading the season
 

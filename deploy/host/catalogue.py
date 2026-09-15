@@ -35,8 +35,15 @@ def load(path=None):
 
 
 def summary_lines(path=None):
-    """What a Section Leader sees when they ask what they can put on a drill."""
-    return [f"  {key:<12} {entry.get('summary', '')}" for key, entry in sorted(load(path).items())]
+    """What a Section Leader sees when they ask what they can put on a drill.
+
+    The column is measured, not guessed. A fixed 12 was wide enough for linux-box and web-box
+    and one character short of hardening-box, so the newest entries were the ones whose
+    summaries did not line up with anything.
+    """
+    entries = sorted(load(path).items())
+    width = max((len(key) for key, _ in entries), default=12)
+    return [f"  {key:<{width}}  {entry.get('summary', '')}" for key, entry in entries]
 
 
 def entry(key, path=None):
@@ -51,6 +58,14 @@ def entry(key, path=None):
         raise ValueError(f"catalogue entry '{key}' must name a c3t-exercise/ image")
     if found.get('profile') not in ('personal', 'shared'):
         raise ValueError(f"catalogue entry '{key}' must be a personal or shared target")
+    for port in found.get('open_ports') or []:
+        # Bare number means TCP, the way this file has always meant it. `69/udp` exists because
+        # service-box has a service no TCP scan will ever show, and a Section Leader who reads
+        # a flat list of numbers sends their cadets looking for it with the wrong tool.
+        number, _, transport = str(port).partition('/')
+        if not number.isdigit() or not 1 <= int(number) <= 65535 or transport not in ('', 'tcp', 'udp'):
+            raise ValueError(f"catalogue entry '{key}' has an unusable port {port!r}; "
+                             'write a number, or number/tcp or number/udp')
     return found
 
 
@@ -119,9 +134,21 @@ HEADER = """\
 # Put one of these names in your plan as `target: <name>` and your Drill Board gets
 # that box, on your cadets' own network, for the 1715 block. You choose from this list;
 # you never describe a machine. That is what makes it something you can do yourself.
+#
+# `ports` is TCP unless a port says otherwise. A `/udp` port is one a TCP scan will never
+# show your cadets, so it needs `nmap -sU` or `nc -u` and is worth saying out loud.
+#
+# Every `flag_places` entry below is somewhere a cadet can actually get a file out of over
+# the network. None of them needs a shell on the box, because nobody ever gets one.
 version: 1
 targets:
 """
+
+
+def text_scalar(value):
+    """One line of prose, quoted so YAML cannot read a colon in it as a key."""
+    import json
+    return json.dumps(' '.join(str(value or '').split()))
 
 
 def published(path=None):
@@ -133,11 +160,18 @@ def published(path=None):
     """
     out = [HEADER]
     for key, found in sorted(load(path).items()):
-        good = ' '.join(str(found.get('good_for', '')).split())
+        # json.dumps, because these are prose and prose contains colons. A colon followed by a
+        # space ends a plain YAML scalar, so an unquoted summary turned this generated file
+        # into one a Section Leader's `python3 check.py` could not parse - and the parse
+        # failure would have been blamed on their plan. A JSON string is a valid YAML
+        # double-quoted scalar, which is the same trick plans.py uses to write a plan file.
+        #
+        # `route` is deliberately not here. It is the sentence that says how a cadet reaches a
+        # file on the box, this file lives in c3t-lessons, and every cadet can read that.
         out.append(f"  {key}:\n"
-                   f"    summary: {found.get('summary', '')}\n"
-                   f"    good_for: {good}\n"
-                   f"    ports: {list(found.get('open_ports') or [])}\n"
+                   f"    summary: {text_scalar(found.get('summary'))}\n"
+                   f"    good_for: {text_scalar(found.get('good_for'))}\n"
+                   f"    ports: [{', '.join(str(p) for p in found.get('open_ports') or [])}]\n"
                    f"    minutes: {found.get('ttl_minutes', 45)}\n"
                    "    flag_places:\n")
         for place in places(key, path):
@@ -145,7 +179,7 @@ def published(path=None):
             # cadet where to look - and the wizard needs it to show the exact path it is
             # about to hand them.
             out.append(f"      - key: {place['key']}\n"
-                       f"        label: {' '.join(str(place.get('label', '')).split())}\n"
+                       f"        label: {text_scalar(place.get('label'))}\n"
                        f"        dir: {place.get('dir', '')}\n")
     return ''.join(out)
 

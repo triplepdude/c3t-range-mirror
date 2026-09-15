@@ -17,46 +17,364 @@
 #
 # TO ADD ONE: write the Dockerfile, add the entry, and say in `good_for` what a Section
 # Leader would actually use it for - that line is what they read when choosing.
+# `route` is the one sentence that says how a cadet gets from their own network to a file on
+# the box. It is here and NOT in the published listing on purpose: sections/TARGETS.yml lives
+# in c3t-lessons, which every cadet can read, and that sentence is the answer. What a Section
+# Leader needs in order to write a solvable drill is in the flag_place labels, which are hints.
+#
+# EVERY flag_place has to be reachable by that route, and reachable means somebody has pulled
+# a planted file out of it from a Kali container. Both original boxes advertised places -
+# root's home, a user's home, the log directory - that no cadet could ever reach, because
+# neither box had a file read and nobody ever gets a shell on a target. A place nobody can
+# reach is a drill nobody can solve.
+#
+# open_ports is TCP unless a port says otherwise: 69/udp is a service no TCP scan will ever
+# show, which is the point of listing it that way.
+#
+# The prose fields are quoted. They contain colons, and a colon followed by a space ends a
+# plain YAML scalar - an unquoted `good_for: Working an API in Repeater: bearer tokens` makes
+# this whole file unparseable, and load() answers an unparseable catalogue with silence.
 version: 1
 
 targets:
 
+  api-box:
+    summary: "A JSON API with bearer tokens, ids nobody checks and errors that say far too much"
+    good_for: >-
+      Working a JSON API by hand in Repeater: bearer tokens in the Authorization header, resources
+      addressed by id, methods that decide the answer, and telling a refusal that says nothing apart
+      from one that hands over the path it was reading. Pairs with the Burp Suite lesson on 15 OCT
+      and Basic Web Vulns on 20 OCT.
+    route: >-
+      Read the changelog endpoint nobody cleaned up, take the integration password it still names,
+      ask for a report id the reports list never showed you, and POST that report's export endpoint
+      with an attachment name beginning ../ - the export joins the name onto /srv/reports and opens
+      it, and a missing name answers with a 500 that prints the root, the path and the locals it
+      built them from.
+    build: api-box
+    image: c3t-exercise/section-api-box:local
+    profile: personal
+    ttl_minutes: 45
+    mem_limit: 256m
+    cpus: 0.5
+    flag_dir: /opt/drill/flags
+    flag_places:
+      - key: drill-dir
+        label: "the drill directory; the box never names this path, so put it in your drill text"
+        dir: /opt/drill/flags
+      - key: export-dir
+        label: "the directory the export endpoint reads from, reachable without any traversal"
+        dir: /srv/reports
+      - key: app-dir
+        label: "beside the API source in /opt/drill"
+        dir: /opt/drill
+      - key: user-home
+        label: "the integration account's home, /home/r.iyer"
+        dir: /home/r.iyer
+      - key: root-home
+        label: "root's home, the far end of the file read"
+        dir: /root
+    open_ports: [8080]
+
+  capture-box:
+    summary: "A collector whose broadcast chatter carries the credential for its log spool"
+    good_for: >-
+      Live capture and offline analysis, then a web bug: tcpdump and tshark against traffic on the
+      wire, reading an unfamiliar protocol out of packet bytes, spotting a credential in the clear,
+      and opening a saved pcap in Wireshark - and then a path traversal in the log viewer that
+      credential opens, which is how three of the four flags are actually retrieved. Pairs with
+      Packet Analysis on 29 OCT; budget time for the second half.
+    route: >-
+      Sniff the box's once-a-second UDP broadcast on 9930 (or download the saved capture it serves
+      at /captures/), read the HTTP Basic credential it sends in the clear, and hand it to
+      /logs/fetch, whose name parameter is pasted straight onto the log directory and opened - so
+      ../ walks it anywhere on the box.
+    build: capture-box
+    image: c3t-exercise/section-capture-box:local
+    profile: personal
+    ttl_minutes: 45
+    mem_limit: 256m
+    cpus: 0.5
+    flag_dir: /opt/drill/flags
+    flag_places:
+      - key: drill-dir
+        label: "the drill directory; the box never names this path, so put it in your drill text"
+        dir: /opt/drill/flags
+      - key: logs
+        label: "the collector's own log spool in /var/log/collector, which the fetch endpoint is meant to serve"
+        dir: /var/log/collector
+      - key: root-home
+        label: "root's home, which the log fetch reads once it is given a path of your choosing"
+        dir: /root
+      - key: captures
+        label: "the directory the saved capture is served from; the capture endpoint will not reach the flag, the log fetch will"
+        dir: /opt/drill/captures
+    open_ports: [80, 9930/udp]
+
+  creds-box:
+    summary: "A published account export to crack offline, and the service the cracked password opens"
+    good_for: >-
+      Offline password cracking end to end: the credential store is published by the web service on
+      80, not the sync daemon, so the first half of the night is finding it. Then telling four hash
+      formats apart, running john or hashcat against rockyou, and using what came out against the
+      daemon on 8140 instead of stopping at the cracked string. Pairs with the Password Cracking
+      lesson on 16 NOV.
+    route: >-
+      The provisioning console on 80 leaves its nightly account export browsable at /exports/, so a
+      cadet cracks a hash out of it, authenticates to the provsync daemon on 8140, and that daemon's
+      GET hands back any file on the box because it joins the profile name it was given onto a
+      directory without checking it.
+    build: creds-box
+    image: c3t-exercise/section-creds-box:local
+    profile: personal
+    ttl_minutes: 45
+    mem_limit: 256m
+    cpus: 0.5
+    flag_dir: /opt/drill/flags
+    flag_places:
+      - key: drill-dir
+        label: "the drill directory; the box never names this path, so put it in your drill text. GET reaches it from outside the profile directory"
+        dir: /opt/drill/flags
+      - key: profiles
+        label: "the profile directory the sync daemon serves, so a cadet who has cracked a password fetches it by name with no traversal at all"
+        dir: /etc/provsync/profiles
+      - key: root-home
+        label: "root's home, only after the export is cracked and GET is walked out of the profile directory"
+        dir: /root
+      - key: user-home
+        label: "the home directory of jhicks, one of the accounts named in the export"
+        dir: /home/jhicks
+      - key: backups
+        label: "among the box's own backups in /var/backups"
+        dir: /var/backups
+    open_ports: [80, 8140]
+
+  crypto-box:
+    summary: "A timed encoding gauntlet that a person loses and a ten-line script wins"
+    good_for: >-
+      Layered encodings, reading a protocol off the wire and answering it before a deadline, and the
+      hour a cadet stops typing into a terminal and writes a client instead. The reward is a file
+      reader that joins the name it is given onto its own directory, so the block ends on absolute-
+      path join as well. Pairs with Encoding and Data Representation on 29 SEP, Python Scripting on
+      1 OCT and Bash Scripting on 6 OCT.
+    route: >-
+      Curl port 80 for the protocol note, script the eight timed encoding stages on 7731 to unlock
+      the vault reader, then hand that reader an absolute path, because its check refuses .. and
+      nothing else.
+    build: crypto-box
+    image: c3t-exercise/section-crypto-box:local
+    profile: personal
+    ttl_minutes: 45
+    mem_limit: 256m
+    cpus: 0.5
+    flag_dir: /opt/drill/flags
+    flag_places:
+      - key: drill-dir
+        label: "the drill directory; the box never names this path, so put it in your drill text"
+        dir: /opt/drill/flags
+      - key: vault
+        label: "in the vault the reader was built for, retrievable by name with no trick at all"
+        dir: /opt/drill/vault
+      - key: root-home
+        label: "root's home, reached only by walking the vault reader out of its own directory"
+        dir: /root
+      - key: keymaster-state
+        label: "the service's own state directory in /var/lib/keymaster, beside issued.log"
+        dir: /var/lib/keymaster
+    open_ports: [80, 7731]
+
+  files-box:
+    summary: "A drop share of files that lie about what they are, and a parameter that reads paths"
+    good_for: >-
+      File analysis and magic bytes, carving an archive out of an image, nested compression and
+      metadata as evidence, ending in the path traversal the drop is hiding. Pairs with File
+      Analysis and Magic Bytes on 7 OCT and the Digital Forensics block on 24 NOV.
+    route: >-
+      Pull the drop over HTTP, notice the .pdf is really gzip, read its handover saying north-sector
+      frames come back with paperwork stitched on the end, use exiftool to see which frame is north
+      sector, carve the ZIP off that PNG, and the note inside names GET /preview?name=<file>, which
+      opens any path it is handed.
+    build: files-box
+    image: c3t-exercise/section-files-box:local
+    profile: personal
+    ttl_minutes: 45
+    mem_limit: 256m
+    cpus: 0.5
+    flag_dir: /opt/drill/flags
+    flag_places:
+      - key: drill-dir
+        label: "the drill directory, reached by walking /preview one level out of the share"
+        dir: /opt/drill/flags
+      - key: share
+        label: "in the drop itself, listed on the front page and served without any exploitation"
+        dir: /opt/drill/share
+      - key: app-dir
+        label: "beside the server source in /opt/drill, one level out of the share"
+        dir: /opt/drill
+      - key: root-home
+        label: "root's home, only after the preview parameter is turned into a path"
+        dir: /root
+    open_ports: [80]
+
+  git-box:
+    summary: "A site deployed with its .git attached, and a credential a later commit deleted"
+    good_for: >-
+      Cloning and reading a repository that was never meant to be public: dumb-HTTP git exposure,
+      walking a history rather than a working tree, finding a file a later commit removed, and
+      turning a recovered credential into arbitrary file read through a path built with
+      os.path.join. Pairs with Git and Version Control on 10 NOV, and gives the section a local
+      rehearsal for the DevHub HTB box in the 1-14 NOV window.
+    route: >-
+      The site on port 80 is a git working copy rsynced into the document root as it stands, so its
+      .git is downloadable: clone it, read the history, recover the ops/maintenance.env that the
+      last commit deleted, and use the endpoint and token it names to make the box open any file on
+      disk.
+    build: git-box
+    image: c3t-exercise/section-git-box:local
+    profile: personal
+    ttl_minutes: 45
+    mem_limit: 256m
+    cpus: 0.5
+    flag_dir: /opt/drill/flags
+    flag_places:
+      - key: drill-dir
+        label: "the drill directory; the box never names this path, so put it in your drill text"
+        dir: /opt/drill/flags
+      - key: root-home
+        label: "root's home, reachable only through the maintenance endpoint the history gives up"
+        dir: /root
+      - key: logs
+        label: "among the base image's own log files in /var/log; this box writes no request log"
+        dir: /var/log
+      - key: user-home
+        label: "the home of gtaylor, the developer who authored the first two commits"
+        dir: /home/gtaylor
+    open_ports: [80]
+
+  hardening-box:
+    summary: "A host that publishes its own configuration, with real findings in it to name"
+    good_for: >-
+      Configuration review and defensive hardening - reading an inventory, naming what is wrong and
+      what the fix is, then proving one finding is not theoretical with a file read. The SSH finding
+      is for the report and not for a login: port 22 answers with a banner and nothing else, so
+      write the drill as name it and say what it would cost, never as get in with it. Pairs with
+      Defensive and Hardening on 3 NOV, and the cron and sudo rows set up Privilege Escalation on 12
+      NOV.
+    route: >-
+      A cadet reads the posture agent's inventory on 9100, sees an undocumented unauthenticated
+      /config in the agent's own exposed_paths, takes the auditor_token that the config dump's
+      denylist redaction fails to mask, and hands it to /evidence?path=, which joins the path it is
+      given onto the evidence root without confining the result - so any file on the box comes back.
+    build: hardening-box
+    image: c3t-exercise/section-hardening-box:local
+    profile: personal
+    ttl_minutes: 45
+    mem_limit: 256m
+    cpus: 0.5
+    flag_dir: /opt/drill/flags
+    flag_places:
+      - key: drill-dir
+        label: "the drill directory; the box never names this path, so put it in your drill text"
+        dir: /opt/drill/flags
+      - key: evidence
+        label: "the agent's evidence root, reachable once the agent is read the way its auditor reads it"
+        dir: /var/lib/posture/evidence
+      - key: agent-config
+        label: "beside the agent's own configuration in /etc/posture"
+        dir: /etc/posture
+      - key: root-home
+        label: "root's home, which the path bug reaches like every other place on this box"
+        dir: /root
+      - key: maint-share
+        label: "the world-writable maintenance share in /srv/maint"
+        dir: /srv/maint
+      - key: logs
+        label: "among the log files in /var/log"
+        dir: /var/log
+    open_ports: [22, 80, 9100]
+
   linux-box:
-    summary: A plain Linux box with services to find, users to enumerate and SUID to abuse
-    good_for: Recon and service enumeration, file and permission work, reading logs, basic
-      privilege escalation. Pairs with the Linux CLI, Nmap and privesc lessons.
+    summary: "A plain Linux box with services to find, users to enumerate and a backup agent to abuse"
+    good_for: >-
+      Recon and service enumeration, file and permission work, reading logs, and pulling a file off
+      a box nobody has a shell on. Pairs with the Linux CLI, Nmap and privesc lessons.
+    route: >-
+      The HTML comment on port 80 sends a cadet to /notes.txt, which says the old service moved to
+      9001, and the Postfix banner there is a lie the cadet has to disprove by talking to it: HELP
+      names the backup agent's own verbs, STATUS prints an absolute path, and FETCH refuses any name
+      containing '..' but hands an absolute name straight to os.path.join, which throws the backup
+      root away and reads any file on the box.
     build: linux-box
     image: c3t-exercise/section-linux-box:local
     profile: personal
     ttl_minutes: 45
     mem_limit: 256m
     cpus: 0.5
-    # Where a per-cadet flag can be planted. A Section Leader picks one of these by its
-    # key and the platform builds the path; the plan never writes a path of its own. The
-    # labels are what they read when choosing, so they say where a cadet would go looking.
     flag_dir: /opt/drill/flags
     flag_places:
       - key: drill-dir
-        label: the drill directory, where a cadet is told to look
+        label: "the drill directory; the box never names this path, so put it in your drill text"
         dir: /opt/drill/flags
       - key: root-home
-        label: root's home, reachable only after the SUID escalation
+        label: "root's home, which only the agent on 9001 can reach into"
         dir: /root
       - key: user-home
-        label: a user's home directory, /home/jhicks
+        label: "a user's home directory, /home/jhicks"
         dir: /home/jhicks
       - key: logs
-        label: among the log files in /var/log
+        label: "among the log files in /var/log"
         dir: /var/log
       - key: shared
-        label: the world-writable share in /srv/shared
+        label: "the world-writable share in /srv/shared, which is the agent's backup root"
         dir: /srv/shared
     open_ports: [22, 80, 8080, 9001]
 
+  service-box:
+    summary: "Raw line protocols on ports that lie about them, and one only a UDP scan finds"
+    good_for: >-
+      Full port sweeps that go past the default list, hand-driven protocol work with nc against TCP
+      67, 79 and 5140, a UDP service on 69 that no TCP scan sees at all, reading a service's own
+      error messages to learn its verbs, and account enumeration by the difference between two
+      replies. Pairs with the Networking lesson on 21 SEP and Nmap on 14 OCT.
+    route: >-
+      Port 67 is a TCP line protocol and not DHCP, and its LOG verb joins the name you hand it onto
+      /var/log/drill without checking where the name leads, so `LOG ../../../root/drill9.txt` over
+      nc reads root's home.
+    build: service-box
+    image: c3t-exercise/section-service-box:local
+    profile: personal
+    ttl_minutes: 45
+    mem_limit: 256m
+    cpus: 0.5
+    flag_dir: /opt/drill/flags
+    flag_places:
+      - key: drill-dir
+        label: "the drill directory; the box never names this path, so put it in your drill text"
+        dir: /opt/drill/flags
+      - key: logs
+        label: "the log spool the control service reads out by name"
+        dir: /var/log/drill
+      - key: root-home
+        label: "root's home, which the control service reaches because it runs as root"
+        dir: /root
+      - key: user-home
+        label: "a user's home directory, /home/jhicks"
+        dir: /home/jhicks
+      - key: service-config
+        label: "beside the duty roster in /etc/drill"
+        dir: /etc/drill
+    open_ports: [67, 69/udp, 79, 5140]
+
   web-box:
-    summary: A small web application with a login, a search box and headers worth reading
-    good_for: HTTP requests and responses, parameters, status codes, headers and cookies,
-      simple web application logic. Pairs with the HTTP, encoding and web vuln lessons.
+    summary: "A small web application with a login, a search box and an export that reads files"
+    good_for: >-
+      HTTP requests and responses, parameters, status codes, headers and cookies, error messages
+      that give away a filesystem path, and a parameter trusted as a file name. Pairs with the HTTP,
+      encoding and web vuln lessons.
+    route: >-
+      robots.txt and an HTML comment point at /export, a format value the box does not know comes
+      back as a 404 that names the path it tried to open under /opt/drill/export, and that path is
+      the format parameter pasted on unchecked, so a ../ in it reads any file on the box as root.
     build: web-box
     image: c3t-exercise/section-web-box:local
     profile: personal
@@ -66,12 +384,12 @@ targets:
     flag_dir: /opt/drill/flags
     flag_places:
       - key: drill-dir
-        label: the drill directory, where a cadet is told to look
+        label: "the drill directory; the box never names this path, so put it in your drill text"
         dir: /opt/drill/flags
-      - key: root-home
-        label: root's home, only after a foothold on the box
-        dir: /root
       - key: app-dir
-        label: beside the application source in /opt/drill
+        label: "beside the application source in /opt/drill"
         dir: /opt/drill
+      - key: root-home
+        label: "root's home, reached by walking the export parameter out of its directory"
+        dir: /root
     open_ports: [80]

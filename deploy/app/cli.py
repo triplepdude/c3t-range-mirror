@@ -755,8 +755,10 @@ def toggle_the_demo_account(args):
                  'instead of', 'muted', args.color))
     print(colour('  watching, and none of it counts toward anybody\'s record. It takes effect '
                  'at once.', 'muted', args.color))
-    print(colour(f'  You hand out {state.get("key", "/etc/c3t/demo-key")}, which is the same key '
-                 'every time.', 'muted', args.color))
+    print(colour('  The key is keys/demo-key in c3t-roster, which every cadet can read, so '
+                 'there is', 'muted', args.color))
+    print(colour('  nothing for you to send. It is the same key every time.',
+                 'muted', args.color))
     if tui.confirm('Turn it on?', default=False):
         ctl(['demo', 'enable'], args.color)
 

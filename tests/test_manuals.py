@@ -120,3 +120,27 @@ class ManualsStillBuild(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TargetsInTheManual(unittest.TestCase):
+    """The Section Leader manual names the boxes a plan may ask for, and that list is a copy.
+
+    The catalogue is the only authority on what exists. The manual has to repeat it, because a
+    Section Leader reading a Word document on their phone at 1700 has no checkout, and the
+    manual shipped with exactly two boxes for as long as there were exactly two. The first
+    person to find out that it is short is the one who asks for a box that has been there all
+    term, or picks the one box the manual still names.
+    """
+
+    def setUp(self):
+        import yaml
+        self.listed = set(yaml.safe_load((ROOT / 'sections/TARGETS.yml').read_text())['targets'])
+        self.named = set(re.findall(r'^target: ([a-z][a-z0-9-]+)', manuals.SECTION_LEADER['body'], re.M))
+
+    def test_the_manual_names_every_target_a_plan_may_ask_for(self):
+        self.assertEqual(self.listed - self.named, set(),
+                         'in the catalogue and missing from the Section Leader manual')
+
+    def test_the_manual_names_no_target_that_does_not_exist(self):
+        self.assertEqual(self.named - self.listed, set(),
+                         'named in the manual and not in the catalogue')

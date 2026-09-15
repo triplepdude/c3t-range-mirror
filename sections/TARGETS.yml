@@ -4,41 +4,206 @@
 # Put one of these names in your plan as `target: <name>` and your Drill Board gets
 # that box, on your cadets' own network, for the 1715 block. You choose from this list;
 # you never describe a machine. That is what makes it something you can do yourself.
+#
+# `ports` is TCP unless a port says otherwise. A `/udp` port is one a TCP scan will never
+# show your cadets, so it needs `nmap -sU` or `nc -u` and is worth saying out loud.
+#
+# Every `flag_places` entry below is somewhere a cadet can actually get a file out of over
+# the network. None of them needs a shell on the box, because nobody ever gets one.
 version: 1
 targets:
-  linux-box:
-    summary: A plain Linux box with services to find, users to enumerate and SUID to abuse
-    good_for: Recon and service enumeration, file and permission work, reading logs, basic privilege escalation. Pairs with the Linux CLI, Nmap and privesc lessons.
-    ports: [22, 80, 8080, 9001]
+  api-box:
+    summary: "A JSON API with bearer tokens, ids nobody checks and errors that say far too much"
+    good_for: "Working a JSON API by hand in Repeater: bearer tokens in the Authorization header, resources addressed by id, methods that decide the answer, and telling a refusal that says nothing apart from one that hands over the path it was reading. Pairs with the Burp Suite lesson on 15 OCT and Basic Web Vulns on 20 OCT."
+    ports: [8080]
     minutes: 45
     flag_places:
       - key: drill-dir
-        label: the drill directory, where a cadet is told to look
+        label: "the drill directory; the box never names this path, so put it in your drill text"
         dir: /opt/drill/flags
+      - key: export-dir
+        label: "the directory the export endpoint reads from, reachable without any traversal"
+        dir: /srv/reports
+      - key: app-dir
+        label: "beside the API source in /opt/drill"
+        dir: /opt/drill
+      - key: user-home
+        label: "the integration account's home, /home/r.iyer"
+        dir: /home/r.iyer
       - key: root-home
-        label: root's home, reachable only after the SUID escalation
+        label: "root's home, the far end of the file read"
+        dir: /root
+  capture-box:
+    summary: "A collector whose broadcast chatter carries the credential for its log spool"
+    good_for: "Live capture and offline analysis, then a web bug: tcpdump and tshark against traffic on the wire, reading an unfamiliar protocol out of packet bytes, spotting a credential in the clear, and opening a saved pcap in Wireshark - and then a path traversal in the log viewer that credential opens, which is how three of the four flags are actually retrieved. Pairs with Packet Analysis on 29 OCT; budget time for the second half."
+    ports: [80, 9930/udp]
+    minutes: 45
+    flag_places:
+      - key: drill-dir
+        label: "the drill directory; the box never names this path, so put it in your drill text"
+        dir: /opt/drill/flags
+      - key: logs
+        label: "the collector's own log spool in /var/log/collector, which the fetch endpoint is meant to serve"
+        dir: /var/log/collector
+      - key: root-home
+        label: "root's home, which the log fetch reads once it is given a path of your choosing"
+        dir: /root
+      - key: captures
+        label: "the directory the saved capture is served from; the capture endpoint will not reach the flag, the log fetch will"
+        dir: /opt/drill/captures
+  creds-box:
+    summary: "A published account export to crack offline, and the service the cracked password opens"
+    good_for: "Offline password cracking end to end: the credential store is published by the web service on 80, not the sync daemon, so the first half of the night is finding it. Then telling four hash formats apart, running john or hashcat against rockyou, and using what came out against the daemon on 8140 instead of stopping at the cracked string. Pairs with the Password Cracking lesson on 16 NOV."
+    ports: [80, 8140]
+    minutes: 45
+    flag_places:
+      - key: drill-dir
+        label: "the drill directory; the box never names this path, so put it in your drill text. GET reaches it from outside the profile directory"
+        dir: /opt/drill/flags
+      - key: profiles
+        label: "the profile directory the sync daemon serves, so a cadet who has cracked a password fetches it by name with no traversal at all"
+        dir: /etc/provsync/profiles
+      - key: root-home
+        label: "root's home, only after the export is cracked and GET is walked out of the profile directory"
         dir: /root
       - key: user-home
-        label: a user's home directory, /home/jhicks
+        label: "the home directory of jhicks, one of the accounts named in the export"
         dir: /home/jhicks
-      - key: logs
-        label: among the log files in /var/log
-        dir: /var/log
-      - key: shared
-        label: the world-writable share in /srv/shared
-        dir: /srv/shared
-  web-box:
-    summary: A small web application with a login, a search box and headers worth reading
-    good_for: HTTP requests and responses, parameters, status codes, headers and cookies, simple web application logic. Pairs with the HTTP, encoding and web vuln lessons.
+      - key: backups
+        label: "among the box's own backups in /var/backups"
+        dir: /var/backups
+  crypto-box:
+    summary: "A timed encoding gauntlet that a person loses and a ten-line script wins"
+    good_for: "Layered encodings, reading a protocol off the wire and answering it before a deadline, and the hour a cadet stops typing into a terminal and writes a client instead. The reward is a file reader that joins the name it is given onto its own directory, so the block ends on absolute- path join as well. Pairs with Encoding and Data Representation on 29 SEP, Python Scripting on 1 OCT and Bash Scripting on 6 OCT."
+    ports: [80, 7731]
+    minutes: 45
+    flag_places:
+      - key: drill-dir
+        label: "the drill directory; the box never names this path, so put it in your drill text"
+        dir: /opt/drill/flags
+      - key: vault
+        label: "in the vault the reader was built for, retrievable by name with no trick at all"
+        dir: /opt/drill/vault
+      - key: root-home
+        label: "root's home, reached only by walking the vault reader out of its own directory"
+        dir: /root
+      - key: keymaster-state
+        label: "the service's own state directory in /var/lib/keymaster, beside issued.log"
+        dir: /var/lib/keymaster
+  files-box:
+    summary: "A drop share of files that lie about what they are, and a parameter that reads paths"
+    good_for: "File analysis and magic bytes, carving an archive out of an image, nested compression and metadata as evidence, ending in the path traversal the drop is hiding. Pairs with File Analysis and Magic Bytes on 7 OCT and the Digital Forensics block on 24 NOV."
     ports: [80]
     minutes: 45
     flag_places:
       - key: drill-dir
-        label: the drill directory, where a cadet is told to look
+        label: "the drill directory, reached by walking /preview one level out of the share"
+        dir: /opt/drill/flags
+      - key: share
+        label: "in the drop itself, listed on the front page and served without any exploitation"
+        dir: /opt/drill/share
+      - key: app-dir
+        label: "beside the server source in /opt/drill, one level out of the share"
+        dir: /opt/drill
+      - key: root-home
+        label: "root's home, only after the preview parameter is turned into a path"
+        dir: /root
+  git-box:
+    summary: "A site deployed with its .git attached, and a credential a later commit deleted"
+    good_for: "Cloning and reading a repository that was never meant to be public: dumb-HTTP git exposure, walking a history rather than a working tree, finding a file a later commit removed, and turning a recovered credential into arbitrary file read through a path built with os.path.join. Pairs with Git and Version Control on 10 NOV, and gives the section a local rehearsal for the DevHub HTB box in the 1-14 NOV window."
+    ports: [80]
+    minutes: 45
+    flag_places:
+      - key: drill-dir
+        label: "the drill directory; the box never names this path, so put it in your drill text"
         dir: /opt/drill/flags
       - key: root-home
-        label: root's home, only after a foothold on the box
+        label: "root's home, reachable only through the maintenance endpoint the history gives up"
         dir: /root
+      - key: logs
+        label: "among the base image's own log files in /var/log; this box writes no request log"
+        dir: /var/log
+      - key: user-home
+        label: "the home of gtaylor, the developer who authored the first two commits"
+        dir: /home/gtaylor
+  hardening-box:
+    summary: "A host that publishes its own configuration, with real findings in it to name"
+    good_for: "Configuration review and defensive hardening - reading an inventory, naming what is wrong and what the fix is, then proving one finding is not theoretical with a file read. The SSH finding is for the report and not for a login: port 22 answers with a banner and nothing else, so write the drill as name it and say what it would cost, never as get in with it. Pairs with Defensive and Hardening on 3 NOV, and the cron and sudo rows set up Privilege Escalation on 12 NOV."
+    ports: [22, 80, 9100]
+    minutes: 45
+    flag_places:
+      - key: drill-dir
+        label: "the drill directory; the box never names this path, so put it in your drill text"
+        dir: /opt/drill/flags
+      - key: evidence
+        label: "the agent's evidence root, reachable once the agent is read the way its auditor reads it"
+        dir: /var/lib/posture/evidence
+      - key: agent-config
+        label: "beside the agent's own configuration in /etc/posture"
+        dir: /etc/posture
+      - key: root-home
+        label: "root's home, which the path bug reaches like every other place on this box"
+        dir: /root
+      - key: maint-share
+        label: "the world-writable maintenance share in /srv/maint"
+        dir: /srv/maint
+      - key: logs
+        label: "among the log files in /var/log"
+        dir: /var/log
+  linux-box:
+    summary: "A plain Linux box with services to find, users to enumerate and a backup agent to abuse"
+    good_for: "Recon and service enumeration, file and permission work, reading logs, and pulling a file off a box nobody has a shell on. Pairs with the Linux CLI, Nmap and privesc lessons."
+    ports: [22, 80, 8080, 9001]
+    minutes: 45
+    flag_places:
+      - key: drill-dir
+        label: "the drill directory; the box never names this path, so put it in your drill text"
+        dir: /opt/drill/flags
+      - key: root-home
+        label: "root's home, which only the agent on 9001 can reach into"
+        dir: /root
+      - key: user-home
+        label: "a user's home directory, /home/jhicks"
+        dir: /home/jhicks
+      - key: logs
+        label: "among the log files in /var/log"
+        dir: /var/log
+      - key: shared
+        label: "the world-writable share in /srv/shared, which is the agent's backup root"
+        dir: /srv/shared
+  service-box:
+    summary: "Raw line protocols on ports that lie about them, and one only a UDP scan finds"
+    good_for: "Full port sweeps that go past the default list, hand-driven protocol work with nc against TCP 67, 79 and 5140, a UDP service on 69 that no TCP scan sees at all, reading a service's own error messages to learn its verbs, and account enumeration by the difference between two replies. Pairs with the Networking lesson on 21 SEP and Nmap on 14 OCT."
+    ports: [67, 69/udp, 79, 5140]
+    minutes: 45
+    flag_places:
+      - key: drill-dir
+        label: "the drill directory; the box never names this path, so put it in your drill text"
+        dir: /opt/drill/flags
+      - key: logs
+        label: "the log spool the control service reads out by name"
+        dir: /var/log/drill
+      - key: root-home
+        label: "root's home, which the control service reaches because it runs as root"
+        dir: /root
+      - key: user-home
+        label: "a user's home directory, /home/jhicks"
+        dir: /home/jhicks
+      - key: service-config
+        label: "beside the duty roster in /etc/drill"
+        dir: /etc/drill
+  web-box:
+    summary: "A small web application with a login, a search box and an export that reads files"
+    good_for: "HTTP requests and responses, parameters, status codes, headers and cookies, error messages that give away a filesystem path, and a parameter trusted as a file name. Pairs with the HTTP, encoding and web vuln lessons."
+    ports: [80]
+    minutes: 45
+    flag_places:
+      - key: drill-dir
+        label: "the drill directory; the box never names this path, so put it in your drill text"
+        dir: /opt/drill/flags
       - key: app-dir
-        label: beside the application source in /opt/drill
+        label: "beside the application source in /opt/drill"
         dir: /opt/drill
+      - key: root-home
+        label: "root's home, reached by walking the export parameter out of its directory"
+        dir: /root

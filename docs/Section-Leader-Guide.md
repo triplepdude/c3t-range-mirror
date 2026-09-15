@@ -242,14 +242,19 @@ Name a target in your plan and your board becomes something a cadet can **start*
 target: linux-box
 drills:
   - "Name every listening port and the version each one claims to be"
-  - "Find the one SUID binary that is not part of the stock set"
-  - text: "Name the SUID binary that is not part of the stock set"
+  - text: "One of those four banners is not the service behind it. Name what is really on 9001."
     verify: answer
-    answers: ["/usr/local/bin/find", "find"]
-  - text: "Escalate with it and read the flag only root can see"
+    answers: ["backup agent", "drill-backup-agent", "backup"]
+  - text: "Make that service hand you the flag out of root's home directory"
     verify: flag
     where: root-home
 ```
+
+**Your cadets never get a shell on the box.** They reach it over the network from their own
+workspace and nothing else, so a drill is only solvable if some service on the box will hand
+the file over. That is why every place in a box's `flag_places` list is one a service can
+actually reach, and why the label for each one says how. Write the drill to the route in the
+label - "make the backup agent read it for you" - and not to a foothold nobody has.
 
 `sections/TARGETS.yml` in this repository lists every target you may name, what each one is
 good for, and where a flag can be hidden on it. At 1715 your cadets run:
@@ -277,8 +282,10 @@ platform compares strings — which is exactly why you are allowed to write it.
 
 **They find a flag.** The platform hides a flag that differs for every cadet in whichever
 place you chose, and grades `c3t submit` on its own. You pick the place by name from that
-box's list: the drill directory where a cadet is told to look, root's home behind the SUID
-escalation, a user's home, among the logs. You never write a path. `c3t plan` then shows
+box's list: the drill directory where a cadet is told to look, root's home, a user's home,
+among the logs. Each one carries a label saying how a cadet reaches it, and every one of them
+is reachable - read the label before you choose, and write the drill to what it says. You
+never write a path. `c3t plan` then shows
 you the exact path it will use and offers to put it in the drill text.
 
 Mix them. A good night is often one you sign off, one answered, one flag.

@@ -1,0 +1,14 @@
+# sshd_config on maint-01. Edited during the last maintenance window so the section could
+# get back in after a failed change, and never put back.
+Port 22
+Protocol 2
+PermitRootLogin yes
+PasswordAuthentication yes
+PermitEmptyPasswords no
+PubkeyAuthentication yes
+X11Forwarding yes
+ClientAliveInterval 0
+MaxAuthTries 10
+LoginGraceTime 120
+UsePAM yes
+Subsystem sftp /usr/lib/openssh/sftp-server

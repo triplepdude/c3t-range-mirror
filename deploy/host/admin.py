@@ -1060,7 +1060,26 @@ def check_backup():
 
 
 def check_isolation():
-    run([SOURCE / '.venv/bin/python', SOURCE / 'deploy/host/probe_network.py'], capture_output=True)
+    """The live probes, with the probe's own sentence when one of them fails.
+
+    check=False and the message rebuilt by hand, because CalledProcessError stringifies to the
+    command line and nothing else. doctor truncates a failure to the width of the field, so an
+    operator watching this fail read `Command '['/opt/c3t/.venv/bin/python', '/opt/c3t/deplo`
+    and learned nothing at all - while the probe had written a sentence naming the exact
+    property that broke, to a stderr this threw away.
+    """
+    probe = run([SOURCE / '.venv/bin/python', SOURCE / 'deploy/host/probe_network.py'],
+                capture_output=True, check=False)
+    if probe.returncode:
+        lines = [line.strip() for line in (probe.stderr or '').splitlines() if line.strip()]
+        reason = lines[-1] if lines else f'probe exited {probe.returncode}'
+        # An uncaught exception arrives as "RuntimeError: Cross-cadet network isolation
+        # FAILED". The class name is noise in a health check; the sentence after it is the
+        # finding.
+        head, sep, rest = reason.partition(': ')
+        if sep and head.endswith('Error') and ' ' not in head:
+            reason = rest
+        raise ValueError(reason)
     return 'cadets separated, targets have no route off host'
 
 
@@ -1246,9 +1265,14 @@ def demo_keypair():
     is a strange thing to ask of the one person who would be turning it on - it is 1735, a
     cadet's roster pull request has not merged, and the answer cannot be "go and generate an
     SSH key pair". So the platform holds the pair: the public half goes in the pull request,
-    the private half stays root-only in /etc/c3t and is handed to the cadet by the person who
-    turned it on. Made once and reused, so the account can go on and off all season without
-    every cadet who ever used it needing a new file.
+    the private half is written here. Made once and reused, so the account can go on and off
+    all season without every cadet who ever used it needing a new file.
+
+    The private half is also published, at keys/demo-key in c3t-roster, so a cadet can fetch
+    it themselves rather than waiting for somebody to send them a file - which was the last
+    person-shaped delay left in the one feature that exists to remove a person from the path.
+    This copy stays root-only and is what the switch reads; the repository copy is a
+    publication of it, and rotating the pair means replacing both halves in both places.
     """
     private = CONFIG_DIR / 'demo-key'
     public = CONFIG_DIR / 'demo-key.pub'
@@ -1258,7 +1282,7 @@ def demo_keypair():
              '-f', str(private)], capture_output=True)
         private.chmod(0o600)
         public.chmod(0o644)
-        print(f'Made the shared demo key pair. Hand out {private} - it is the one thing a\n'
+        print(f'Made the shared demo key pair. The private half is {private}; publish it as\n'
               f'cadet needs to use the demo account, and it never leaves this host otherwise.')
     return public
 
@@ -1307,7 +1331,8 @@ def demo(args):
                   + (f' Turned on by {who}{" at " + when if when else ""}.' if decision.get('enabled')
                      else ' Nobody has used the switch; it is on because keys/demo.pub is '
                           'merged on the roster branch.'))
-            print(f'Hand out {CONFIG_DIR / "demo-key"} to the cadet who needs it.')
+            print('The key is keys/demo-key in c3t-roster, which every cadet can read. '
+                  'They do not\nneed anything from you to use it.')
         else:
             print('The shared demo account is OFF.')
         return
@@ -1334,9 +1359,9 @@ def demo(args):
     __import__('roster').sync()
     if args.demo_action == 'enable':
         print('The shared demo account is ON, now.')
-        print(f'Hand out {CONFIG_DIR / "demo-key"}. It is the private half, root-only, and the\n'
-              'one thing a cadet needs. It stays the same key every time, so a cadet who used\n'
-              'it last month does not need a new file.')
+        print('The key is keys/demo-key in c3t-roster. Every cadet can read it, so there is\n'
+              'nothing for you to send: they clone, chmod 600, and log in. It stays the same\n'
+              'key every time, so a cadet who used it last month does not need a new file.')
         if branch_key:
             print('keys/demo.pub is also merged on the roster branch. That no longer matters: '
                   'the switch\ndecides in both directions, and the merged file is only the '
@@ -1896,7 +1921,9 @@ long as the account is on - into the XO's and the CIC's brief at every login. A 
 commit nobody re-reads is a worse record than a line in the list you read every evening.
 
 The key is the platform's own, made once in /etc/c3t/demo-key and reused, so a cadet who
-used it last month does not need a new file. Rotating it is the same command with --key.""",
+used it last month does not need a new file. Its private half is published as keys/demo-key
+in c3t-roster, so a cadet fetches it themselves and you hand over nothing. Rotating it is the
+same command with --key, and then the repository copy has to be replaced too.""",
                         """\
 examples:
   sudo c3tctl demo status     is it on, who turned it on, when

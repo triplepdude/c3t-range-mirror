@@ -36,28 +36,42 @@ def main():
         def probe(container, host, port):
             code = 'import socket; s=socket.create_connection((' + repr(host) + ',' + str(port) + '),2);s.close()'
             return subprocess.run(['docker','exec',container,'python3','-c',code], capture_output=True).returncode == 0
-        # Host reachability proves both canary listeners started before testing the blocked path.
-        import socket
+        # Both canary listeners have to be confirmed up before a silence downstream can mean
+        # anything. That confirmation is made from inside the range and not from this host.
+        #
+        # It used to be made from here, and it could never succeed: C3T-INPUT drops every
+        # packet a 172.24.0.0/16 address sends this host, which is one of the properties being
+        # tested forty lines below. The canary's SYN-ACK was dropped at the host's own INPUT
+        # chain, the connection timed out, and the probe reported "Probe listener did not
+        # start" - so `doctor --network` failed on every correctly firewalled range and
+        # blamed the container. Nothing was wrong with the canary; the check was being made
+        # from the one place on the network that is not allowed to make it.
         import time
-        for address in ('172.24.1.250', '172.24.2.250'):
-            for attempt in range(10):
-                try:
-                    with socket.create_connection((address,18080),2):
-                        break
-                except OSError:
-                    if attempt == 9:
-                        raise RuntimeError('Probe listener did not start: ' + address)
-                    time.sleep(0.2)
+        for container, address in ((created[0], '172.24.1.250'), (created[2], '172.24.2.250')):
+            for attempt in range(15):
+                if probe(container, address, 18080):
+                    break
+                if attempt == 14:
+                    raise RuntimeError('Probe listener did not start: ' + address)
+                time.sleep(0.2)
         if not probe(created[0], '172.24.1.250', 18080):
             raise RuntimeError('Own-network positive control failed; isolation result would be inconclusive')
         if probe(created[0], '172.24.2.250', 18080):
             raise RuntimeError('Cross-cadet network isolation FAILED')
         # Route packets from the real workspace source .10 using an existing live workspace.
-        accounts = [a for a in runner.state.get('accounts', {}).values() if a.get('active', True)]
-        if not accounts:
-            raise RuntimeError('No active workspace exists. Log in one test cadet before doctor --network.')
-        account = accounts[0]
-        workspace = 'c3t-ws-' + account['user']
+        #
+        # Asked of Docker rather than of the roster, because a roster account is not a running
+        # container: an account that has never logged in, or whose workspace has been reaped,
+        # has no c3t-ws-<user> to exec into, and `docker exec` against a name that is not there
+        # fails exactly the way a blocked connection does. Taking the first active account on
+        # the roster therefore turned a missing container into "Workspace cannot reach the
+        # API", which sends an operator to look at the firewall for a problem that is not there.
+        workspace = command('docker', 'ps', '--filter', 'label=c3t.kind=workspace',
+                            '--format', '{{.Names}}').split()
+        if not workspace:
+            raise RuntimeError('No workspace container is running. Have one cadet log in, '
+                               'then run doctor --network again.')
+        workspace = workspace[0]
         if not probe(workspace, '172.21.0.10', 8000):
             raise RuntimeError('Workspace cannot reach the API')
         # A real known-open host destination is stronger than an arbitrary campus IP ping.

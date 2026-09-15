@@ -306,6 +306,62 @@ class TargetCatalogueTests(unittest.TestCase):
     def test_a_missing_catalogue_is_empty_rather_than_an_exception(self):
         self.assertEqual(self.catalogue.load(Path('/nonexistent/catalogue.yml')), {})
 
+    def test_the_published_listing_is_parseable_yaml(self):
+        """The listing is generated, and a generator can generate something unreadable.
+
+        Catalogue prose contains colons - "Working a JSON API by hand in Repeater: bearer
+        tokens" - and a colon followed by a space ends a plain YAML scalar. Emitted unquoted,
+        every one of those made this file unparseable, and the Section Leader who ran
+        `python3 check.py` would have been told their plan was broken. Comparing the two files
+        byte for byte does not catch it: both are wrong together.
+        """
+        import yaml
+        data = yaml.safe_load(self.catalogue.published())
+        self.assertEqual(set(data['targets']), set(self.catalogue.load()))
+        for key, entry in data['targets'].items():
+            self.assertTrue(entry['summary'], f'{key} publishes no summary')
+            self.assertTrue(entry['good_for'], f'{key} publishes no good_for')
+
+    def test_the_published_listing_never_carries_the_solve_route(self):
+        """sections/TARGETS.yml ships in c3t-lessons, which every cadet can read. `route` is
+        the sentence that says how to get a file off the box; publishing it hands them the
+        answer to every drill written against that target."""
+        published = self.catalogue.published()
+        for key, entry in self.catalogue.load().items():
+            route = entry.get('route')
+            if route:
+                self.assertNotIn(' '.join(str(route).split())[:40], ' '.join(published.split()),
+                                 f'{key}: the solve route reached the published listing')
+
+    def test_every_open_port_is_a_number_or_a_number_and_transport(self):
+        """A Section Leader reads this list to tell their cadets what to scan. A bare number
+        means TCP; a UDP service has to say so or a TCP scan silently never finds it."""
+        for key, entry in self.catalogue.load().items():
+            for port in entry.get('open_ports') or []:
+                number, _, transport = str(port).partition('/')
+                self.assertTrue(number.isdigit() and 1 <= int(number) <= 65535, f'{key}: {port!r}')
+                self.assertIn(transport, ('', 'tcp', 'udp'), f'{key}: {port!r}')
+            with self.assertRaises(ValueError):
+                self.catalogue.entry(key, self._catalogue_with_port(key, '67/sctp'))
+
+    def _catalogue_with_port(self, key, port):
+        import yaml
+        data = {'targets': {key: dict(self.catalogue.load()[key], open_ports=[port])}}
+        path = Path(tempfile.mkdtemp()) / 'c.yml'
+        path.write_text(yaml.safe_dump(data))
+        return path
+
+    def test_every_flag_place_is_an_absolute_path_a_flag_can_land_in(self):
+        """A place that cannot hold a file is a drill that cannot be graded, and the runner
+        plants as root into exactly this directory."""
+        for key in self.catalogue.load():
+            for place in self.catalogue.places(key):
+                self.assertTrue(place['dir'].startswith('/'), f"{key}/{place['key']}")
+                self.assertNotIn('..', place['dir'].split('/'), f"{key}/{place['key']}")
+                self.assertTrue(place.get('label'), f"{key}/{place['key']} has no label")
+                self.assertTrue(self.catalogue.flag_location(key, 1, place['key'])
+                                .endswith('/drill1.txt'))
+
     def test_the_published_listing_matches_the_catalogue(self):
         """Two copies exist because a Section Leader running check.py has a bare
         c3t-lessons checkout. Drift means they are offered a target that is not there, or
