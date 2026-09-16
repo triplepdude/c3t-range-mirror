@@ -2700,6 +2700,17 @@ def answer_key(args):
                       + str(definition.get('flag_location', '?')), 'ok'))
                 print('       ' + tint('every cadet gets a different flag; the platform checks it',
                                        'muted'))
+            elif task['verify'] in ('script', 'artifact'):
+                # Said out loud, because the first version of this printer had no branch for a
+                # checked task and fell through to "you sign this one off" - which is the one
+                # sentence that must never appear against a task the platform already marks.
+                what = ('a checker reads what they left in their home directory'
+                        if task['verify'] == 'script' else 'a checker reads what they upload')
+                print(f"       {note} " + tint('the platform marks this one - ' + what, 'ok'))
+                if definition.get('check'):
+                    print('       ' + tint('checker: ' + str(definition['check']), 'muted'))
+                print('       ' + tint('c3t review still overrides it, with a written reason',
+                                       'muted'))
             else:
                 print(f"       {note} " + tint('you sign this one off', 'warn'))
 
