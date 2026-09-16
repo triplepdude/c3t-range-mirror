@@ -90,14 +90,20 @@ def approve(repository=None, number=None, listing=False):
     still needs green CI. What it removes is the tab hunting.
     """
     if listing or repository is None:
+        found = 0
         for repo in AUTHORED:
             for pull in gitea_api(f'/repos/c3t/{repo}/pulls?state=open'):
+                found += 1
                 owned = platform_status(repo, pull['head']['sha'])
                 state = owned['status'] if owned else None
                 reviews = gitea_api(f"/repos/c3t/{repo}/pulls/{pull['number']}/reviews")
                 approvals = sum(1 for r in reviews if r['state'] == 'APPROVED')
                 print(f"  {repo:14s} #{pull['number']:<4} {state or 'none':8s} "
                       f"approvals={approvals}  {pull['title'][:44]}")
+        # Silence is the same output as a broken token or an unreachable Gitea, and this is
+        # the command somebody runs at 1700 to find out whether anything is waiting on them.
+        if not found:
+            print('  Nothing open in c3t-roster, c3t-lessons or c3t-exercises.')
         return
     if number is None:
         raise ValueError('Name the pull request: c3tctl approve <repository> <number>')
@@ -1908,12 +1914,19 @@ examples:
     retire.add_argument('--exercise', required=True, metavar='ID',
                         help='the exercise id, as `c3t exercises` prints it')
 
-    add('export', "dump a semester's records as JSON", """\
-Write every record for a semester to stdout as JSON, for the CIC's end-of-term review.
+    add('export', 'dump every record as JSON, stamped with a semester label', """\
+Write every record this platform holds to stdout as JSON, for the CIC's end-of-term review.
+
+--semester is a LABEL, not a filter. There is one season on a range at a time and no row
+carries a semester, so the name you give is stamped into the document and changes nothing
+about what comes out. It is there so a file on somebody's laptop next August says which
+term it is. Asking for a term that never existed produces this term's records under that
+name, which is worth knowing before you trust a filename.
 
     sudo c3tctl export --semester fall26 > fall26.json"""
         ).add_argument('--semester', required=True, metavar='NAME',
-                       help="semester label, for example fall26")
+                       help='semester label stamped into the export, for example fall26; '
+                            'it does not select records')
 
     report = add('report', 'the consolidated report the CIC reads', """\
 Produce the consolidated report: who trained, who is behind, and the AAR skeleton the XO
