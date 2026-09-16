@@ -226,7 +226,16 @@ def deploy_exercise(body: dict):
             # 1715-1750, the block it belongs to, so attendance and the AAR stay honest.
             begin,end = validate_time(d['opens']),validate_time(d['closes'])
         else:
-            begin = datetime.fromisoformat(str(d['date'])+'T16:30:00').replace(tzinfo=zone)
+            # 1620, matching the schedule seed, and not 1630 which this said for months.
+            #
+            # The ten minutes are the whole point of the number: the window is what turns a
+            # login into attendance evidence, and a cadet who sits down early and connects
+            # should have that count. export_lessons.py seeds 1620 and says so; this said
+            # 1630, and the two only ever disagreed when a practice row was absent - which
+            # happens after `c3tctl retire`. Retiring and redeploying 16 SEP at 1312 on the
+            # day therefore moved that night's window forward ten minutes, and the two cadets
+            # who logged in before 1630 left no draft attendance row at all.
+            begin = datetime.fromisoformat(str(d['date'])+'T16:20:00').replace(tzinfo=zone)
             end = begin.replace(hour=18,minute=20)
         conn.execute('INSERT INTO practices(id,date,lesson,lead,kind,window_start,window_end,definition,deployed_at) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,now()) ON CONFLICT(id) DO UPDATE SET definition=EXCLUDED.definition,deployed_at=now()', (d['id'],str(d['date']),d['lesson'],d.get('lead'),d['mode'],begin,end,Jsonb(d)))
         conn.execute('DELETE FROM tasks WHERE practice_id=%s AND NOT(task_id=ANY(%s))', (d['id'],[t['id'] for t in d['tasks']]))

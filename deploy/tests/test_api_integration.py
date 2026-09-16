@@ -298,3 +298,26 @@ def test_a_cadet_cannot_score_their_own_task(platform):
     assert client.post('/v1/review',json={**base,'uid':'alice','task_id':4,'accepted':True,
                                           'score':10,'evidence':'mate'},
                        headers=tokens['bob']).status_code==403
+
+
+def test_deploy_and_the_schedule_seed_agree_on_the_attendance_window(platform):
+    """The window is what turns a login into attendance evidence, and it had two definitions.
+
+    export_lessons.py seeds 1620 - ten minutes early, deliberately, so a cadet who sits down
+    and connects before the block counts. api.deploy hardcoded 1630. ON CONFLICT does not
+    update the window, so they only ever disagreed when the practice row was absent, which is
+    what `c3tctl retire` leaves behind. Retiring and redeploying 16 SEP on the day moved that
+    night's window forward ten minutes and two early logins recorded nothing.
+    """
+    client,host,tokens,test_db,exercise,cadets = platform
+    fresh = dict(exercise, id='window-check')
+    assert client.post('/internal/exercises',json={'definition':fresh},headers=host).status_code==200
+    with test_db() as conn:
+        row = conn.execute("SELECT window_start,window_end FROM practices WHERE id='window-check'").fetchone()
+    # Converted before comparing: a timestamptz comes back in the session's zone, which is UTC
+    # here, so reading .hour off it asks what time it is in the wrong place.
+    from zoneinfo import ZoneInfo
+    here = ZoneInfo('America/New_York')
+    begin, end = row['window_start'].astimezone(here), row['window_end'].astimezone(here)
+    assert (begin.hour, begin.minute) == (16, 20), begin
+    assert (end.hour, end.minute) == (18, 20), end
