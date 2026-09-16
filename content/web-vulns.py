@@ -221,26 +221,80 @@ LESSON = {
         ("<img src=x onerror=alert(1)>", "XSS payload when script tags are filtered"),
         ("{{7*7}}", "SSTI probe; a rendered 49 means evaluation"),
     ],
+    # The box a section gets when nobody filed a plan, and the drills that run on it.
+    # Written as questions about the BOX, not about the cadet's workspace: api-box is built
+    # from a pinned image, so every answer below was measured against it once from a Kali
+    # container and stays true. On 20 OCT the job is naming the class, not re-learning the
+    # tool: broken object level authorization on the report ids, a body field that overrides
+    # a server-held path, verbose errors, and the absolute path that ends the export root.
+    "section_target": "api-box",
     "section_drills": {
         "black": [
-            "Exfiltrate a table over a blind boolean SQLi with a script you write, no sqlmap, and time it.",
-            "Bypass a WAF-filtered XSS using an unusual event handler plus encoding; explain why the filter missed.",
-            "Chain LFI to RCE through log poisoning or a session file, then document each step of the chain.",
+            {
+                "text": "Sweep the report ids. How many answer 200 that your own reports list never showed you?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "The Server header lies. Read /proc/self/status through the export. What does the Name line say?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Take the escaping attachment name report 2 carries all the way to the flag at /root/drill3.txt",
+                "verify": "flag",
+                "where": "root-home",
+            },
         ],
         "gold": [
-            "Find a boolean SQLi oracle on the lab app, prove it with paired requests, and verify a proposed fix.",
-            "Find a stored XSS on a lab app and escalate it to a session-stealing fetch to your own listener.",
-            "Get a PHP webshell past an extension and MIME filter, then prove execution with id.",
+            {
+                "text": "This API refuses with 401, 403, 415 and 500. Which of the four hands you a filesystem path?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Turn the export's artifact field into an arbitrary file read. Hand in /opt/drill/drill2.txt",
+                "verify": "flag",
+                "where": "app-dir",
+            },
+            {
+                "text": "Write the one-line fix for that file read and defend it to a cadet who would just block '..'",
+                "verify": "manual",
+            },
         ],
         "grey": [
-            "Replay a SQLi and an LFI against a lab app, then find both in access logs and write the grep.",
-            "Given a captured web log, classify each suspicious request by vuln class and justify your call.",
-            "Exploit the named lab traversal route to read the supplied test file, then explain the trust failure.",
+            {
+                "text": "Report ids your own list never showed you answer anyway. Name that bug class.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "The export body can replace the name the record stored. Which directory is yours joined onto?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Walk the export out of its own report root and hand in the flag at /opt/drill/flags/drill3.txt",
+                "verify": "flag",
+                "where": "drill-dir",
+            },
         ],
         "red": [
-            "On DVWA low, run id=1' then id=1' ORDER BY 3-- - and record which one errors.",
-            "In the DVWA command injection box, submit 127.0.0.1;whoami and screenshot the username.",
-            "Submit <script>alert(1)</script> in DVWA reflected XSS, then repeat it in the stored XSS box.",
+            {
+                "text": "GET /api/v1/changelog with no token. Which release version leaks the integration password?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "POST /api/v1/token as r.iyer with that password. What bearer token does the API hand back?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "POST report 4's export with artifact ../../etc/passwd. Which shell does the root account use?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
     },
     "pe": {

@@ -200,26 +200,82 @@ LESSON = {
         ("python3 -c \"print(ord('A'))\"", "Character to code point and back with chr"),
         ("gchq.github.io/CyberChef", "Chain decodes visually, Magic auto-detects"),
     ],
+    # The box a section gets when nobody filed a plan, and the drills that run on it.
+    # Written as questions about crypto-box, not about the cadet's own workspace: the box
+    # is a pinned image, so the answers below stay true, while anything counted in a Kali
+    # workspace changes the next time that rolling image is rebuilt. Every answer here was
+    # measured on the box - the note on 80, the timed gauntlet on 7731, and the vault
+    # reader it pays out - and the ones that are not questions are flags the platform
+    # plants and checks itself.
+    "section_target": "crypto-box",
     "section_drills": {
         "black": [
-            "Write a python detector that scores a blob as hex, b64, b32 or URL by charset and length, no guessing",
-            "Take a JWT, decode all three parts, and explain precisely which bytes the signature covers",
-            "Build a five layer nested blob for another section and document the exact decode chain",
+            {
+                "text": "Log stage lines until no new chain appears. How many distinct three-word chains are there?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Run xxd -p -r on a rot13,hex payload without undoing the rot13 first. What exit code do you get?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Walk the vault reader out of its own directory and hand in the flag from root's home",
+                "verify": "flag",
+                "where": "root-home",
+            },
         ],
         "gold": [
-            "Write a decoder for a base64-wrapped hex artifact, validate the recovered file, and handle bad input",
-            "Double URL encode a payload, explain which parse step each layer defeats, and test it",
-            "Decode a session cookie, identify the format, and state what data the app is trusting",
+            {
+                "text": "Clear all eight stages with a client. Which directory does the reward reader call home?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "READ the vault policy file. What stage deadline does it claim the service enforces now?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Hand in the flag sitting in the vault itself, fetched by name with no trick at all",
+                "verify": "flag",
+                "where": "vault",
+            },
         ],
         "grey": [
-            "Carve a file from a hex dump with xxd -p -r and verify it with file and sha256sum",
-            "Find base64 encoded commands in a supplied PowerShell log and recover the plaintext",
-            "URL-decode a lab query, re-encode it, and prove that the server receives the same parameter value",
+            {
+                "text": "Connect to the token service and answer nothing. Time the miss. How long does a stage allow?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Undo four stage chains by hand. How many characters follow the last dash in every token?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Open three fresh connections. How many chain words do stage 1 and stage 2 name each time?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
         "red": [
-            "Run echo -n 'C3T' | xxd and write down the three hex bytes and their ASCII meanings",
-            "Run echo -n 'westpoint' | base64 then pipe that output back through base64 -d",
-            "Paste that same base64 into CyberChef, use From Base64, and confirm you get the same word",
+            {
+                "text": "Curl port 80 on the box and read the HTML comment. Name the file it sends you to.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Read that file. Which TCP port does the issuing service listen on?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Open the gauntlet with nc and undo stage 1's chain in order. What prefix does the token carry?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
     },
     "pe": {

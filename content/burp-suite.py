@@ -200,26 +200,81 @@ LESSON = {
         ("Intruder > Grep-Extract", "Pull a field from each response into a column"),
         ("-x http://127.0.0.1:8080", "Proxy ffuf, curl, or sqlmap through Burp"),
     ],
+    # The box a section gets when nobody filed a plan, and the drills that run on it.
+    # Written as questions about the BOX, not about the cadet's workspace: api-box is built
+    # from a pinned image, so every answer below was measured against it once from a Kali
+    # container and stays true. The night is one JSON API driven by hand in Repeater, and
+    # the ladder is the box's own chain: unauthenticated recon, then a token, then an id
+    # nobody checks, then the export body, then the 500 that hands over its own frame.
+    "section_target": "api-box",
     "section_drills": {
         "black": [
-            "Write a Burp macro or session handling rule that re-auths and replays a CSRF-token-protected POST.",
-            "Chain Intruder cluster bomb plus Grep-Extract to enumerate an IDOR range into a CSV of usernames.",
-            "Build a match-and-replace ruleset that strips CSP and SRI headers, then explain the detection risk.",
+            {
+                "text": "Break the export with a filename that is not there. Which function does the 500 body name?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Read /opt/drill/app.py through that same export. Which bearer token does svc_ingest hold?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Send that token where your own was refused. How many events does the audit endpoint return?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
         "gold": [
-            "Replay a lab request in Repeater, correlate its access-log entry, then explain a proxy/server mismatch.",
-            "Use Repeater to find a hidden parameter, then confirm it with a payload-processing Intruder run.",
-            "Unhide a client-side-only price field with a response match-and-replace and prove the server accepts it.",
+            {
+                "text": "Resend the export POST with Content-Type set to text/plain. Which status code refuses it?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Your list holds two reports. Fetch id 2 by hand. What attachment name does that record carry?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Walk that export outside /srv/reports and hand in the flag at /home/r.iyer/drill3.txt",
+                "verify": "flag",
+                "where": "user-home",
+            },
         ],
         "grey": [
-            "Proxy traffic through Burp, capture a pcap alongside it, and match Burp entries to tshark output.",
-            "From Apache access logs alone, identify which requests came from Intruder and justify the indicators.",
-            "Send a scoped request to Repeater, change one parameter, and save evidence explaining the result.",
+            {
+                "text": "POST /api/v1/token with the changelog credentials. What role does the reply give r.iyer?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "The index never lists export. GET a report's export link. Which status code refuses it?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "POST report 4's export with artifact set to drill3.txt and hand in the flag from /srv/reports",
+                "verify": "flag",
+                "where": "export-dir",
+            },
         ],
         "red": [
-            "Install the Burp CA in Firefox and load an HTTPS site with zero certificate warnings.",
-            "Intercept a login POST, change the password field value, forward it, and screenshot the response.",
-            "Send that same request to Repeater with Ctrl+R, resend it three times, and note the Length column.",
+            {
+                "text": "Send GET /api/v1 to the box from Repeater. How many endpoints does the index list?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "GET /api/v1/changelog needs no token. What password does the 2.3.0 release note leak?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Resend GET /api/v1/reports with the Authorization header deleted. What status code comes back?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
     },
     "pe": {

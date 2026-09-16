@@ -196,26 +196,83 @@ LESSON = {
         ("Host: attacker.thm", "Test password reset host header poisoning"),
         ("replay cookie after logout", "Check for real server-side invalidation"),
     ],
+    # The box a section gets when nobody filed a plan, and the drills that run on it.
+    # Every question is about the BOX, not about the cadet's own workspace: web-box is built
+    # from a pinned image, so the two accounts, the cookie it mints and the length of each
+    # refusal were measured on it once and stay true. Eleven of the twelve are graded by the
+    # platform; the twelfth asks a cadet to argue a finding, which only a person can judge.
+    "section_target": "web-box",
     "section_drills": {
         "black": [
-            "Forge a JWT via a traversal in the kid header or a jku you host, and document the server behavior.",
-            "Script an IDOR sweep that authenticates, pages an API, and diffs owners across two roles.",
-            "Chain a reset-flow flaw with an MFA gap into full account takeover; write the attack path.",
+            {
+                "text": "Read the source out of /opt/drill and take both passwords. Which one does m.ross hold?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+                "exact": True,
+            },
+            {
+                "text": "Forge m.ross's cookie and replay it on every path. How many responses change because of it?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Pull the flag out of /opt/drill, beside the source that names both accounts, and hand it in",
+                "verify": "flag",
+                "where": "app-dir",
+            },
         ],
         "gold": [
-            "Break object authorization on a lab route, propose the server-side check, and test a bypass case.",
-            "Crack a weak HS256 secret with hashcat, resign a token as admin, and prove the privilege gain.",
-            "Test a lab reset flow for token reuse, expiry, and host header poisoning; report which held.",
+            {
+                "text": "Without logging in as m.ross, predict the session cookie that account gets. Give its exact value.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+                "exact": True,
+            },
+            {
+                "text": "Enumerate by size, not by words. What Content-Length does a refusal for a real account carry?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Predictable token or two different refusals: brief your SL on which is the real finding and why",
+                "verify": "manual",
+            },
         ],
         "grey": [
-            "Log in to the lab app, replay a protected request, log out, and test whether the old token still works.",
-            "Write detection logic for an IDOR sweep: many 403s then one 200 from the same session.",
-            "Reconstruct a login, privilege change, and logout from logs, and flag missing session rotation.",
+            {
+                "text": "Four names: jhicks, j.hicks, m.ross, mross. How many of them does this box admit exist?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Log in and read the Set-Cookie line. Which single cookie attribute is the only one it sets?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Log in as jhicks, then as m.ross. What string do both of their session values start with?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+                "exact": True,
+            },
         ],
         "red": [
-            "Log into a lab app, open Burp HTTP history, and write down every flag on the session cookie.",
-            "Copy your JWT and run: echo TOKEN | cut -d. -f2 | base64 -d. Read the claims aloud.",
-            "Change an order ID in the URL by one and record whether you see another user's data.",
+            {
+                "text": "Sign in with curl -i as jhicks / autumn2026. What value, up to the semicolon, does session get?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+                "exact": True,
+            },
+            {
+                "text": "Cut the trailing jhicks off that session value, then base64 -d the rest. What five characters appear?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Try jhicks with the password wrongpw. Copy the sentence the box answers that refusal with.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
     },
     "pe": {

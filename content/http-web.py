@@ -203,26 +203,79 @@ LESSON = {
         ("curl -k https://host/", "Skip TLS certificate validation"),
         ("F12 > Network > Copy as cURL", "Rebuild any browser request in a shell"),
     ],
+    # The box a section gets when nobody filed a plan, and the drills that run on it.
+    # Every question is about the BOX, not about the cadet's own workspace: web-box is built
+    # from a pinned image, so each answer below was measured against it once from a Kali
+    # container and stays true. All twelve are graded by the platform.
+    "section_target": "web-box",
     "section_drills": {
         "black": [
-            "Script a login, extract the CSRF token from the HTML, and reuse it in a second authenticated POST",
-            "Diff responses for the same path with 10 forged headers (X-Forwarded-For, Host, Referer) and report drift",
-            "Decode a session cookie, identify its format, and state exactly what you would need to forge it",
+            {
+                "text": "Read /etc/os-release through /export with no '..' anywhere. Which Debian version is the box?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "The Server value ends in a space. Read /opt/drill/app.py and name the empty attribute behind it.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Walk that parameter out to root's home directory, read the flag there and hand it in",
+                "verify": "flag",
+                "where": "root-home",
+            },
         ],
         "gold": [
-            "Replay a saved request with curl, correlate its server log entry, then change one header and compare",
-            "Find one endpoint that behaves differently for GET vs POST and document the difference",
-            "Change a numeric id in an authenticated request and report whether it is an IDOR, with evidence",
+            {
+                "text": "POST to /robots.txt instead of getting it. What status code does the box answer a POST with?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "The Server header claims Werkzeug. Which HTTP version does the status line actually reply with?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "The /export format parameter is a file name. Read the flag out of /opt/drill/flags and hand it in",
+                "verify": "flag",
+                "where": "drill-dir",
+            },
         ],
         "grey": [
-            "Use curl -i to fetch two lab routes, compare status and headers, and explain the response bodies",
-            "Identify which requests in a log came from curl or a scanner and name the header that gave it away",
-            "Compare proxy and server logs for one request, then explain why a client IP header needs trust rules",
+            {
+                "text": "A bare /export answers 400 and says format must be csv. Name the other format it really serves.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Ask /export for a format it does not know. Its 404 names the directory it read. Give that path.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Compare curl -sSI / with curl -sS -i /. Which header does the HEAD reply leave out?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
         "red": [
-            "Run curl -sSI http://example.com and write down the status code, Server and Content-Type",
-            "Run curl -sS -i -c jar.txt -d 'a=1' https://httpbin.org/post and find your body in the response",
-            "Open F12 Network on any site, click one request, and read its method, status and Host header aloud",
+            {
+                "text": "Run curl -sSI on the box. What server and version does the Server header claim to be?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Fetch /robots.txt with curl. Two rule lines name paths for crawlers. Which keyword starts both?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Request /admin with curl -i. It does not answer 403. Which path does the Location header give?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
     },
     "pe": {

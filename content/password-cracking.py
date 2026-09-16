@@ -185,26 +185,82 @@ LESSON = {
         ("zip2john f.zip > f.hash", "Convert an archive into a crackable hash"),
         ("sudo responder -I eth0 -wv", "Poison LLMNR/NBT-NS to capture NetNTLMv2"),
     ],
+    # The box a section gets when nobody filed a plan, and the drills that run on it.
+    # Every answer below was measured on creds-box itself, never in the Kali workspace: the
+    # box is a pinned image, so a hash, a config line or a daemon reply stays true, while a
+    # workspace count changes the next time that rolling image is rebuilt. All four hashes
+    # crack out of rockyou in seconds, so the whole chain fits inside the 1715-1750 block.
+    # Nothing here asks for a directory count - a planted flag lands in the profile directory
+    # and would change one. All twelve are graded by the platform.
+    "section_target": "creds-box",
     "section_drills": {
         "black": [
-            "Write a custom .rule file from a leaked policy, then measure its hit rate against best64",
-            "Capture NetNTLMv2 with Responder and relay it with ntlmrelayx instead of cracking it",
-            "Benchmark hashcat -b on your hardware and build a time-budgeted attack plan for bcrypt vs NTLM",
+            {
+                "text": "Load the slower of the two crypt hashes in shadow.bak into john. What iteration count does it print?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Read the box's live /etc/shadow through the daemon. How many accounts carry a crackable hash?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Walk GET out of the profile directory, pull the flag from root's home, and hand it in",
+                "verify": "flag",
+                "where": "root-home",
+            },
         ],
         "gold": [
-            "Dump a web app's user table, identify the hash and salt scheme, and crack the weakest ten",
-            "Build a wordlist with cewl from a target site, then spray it at the login with ffuf",
-            "Build a mask and rule for a supplied salted hash set, compare success rates, and explain the cost",
+            {
+                "text": "Point john at the whole shadow.bak. Its warning names a second hash type it did not load.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Force that second type against rockyou. What is svc_sync's password?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Authenticate to 8140 with a cracked account and read the flag out of the box's own backups",
+                "verify": "flag",
+                "where": "backups",
+            },
         ],
         "grey": [
-            "Identify a supplied hash format, select its hashcat mode, and crack it with the provided small wordlist",
-            "From a pcap of an NTLM authentication, extract the NetNTLMv2 hash and explain the challenge",
-            "Given auth.log and a cracked account, reconstruct when the credential was first misused",
+            {
+                "text": "The jhicks line in shadow.bak starts with $1$. Which hashcat mode number matches that format?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Crack that jhicks hash with john against rockyou. What password comes out?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Log into 8140 as jhicks and fetch the flag the daemon serves from its profile directory",
+                "verify": "flag",
+                "where": "profiles",
+            },
         ],
         "red": [
-            "Run 'echo -n password | md5sum', then crack that hash with hashcat -m 0 and rockyou.txt",
-            "Use unshadow on the lab box's passwd and shadow, then run john with rockyou.txt",
-            "Run zip2john on the provided secret.zip and crack it with john; report the password",
+            {
+                "text": "Read the box's robots.txt. Name the disallowed directory holding the nightly account export.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "That export lists svc_backup with a raw sha1. Crack it with hashcat -m 100 and rockyou.txt.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "AUTH to 8140 as svc_backup with that password, then GET baseline.conf. What shell does it set?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
     },
     "pe": {

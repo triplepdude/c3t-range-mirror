@@ -187,26 +187,78 @@ LESSON = {
         ("dd if=f of=o bs=1 skip=N", "Extract raw bytes from offset N onward"),
         ("pngcheck -v f.png", "Walk PNG chunks and verify every CRC"),
     ],
+    # The box a section gets when nobody filed a plan, and the drills that run on it.
+    # Every answer below was measured on files-box itself, which is built from a pinned
+    # image with fixed bytes, so an offset, a stored name and a checksum stay true. Nothing
+    # here asks about the cadet's own workspace, whose package and file counts move.
+    "section_target": "files-box",
     "section_drills": {
         "black": [
-            "Craft a GIF/JS or PDF/ZIP polyglot that passes a content-type check and explain why it parses twice",
-            "Write a python3 script that walks PNG chunks yourself and prints type, length, and CRC validity",
-            "Hide data in a PNG so binwalk, strings, and exiftool all miss it, then swap with another cadet to break",
+            {
+                "text": "Nothing on this box links a file reader. Find the one the drop hides and read root's home with it.",
+                "verify": "flag",
+                "where": "root-home",
+            },
+            {
+                "text": "That reader has an honest twin. Read the server source and name the call /files uses that it does not.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Build a PNG with a ZIP on its end that survives file, unzip and binwalk, then swap it to break.",
+                "verify": "manual",
+            },
         ],
         "gold": [
-            "Bypass an image upload filter with a polyglot, then explain what server-side check would have stopped you",
-            "Take a file downloaded from a web app and prove from magic bytes that its Content-Type header lied",
-            "Carve an embedded file using its offset and length, then prove the output using its magic and hash",
+            {
+                "text": "Only one frame carries data past IEND. Which sector does that frame's Source field name?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Carve the note off that frame. Which query parameter does the call it names take?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Turn that parameter into a path and read the flag beside the server source in /opt/drill.",
+                "verify": "flag",
+                "where": "app-dir",
+            },
         ],
         "grey": [
-            "Run file, xxd and strings on three supplied files and identify each format despite its extension",
-            "Given a file whose extension was changed to evade a scanner, document the evidence that proves the swap",
-            "Compare a known-good binary to a trojanized copy: hash both, then locate the differing byte ranges",
+            {
+                "text": "handover.pdf is no PDF, and 362 is only its packed size. Give the original size its gzip header holds.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Carve the archive out of overlay.png at the offset binwalk reports and name the file inside.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Unwrap telemetry.bin down to plain text. Which frame number was re-shot at longer exposure?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
         "red": [
-            "Run file, then xxd -l 16, on three provided files and write down each real format from its magic bytes",
-            "Run strings -n 8 mystery.bin | grep -i flag and read the flag out; then try exiftool on the image",
-            "Run binwalk on cat.png, note the offset it reports, and extract with binwalk -e, then unzip the result",
+            {
+                "text": "Pull handover.pdf off the drop and run xxd -l 2 on it. Give the two bytes it prints, in hex.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Run binwalk on overlay.png. At what decimal offset does it report the Zip archive?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "The drop lists one file the imager never wrote. Download it from /files and hand in the flag.",
+                "verify": "flag",
+                "where": "share",
+            },
         ],
     },
     "pe": {

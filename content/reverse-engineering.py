@@ -184,26 +184,78 @@ LESSON = {
         ("b *main+42 ; run ; info reg", "Break at an offset and dump registers"),
         ("x/s $rsi", "Read the string a register points at"),
     ],
+    # No section_target: no catalogue box hands out binaries, so these run on the cadet's
+    # own workspace. Every graded answer is a property of the ELF format or of the x86-64
+    # instruction set, measured on bytes and binaries the cadet builds themselves - never
+    # a size, offset or count taken from a package in the rolling Kali image. The
+    # workspace carries objdump, readelf, nm, radare2 and cc but no gdb, ltrace or Ghidra,
+    # so the two drills that want a debugger or a decompiler stay manual.
     "section_drills": {
         "black": [
-            "Defeat an anti-debug crackme: bypass ptrace and a timing check without patching the file on disk",
-            "Write a Ghidra or angr script that recovers the key automatically instead of by hand",
-            "Reverse a stripped Go or Rust binary and recover function names from its runtime metadata",
+            {
+                "text": "Zero e_shoff in a copy of a binary you built. It still runs. Name the header table the loader reads",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Disassemble 31 c0 next to 48 31 c0. What does the 48 prefix change the destination register to?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Beat a ptrace anti-debug check with an LD_PRELOAD stub, not by patching the file on disk",
+                "verify": "manual",
+            },
         ],
         "gold": [
-            "Reverse a client-side WebAssembly or minified JS check and reimplement it as a Python solver",
-            "Recover an ELF's input check in Ghidra, confirm it in gdb, and write a solver that handles an edge case",
-            "Use Ghidra to find how a binary builds an auth header, then forge that header with curl",
+            {
+                "text": "Build the same C source with cc and again with cc -no-pie. What Type does readelf -h give the second?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Disassemble main of a program whose only call is puts. Which register holds the string at the call?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Reimplement a check you recovered as a Python solver and run it on inputs your SL chooses",
+                "verify": "manual",
+            },
         ],
         "grey": [
-            "Find a supplied crackme's comparison in Ghidra and verify one accepted input and one rejected input",
-            "Extract IOCs from a sample statically only: strings, imports, and section entropy, no execution",
-            "Diff a patched and unpatched binary with radiff2 and describe what a defender would see change",
+            {
+                "text": "readelf -h prints an entry point address. Run nm and name the symbol that sits at it.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Disassemble 85 c0 75 05 c3. The 75 is jne. Which single byte value makes that same jump je?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Copy a binary you built, flip a single byte in the copy, then radiff2 the pair. How many differ?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
         "red": [
-            "Run file, strings, and ltrace on the crackme and write down the password strcmp receives",
-            "Open the same binary in Ghidra, auto-analyze, and rename main's input variable to user_input",
-            "In gdb: b main, run, then 'info registers' and 'x/s $rdi'; report what each shows",
+            {
+                "text": "Run xxd -l 4 on any Linux binary. After byte 0x7f, which three ASCII letters open the file?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Disassemble the raw bytes 31 c0 c3 as x86-64 with objdump -b binary. Name the first instruction",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Run readelf -h on a compiled Linux binary. What does it print on the Class line?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
     },
     "pe": {

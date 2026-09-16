@@ -188,26 +188,81 @@ LESSON = {
         ("schtasks /query /fo LIST /v", "List Windows scheduled tasks in detail"),
         ("Get-WinEvent -LogName Security", "Read the Windows security event log"),
     ],
+    # The box a section gets when nobody filed a plan, and the drills that run on it. This
+    # box is graded on findings rather than on a foothold: the posture agent on 9100
+    # publishes the host's own configuration, the work is naming what is wrong in it, and
+    # the file read is only the proof that a finding is not theoretical. Every answer below
+    # was measured against the pinned image, so a count or a value taken here stays true.
+    # Port 22 is a banner and nothing else, and no drill ever spends the leaked credential
+    # on a login. Eleven of the twelve are graded by the platform.
+    "section_target": "hardening-box",
     "section_drills": {
         "black": [
-            "Write a hardening script that baselines, applies policy, and prints a diff, tested on a clean VM",
-            "Plant three chained persistence mechanisms on a lab box, swap with a peer, and race to full eviction",
-            "Tune an auditd or Sysmon config that catches your own privesc technique with no false positives",
+            {
+                "text": "The report says which rows it read live. Name the field listing the two it did not.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "One row it did not read is a lie. Read /etc/os-release off the box and name the real OS.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Read the flag out of root's home through the agent's evidence endpoint and hand it in",
+                "verify": "flag",
+                "where": "root-home",
+            },
         ],
         "gold": [
-            "Harden a LAMP host without dropping the scored web app: TLS, headers, and least-privilege PHP",
-            "Harden SSH and sudo on a lab VM, prove legitimate access still works, and test one failed abuse case",
-            "Find and remove a webshell in a live web root, then explain how it was uploaded",
+            {
+                "text": "Take the cron row and the sudo row to your SL as findings: what each grants, and the fix.",
+                "verify": "manual",
+            },
+            {
+                "text": "Read the agent's undocumented endpoint. It masks by key name; name the credential it misses.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Read the flag out of the evidence root the way the auditor does, and hand it in",
+                "verify": "flag",
+                "where": "evidence",
+            },
         ],
         "grey": [
-            "From a provided auth.log and bash_history, build a timeline of the intrusion with timestamps",
-            "Write auditd rules that would have caught the priv-esc lesson's SUID abuse, then test them",
-            "Disable an unused lab service, restrict its listener, and verify the required service still responds",
+            {
+                "text": "The agent's authentication list names a path its index never documents. Name that path.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "In the inventory's permissions table exactly one file is mode 0777. Give its full path.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "In the accounts table one service account still has an interactive shell. Name it.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
         "red": [
-            "On the lab box run ss -tulpn and systemctl list-units --type=service; save both to files",
-            "Set ufw to default deny incoming, allow 22 from your subnet and 80/tcp, then enable it",
-            "Set PermitRootLogin no in /etc/ssh/sshd_config, restart ssh, and verify with a login attempt",
+            {
+                "text": "nmap the box, then read the agent's services section on 9100. How many TCP ports are open?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Ask the agent on 9100 for the ssh section of its inventory. What is PermitRootLogin set to?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Read baseline.txt from port 80. Which control bars a reusable password for remote admin?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
     },
     "pe": {

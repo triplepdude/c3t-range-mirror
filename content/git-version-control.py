@@ -198,26 +198,79 @@ LESSON = {
         ("curl -s HOST/.git/HEAD", "Test a web host for an exposed .git directory"),
         ("git-dumper URL/.git/ ./loot", "Rebuild a source tree from an exposed .git"),
     ],
+    # The box a section gets when nobody filed a plan, and the drills that run on it.
+    # Every answer below was measured on git-box itself, which is built from a pinned image,
+    # so a count or a path taken off it stays true; nothing here asks about the cadet's own
+    # Kali workspace, whose contents move every time that image is rebuilt. Eleven of the
+    # twelve are graded by the platform; the twelfth asks a cadet to defend a judgement.
+    "section_target": "git-box",
     "section_drills": {
         "black": [
-            "Dump a .git with no directory listing, then rebuild deleted branches from packed-refs and fsck.",
-            "Write a script that scans a host list for /.git/HEAD, /.svn/, and .git.zip and reports hits.",
-            "Rewrite a repo's history with git filter-repo to purge a key, then explain what still leaks.",
+            {
+                "text": "Autoindex is off: /.git/objects/ answers 403. Name the file that enumerates every ref.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Chain clone to recovered token to file read: pull /root/drill2.txt and hand the flag in",
+                "verify": "flag",
+                "where": "root-home",
+            },
+            {
+                "text": "Purge the token from a clone with git filter-repo, then say what still leaks after it",
+                "verify": "manual",
+            },
         ],
         "gold": [
-            "Find an exposed .git on a lab web app, dump it, and pull one credential out of past commits.",
-            "Resolve a conflicting section-plan merge, explain both changes, and prove make check still passes.",
-            "Set up a gitleaks pre-commit hook on a team repo and prove it blocks a planted AWS-style key.",
+            {
+                "text": "The deleted file names a support endpoint nothing on the site links to. Give its URL path.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Recover the token from history and read /etc/passwd with it. What shell does deploy have?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Read /home/gtaylor/drill3.txt through that endpoint and hand the flag in",
+                "verify": "flag",
+                "where": "user-home",
+            },
         ],
         "grey": [
-            "Create a branch for your section plan, inspect the diff, commit it, and draft the pull request.",
-            "Given a repo, build a timeline of who introduced and who removed a secret, with commit hashes.",
-            "Write the nginx or Apache rule that blocks /.git and verify it with curl before and after.",
+            {
+                "text": "The newest commit in that history deletes one file. Give the path it removed.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Two people authored this repo. Name the one whose commit removed that file.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Fetch /.git/config off the web host itself. Which host does the origin remote name?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
         "red": [
-            "Run git init, create a file, git add it, git commit -m 'first', and read git log --oneline.",
-            "Create a branch with git switch -c test, commit a change, and merge it back into main.",
-            "Run curl -s http://TARGET/.git/HEAD against the lab host and write down exactly what returns.",
+            {
+                "text": "Scan the box with nmap. How many TCP ports are open?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Ask the box for /.git/HEAD with curl. Which ref does the one-line reply name?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Clone that .git into a directory of your own, then git log --oneline. How many commits?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
     },
     "pe": {

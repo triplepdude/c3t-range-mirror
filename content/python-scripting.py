@@ -190,26 +190,82 @@ LESSON = {
         ("p64(addr); cyclic(200)", "pwntools packing and offset pattern"),
         ("python3 -m http.server 8000", "Serve the current directory for file transfer"),
     ],
+    # The box a section gets when nobody filed a plan, and the drills that run on it.
+    # Written as questions about crypto-box, not about the cadet's own workspace: the box
+    # is a pinned image, so the answers below stay true, while anything counted in a Kali
+    # workspace changes the next time that rolling image is rebuilt. Every answer here was
+    # measured on the box - the note on 80, the timed gauntlet on 7731, and the vault
+    # reader it pays out - and the ones that are not questions are flags the platform
+    # plants and checks itself.
+    "section_target": "crypto-box",
     "section_drills": {
         "black": [
-            "Write a threaded fuzzer with ThreadPoolExecutor that filters soft 404s by response length",
-            "Script a full auth chain: grab a CSRF token, log in, then hit an authenticated API endpoint",
-            "Build a pwntools template that connects, leaks an offset with cyclic, and drops to interactive",
+            {
+                "text": "Answer a stage with the token from the stage before it. How many of the next eight clear?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Send 5000 bytes and never terminate the line. What does the box do to your connection?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Turn the vault reader onto root's home directory and hand in the flag you find there",
+                "verify": "flag",
+                "where": "root-home",
+            },
         ],
         "gold": [
-            "Build a log parser with argparse, malformed-line handling and CSV output, then test it on bad input",
-            "Script an IDOR sweep over a numeric id range and flag any response whose length changes",
-            "Add argparse to that script so it takes url, id range and a cookie on the command line",
+            {
+                "text": "Dribble a correct token a byte at a time across eight seconds. Is the clock per packet or per line?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Clear four stages, drop the socket, reconnect. Which stage number does the box hand you?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Read the flag out of the service state directory /var/lib/keymaster, beside issued.log",
+                "verify": "flag",
+                "where": "keymaster-state",
+            },
         ],
         "grey": [
-            "Write a parser that reads auth.log and prints failed logins per source IP, sorted by count",
-            "Use requests to fetch three lab URLs with a timeout and print each status, length and failure",
-            "Use subprocess to drive file and sha256sum over a directory and emit a CSV inventory",
+            {
+                "text": "Script an answer to the first stage only. What does the box print back when your token matches?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Hand sock.send a str instead of bytes. Name the exception Python raises at that call.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Clear all eight stages with your client, then hand in the flag the vault holds by name",
+                "verify": "flag",
+                "where": "vault",
+            },
         ],
         "red": [
-            "In python3, run: import requests; r = requests.get('https://example.com'); print(r.status_code)",
-            "Write hello.py that uses argparse to take -n NAME and prints a greeting, then run it twice",
-            "Copy the socket banner grab from the demo into a file and run it against a known open port",
+            {
+                "text": "Point the demo socket banner grab at port 7731. Which version does the service claim for itself?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Print the bytes recv hands back. Which escape ends every line inside that repr?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Connect, answer nothing, keep reading. Which single word does the box print after every miss?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
     },
     "pe": {

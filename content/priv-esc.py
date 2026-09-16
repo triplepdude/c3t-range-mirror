@@ -186,26 +186,80 @@ LESSON = {
         ("accesschk.exe -uwcqv user *", "Show services your user can reconfigure"),
         ("winPEASx64.exe quiet", "Automated Windows enumeration"),
     ],
+    # The box a section gets when nobody filed a plan, and the drills that run on it.
+    # Nobody gets a shell on linux-box, so the SUID find and the nightly job are things a
+    # cadet READS - through the agent's file read on 9001 - and reasons over, never things
+    # they run. Every question below is about the box, which is built from a pinned image,
+    # so the answers were measured on it once and stay true. Eleven of the twelve are
+    # graded by the platform; the gold fix is argued out loud and stays with the SL.
+    "section_target": "linux-box",
     "section_drills": {
         "black": [
-            "Chain two misconfigs: a writable PATH into a cron job, and script the whole chain in one payload",
-            "Escalate on Windows using SeBackupPrivilege only: dump SAM and SYSTEM, then pass the hash",
-            "Rewrite one linpeas check as a standalone script that runs quietly and leaves no files on disk",
+            {
+                "text": "FETCH /proc/self/status through the agent. Which numeric Uid is the file read running as?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "FETCH /proc/self/cmdline. Give the full path of the script the agent is running.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Chain both reads: pull the flag out of /opt/drill/flags, beside that script, and hand it in.",
+                "verify": "flag",
+                "where": "drill-dir",
+            },
         ],
         "gold": [
-            "From a webshell as www-data, escalate via a sudo NOPASSWD entry found through the web app config",
-            "Find a lab sudo misconfiguration, prove its escalation path, then apply and test a least-privilege fix",
-            "Abuse a writable web root owned by root's cron backup script to get a root shell",
+            {
+                "text": "Read backup.sh again. Which find action does the nightly job run over the writable share?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "backup.sh names find by absolute path. Which environment variable does that stop you abusing?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Write the least-privilege fix for that nightly job and defend it to your SL in one minute.",
+                "verify": "manual",
+            },
         ],
         "grey": [
-            "Escalate on a lab box, then find every log line and auditd event your actions generated",
-            "Run sudo -l on the lab host, inspect the allowed binary, and demonstrate its approved escalation path",
-            "Reconstruct an escalation from artifacts only: bash_history, /var/log/auth.log, and file mtimes",
+            {
+                "text": "FETCH /var/log/drill.log. One source address is behind every failed login. Give it.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "That log fails on two account names. Read /etc/passwd through the agent: which one exists?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Pull the flag that sits beside drill.log in /var/log, and hand it in.",
+                "verify": "flag",
+                "where": "logs",
+            },
         ],
         "red": [
-            "On the lab box run id, sudo -l, and uname -a, and write down what each output tells you",
-            "Run 'find / -perm -4000 -type f 2>/dev/null', pick one hit, and look it up on GTFOBins",
-            "Use the GTFOBins sudo entry for your box to get a root shell, then prove it with id",
+            {
+                "text": "Ask the agent on 9001 for STATUS. Which account does the nightly job run as?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "FETCH /usr/local/bin/backup.sh through that agent. Which directory does the nightly job sweep?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "FETCH /var/log/drill.log. How many of its lines are cron starting the backup job?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
     },
     "pe": {

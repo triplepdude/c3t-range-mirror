@@ -190,26 +190,78 @@ LESSON = {
         ("binwalk -e file", "Find and extract embedded files"),
         ("exiftool file", "Dump metadata and hidden comment fields"),
     ],
+    # The box a section gets when nobody filed a plan, and the drills that run on it. The
+    # same drop the 7 OCT lesson takes apart, read here as evidence: who, when, with what
+    # tool. Every answer was measured on files-box, whose artefacts are written into the
+    # image with a fixed timestamp and fixed bytes, so a hash and an mtime stay true.
+    "section_target": "files-box",
     "section_drills": {
         "black": [
-            "Plant a DKOM-style hidden process, then prove it via a pslist vs psscan diff you script",
-            "Anti-forensics round: timestomp a file, then detect it using ctime and $MFT $FN vs $SI times",
-            "Write a plaso filter file that reduces a full super timeline to one attacker session",
+            {
+                "text": "Four gzip members in this drop carry an embedded mtime. Give the one time all four record.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "The log shows the reader walked out of the drop. Walk it to root's home and hand in the flag.",
+                "verify": "flag",
+                "where": "root-home",
+            },
+            {
+                "text": "Reproduce the refused request from the log. What absolute path does the 404 say it tried?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
         "gold": [
-            "From a web server image, reconstruct the webshell upload using access.log plus file MACB times",
-            "Correlate file MACB times with shell history, test an alternative timeline, and explain uncertainty",
-            "Correlate a session cookie found in memory with the matching request in the access log",
+            {
+                "text": "Both frames name a node and a sector. Which one carries no Author field at all?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Line the carved log against the drop. One artefact came twice. Name the endpoint the index never links.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Say who worked this drop, when and with what tool, and name the claim the metadata cannot support.",
+                "verify": "manual",
+            },
         ],
         "grey": [
-            "Build a mactime timeline of a provided image and mark the first and last attacker action",
-            "Recover one deleted file from the supplied image with fls and icat, then verify its type and hash",
-            "Run Volatility netscan on a memory sample and identify the C2 IP, port, and owning process",
+            {
+                "text": "dump.raw reads as noise. Carve the log hidden in it. Which client IP made every request?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "One request in that log was refused. Name the file outside the drop it asked the server for.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Aim that same request at /opt/drill/flags instead and hand in the flag it returns.",
+                "verify": "flag",
+                "where": "drill-dir",
+            },
         ],
         "red": [
-            "Run sha256sum on a provided image, save the output, and re-verify it with sha256sum -c",
-            "Run mmls disk.dd, then mount -o ro,loop,offset=1048576 disk.dd /mnt/ev and ls the result",
-            "Run exiftool and binwalk on the provided photo, then extract the hidden file it contains",
+            {
+                "text": "Pull range-map.png off the drop and hash it. Give the sha256 you would write in your notes.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Run exiftool on range-map.png. Which person does the Author field name?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Same file, same tool. Which software wrote that frame, by name and version?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
     },
     "pe": {

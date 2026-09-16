@@ -188,26 +188,84 @@ LESSON = {
         ("tshark -r f.pcap -q -z io,phs", "Protocol hierarchy from the CLI"),
         ("editcap -A/-B time in out", "Slice a capture down to a time window"),
     ],
+    # The box a section gets when nobody filed a plan, and the drills that run on it.
+    # Every answer below was measured on capture-box itself, not in a Kali workspace: the
+    # box is pinned, so its heartbeat rotation and its saved capture stay what they were,
+    # while a count taken on the rolling workspace image is wrong the next time it builds.
+    # The ladder is the box's own chain - read the wire, name where the credential sits,
+    # decode and replay it, then walk the fetch parameter out of the spool. Only one flag
+    # place on this box is reachable by the packet work alone, and gold has it; the flag
+    # black hands in needs the traversal, and its text says so. Eleven of twelve are graded.
+    "section_target": "capture-box",
     "section_drills": {
         "black": [
-            "Write a tshark one-liner that flags beacons: group by conversation, report interval stddev",
-            "Exfil a file over DNS TXT queries, then rebuild it from your own capture with tshark only",
-            "Defeat a custom-port C2 capture using Decode As plus a Lua dissector for its header",
+            {
+                "text": "Five heartbeat forms rotate and only one carries the credential. How many seq apart does it repeat?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Send udp/9930 a datagram that does not start with BKP/1. Give the last word of the unicast reply.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Chain it: credential off the wire, then walk the fetch name out of the spool. Flag from root's home.",
+                "verify": "flag",
+                "where": "root-home",
+            },
         ],
         "gold": [
-            "Capture a login to DVWA or Juice Shop and pull the session cookie from the raw stream",
-            "Extract a file from a supplied capture, hash it, and correlate its transfer with the server log",
-            "Set SSLKEYLOGFILE, browse an HTTPS site, and read your own POST body in Wireshark",
+            {
+                "text": "Recover the Basic credential from the chatter and decode it. Type the password exactly.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+                "exact": True,
+            },
+            {
+                "text": "Use that credential on the log spool. agent.err names a peer that stopped answering. Give its IP.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "The spool index lists a file that is not a log. Fetch it by name, no traversal, and hand it in.",
+                "verify": "flag",
+                "where": "logs",
+            },
         ],
         "grey": [
-            "From a provided pcap, build a timeline of every DNS query with tshark -T fields",
-            "Identify the exfil flow with Statistics > Conversations and justify it by bytes and duration",
-            "Capture your own curl request to the lab host and follow its TCP stream to explain the HTTP exchange",
+            {
+                "text": "Capture udp/9930 to a file, then read frame times with tshark -T fields. Seconds between beacons?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Run the protocol hierarchy on the box's saved capture. How many of its frames are UDP?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Follow the TCP stream in that capture. Name the request header that carries the credential.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
         "red": [
-            "Run sudo tcpdump -i eth0 -w lab.pcap, browse http://example.com, stop with Ctrl-C",
-            "Open lab.pcap in Wireshark and type ip.addr == 93.184.216.34 in the display filter bar",
-            "Right-click any HTTP packet, choose Follow > HTTP Stream, and read the GET request aloud",
+            {
+                "text": "Run sudo tcpdump -i eth0 -n -A udp port 9930. Which node name does the HELLO line announce?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "The box serves a saved capture under /captures/. Download it and open it. How many packets?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "In that capture, follow the one TCP stream. Which log file name does the GET ask for?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
     },
     "pe": {

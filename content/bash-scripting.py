@@ -192,26 +192,82 @@ LESSON = {
         ("cmd 2>&1 | tee out.txt", "Show output and save both streams to a file"),
         ("echo >/dev/tcp/host/port", "Bash builtin TCP connect, no nc needed"),
     ],
+    # The box a section gets when nobody filed a plan, and the drills that run on it.
+    # Written as questions about crypto-box, not about the cadet's own workspace: the box
+    # is a pinned image, so the answers below stay true, while anything counted in a Kali
+    # workspace changes the next time that rolling image is rebuilt. Every answer here was
+    # measured on the box - the note on 80, the timed gauntlet on 7731, and the vault
+    # reader it pays out - and the ones that are not questions are flags the platform
+    # plants and checks itself.
+    "section_target": "crypto-box",
     "section_drills": {
         "black": [
-            "Write a script that reads nmap -oG output and auto-launches the right follow-up tool per service",
-            "Add rate limiting and randomized ordering to your sweeper so it does not trip a flat-rate IDS",
-            "Rewrite one of your loops as a coproc or FIFO worker pool and compare wall time against xargs -P",
+            {
+                "text": "Fire thirty connections at once with xargs -P. How many does the box serve before it says busy?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Decode a chain in the wrong order. Which set -o option makes the pipeline notice base64 -d failed?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Point the vault reader at root's home, one directory the join was never meant to reach",
+                "verify": "flag",
+                "where": "root-home",
+            },
         ],
         "gold": [
-            "Build a file-hash baseline script that handles spaces and failed reads, then detects an edited file",
-            "Build a script that fuzzes one URL parameter from a wordlist and flags responses of unusual length",
-            "Parse a JSON API response with jq inside a loop and extract every user id into a clean list",
+            {
+                "text": "Run your finished client under dash instead of bash. Which feature does dash refuse outright?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Sit on one connection and answer nothing at all. After how many seconds does the box hang up?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Read the flag out of the drill directory at /opt/drill/flags and hand it in",
+                "verify": "flag",
+                "where": "drill-dir",
+            },
         ],
         "grey": [
-            "Write a script that walks /var/log and reports the top 10 source IPs by failed SSH login",
-            "Loop over three named lab hosts, probe one approved port, and save each result with its exit status",
-            "Script a baseline: hash every file in /etc, save it, then diff a second run to catch tampering",
+            {
+                "text": "Parse a stage line in bash. Which single character separates the words inside chain=?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Clear a full run and watch the chains. From stage 3 on, how many words does each one name?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Win the gauntlet from a bash script and hand in the flag the vault holds by name",
+                "verify": "flag",
+                "where": "vault",
+            },
         ],
         "red": [
-            "Write hello.sh with a shebang, chmod +x it, run it, then echo $? and confirm you see 0",
-            "Set f='my file.txt'; touch it; run rm $f then rm \"$f\" and explain the difference you saw",
-            "Write a for loop over {1..10} that prints each number, then change it to ping 10.10.10.$i",
+            {
+                "text": "Which coreutils tool, in one pipe stage, undoes the rot13 word on a stage payload?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Which two xxd flags turn the hex word on a stage payload back into text?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Open the box on fd 3 with bash alone. Which redirection operator makes that fd read-write?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
     },
     "pe": {

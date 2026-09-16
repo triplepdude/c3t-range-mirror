@@ -206,26 +206,81 @@ LESSON = {
         ("curl -sSI http://host/", "Response headers only: status and Server"),
         ("dig +short name A", "Just the A records, with no ceremony"),
     ],
+    # The box a section gets when nobody filed a plan, and the drills that run on it.
+    # Written as questions about the BOX rather than about the cadet's own Kali: service-box
+    # is built from a pinned image, so every banner, account and count below was measured on
+    # it once and stays true, while anything counted in a workspace changes when that image
+    # is rebuilt. Eleven of the twelve are graded by the platform.
+    "section_target": "service-box",
     "section_drills": {
         "black": [
-            "Script it: chain ss, awk and nc to banner every local listener and emit one CSV line each",
-            "Decode /proc/net/tcp by hand into host:port lines and prove it matches ss -tlpn on the same box",
-            "Use nmap -sA and hping3 to decide whether the filter is stateful and where probes die",
+            {
+                "text": "udp/69 names a roster. Read it through 67: how many of its six accounts does 79 still answer for?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Turn the LOG argument on 67 into a path: read /root/drill2.txt with it and hand in the flag.",
+                "verify": "flag",
+                "where": "root-home",
+            },
+            # A program is the deliverable, so a Section Leader watches it run. There is no
+            # one string a board could match that would tell a working client from a lucky one.
+            {
+                "text": "Script the chain: read the roster off 67 and report which of its names 79 still answers for.",
+                "verify": "manual",
+            },
         ],
         "gold": [
-            "Given three unreachable ports, classify each as closed, filtered or dead host, with evidence",
-            "Break DNS on purpose in resolv.conf, then prove by IP that the service was never down",
-            "Compare ss -tulpn on the host with an external nmap and account for every difference",
+            {
+                "text": "WHO on 67 names two accounts on duty. Ask 79 about both: which of the two cannot log in at all?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Read auth.log through 67: one username fails over and over and 79 has no account for it. Name it.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Ask 79 where jhicks lives, then read drill3.txt out of that home directory through LOG on 67.",
+                "verify": "flag",
+                "where": "user-home",
+            },
         ],
         "grey": [
-            "Map the lab subnet: prove with ip r which addresses are local and which cross the gateway",
-            "Find a service on a nonstandard port with ss and nc, then name the product from its banner",
-            "Capture your own nc probe in tcpdump and point out the SYN, the reply and any retransmits",
+            {
+                "text": "One TCP listener never answers. Send it a line, then read the spool on 67: which log did it reach?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Send 67 a verb it does not have. Which numeric code does the refusal come back with?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "udp/69 names a file in /etc/drill. Walk LOG out of the spool to /etc/drill/drill3.txt and hand it in.",
+                "verify": "flag",
+                "where": "service-config",
+            },
         ],
         "red": [
-            "Run ip -br a then ip r; write down your interface, your /24 and your default gateway",
-            "Run ss -tulpn and list every socket bound to 127.0.0.1, which no outside scan can reach",
-            "Run nc -zv 10.10.10.5 22 80 8080 and record which ports answered and which timed out",
+            {
+                "text": "Connect to TCP 67 with nc. What service name and version does the banner give before you type?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "No TCP scan sees it. Run nc -u to port 69 and read the reply: which TCP port does it call intake?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Send LOGS to TCP 67 to list the spool, then LOG drill3.txt and hand in what comes back.",
+                "verify": "flag",
+                "where": "logs",
+            },
         ],
     },
     "pe": {

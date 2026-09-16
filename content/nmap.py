@@ -208,26 +208,81 @@ LESSON = {
         ("nmap -oA scans/target host", "Save normal, grepable, and XML output at once"),
         ("proxychains nmap -sT -Pn h", "Scan through a SOCKS pivot to an internal host"),
     ],
+    # The box a section gets when nobody filed a plan, and the drills that run on it.
+    # service-box is the scan report that lies: 67 reads as dhcps, 69/udp as tftp, and the
+    # default top-1000 sweep finds only one of the four listeners. Every number below was
+    # measured against the pinned image, not against a cadet's own Kali, which is rebuilt
+    # from a rolling distribution. Eleven of the twelve are graded by the platform.
+    "section_target": "service-box",
     "section_drills": {
         "black": [
-            "Tune a -p- scan for a rate-limited target: compare --min-rate, --max-retries, and -T against ground truth",
-            "Write your own NSE script that flags one condition your team cares about, and run it across a range",
-            "Pivot two hops with chisel and enumerate a subnet you cannot route to, documenting every constraint",
+            {
+                "text": "Open sockets to 67 until it refuses with 421. How many clients does this node serve at once?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "The scan found the port; 67 reads files. Walk its LOG argument to /root/drill2.txt and hand it in.",
+                "verify": "flag",
+                "where": "root-home",
+            },
+            # The deliverable is a script somebody reads, so it is signed off in the room.
+            # No accepted string separates a working NSE script from a lucky one.
+            {
+                "text": "Write an NSE script that names drillctl off the 67 banner, run it on the box, show your SL the output.",
+                "verify": "manual",
+            },
         ],
         "gold": [
-            "Scan a web target, then chain http-enum and http-title output into feroxbuster or ffuf automatically",
-            "Find a service on a nonstandard port with -sV and prove what it is before assuming from the number",
-            "Compare two -oA baselines with ndiff, validate a changed service by hand, and explain one false lead",
+            {
+                "text": "Only udp/69 describes this box in one piece. Which directory does its reply call the spool?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "-sV on 5140 gets no reply but is recorded. In intake.log on 67, name the .bak file nmap asked for.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Nothing on the box names it: walk LOG on 67 out to /opt/drill/flags/drill3.txt and hand in the flag.",
+                "verify": "flag",
+                "where": "drill-dir",
+            },
         ],
         "grey": [
-            "Capture your own -sS and -sT scans in Wireshark and describe how each looks different on the wire",
-            "Scan the named lab host with -sV -p 22,80,443, then confirm one service with curl or nc",
-            "From a supplied scan pcap, list probed ports and estimate scan rate without guessing an exact -T value",
+            {
+                "text": "-sV names none of 67, 79 or 5140. Which of them tells you its own name and version unasked?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Run sudo nmap -sU -p69 --reason. It says open, not open|filtered. What reason does nmap print?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "A scan finds ports, not files. Ask 67 for LOGS, then LOG drill3.txt, and hand in the flag.",
+                "verify": "flag",
+                "where": "logs",
+            },
         ],
         "red": [
-            "Run nmap -sn 10.10.10.0/24 and write down every IP that answers, then pick one target",
-            "Run sudo nmap -sS -p- -oA scans/t1 TARGET, then grep ' open ' scans/t1.gnmap and list the ports",
-            "Re-scan only those ports with sudo nmap -sV -sC -pPORTS TARGET and name each service and version",
+            {
+                "text": "Run sudo nmap -sS -p- against the box. How many TCP ports come back open?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Now run nmap with no port flags at all. Only one of those ports shows up: which number?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Run sudo nmap -sU -p69 against the box. What name does nmap print in the SERVICE column?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
     },
     "pe": {

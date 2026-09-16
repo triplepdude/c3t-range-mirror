@@ -188,26 +188,79 @@ LESSON = {
         ("nc -vz host 22", "Test reachability when ICMP is blocked"),
         ("resolvectl status", "See which resolver each interface uses"),
     ],
+    # No section_target: no catalogue box terminates a tunnel, so these run on the cadet's
+    # own workspace against dummy interfaces they create. Every graded answer is a routing
+    # or policy-routing behaviour of the kernel, or MTU arithmetic - nothing a rebuild of
+    # the rolling Kali image can move, and nothing that needs a peer to answer. They do
+    # need NET_ADMIN in the workspace, which is how the board starts it. The image ships
+    # openvpn but no wg tools, so the drills wanting a live peer or a judged tradeoff
+    # stay manual. Each drill names its own dummy so no slide prints another's answer.
     "section_drills": {
         "black": [
-            "Stand up a WireGuard server with a PostUp NAT rule and onboard two peers you cannot see each other",
-            "Route one tool's traffic through the tunnel and everything else out locally using ip rule and fwmark",
-            "Get a WireGuard tunnel through a UDP-blocking egress filter and document the tradeoff you accepted",
+            {
+                "text": "Recreate wg-quick's full-tunnel rules. Which main-table route does suppress_prefixlength 0 hide?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Add an ip rule with no pref to the stock three. Which priority does the kernel hand it?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "From your own ip rule output, defend why wg-quick needs both rules and what breaks with one",
+                "verify": "manual",
+            },
         ],
         "gold": [
-            "Connect to a lab VPN, then reach an internal-only web app and confirm the resolver is the lab's",
-            "Prove a DNS leak by capturing port 53 on your local NIC while browsing a lab hostname",
-            "Fix a lab VPN route conflict, prove DNS and target traffic take the right path, and test an MTU issue",
+            {
+                "text": "Add 0.0.0.0/1 and 128.0.0.0/1 via lab4 and delete nothing. Which dev does ip route get 8.8.8.8 use?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Add 0.0.0.0/1 via lab6 metric 50 and via lab7 metric 10. Which dev does ip route get 8.8.8.8 name?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Capture port 53 while you resolve a name, then explain to your SL which resolver answered",
+                "verify": "manual",
+            },
         ],
         "grey": [
-            "From a capture of a WireGuard handshake, identify the packet types and what is still visible",
-            "Bring up the supplied lab VPN, inspect its route and handshake, then prove access to the named target",
-            "Compare OpenVPN and WireGuard traffic in Wireshark and describe how you would fingerprint each",
+            {
+                "text": "Route 10.129.0.0/16 via lab0 and 10.129.4.0/24 via lab1. Which dev does ip route get 10.129.4.7 use?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "On a link with mtu 1420, what is the largest ping -M do -s value that still leaves your machine?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Add one route, then add the identical route again. What does the kernel answer the second time?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
         "red": [
-            "Download the HTB .ovpn, run sudo openvpn --config lab.ovpn, wait for Initialization Sequence Completed",
-            "Run ip addr show tun0 and write down your tunnel IP address",
-            "Run ping -c2 on the machine IP, then nc -vz on port 22, and report which one answered",
+            {
+                "text": "Make a dummy called tun9, up, with 10.66.0.2/24. What dev does ip route get 10.66.0.9 name?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Run ip link show on the dummy you just made. What MTU does the kernel give it by default?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Set that dummy to mtu 1420, then run ping -M do -s 1600 10.66.0.9. What does ping refuse with?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
     },
     "pe": {

@@ -207,26 +207,80 @@ LESSON = {
         ("docker compose down -v", "Stop the stack and delete its volumes"),
         ("docker system prune -af", "Reclaim disk: remove unused images and data"),
     ],
+    # No section_target: no catalogue box teaches containers, and forcing one would teach
+    # the wrong thing. These run on the cadet's own workspace, which IS a container - so
+    # every graded answer is a Docker runtime default or a kernel interface (overlay root,
+    # the marker file, PID 1, the bridge gateway, the embedded resolver, the ro /sys and
+    # the masked /proc), measured once in a c3t-workspace container and true in the next
+    # one. Nothing here counts packages, SUID files or sizes out of the rolling image.
+    # The workspace ships no docker CLI, so the two manual drills are authoring work a
+    # Section Leader judges rather than daemon work the section could not run.
     "section_drills": {
         "black": [
-            "Escape a container you are given shell in; identify the exact misconfig and write the one-line fix",
-            "Build a multi-stage Dockerfile, then recover a secret from an intermediate layer with docker history",
-            "Author a compose stack that reproduces a CPTC-style target: web, db, and an internal-only service",
+            {
+                "text": "Audit your own container: which mount option on /sys shuts the cgroup release_agent escape?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "stat /proc/kcore in here. What size does Docker's masked-path mount leave it at?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Write a Dockerfile that buries a secret in an early layer and show how docker history gets it",
+                "verify": "manual",
+            },
         ],
         "gold": [
-            "Containerize a vulnerable web app with compose, then find the injection point from outside the container",
-            "Map a bind mount into the webroot and show how a file upload becomes persistence on the host",
-            "Add a health check and resource limits to a two-service compose app, then diagnose a failed startup",
+            {
+                "text": "Run ip route in the workspace. What is the last octet of the bridge gateway Docker gave you?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Docker runs an embedded DNS for user bridges. What address does your workspace reach it on?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Write compose.yaml for a two-service lab and defend line by line which port you publish",
+                "verify": "manual",
+            },
         ],
         "grey": [
-            "Pull a container's filesystem diff with docker diff and explain what an attacker changed and when",
-            "Run a lab container with a named volume, change a file, then recreate it and prove persistence",
-            "Inspect a stopped container, export its filesystem, and identify one change without editing host layers",
+            {
+                "text": "Read the mount options on / with findmnt. Which option lists the layers that came from the image?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Same mount line: which option names the single writable layer your own changes land in?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "findmnt shows three /etc files that do not live in the image layers. Name the one that sets DNS.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
         "red": [
-            "Run docker run -d --name web -p 8080:80 nginx, then curl http://127.0.0.1:8080 and see the page",
-            "Run docker exec -it web bash, touch /tmp/a, exit, docker rm -f web, re-run, and confirm it is gone",
-            "Write a 4-line Dockerfile installing nmap, build it as lab:1, and run nmap --version inside it",
+            {
+                "text": "Run findmnt -no FSTYPE / in your workspace. Name the filesystem a container root is built on.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "List / with ls -a and name the hidden marker file Docker drops into every container it starts",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Run ps -e in your workspace. What PID does the process Docker started the container with hold?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
     },
     "pe": {

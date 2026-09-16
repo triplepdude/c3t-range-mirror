@@ -4,7 +4,16 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-TARGET_KEY = __import__("re").compile(r"[a-z][a-z0-9-]{1,30}")
+# Words that are structural English before they are anybody's answer. "Name the call", "only
+# one frame", "which of the four" - these turn up in ordinary drill prose constantly, and
+# flagging them teaches an author to work around the check rather than read it. Deliberately
+# NOT in here: post, get, put, head. In a training set a bare "POST" is an HTTP method, and
+# that is exactly the kind of token that gives another drill away.
+ORDINARY = frozenset("""
+one two three four five six seven eight nine ten zero
+name path file line word none all any both yes no true false
+""".split())
+TARGET_KEY = re.compile(r"[a-z][a-z0-9-]{1,30}")
 SECTIONS = ("black", "gold", "grey", "red")
 
 # content/SCHEMA.md: "No placeholders (no TODO, no lorem, no xxx)". A draft line that
@@ -117,6 +126,33 @@ def validate_lesson(lesson, slug):
             if verify != "flag" and "where" in item:
                 fail(f"{place}.where", "a flag place belongs to a verify: flag drill")
 
+    def answers_are_not_on_another_slide(drills):
+        """No drill's accepted answer may be printed in another drill's words.
+
+        Every section sees every section's slide. On 16 SEP a Black drill and a Grey drill
+        both named port 9001 in their text, and 9001 was the whole accepted answer to Red
+        drill 3 - so the newest section was handed a graded answer off somebody else's slide
+        before they read their own. Short answers are skipped: a one or two character answer
+        is not given away by appearing somewhere, and matching them would flag everything.
+        """
+        entries = [(section, i, item)
+                   for section in SECTIONS
+                   for i, item in enumerate(drills.get(section) or [], 1)
+                   if isinstance(item, dict)]
+        words = {(section, i): str(item.get("text", "")).lower()
+                 for section, i, item in entries}
+        for section, i, item in entries:
+            for answer in item.get("answers") or []:
+                answer = str(answer).strip()
+                if len(answer) < 3 or answer.lower() in ORDINARY:
+                    continue
+                pattern = re.compile(r"(?<![a-z0-9])" + re.escape(answer.lower()) + r"(?![a-z0-9])")
+                for (other, j), text in words.items():
+                    if (other, j) != (section, i) and pattern.search(text):
+                        fail(f"section_drills.{section}[{i}].answers",
+                             f"{answer!r} is printed in section_drills.{other}[{j}], "
+                             "and every section reads every slide")
+
     def pairs(value, where, low, high, limits):
         for i, pair in enumerate(sequence(value, where, low, high), 1):
             if not isinstance(pair, (tuple, list)) or len(pair) != 2:
@@ -158,6 +194,7 @@ def validate_lesson(lesson, slug):
     target = lesson.get("section_target")
     if target is not None and not (isinstance(target, str) and TARGET_KEY.fullmatch(target)):
         fail("section_target", "must be a catalogue name like linux-box")
+    answers_are_not_on_another_slide(drills)
     pe = mapping(lesson.get("pe"), "pe", ("title", "scenario", "tasks", "deliverable", "stretch"))
     for key, limit in (("title", 45), ("scenario", 200), ("deliverable", 120), ("stretch", 120)):
         string(pe.get(key), f"pe.{key}", limit)
