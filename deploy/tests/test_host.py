@@ -1,6 +1,8 @@
 """Host provisioning policy checks that require no host mutations."""
 import datetime as dt
 import importlib.util
+import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -663,3 +665,62 @@ class OneBriefThreeSurfacesTests(unittest.TestCase):
         printed = ' '.join(self.banner_summaries(self.payload))
         for row in self.payload['items']:
             self.assertIn(row['summary'][:28], printed)
+
+
+class AnswerKeyAccessTests(unittest.TestCase):
+    """Who may read tonight's answers.
+
+    The sudoers rule already restricts c3tctl to the c3t-admin group, which the roster fills
+    from xo, cic and platform_owner. This is the second check, in the command itself, because
+    a sudoers file is edited by somebody thinking about sudo and not about who should see
+    tonight's answers - and the two must not drift apart in silence.
+    """
+
+    def roles_for(self, uid, rows):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp)
+            (data / 'roster-state.json').write_text(json.dumps(rows))
+            with patch.object(admin, 'DATA', data), \
+                 patch.dict(os.environ, {'SUDO_USER': uid}, clear=False):
+                return admin.caller()
+
+    def setUp(self):
+        self.rows = [{'uid': 'l.sabetta', 'roles': ['cic']},
+                     {'uid': 'r.ott', 'roles': ['xo']},
+                     {'uid': 'b.allison', 'roles': ['platform_owner']},
+                     {'uid': 's.leaderb', 'roles': ['section_leader']},
+                     {'uid': 'a.cadet', 'roles': []}]
+
+    def test_the_xo_the_cic_and_a_coach_may_read_it(self):
+        for uid in ('l.sabetta', 'r.ott', 'b.allison'):
+            who, roles, on_roster = self.roles_for(uid, self.rows)
+            self.assertTrue(on_roster, uid)
+            self.assertTrue(roles & admin.KEY_ROLES, uid)
+
+    def test_a_section_leader_may_not(self):
+        """A Section Leader is a cadet being graded on the same exercise, and this prints every
+        section's answers. They sign their own drills off from the plan they wrote."""
+        who, roles, on_roster = self.roles_for('s.leaderb', self.rows)
+        self.assertTrue(on_roster)
+        self.assertFalse(roles & admin.KEY_ROLES)
+
+    def test_a_cadet_may_not(self):
+        who, roles, on_roster = self.roles_for('a.cadet', self.rows)
+        self.assertTrue(on_roster)
+        self.assertFalse(roles & admin.KEY_ROLES)
+
+    def test_the_host_operator_is_not_a_roster_account_and_is_not_refused(self):
+        """The unix account that owns the machine is not on the roster - the roster is cadets
+        and staff. Sudoers has already let them run this, and they can read the written key
+        with cat either way, so refusing them protects nothing and teaches the person who most
+        needs the tool to stop reaching for it."""
+        who, roles, on_roster = self.roles_for('lettucec', self.rows)
+        self.assertFalse(on_roster)
+        self.assertFalse(roles)
+
+    def test_the_gate_matches_the_group_the_roster_fills(self):
+        """c3t-admin is filled from exactly these roles in roster.py. If that list changes and
+        this one does not, the two answers to 'who may read the key' stop agreeing."""
+        source = (ROOT / 'deploy/host/roster.py').read_text()
+        self.assertIn("{'xo', 'cic', 'platform_owner'}", source)
+        self.assertEqual(admin.KEY_ROLES, frozenset({'xo', 'cic', 'platform_owner'}))

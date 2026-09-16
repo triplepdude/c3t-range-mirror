@@ -813,6 +813,17 @@ def build_the_boards(args):
         ctl(['sections', '--date', date], args.color)
 
 
+def read_the_answer_key(args):
+    """Tonight's answers, for whoever is doing the marking.
+
+    Beside the sign-off items rather than under reports, because that is when it is wanted:
+    it is 1750, a cadet has handed something in, and the question is whether it is right.
+    """
+    date = practice_date('The answer key for which night?')
+    if date:
+        ctl(['key', '--date', date], args.color)
+
+
 def publish_the_deck(args):
     """Build the night's slides from the merged plans and put them on the web.
 
@@ -867,6 +878,8 @@ def admin_tree():
             ('Build the Drill Boards', 'required for a plan merged after 1545', build_the_boards),
             ('Publish the deck', "the same plans, on the projector and at /decks/", publish_the_deck),
             ('Show published decks', 'what is on the web now', ctl_leaf(['deck', 'list'])),
+            ('Read the answer key', "every drill's accepted answers, and the written key",
+             read_the_answer_key),
             ('Check the range', 'full checks including the live isolation probes',
              ctl_leaf(['doctor', '--network'])),
             ('Tear down a night', "destroys that night's running targets", tear_down_a_date),

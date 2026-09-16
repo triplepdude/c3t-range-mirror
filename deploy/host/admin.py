@@ -1761,6 +1761,31 @@ A date with no merged plans is not an error - the 1715 block runs off the projec
         ).add_argument('--date', type=date_arg, required=True, metavar='DATE',
                        help='practice date. ' + DATES)
 
+    add('key', "tonight's answers, for the people who mark", """\
+Print everything that decides whether a hand-in is right tonight: every drill on every
+section's board with what it accepts, and the written grading key that ships beside the
+team exercise.
+
+WHO CAN RUN IT. The XO, the CIC and the coaches - the same people the c3t-admin group lets
+run c3tctl at all. Not Section Leaders, and that is deliberate rather than an oversight: this
+prints every section's answers and the whole team exercise, and a Section Leader is a cadet
+being graded on that same exercise. They sign their own section's drills off from the plan
+they wrote.
+
+The two halves used to live apart. The written key is a file readable only by root, four
+directories down a path nobody remembers; the section answers are not in it at all, because a
+Section Leader typed them into a plan and they live in the database. On a night when a
+section has no leader on the range, the person holding both is the CIC.
+
+Flags are not printed and cannot be: the platform computes a different one per cadet and
+grades it itself. What prints is where it was planted.
+
+examples:
+  sudo c3tctl key                 tonight
+  sudo c3tctl key --date 21SEP    another night""").add_argument(
+        '--date', type=date_arg, default=None, metavar='DATE',
+        help='practice date. ' + DATES)
+
     deck_parser = add('deck', "build the night's slides and put them on the web", """\
 Build one practice deck from the section plans the XO has merged, and publish it.
 
@@ -2221,6 +2246,8 @@ The CIC gets the new records in their login banner; this is the whole file.""")
         deploy(args.date)
     elif args.command == 'sections':
         section_boards(args.date)
+    elif args.command == 'key':
+        answer_key(args)
     elif args.command == 'deck':
         if args.deck_action is None and args.date is None:
             raise ValueError('Name a date: c3tctl deck --date today. '
@@ -2552,6 +2579,144 @@ def deck(args):
     else:
         print(f'Built {path.name} from the merged plans for {args.date}.')
     print(f'On the web: {DECK_URL}{path.name}')
+
+
+# Who may read an answer key. The same set the c3t-admin group carries, and the same set the
+# sudoers rule lets run c3tctl at all - so this is defence in depth rather than the gate. It is
+# restated here because a sudoers file is edited by people who are thinking about sudo, not
+# about who should see tonight's answers, and the two must not drift apart silently.
+KEY_ROLES = frozenset({'xo', 'cic', 'platform_owner'})
+
+
+def caller():
+    """(who typed sudo, the roles the roster gives them, whether they are on it at all).
+
+    The third value matters. A host administrator installing or running this platform is not a
+    roster account - the roster is cadets and staff, not the unix account that owns the box -
+    and telling those two apart is the difference between a check that refuses the wrong
+    person and one that refuses nobody useful.
+    """
+    who = os.getenv('SUDO_USER') or os.getenv('USER') or 'root'
+    try:
+        rows = json.loads((DATA / 'roster-state.json').read_text())
+    except (OSError, ValueError):
+        return who, set(), False
+    for row in rows:
+        if row.get('uid') == who:
+            return who, set(row.get('roles') or []), True
+    return who, set(), False
+
+
+def sql_rows(statement):
+    """Read-only query against the platform database, as a list of dicts."""
+    out = run(['docker', 'exec', 'c3t-c3t-db-1', 'psql', '-U', 'postgres', '-d', 'c3t',
+               '-t', '-A', '-c', "SELECT coalesce(json_agg(row_to_json(q)),'[]') FROM ("
+               + statement + ') q'], capture_output=True, check=False, timeout=20)
+    try:
+        return json.loads((out.stdout or '').strip() or '[]')
+    except ValueError:
+        return []
+
+
+def key_file(exercise_id):
+    """The prose grading key that ships beside a staged exercise, or None."""
+    for root in (DATA / 'exercises/exercises', DATA / 'exercises'):
+        candidate = root / str(exercise_id) / 'offline/README.md'
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def answer_key(args):
+    """Everything that decides whether a hand-in is right tonight, in one place.
+
+    WHY THIS EXISTS. The grading key ships beside the staged exercise as a file readable only
+    by root, four directories down a path nobody remembers. Section drill answers are not in
+    it at all - they live in the database, because a Section Leader wrote them into a plan.
+    So the person marking at 1750 had two sources, one of which needed a path and the other of
+    which needed SQL, and on a night when both Section Leaders are absent that person is the
+    CIC and they are marking for two sections at once.
+
+    Gated to the XO, the CIC and the coaches. Not Section Leaders: this prints every section's
+    answers and the whole team PE, and a Section Leader is a cadet who is being graded on the
+    same exercise. They sign off their own section's drills from the plan they wrote.
+    """
+    who, roles, on_roster = caller()
+    # Refused for a roster account without the roles - a Section Leader who has somehow been
+    # given c3tctl - and not for somebody who is not on the roster at all. That second person
+    # is the machine's administrator: sudoers has already decided they may run this, and the
+    # written key is a file they can read with cat either way. A check that says no to them
+    # protects nothing and teaches the person who most needs this tool to stop reaching for it.
+    if on_roster and not roles & KEY_ROLES:
+        raise ValueError(
+            f'{who} is not the XO, the CIC or a coach. An answer key covers every section and '
+            'the whole team exercise,\nand a Section Leader is graded on that same exercise. '
+            'Ask one of them to read it out, or to mark alongside you.')
+
+    day = args.date or dt.date.today()
+    practices = sql_rows(
+        "SELECT id, lesson, definition->>'origin' AS origin, definition->>'source' AS source,"
+        " definition->>'section' AS section, window_start, window_end"
+        f" FROM practices WHERE date='{day}' ORDER BY id")
+    if not practices:
+        raise ValueError(f'No practice on {day}. `c3tctl deck list` shows the nights that exist.')
+
+    lesson = next((row['lesson'] for row in practices if row.get('origin') != 'section-plan'), '')
+    print()
+    print('  ' + tint('ANSWER KEY', 'heading') + '   '
+          + tint(f'{day}  {lesson}', 'accent'))
+    print('  ' + tint('Do not project this, and do not leave it open on a screen a cadet can see.',
+                      'warn'))
+    print('  ' + tint(f'Read by {who}.', 'muted'))
+    print('  ' + tint('-' * 74, 'muted'))
+
+    for row in practices:
+        tasks = sql_rows(
+            "SELECT task_id, tier, points, verify, text, definition"
+            f" FROM tasks WHERE practice_id='{row['id']}' ORDER BY task_id")
+        if not tasks:
+            continue
+        graded = sum(1 for task in tasks if task['verify'] != 'manual')
+        if row.get('origin') == 'section-plan':
+            whose = (row.get('section') or '').capitalize() + ' section'
+            origin = 'the lesson defaults' if row.get('source') == 'lesson-default' else 'a filed plan'
+            heading = f'{whose} - {origin}'
+        else:
+            heading = f"Team exercise - {row['id']}"
+        print()
+        print('  ' + tint(heading.upper(), 'heading')
+              + tint(f"   {len(tasks)} tasks, {sum(t['points'] for t in tasks)} points, "
+                     f"{graded} graded by the platform", 'muted'))
+        for task in tasks:
+            definition = task.get('definition') or {}
+            print(f"   {task['task_id']:>2}. " + task['text'])
+            note = tint(f"[{task['tier']}, {task['points']}]", 'muted')
+            if task['verify'] == 'answer':
+                accepted = ', '.join(str(a) for a in (definition.get('answers') or []))
+                exact = ' (exact match)' if definition.get('answer_exact') else ''
+                print(f"       {note} " + tint('accepts: ' + accepted + exact, 'ok'))
+            elif task['verify'] == 'flag':
+                print(f"       {note} " + tint('flag planted at '
+                      + str(definition.get('flag_location', '?')), 'ok'))
+                print('       ' + tint('every cadet gets a different flag; the platform checks it',
+                                       'muted'))
+            else:
+                print(f"       {note} " + tint('you sign this one off', 'warn'))
+
+    for row in practices:
+        if row.get('origin') == 'section-plan':
+            continue
+        path = key_file(row['id'])
+        print()
+        if path is None:
+            print('  ' + tint(f"No prose key is staged for {row['id']}.", 'warn'))
+            continue
+        print('  ' + tint('THE WRITTEN KEY', 'heading')
+              + tint(f'   {path}', 'muted'))
+        print('  ' + tint('-' * 74, 'muted'))
+        for line in path.read_text().splitlines():
+            print('  ' + line)
+    print()
 
 
 CHANGES_THE_BRIEF = frozenset({

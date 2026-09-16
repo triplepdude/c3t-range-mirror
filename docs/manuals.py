@@ -500,6 +500,7 @@ sudo c3tctl report --week          the consolidated report for the CIC
 sudo c3tctl report --date 21SEP    one night
 sudo c3tctl export --semester fall26 > fall26.json
 sudo c3tctl plans                  carry section plans to Gitea now
+sudo c3tctl key                    tonight's answers, for whoever is marking
 sudo c3tctl deck --date today      rebuild tonight's slides from the merged plans
 sudo c3tctl deck list              what is published at /decks/, and when it was built
 sudo c3tctl backup                 a snapshot now, rather than waiting for Sunday
