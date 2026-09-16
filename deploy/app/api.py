@@ -414,6 +414,41 @@ def store_artifact(body):
         pass
     return sha,str(path)
 
+DECKS = Path(os.getenv('C3T_DECKS', '/srv/c3t/decks'))
+# Kept in step with admin.DECK_URL by hand. Two copies because one is written by the host
+# CLI and one is read by a container, and there is no import path between them.
+DECK_URL = os.getenv('C3T_DECK_URL', 'https://172.31.1.2/decks/')
+
+
+def deck_index(conn):
+    """The published decks, newest first, each with the link to open on a laptop.
+
+    Served from the API rather than read off nginx, because a workspace cannot reach nginx:
+    C3T-INPUT drops every packet a 172.24.0.0/16 address sends this host, by design. The API
+    on 172.21.0.10 is the one address a cadet is allowed to talk to, so it is the only place
+    this question can be answered from.
+
+    The link itself still points at the host, and that is correct - a deck is a 1 MB slide
+    deck for the projector or a laptop, not something to open in a terminal.
+    """
+    try:
+        built = json.loads((DECKS / '.built.json').read_text())
+    except (OSError, ValueError):
+        built = {}
+    lessons = {str(row['date']): row['lesson'] for row in
+               conn.execute('SELECT date,lesson FROM practices').fetchall()}
+    decks = []
+    for date, entry in sorted(built.items(), reverse=True):
+        name = str(entry.get('file') or '')
+        path = DECKS / name
+        decks.append({'date': date, 'file': name, 'url': DECK_URL + name,
+                      'lesson': lessons.get(date) or name.removesuffix('.pptx'),
+                      'built_at': entry.get('at'),
+                      'size': path.stat().st_size if path.is_file() else None,
+                      'missing': not path.is_file()})
+    return {'decks': decks, 'index_url': DECK_URL, 'today': str(local_date())}
+
+
 @app.get('/v1/{command}')
 def read_command(command: str, exercise_id: str | None = None, uid: str | None = None,
                  section: str | None = None, date: str | None = None, week: bool = False,
@@ -459,6 +494,8 @@ def read_command(command: str, exercise_id: str | None = None, uid: str | None =
                                  ' WHERE uid=%s ORDER BY created_at DESC LIMIT 10',(a['uid'],)).fetchall()
             return {'section':a['section'],'name':a['full_name'],'dates':dates,'plans':mine,
                     'targets':plans.targets(),'limits':plans.limits(),'requests':asked}
+        if command=='decks':
+            return deck_index(conn)
         if command=='exercises':
             return {'exercises':numbered(conn,conn.execute('SELECT id,date,lesson,kind,definition IS NOT NULL deployed,definition->>\'opens\' opens,definition->>\'closes\' closes,definition->>\'origin\' origin,definition->>\'section\' section FROM practices ORDER BY date,id').fetchall())}
         try:
@@ -879,7 +916,8 @@ DROP_PAGE = """<!doctype html>
   <p class="dim">Up to 10 MB. Screenshot, photo of a screen, capture or notes.</p>
  </fieldset>
  <fieldset><legend>What it is for</legend>
-  <label><input type="radio" name="purpose" value="htb" checked> My Hack The Box box, {window}</label>
+{task_choice}
+  <label><input type="radio" name="purpose" value="htb"{htb_checked}> My Hack The Box box, {window}</label>
   <label><input type="radio" name="purpose" value="keep"> Just keep it, I will attach it myself</label>
  </fieldset>
  <fieldset><legend>Note, optional</legend>
@@ -896,8 +934,20 @@ DROP_SCRIPT = """'use strict';
 // with no unsafe-inline for script, which is the right setting for a page whose URLs carry
 // credentials. So this file is served from the same origin instead of being loosened.
 var form = document.getElementById('drop'), said = document.getElementById('said'),
-    go = document.getElementById('go');
+    go = document.getElementById('go'), picker = document.getElementById('task_id');
 function say(text, kind) { said.textContent = text; said.className = kind || ''; }
+// The task picker is only meaningful for the task option. Greying it out the rest of the
+// time is the difference between a form that explains itself and one you have to be told
+// about, which is the whole reason this page exists rather than a second c3t command.
+function syncPicker() {
+  if (!picker) { return; }
+  var chosen = form.querySelector('input[name=purpose]:checked');
+  picker.disabled = !chosen || chosen.value !== 'task';
+}
+Array.prototype.forEach.call(form.querySelectorAll('input[name=purpose]'), function (radio) {
+  radio.addEventListener('change', syncPicker);
+});
+syncPicker();
 form.addEventListener('submit', function (event) {
   event.preventDefault();
   var file = document.getElementById('file').files[0];
@@ -915,6 +965,7 @@ form.addEventListener('submit', function (event) {
         filename: file.name,
         data: String(reader.result).split(',')[1],
         purpose: form.querySelector('input[name=purpose]:checked').value,
+        task_id: picker ? picker.value : null,
         note: document.getElementById('note').value
       })
     }).then(function (response) {
@@ -967,19 +1018,59 @@ def drop_page(request: Request):
             '<p>Run <code>c3t evidence</code> in your SSH session and open the link it prints.</p>',
             status_code=401, headers={'Cache-Control': 'no-store'})
     label = 'this window'
+    import html as _html
+    choice = ''
     try:
         with db() as conn:
             row = conn.execute('SELECT id FROM htb_windows WHERE opens<=%s AND closes>=%s '
                                'ORDER BY opens DESC LIMIT 1', (local_date(), local_date())).fetchone()
-        if row:
-            label = row['id']
+            if row:
+                label = row['id']
+            choice = drop_task_choice(conn, cadet, _html.escape)
     except Exception:                                                  # noqa: BLE001
         pass
-    import html as _html
     return HTMLResponse(DROP_PAGE.format(name=_html.escape(cadet['full_name'] or cadet['uid']),
                                          section=_html.escape(cadet['section'] or 'no'),
-                                         window=_html.escape(label)),
+                                         window=_html.escape(label), task_choice=choice,
+                                         # Tonight's work is the likely answer on a practice
+                                         # night, so it is the one already selected. HTB keeps
+                                         # the default on every other night of the fortnight.
+                                         htb_checked='' if choice else ' checked'),
                         headers={'Cache-Control': 'no-store'})
+
+
+def drop_task_choice(conn, cadet, escape):
+    """The "tonight's task" option, or '' when there is no open task to hand a file to.
+
+    Only artifact and manual tasks appear, because those are the two the API accepts an
+    upload against - offering a flag task here would produce a refusal the cadet could not
+    have predicted from the page.
+    """
+    try:
+        p = queries.practice(conn, None, require_open=True, actor=cadet)
+    except Exception:                                                  # noqa: BLE001
+        return ''
+    if not p:
+        return ''
+    rows = conn.execute("SELECT task_id,text,verify,points FROM tasks WHERE practice_id=%s "
+                        "AND verify IN ('artifact','manual') ORDER BY task_id", (p['id'],)).fetchall()
+    if not rows:
+        return ''
+    options = []
+    for row in rows:
+        # The instruction, not the deliverable: the "hand in ..." half of a task text is a
+        # paragraph, and a paragraph does not fit in a dropdown.
+        work = re.split(r'[,;:]\s+(?:and\s+|then\s+)?hand in\s+', str(row['text']), maxsplit=1,
+                        flags=re.I)[0]
+        if len(work) > 70:
+            work = work[:69].rsplit(' ', 1)[0] + '\u2026'
+        options.append(f'<option value="{int(row["task_id"])}">'
+                       f'{int(row["task_id"])} &middot; {escape(work)}</option>')
+    return ('  <label><input type="radio" name="purpose" value="task" checked> '
+            f'A task on tonight\'s board, {escape(str(p.get("lesson") or p["id"]))}</label>\n'
+            f'  <select id="task_id" name="task_id">{"".join(options)}</select>\n'
+            '  <p class="dim">Only tasks that take a file are listed. A task your Section '
+            'Leader hand-checks takes one too - that is how it reaches their review queue.</p>')
 
 
 @app.post('/drop')
@@ -993,9 +1084,37 @@ async def drop_upload(request: Request):
     if suffix not in DROP_TYPES:
         raise HTTPException(422, 'Hand in an image, a PDF, a capture or a text file. '
                                  'Archives and executables are not accepted here.')
-    sha, _ = store_artifact(body)
     purpose = body.get('purpose')
     note = (body.get('note') or '').strip()[:600]
+
+    if purpose == 'task':
+        # Straight through submit(), the same function `c3t upload` reaches. Everything that
+        # makes an upload real lives in there - the "run c3t start first" guard, the refusal
+        # for a task that does not take a file, running an artifact checker, the row in
+        # submissions and the audit line - and a second copy of it here would be a second
+        # copy that drifts. The web form is a different way in, not a different rule.
+        try:
+            task_id = int(body.get('task_id'))
+        except (TypeError, ValueError):
+            raise HTTPException(422, 'Choose which task this is for.')
+        with db() as conn:
+            practice = queries.practice(conn, None, require_open=True, actor=cadet)
+            result = submit(conn, cadet, practice, 'upload', {**body, 'task_id': task_id})
+            audit(conn, cadet['uid'], 'evidence.drop',
+                  {'artifact_hash': result.get('artifact_hash'), 'filename': name,
+                   'purpose': purpose, 'task': task_id, 'note': note})
+        if result.get('verifier_error'):
+            message = (f'Stored against task {task_id}, but the checker could not run. '
+                       'Your Section Leader can still review it. Reference')
+        elif result.get('accepted'):
+            message = f'Accepted for task {task_id}. Reference'
+        else:
+            message = (f'Filed against task {task_id}. Your Section Leader sees it at '
+                       'review. Reference')
+        return {'artifact_hash': result.get('artifact_hash'), 'message': message,
+                'accepted': bool(result.get('accepted'))}
+
+    sha, _ = store_artifact(body)
     with db() as conn:
         window = conn.execute('SELECT id FROM htb_windows WHERE opens<=%s AND closes>=%s ORDER BY opens DESC LIMIT 1',
                               (local_date(), local_date())).fetchone()

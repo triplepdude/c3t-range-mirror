@@ -100,6 +100,7 @@ def parser():
     # lot of typing for "what am I meant to be doing", and the section block is thirty-five
     # minutes long. Both default to today.
     sub.add_parser('welcome', help='the login card: tonight, and where to start')
+    sub.add_parser('decks', help='the published slide decks, and the link to open one')
     sub.add_parser('drills', help="tonight's drills on your own section board")
     sub.add_parser('boards', help="every section's Drill Board tonight")
     for name in ('status','start','tasks','reset','extend','history','web','exercises','async','evidence'):
@@ -154,8 +155,17 @@ TIER_STYLE = {'all': 'accent', 'grey+': 'grey', 'gold+': 'gold', 'black': 'black
 # The verify type was the most useful field on the board and the only one never shown. A
 # cadet who cannot see it types `c3t submit` at an upload task, is told the flag is wrong,
 # and believes their answer was judged - which is a true sentence about the wrong question.
-HAND_IN = {'flag': 'submit {n} <flag>', 'answer': 'submit {n} <answer>',
-           'script': 'check {n}', 'artifact': 'upload {n} <file>', 'manual': None}
+#
+# `manual` takes an upload like `artifact` does, and that matters more than it looks. Eight of
+# the twelve tasks on 16 SEP were manual, this line used to read "hand-checked by your Section
+# Leader" and name no command at all, and the API has accepted an upload against a manual task
+# the whole time - it files it as "Awaiting Section Leader review", which is precisely the
+# queue a Section Leader signs off from. So the one action available on two thirds of the
+# board was the one the board declined to mention.
+HAND_IN = {'flag': ('submit {n} <flag>', ''), 'answer': ('submit {n} <answer>', ''),
+           'script': ('check {n}', 'runs the checker on your work'),
+           'artifact': ('upload {n} <file>', ''),
+           'manual': ('upload {n} <file>', 'your Section Leader signs it off')}
 
 
 def glyphs():
@@ -244,11 +254,12 @@ def task_table(tasks, mode='auto', exercise=None):
         if task.get('verifier_error'):
             print(' ' * left + colour('verifier error - ask your Section Leader', 'fail', mode))
         elif state != 'complete':
-            shape = HAND_IN.get(task.get('verify'))
+            shape, note = HAND_IN.get(task.get('verify'), ('', 'ask your Section Leader'))
             prefix = f"c3t --exercise {exercise} " if exercise else 'c3t '
-            hint = (prefix + shape.format(n=task['task_id'])) if shape else \
-                'hand-checked by your Section Leader'
-            print(' ' * (left - 3) + colour(mark['turn'] + ' ' + hint, 'muted', mode))
+            hint = (prefix + shape.format(n=task['task_id'])) if shape else note
+            print(' ' * (left - 3) + colour(mark['turn'] + ' ', 'muted', mode)
+                  + colour(hint, 'accent', mode)
+                  + (colour('   ' + note, 'muted', mode) if shape and note else ''))
 
     done = sum(t['status'] == 'complete' for t in tasks)
     earned = sum(t.get('awarded') or 0 for t in tasks)
@@ -326,6 +337,45 @@ def cadet_grid(cadets, mode='auto'):
                         + (f"  {mark['dot']}  behind: " + ', '.join(behind) if behind else ''),
                         'accent' if not behind else 'warning', mode))
     print()
+
+
+def deck_list(value, mode='auto'):
+    """Every published deck, with tonight's called out and the link written in full.
+
+    `c3tctl deck list` has shown this on the host for a while, but only to whoever has a host
+    shell - which is the XO and the CIC. A Section Leader lands in a workspace and a cadet
+    never leaves one, so for everybody who actually stands up in front of the room the decks
+    were not listed anywhere at all.
+    """
+    mark = glyphs()
+    decks = value.get('decks') or []
+    today = str(value.get('today') or '')
+    if not decks:
+        print('\n  ' + colour('No deck has been published yet.', 'muted', mode))
+        print('  ' + colour(f"They appear at {value.get('index_url', '')} once built.",
+                            'muted', mode) + '\n')
+        return
+    width = max((len(str(d.get('lesson') or '')) for d in decks), default=20)
+    print('\n  ' + colour('PUBLISHED DECKS', 'heading', mode)
+          + colour('   open these on your laptop, not in here', 'muted', mode))
+    print('  ' + colour(mark['rule'] * min(76, 14 + width + 30), 'muted', mode))
+    for deck in decks:
+        when = str(deck.get('date') or '')
+        lesson = str(deck.get('lesson') or '')
+        is_today = when == today
+        line = ('  ' + colour(f"{when:<11}", 'accent' if is_today else 'muted', mode)
+                + colour(f"{lesson:<{width}}", 'heading' if is_today else 'muted', mode))
+        if is_today:
+            line += colour('  tonight', 'ok', mode)
+        print(line)
+        size = deck.get('size')
+        note = ('FILE MISSING' if deck.get('missing')
+                else f"{round(size / 1024)} KB" if size else '')
+        print('             ' + colour(str(deck.get('url') or ''), 'accent', mode)
+              + colour(f"   {note}", 'fail' if deck.get('missing') else 'muted', mode))
+    print('  ' + colour(mark['rule'] * min(76, 14 + width + 30), 'muted', mode))
+    print('  ' + colour('All of them: ', 'muted', mode)
+          + colour(str(value.get('index_url') or ''), 'accent', mode) + '\n')
 
 
 def welcome(args):
@@ -419,6 +469,9 @@ def display(value, mode='auto', exercise=None):
         print(value['text']); return
     if 'tasks' in value:
         task_table(value['tasks'], mode, exercise)
+        return
+    if 'decks' in value:
+        deck_list(value, mode)
         return
     if 'account' in value:
         a,p,g = value['account'],value['practice'],value['progress']
@@ -1514,6 +1567,8 @@ def cadet_tree():
              cli_leaf(['drills'])),
             ("Every section's board", 'what the other sections are working tonight',
              cli_leaf(['boards'])),
+            ('The slides', 'tonight\'s deck and the ones coming, to open on your laptop',
+             cli_leaf(['decks'])),
             ('Hand in a flag or an answer', '', cli_leaf('submit')),
             ('Verify a task', 'runs the automated checker', cli_leaf('check')),
             ('Upload an artifact', '', cli_leaf('upload')),
@@ -1693,7 +1748,7 @@ names a target is also something your cadets can `c3t start`.
             state = request('status',query=query)
             menu(state,args.color)
             return run_menu(state,args) if screens_on(args) else 0
-        if command in ('status','tasks','history','async','exercises','progress','report'):
+        if command in ('status','tasks','history','async','exercises','progress','report','decks'):
             for key in ('section','date','week'):
                 if hasattr(args,key):
                     query[key] = str(getattr(args,key)).lower() if key=='week' else getattr(args,key)

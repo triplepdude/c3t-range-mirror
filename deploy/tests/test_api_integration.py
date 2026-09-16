@@ -321,3 +321,55 @@ def test_deploy_and_the_schedule_seed_agree_on_the_attendance_window(platform):
     begin, end = row['window_start'].astimezone(here), row['window_end'].astimezone(here)
     assert (begin.hour, begin.minute) == (16, 20), begin
     assert (end.hour, end.minute) == (18, 20), end
+
+def test_the_web_drop_can_hand_a_file_to_a_task(platform, monkeypatch):
+    """A laptop upload has to reach a task, not just a shelf.
+
+    The drop page existed so a cadet could hand in a screenshot from the machine that took
+    it, but its only outcome for task work was "Stored. Attach it with c3t upload" - which
+    sends them back to the terminal to do the step they came here to avoid. The file had
+    arrived; nothing was graded.
+    """
+    client,host,tokens,test_db,exercise,cadets = platform
+    with test_db() as conn:
+        alice = api.get_cadet(conn, 'alice')
+    monkeypatch.setattr(api, 'drop_actor', lambda request: alice)
+    payload = {'filename':'evidence.txt','data':base64.b64encode(b'the output of id\n').decode(),
+               'note':'from my laptop'}
+    headers = {'X-C3T-Drop':'1'}
+
+    # An upload before `c3t start` is refused for the same reason it is on the command line.
+    refused = client.post('/drop', json={**payload,'purpose':'task','task_id':4}, headers=headers)
+    assert refused.status_code == 409, refused.text
+
+    assert client.post('/start', json={'exercise_id':exercise['id']}, headers=tokens['alice']).status_code == 200
+
+    # Task 4 is manual. It takes a file, and the point of taking it is that the upload is
+    # what puts the work in front of a Section Leader.
+    filed = client.post('/drop', json={**payload,'purpose':'task','task_id':4}, headers=headers)
+    assert filed.status_code == 200, filed.text
+    assert filed.json()['accepted'] is False
+    assert 'review' in filed.json()['message']
+    assert filed.json()['artifact_hash']
+
+    with test_db() as conn:
+        row = conn.execute('SELECT * FROM submissions WHERE uid=%s AND task_id=4',('alice',)).fetchone()
+    assert row is not None, 'the web upload never reached the submissions table'
+    assert row['artifact_hash'] == filed.json()['artifact_hash']
+    assert 'Awaiting Section Leader review' in row['evidence']
+
+    # A flag task does not take a file, and says so rather than storing it anyway.
+    wrong = client.post('/drop', json={**payload,'purpose':'task','task_id':1}, headers=headers)
+    assert wrong.status_code == 422, wrong.text
+    assert 'does not accept an artifact' in wrong.json()['detail']
+
+    # No task chosen is a refusal, not a traceback.
+    blank = client.post('/drop', json={**payload,'purpose':'task'}, headers=headers)
+    assert blank.status_code == 422, blank.text
+
+    # The page offers the two uploadable tasks and nothing else.
+    page = client.get('/drop')
+    assert page.status_code == 200, page.text
+    assert 'value="task"' in page.text
+    assert '<option value="3">' in page.text and '<option value="4">' in page.text
+    assert '<option value="1">' not in page.text and '<option value="2">' not in page.text

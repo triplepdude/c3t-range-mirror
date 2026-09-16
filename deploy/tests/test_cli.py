@@ -564,9 +564,29 @@ class TaskListIsReadable(unittest.TestCase):
         with redirect_stdout(out):
             cli.task_table(tasks, 'never')
         printed = out.getvalue()
-        for expected in ('c3t submit 2 <answer>', 'c3t check 3', 'c3t upload 4 <file>',
-                         'hand-checked by your Section Leader'):
+        for expected in ('c3t submit 2 <answer>', 'c3t check 3', 'c3t upload 4 <file>'):
             self.assertIn(expected, printed, f'the board never told anyone how to hand in: {expected}')
+
+    def test_a_manual_task_names_the_upload_that_files_it_for_review(self):
+        # The regression this guards is not cosmetic. Eight of the twelve tasks on 16 SEP were
+        # manual; this line named no command; not one cadet submitted anything all night. The
+        # API has always accepted an upload against a manual task and files it as awaiting
+        # review, so the action existed and the board simply did not mention it.
+        tasks = [{'task_id': 7, 'tier': 'all', 'text': 'Do a thing', 'verify': 'manual',
+                  'points': 10, 'required': True, 'status': 'not_started', 'awarded': 0,
+                  'scored_by_hand': False, 'verifier_error': False}]
+        out = io.StringIO()
+        with redirect_stdout(out):
+            cli.task_table(tasks, 'never')
+        self.assertIn('c3t upload 7 <file>', out.getvalue(),
+                      'a manual task with no command on it is a dead end for the cadet')
+
+    def test_every_verify_type_the_api_accepts_has_a_command(self):
+        # Kept in step with api.py by hand, so a new verifier cannot ship with a blank hint.
+        for verify in ('flag', 'answer', 'script', 'artifact', 'manual'):
+            with self.subTest(verify=verify):
+                shape, _ = cli.HAND_IN[verify]
+                self.assertTrue(shape, f'{verify} tasks would render with no command')
 
     def test_the_exercise_prefix_survives_into_the_hand_in_hint(self):
         tasks = [{'task_id': 1, 'tier': 'all', 'text': 'Do a thing', 'verify': 'flag',

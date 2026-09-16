@@ -65,6 +65,7 @@ few weeks you will be typing them directly, which is the point.
 | `c3t tasks` | The task list, and which ones you have finished |
 | `c3t drills` | Tonight's Drill Board for your own section, and how to hand each one in |
 | `c3t boards` | Every section's Drill Board tonight, and the number that opens each |
+| `c3t decks` | The published slide decks and the link to each, to open on your laptop |
 | `c3t submit 3 FLAG` | Hand in a flag or a one-line answer for task 3 |
 | `c3t check 3` | Run the automated checker against your work on task 3 |
 | `c3t upload 3 file` | Hand in a file for task 3 |
@@ -82,6 +83,26 @@ few weeks you will be typing them directly, which is the point.
 | `c3t htb` | Where you are on your Hack The Box box |
 | `c3t howto` | This handbook, in your terminal. `c3t howto sl` reads another role's |
 | `c3t help` | The whole list |
+
+### Which command hands in which task
+
+`c3t tasks` prints the right command under every task, so you never have to remember this.
+It is here for when you want to type it straight.
+
+| The task says | You hand it in with |
+|---|---|
+| a flag, or a one-line answer | `c3t submit 3 <your answer>` |
+| there is a checker | `c3t check 3` - it runs against your work in place |
+| a file, a capture, a screenshot | `c3t upload 3 report.txt` |
+| **hand-checked by your Section Leader** | `c3t upload 3 notes.txt` - upload your evidence, and it goes into your SL's review queue |
+
+That last row is the one people miss. "Hand-checked" does not mean there is nothing for you
+to do: your Section Leader cannot sign off work they cannot see. Upload what you were asked
+to hand in - the commands you ran and their output, in a plain text file is fine - and it is
+filed for review. Nothing you do not upload can be marked.
+
+If you are not sure what to put in the file, the task text says: everything after **Hand in:**
+is the list.
 
 ## Your workspace
 

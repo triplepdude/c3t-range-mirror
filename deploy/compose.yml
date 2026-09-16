@@ -64,6 +64,10 @@ services:
       - /etc/c3t/web-token:/etc/c3t/web-token:ro
       - /etc/c3t/web-session-key:/etc/c3t/web-session-key:ro
       - /srv/c3t/artifacts:/srv/c3t/artifacts
+      # Read-only, and only the built decks. `c3t decks` has to answer from in here because
+      # the firewall drops workspace traffic to the host, so nginx is not reachable from the
+      # one place the question gets asked.
+      - /srv/c3t/decks:/srv/c3t/decks:ro
     ports: ['127.0.0.1:8000:8000']
     networks:
       control: {ipv4_address: 172.21.0.10}
