@@ -2312,6 +2312,15 @@ def deck_index():
     Generated rather than nginx autoindex, because the useful listing names the topic and
     the day of the week, and an index of raw filenames sorted by byte order is not that.
     """
+    # The topic comes from the schedule, not from the filename. Title-casing a slug turns
+    # linux-cli into "Linux Cli", and an acronym rendered wrong on a page the whole team
+    # reads is the kind of thing nobody reports and everybody notices.
+    sys.path.insert(0, str(SOURCE))
+    try:
+        import schedule
+        topics = {row['date']: row['topic'] for row in schedule.DAYS}
+    except Exception:                                              # noqa: BLE001
+        topics = {}
     rows = []
     for path in sorted(DECKS.glob('*.pptx'), reverse=True):
         stamp = dt.datetime.fromtimestamp(path.stat().st_mtime)
@@ -2320,7 +2329,7 @@ def deck_index():
             day = dt.date.fromisoformat(date).strftime('%a %d %b %Y')
         except ValueError:
             day = date
-        topic = path.stem[11:].replace('-', ' ').title()
+        topic = topics.get(date) or path.stem[11:].replace('-', ' ').title()
         rows.append(f'      <li><a href="{path.name}">{topic}</a>'
                     f'<span>{day} &middot; {path.stat().st_size // 1024} KB '
                     f'&middot; built {stamp:%d %b %H:%M}</span></li>')
