@@ -103,15 +103,25 @@ def restore():
     return count
 
 
-def hidden_counts():
-    """How many are snoozed and how many are removed, for a footer that says which."""
+def hidden_counts(payload=None):
+    """How many are snoozed and how many are removed, for a footer that says which.
+
+    Counted against the items that exist right now, not against the acknowledgement file. An
+    acknowledgement outlives the thing it silenced - that is deliberate, so a problem that
+    comes back stays quiet - but counting those made the footer disagree with `--json`, which
+    filters the live payload, and it promised a `--restore` that would bring back nothing.
+    The number a person reads has to be the number of items restoring would actually return.
+    """
     live = acknowledged()
+    if payload is not None:
+        present = {key(row) for row in (payload.get('items') or [])}
+        live = {name: row for name, row in live.items() if name in present}
     removed = sum(1 for row in live.values() if row.get('until') is None)
     return len(live) - removed, removed
 
 
-def hidden_label():
-    snoozed, removed = hidden_counts()
+def hidden_label(payload=None):
+    snoozed, removed = hidden_counts(payload)
     parts = []
     if snoozed:
         parts.append(f'{snoozed} cleared')
@@ -330,7 +340,7 @@ def render(payload, colour=lambda text, *a: text, numbered=False):
         if not hidden:
             lines.append('  Nothing is waiting on you.')
         else:
-            lines.append('  Nothing is waiting on you. ' + hidden_label()
+            lines.append('  Nothing is waiting on you. ' + hidden_label(payload)
                          + ' - sudo c3tctl brief --restore')
         return lines
     order = {row['urgency']: [] for row in items}
@@ -351,7 +361,7 @@ def render(payload, colour=lambda text, *a: text, numbered=False):
             if row.get('do'):
                 lines.append('         ' + colour(row['do'], 'accent'))
     if hidden:
-        lines.append('  ' + colour(hidden_label() + ' - sudo c3tctl brief --restore', 'muted'))
+        lines.append('  ' + colour(hidden_label(payload) + ' - sudo c3tctl brief --restore', 'muted'))
     if at:
         lines.append('  ' + colour(f'as of {at[:16].replace("T", " ")}', 'muted'))
     return lines

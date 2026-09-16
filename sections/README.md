@@ -15,10 +15,10 @@ A plan may also name a **target** from `TARGETS.yml`, and a drill may ask for a 
 target: linux-box
 drills:
   - "Name every listening port and the version each one claims to be"
-  - text: "Name the one SUID binary that is not part of the stock set"
+  - text: "One of those four banners is not the service behind it. Name what is really on 9001."
     verify: answer
-    answers: ["/usr/local/bin/find", "find"]
-  - text: "Escalate with it and read the flag only root can see"
+    answers: ["backup agent", "drill-backup-agent", "backup"]
+  - text: "Make that service hand you the flag out of root's home directory"
     verify: flag
     where: root-home
 ```

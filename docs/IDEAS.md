@@ -1,7 +1,7 @@
 # Ideas for the range
 
 A working list, roughly ranked within each section by value for the effort. Written 13 SEP
-2026 against the platform as it stands: 25 practices seeded, 24 exercises approved, every
+2026 against the platform as it stands: 26 practices seeded, 24 exercises approved, every
 night manual-verified with no target, and `restore/`, the four manuals and the offline
 bundles all in place.
 

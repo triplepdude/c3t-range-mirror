@@ -39,15 +39,20 @@ same three strings are used twice:
   `SUBMITTED PLAN`. With no merged plan the slide falls back to the default drills from that
   night's lesson and is stamped `DEFAULT - NOT YET SUBMITTED`.
 - **On the range.** `c3tctl sections` compiles them into your section's Drill Board: one
-  practice row and three tasks, every one `verify: manual`, open 1715 to 1750 rather than the
-  team's 1630 to 1820. Your cadets read them with
+  practice row and its drills, open 1715 to 1750 rather than the team's 1620 to 1820. A plan
+  that names no `target:` is database-only and every drill is signed off by you; a plan that
+  names one from `sections/TARGETS.yml` is staged, your cadets get that box on their own /24,
+  and a drill may be `verify: answer` or `verify: flag` instead. Your cadets read them with
   `c3t --exercise section-<date>-<section> tasks`, and you sign each one off yourself with
   `c3t --exercise section-<date>-<section> review <uid> --task N --accept --reason "..."`.
   Both flags are required; a decision without a reason is refused before it is sent.
 
-**Nothing here executes.** A push causes a YAML parse and no more: no build, no container, no
-virtual machine. That is exactly why every Section Leader has write access here and nobody
-has it on `c3t-exercises`.
+**Nothing you write here executes.** A push causes a YAML parse and no more: no build, no
+container, no virtual machine. A merged plan that names a `target:` does start a container,
+but not one you described - you chose a name from `sections/TARGETS.yml` and every byte of the
+image, the limits and the flag path comes from the platform's own catalogue. You pick from a
+list; you never describe a machine. That is exactly why every Section Leader has write access
+here and nobody has it on `c3t-exercises`.
 
 Two things worth knowing before you rely on a change:
 
@@ -119,14 +124,32 @@ draft line that reaches the deck is read aloud to the whole team before anyone n
 Set `range: false` in the plan for a whiteboard-only night. The slide is unaffected; only the
 board is skipped.
 
-## Keeping the projector and the range on the same file
+## Where your plan shows up, and when
 
-Plans are authored **here**, not in the programme repository on GitHub. The deck build has to
-be pointed at a clone of this repository, or the projector shows last week's defaults while
-the range shows tonight's plan:
+Merge it and then do nothing. The range and the projector both come off the same merged
+`main`, on their own, and you do not build anything or send anybody a file.
+
+| | When | Where it comes from |
+|---|---|---|
+| Your Drill Board | 1545, and 0300 the night before | `c3t-sections.timer` |
+| Your slide | 1550, and again at 1705 | `c3t-decks.timer` |
+
+**The slides are on the web.** Every practice deck is published at
+**<https://172.31.1.2/decks/>** as soon as it is built, so the projector, your phone and a
+cadet who missed the night all read the same file. Your drills and your name are on your
+section's slide; the accepted answers for a graded drill are **not** in the deck and never
+leave the range.
+
+The second deck run at 1705 is the one that saves you. Merge at 1650 on the day and your
+slide is still rebuilt before the 1715 block. Merge later than that and ask an operator for
+`sudo c3tctl deck --date today`, which takes a few seconds.
+
+If you want the file on your own machine anyway - a projector with no network, say - download
+it from `/decks/`. Building it yourself needs the programme repository and is a fallback, not
+the route:
 
 ```sh
-git -C ~/c3t-range pull                    # generator, lesson content, calendar
+git -C ~/c3t-range pull                                 # generator, lesson content, calendar
 git -C ~/c3t-lessons pull                               # every plan merged since the last build
 cd ~/c3t-range
 C3T_PLAN_DIR=~/c3t-lessons/sections make one DATE=2026-10-14
@@ -134,14 +157,9 @@ C3T_PLAN_DIR=~/c3t-lessons/sections make one DATE=2026-10-14
 
 Both pulls matter, and they are different remotes. The first is the programme repository on
 GitHub and brings the lesson content and any schedule change. The second is this repository
-and brings the merged plans. `sections/` on the GitHub side holds only `TEMPLATE.yml` and
-`EXAMPLE-black.yml`, which are the files this repository was seeded from; a real plan does
-not go there.
-
-On BFE-Server the same merged `main` is cloned to `/srv/c3t/lesson-source`, and
-`c3t-sections.timer` compiles that night's boards from it at 1545. `c3tctl deploy --date
-tomorrow` also creates them at 0300, so a board-only night still works. If a plan is merged
-after 1545, ask an operator for `sudo c3tctl sections --date today`.
+and brings the merged plans. `sections/` on the GitHub side holds only `TEMPLATE.yml`,
+`EXAMPLE-black.yml` and `TARGETS.yml`, which are the files this repository was seeded from; a
+real plan does not go there.
 
 ## Where to look when something is wrong
 
@@ -149,6 +167,7 @@ after 1545, ask an operator for `sudo c3tctl sections --date today`.
 |---|---|
 | you pushed and nothing happened | a push is not a submission. Open the pull request |
 | the pull request will not go green | the `c3t/exercise` check on the pull request itself |
-| the slide shows defaults | was it merged before the deck was built, and was `C3T_PLAN_DIR` set |
-| `c3t start` on the board is a 409 | that is deliberate. A board is text; use `c3t --exercise <id> tasks` |
+| the slide shows defaults | was it merged before 1550? Ask an operator for `sudo c3tctl deck --date today` |
+| `c3t start` on the board is a 409 | your plan names no `target:`, so there is nothing to start. Use `c3t --exercise <id> tasks` |
 | the board is missing entirely | `sudo c3tctl sections --date <date>` on the host, and read what it says |
+| `/decks/` times out from a cadet workspace | it will. A workspace reaches the internet and nothing on this campus, this host included. Open it from your own laptop on the VPN |

@@ -87,7 +87,7 @@ worker receives candidate source, approved images and a trusted harness over hos
 SSH. Disposable jobs cannot initiate network connections or obtain approval credentials.
 
 `make export` creates the platform calendar/HTB seed and 24 **authoring drafts** preserving
-the exact deck PE text. All 25 practice dates are seeded; the workshop has no platform PE.
+the exact deck PE text. All 26 practice dates are seeded; the workshop has no platform PE.
 Drafts require authored targets, tiers, verifiers, known-good/bad fixtures and offline assets
 before `draft: false`. The source contains no numeric THM targets: import the real values,
 never substitute invented percentages. See [exercise authoring](gitea/exercise-guide.md)
@@ -217,7 +217,7 @@ fails visibly until its destination is configured.
 Completed backups contain a PostgreSQL custom dump, Gitea's supported live dump, artifacts,
 exercise/roster copies, the permanent identity ledger and a separate root-only secrets archive.
 Partial directories are not labelled complete; finished snapshots have SHA-256 manifests
-and 30-day retention. Off-host rsync uses pinned SSH host keys. Protect the backup destination:
+and two snapshots kept, which is the last two weeks. Off-host rsync uses pinned SSH host keys. Protect the backup destination:
 it contains flag/session credentials as well as training records.
 
 Restore on a fresh host: verify SHA256.json, recover `/etc/c3t` securely before services start,

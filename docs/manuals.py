@@ -259,6 +259,14 @@ sign off individually.
 c3t plan
 ```
 
+Merge it and then do nothing. Nobody rebuilds anything for you and you send nobody a file.
+Your board is compiled at 1545, and your slide is rebuilt at 1550 and **again at 1705**, so
+merging at 1650 on the day still puts your drills on the projector before the block. Every
+deck is published at **https://172.31.1.2/decks/** as it is built, which is where you open it
+on the night and where a cadet who missed it goes afterwards. Your drills and your name are
+on your section's slide; the accepted answers for a graded drill are never rendered into a
+deck. If you merge later than 1705, ask the XO for `sudo c3tctl deck --date today`.
+
 That is the whole interface. It asks you questions - the date, your three drills, what each
 one is checked by, whether you want a box - and writes the answer. It validates before it
 stores, so you find out about a mistake while you are sitting there, not the night it runs.
@@ -492,6 +500,8 @@ sudo c3tctl report --week          the consolidated report for the CIC
 sudo c3tctl report --date 21SEP    one night
 sudo c3tctl export --semester fall26 > fall26.json
 sudo c3tctl plans                  carry section plans to Gitea now
+sudo c3tctl deck --date today      rebuild tonight's slides from the merged plans
+sudo c3tctl deck list              what is published at /decks/, and when it was built
 sudo c3tctl backup                 a snapshot now, rather than waiting for Sunday
 sudo c3tctl monitor                take a health reading for the dashboard
 sudo c3tctl htb load FILE          load a reviewed Hack The Box export

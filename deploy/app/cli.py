@@ -813,6 +813,18 @@ def build_the_boards(args):
         ctl(['sections', '--date', date], args.color)
 
 
+def publish_the_deck(args):
+    """Build the night's slides from the merged plans and put them on the web.
+
+    Offered beside `Build the Drill Boards`, because they are the same act: one merged plan
+    becomes the board the range grades and the deck that goes on the projector, and doing one
+    without the other is how a section ends up attacking tonight's box off last week's slides.
+    """
+    date = practice_date('Publish the deck for which night?')
+    if date:
+        ctl(['deck', '--date', date], args.color)
+
+
 def tear_down_a_date(args):
     date = practice_date('Tear down which night?')
     if not date:
@@ -853,6 +865,8 @@ def admin_tree():
         ("Tonight's range", 'stage it, build the boards, check it', [
             ('Stage an exercise for a night', 'approval does not stage it; this does', stage_an_exercise),
             ('Build the Drill Boards', 'required for a plan merged after 1545', build_the_boards),
+            ('Publish the deck', "the same plans, on the projector and at /decks/", publish_the_deck),
+            ('Show published decks', 'what is on the web now', ctl_leaf(['deck', 'list'])),
             ('Check the range', 'full checks including the live isolation probes',
              ctl_leaf(['doctor', '--network'])),
             ('Tear down a night', "destroys that night's running targets", tear_down_a_date),
@@ -967,9 +981,23 @@ def unwrap_manual(lines):
     with three words on one line and twelve on the next.
     """
     starts = ('#', '-', '|', '>', '```')
-    joined, current = [], None
+    joined, current, fenced = [], None, False
     for line in lines:
         stripped = line.strip()
+        # A fenced block is the one place where a line break is the content. Without this the
+        # rule below read every line of a command example as a paragraph continuation and
+        # joined them, so `c3t howto` printed a four-command block as one 200-character line -
+        # which is the single thing in a manual a person is most likely to copy and paste.
+        if stripped.startswith('```'):
+            if current is not None:
+                joined.append(current)
+                current = None
+            fenced = not fenced
+            joined.append(line)
+            continue
+        if fenced:
+            joined.append(line)
+            continue
         fresh = (not stripped or stripped.startswith(starts)
                  or re.match(r'^\d+\. ', stripped))
         if current is not None and not fresh:
@@ -981,7 +1009,7 @@ def unwrap_manual(lines):
         if current is not None:
             joined.append(current)
             current = None
-        if stripped.startswith('```') or stripped.startswith(('#', '|')) or not stripped:
+        if stripped.startswith(('#', '|')) or not stripped:
             joined.append(line)
         else:
             current = stripped

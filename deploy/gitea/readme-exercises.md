@@ -139,9 +139,17 @@ has authored yet. Only the lines naming your own exercise matter.
 
 ## Section plans are not exercises
 
-Three drills, a slide and a manually signed-off Drill Board are text. They belong in
-`c3t-lessons`, whose CI is a YAML parse and whose write access every Section Leader already
-has. Nothing in this repository is needed for the 1715 block.
+Three drills, a slide and a Drill Board belong in `c3t-lessons`, whose CI is a YAML parse and
+whose write access every Section Leader already has. Nothing in this repository is needed for
+the 1715 block, and that includes a block with a box on it: a plan may name a target by key
+from `sections/TARGETS.yml`, and everything about that box - the image, the limits, where a
+flag is planted - comes from the platform's own catalogue rather than from anything a Section
+Leader wrote. Adding a box to that catalogue is a change to the platform repository, not a
+pull request here.
+
+What belongs here is the other thing: the night's Practice Exercise, with its own tasks,
+tiers, points and verifiers, built and solved inside a sealed disposable VM before anybody
+can deploy it.
 
 ## Where to look when something is wrong
 

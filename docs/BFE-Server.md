@@ -169,7 +169,7 @@ what you should actually expect to see on `df`.
 | Gitea + PostgreSQL | 20 GB | 10 GB |
 | Uploaded artifacts | 5 GB | 2 GB |
 | Logs (auditd, sshd verbose, journald), rotated | 20 GB | 10 GB |
-| On-host backups, 30 days | 20 GB | 10 GB |
+| On-host backups, two weekly snapshots | 2 GB | 1 GB |
 | Docker build cache, pruned weekly | 20 GB | 10 GB |
 | **Total** | **371 GB** | **203 GB** |
 

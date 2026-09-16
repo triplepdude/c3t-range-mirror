@@ -102,7 +102,7 @@ Nothing will do these for you:
 | reap | every 10 minutes | destroys expired instances and expired visitor slots |
 | monitor | every 5 minutes | records platform health |
 | demo reset | 0005 daily | wipes the shared demo account |
-| backup | 0200 daily | snapshots the database, Gitea and the identity files |
+| backup | Sundays, 0200 | snapshots the database, Gitea and the identity files; two kept |
 | prune | Sundays, 0430 | discards backups past the retention window |
 
 None of them opens a pull request. None of them merges one. None of them grants anybody access.
@@ -279,6 +279,49 @@ The five visitor slots are slots, not people. An operator enables one for a name
 a date with `c3tctl visitor enable`, and it expires on its own, wiping the home and any
 running instance while leaving the training history intact. Visitors are always guests and
 hold no staff authority whatever a roster entry claims.
+
+## The shared demo account
+
+`demo` is one account, on index 26, that everybody on the team may use. It is for the evening
+when a cadet's own pull request has not merged yet and the choice is between them doing the
+work and them watching.
+
+Its private key is in this repository, at `keys/demo-key`. That is deliberate, and it is the
+only private key that will ever be here. It is not a secret: the account it opens is shared by
+design, its home is wiped every night at 0005, and nothing done on it reaches anybody's record
+- no attendance, no task credit, no HTB or THM progress, no section history. Treat it as the
+spare set of keys on a hook by the door.
+
+```
+git clone https://172.31.1.2/git/c3t/c3t-roster.git
+install -m 600 c3t-roster/keys/demo-key ~/.ssh/c3t-demo
+ssh -i ~/.ssh/c3t-demo demo@172.31.1.2
+```
+
+The `600` is not decoration. OpenSSH refuses a private key that anybody else can read, and a
+fresh clone does not have those permissions, so `install -m 600` rather than `cp` is the
+difference between logging in and reading a permissions error.
+
+Two things follow from the key being here. Anybody who can read this repository can log in as
+`demo`, which is every cadet on the team, and that is the point. And a key committed to git
+stays in git: rotating it means the CIC generating a new pair and replacing both halves, not
+deleting the file.
+
+The account still has to be switched on. `sudo c3tctl demo status` says whether it is, and the
+CIC or the XO turns it on and off with `sudo c3tctl demo enable` and `sudo c3tctl demo
+disable`. While it is on it sits in their brief at every login, so nobody forgets it is there.
+
+## Where to look when something is wrong
+
+| Symptom | Where |
+|---|---|
+| you pushed and nothing happened | a push is not a submission. Open the pull request, step 3 above |
+| the pull request will not go green | the `c3t/exercise` check on the pull request itself |
+| `SSL certificate verification failed` | the range certificate is not installed. [Before your first clone](#before-your-first-clone) |
+| `Failed to authenticate user` | the handout password is stale. Use the one you set at first login, or a token |
+| merged, but you still cannot log in | give it five minutes, then ask for `journalctl -u c3t-roster -n 50` |
+| `Permission denied (publickey)` | the key in `keys/<user>.pub` is not the one your client is offering |
+| you land somewhere unexpected | only `xo`, `cic` and `platform_owner` get a host shell. Everyone else, Section Leaders included, gets the workspace |
 
 ## Where to look when something is wrong
 

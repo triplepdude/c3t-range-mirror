@@ -4,6 +4,12 @@ Documentation=file:/opt/c3t/deploy/host/dnswatch.py
 After=c3t-firewall.service systemd-journald.service
 Wants=c3t-firewall.service
 
+# systemd reads StartLimitIntervalSec in [Unit] and ignores it in [Service], where this
+# sat. So the Restart=always below was capped by the default five-starts-in-ten-seconds
+# rule after all, and a collector that failed fast five times stayed dead - which is the
+# exact failure the comment under it says must never happen.
+StartLimitIntervalSec=0
+
 [Service]
 Type=simple
 UMask=0027
@@ -12,7 +18,6 @@ ExecStart=/usr/bin/python3 /opt/c3t/deploy/host/dnswatch.py collect
 # looks exactly like a clean night. Restart forever, and never give up after N tries.
 Restart=always
 RestartSec=5
-StartLimitIntervalSec=0
 NoNewPrivileges=yes
 ProtectHome=yes
 PrivateTmp=yes

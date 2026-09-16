@@ -20,6 +20,9 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y \
     auditd unattended-upgrades libvirt-clients libvirt-daemon-system \
     qemu-utils cloud-image-utils virtinst iptables bridge-utils acl
 install -d -m 0755 /opt/c3t /usr/local/libexec /srv/c3t /etc/ssh/authorized_keys.d
+# 0755 and not 0700 like the rest of /srv/c3t: c3t-edge bind-mounts this read-only and
+# serves it at /decks/. It is the one directory here whose contents are meant to leave.
+install -d -m 0755 /srv/c3t/decks
 install -d -m 0700 /etc/c3t /etc/c3t/tls /var/lib/c3t/backups
 if [[ $repo != /opt/c3t ]]; then
     # --chown/--chmod, not a bare -a: -a implies -o -g -p, so a plain copy would carry the
@@ -106,6 +109,14 @@ install -m 0644 /opt/c3t/deploy/host/profile-environment.sh /etc/profile.d/c3t-e
 # pending updates, a required reboot, a scheduled fsck - are left in place.
 for chatter in 00-header 10-help-text 50-motd-news 91-contract-ua-esm-status 91-release-upgrade 95-hwe-eol; do
     [[ -e /etc/update-motd.d/$chatter ]] && chmod -x "/etc/update-motd.d/$chatter" || true
+    # motd-news has a timer of its own that runs the script directly rather than through
+    # run-parts, so taking the execute bit off left the unit failing 203/EXEC every twelve
+    # hours forever. `systemctl --failed` is the command an operator is supposed to be able to
+    # trust at 1700; one permanently red unit that is red on purpose teaches them to skip it.
+    if [[ $chatter == 50-motd-news ]]; then
+        systemctl mask --now motd-news.timer motd-news.service >/dev/null 2>&1 || true
+        systemctl reset-failed motd-news.timer motd-news.service >/dev/null 2>&1 || true
+    fi
 done
 # Leaving a config sshd will not parse is how a headless box at 172.31.1.2 stops accepting
 # logins at its next reboot, long after whoever ran this has gone home. If the effective
@@ -167,7 +178,7 @@ systemctl reload ssh
 systemctl enable --now unattended-upgrades
 systemctl enable --now c3t-backup.timer c3t-reap.timer c3t-deploy.timer \
     c3t-monitor.timer c3t-prune.timer c3t-roster.path c3t-roster.timer c3t-ci.timer c3t-demo-reset.timer \
-    c3t-sections.timer c3t-plans.timer
+    c3t-sections.timer c3t-plans.timer c3t-decks.timer
 # The off-host copy is the one timer that is not enabled unconditionally. With no
 # destination it fails every week by design, to say the copies do not exist; but once an
 # operator has decided not to keep any, re-enabling that on every install just leaves a

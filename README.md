@@ -3,7 +3,7 @@
 **BFE-Server and the AY27 training programme.** Everything behind C3T's training, in one
 repository:
 
-1. **The slide deck generator** — source for all 25 synchronous practice decks. The decks are
+1. **The slide deck generator** — source for all 26 synchronous practice decks. The decks are
    build artifacts and are not tracked; edit the content here and rebuild.
 2. **The whole of BFE-Server** (BitsForEveryone, `172.31.1.2`) — the attendance and
    practical-exercise platform: its design in [`docs/`](docs/) and every line that runs it in
@@ -41,7 +41,7 @@ into `c3t-lessons`; once tryouts are over, section plans are authored there and 
 
 ```bash
 pip install -r requirements.txt
-make                       # all 25 decks into out/
+make                       # all 26 decks into out/
 make one DATE=2026-09-21   # just one
 make check                 # validate submitted section plans
 make clean
@@ -49,20 +49,30 @@ make clean
 
 Requires `python-pptx`, `PyYAML`, and timezone data. Deck builds need no network access.
 
-**On a practice day the XO runs `git pull` then `make`** — every section plan merged since the
-last build lands in that night's deck automatically. The same merged plans become that
-night's section **Drill Boards** on BFE-Server, created by `c3t-sections.timer` at 1545; see
-[`docs/Section-Leader-Guide.md`](docs/Section-Leader-Guide.md).
+**Nobody has to run this on a practice day.** BFE-Server builds and publishes the night's
+deck itself, from the same merged plans that become the section **Drill Boards**:
 
-Section plans are authored in Gitea, not here. Point the build at a clone of that
-repository so the projector and the range read the same files:
+| | When | Unit |
+|---|---|---|
+| Drill Boards | 1545, and 0300 the night before | `c3t-sections.timer` |
+| The deck, at **https://172.31.1.2/decks/** | 1550, and again at 1705 | `c3t-decks.timer` |
+
+The second deck run is the one that matters: a Section Leader who merges at 1650 still gets
+their drills on the projector before the 1715 block. Later than that,
+`sudo c3tctl deck --date today` takes a few seconds. `sudo c3tctl deck list` says what is
+published. The deck carries the drill text and the Section Leader's name; the accepted
+answers for a graded drill are never rendered into one.
+
+Building here is the fallback — a projector with no network, or authoring a new lesson.
+Section plans are authored in Gitea, not in this repository, so point the build at a clone
+of that one or the projector shows the defaults:
 
 ```bash
 C3T_PLAN_DIR=~/c3t-lessons/sections make one DATE=2026-10-14
 ```
 
-`sections/` in this repository holds the template and the worked example, which are what
-`c3t-lessons` is seeded with.
+`sections/` in this repository holds the template, the worked example and `TARGETS.yml`,
+which are what `c3t-lessons` is seeded with.
 
 ## Layout
 
@@ -262,5 +272,6 @@ Two things a Section Leader should not delegate to the system: **confirming the 
 ## Why the decks are not tracked
 
 Each deck is ~1.15 MB and every rebuild rewrites the whole binary, so tracking them adds
-~29 MB to history per regeneration. The generator is a few hundred kilobytes of text that
-diffs cleanly. Build the decks, hand them out, don't commit them.
+~30 MB to history per regeneration. The generator is a few hundred kilobytes of text that
+diffs cleanly. Build the decks, publish them, don't commit them — and on the range they are
+published rather than handed out, at `/decks/`, so there is no copy to be the wrong one.

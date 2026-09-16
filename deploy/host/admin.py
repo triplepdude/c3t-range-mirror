@@ -1059,6 +1059,46 @@ def check_backup():
     return f'{len(stamps)} kept, newest {wording}'
 
 
+def check_deck():
+    """Whether the next practice has slides published, and whether they are current.
+
+    In the 1700 check because the deck is the half of a merged plan a person notices last. A
+    board that did not compile is loud - a cadet runs `c3t tasks` and gets nothing. A deck
+    that did not rebuild is silent until 1715, when the Section Leader turns to a slide
+    carrying last week's drills in front of their section.
+    """
+    sys.path.insert(0, str(SOURCE))
+    try:
+        import schedule
+        upcoming = sorted(row['date'] for row in schedule.DAYS
+                          if row['date'] >= dt.date.today().isoformat())
+    except Exception:                                              # noqa: BLE001
+        return 'no schedule to check against'
+    if not upcoming:
+        return 'no practice left this season'
+    date = upcoming[0]
+    published = sorted(DECKS.glob(f'{date}-*.pptx'))
+    if not published:
+        raise ValueError(f'nothing published for {date}; c3tctl deck --date {date}')
+    try:
+        built = json.loads(DECK_MANIFEST.read_text()).get(date, {})
+    except (OSError, ValueError):
+        built = {}
+    checkout = DATA / 'lesson-source'
+    current = ''
+    if (checkout / '.git').is_dir():
+        current = run(['git', '-C', checkout, 'rev-parse', 'HEAD'],
+                      capture_output=True, check=False).stdout.strip()
+    stale = current and built.get('plans') and built['plans'] != current
+    if stale:
+        # Short on purpose: doctor truncates a failure at the width of the field, and the
+        # half that has to survive is the command that fixes it.
+        raise ValueError(f'the published deck predates the merged plans; '
+                         f'c3tctl deck --date {date}')
+    when = (built.get('at') or '')[:16].replace('T', ' ')
+    return f'{published[0].name}' + (f', built {when}' if when else '')
+
+
 def check_isolation():
     """The live probes, with the probe's own sentence when one of them fails.
 
@@ -1090,7 +1130,7 @@ CHECKS = (
     ('This host', (('disk', check_disk), ('sshd config', lambda: (run(['sshd', '-t']), 'valid')[1]),
                    ('user quotas', check_quotas), ('firewall', check_firewall))),
     ('Tonight', (('workspace image', check_workspace_image), ('scheduled units', check_units),
-                 ('backups', check_backup))),
+                 ('next deck', check_deck), ('backups', check_backup))),
 )
 
 
@@ -1282,8 +1322,10 @@ def demo_keypair():
              '-f', str(private)], capture_output=True)
         private.chmod(0o600)
         public.chmod(0o644)
-        print(f'Made the shared demo key pair. The private half is {private}; publish it as\n'
-              f'cadet needs to use the demo account, and it never leaves this host otherwise.')
+        print(f'Made the shared demo key pair. The private half is {private}. Publish it as\n'
+              'keys/demo-key in c3t-roster, where every cadet can read it, and then there is\n'
+              'nothing for you to hand anybody. This copy stays root-only and is what the\n'
+              'switch reads.')
     return public
 
 
@@ -1544,14 +1586,22 @@ a practice day, and what runs each of these for you:
   0005   c3t-demo-reset.timer   reap --wipe-demo --recycle-workspaces
                                                wipe the demo workspace and rebuild every
                                                cadet container from the image, homes intact
-  0200   c3t-backup.timer       backup                local snapshot, 30-day retention
   0300   c3t-deploy.timer       deploy --date tomorrow
   1545   c3t-sections.timer     sections --date today  merged plans become Drill Boards
+  1550   c3t-decks.timer        deck --date today      and the same plans reach the projector
   1700   you, by hand           doctor --network       five minutes that saves the block
+  1705   c3t-decks.timer        deck --date today      again, for a plan merged after 1550
   1750   the night's PE runs; targets carry a 130-minute TTL and die at 2000
   every 5 min    c3t-roster.timer, c3t-monitor.timer   roster sync, monitor
                  c3t-plans.timer     plans    `c3t plan` becomes a pull request
   every 10 min   c3t-reap.timer                        reap
+
+and once a week, on a Sunday morning, which is not a practice day:
+
+  0200   c3t-backup.timer       backup                 local snapshot, two weeks kept
+  0300   c3t-offsite.timer      offsite                the public rebuild seed, to GitHub
+  0400   c3t-offhost-backup.timer   backup --offhost   only if config.yml names a destination
+  0430   c3t-prune.timer        prune                  drops snapshots past the retention window
 
 so running these by hand is for when the timer has not come round yet, or has failed.
 
@@ -1620,16 +1670,57 @@ down what is running. Expired instances are collected by reap on their own anywa
     add('sections', 'compile merged section plans into Drill Boards', """\
 Turn the section training plans the XO has merged into that night's Drill Boards.
 
-A board is one practices row and three tasks and nothing else. Every task is verify:
-manual, tier: all, target profile none, and the window is 1715 to 1750 rather than the
-team's 1630 to 1820. Nothing is staged under /srv/c3t/exercises, so `c3t start` on a
-board is a deliberate 409 and no text from a plan can become an argument to bash, docker
-or virsh. A board that already has a signed-off drill is frozen and will not be rewritten.
+A board is one practices row and its drills, on a 1715 to 1750 window rather than the
+team's 1620 to 1820. A board that already has a signed-off drill is frozen and will not
+be rewritten.
+
+A plan that names no target is database-only: every task is verify: manual, tier: all,
+profile none, nothing is staged under /srv/c3t/exercises and `c3t start` is a deliberate
+409, because there is nothing to start. A plan that names a target from the catalogue is
+staged, and then the section gets a real box on each cadet's own /24 and a drill may be
+verify: answer or verify: flag. Either way no text from a plan becomes an argument to
+bash, docker or virsh: what is staged is written from deploy/targets/catalogue.yml.
 
 c3t-sections.timer does this at 1545. Run it by hand when a plan is merged after that.
 A date with no merged plans is not an error - the 1715 block runs off the projector."""
         ).add_argument('--date', type=date_arg, required=True, metavar='DATE',
                        help='practice date. ' + DATES)
+
+    deck_parser = add('deck', "build the night's slides and put them on the web", """\
+Build one practice deck from the section plans the XO has merged, and publish it.
+
+This is the other half of `sections`. A merged plan becomes a Drill Board within five
+minutes; this is what puts the same plan on the projector. Before it existed somebody had
+to notice the merge, copy the YAML out to an authoring checkout, build it there and carry
+the file back, which is three chances to project last week's drills.
+
+Published decks are served at https://172.31.1.2/decks/ over HTTPS, with an index page.
+They carry the drill text and the Section Leader's name; the accepted answers for a graded
+drill are NOT in the deck and never leave the range.
+
+c3t-decks.timer builds today's at 1550 and again at 1705, so a plan merged after the first
+run still reaches the projector. A rebuild that would change nothing is skipped, so running
+it by hand costs nothing.
+
+examples:
+  sudo c3tctl deck --date today          build it and publish it
+  sudo c3tctl deck --date 21SEP --force  rebuild even if nothing changed
+  sudo c3tctl deck --date today --out ~/tonight.pptx   and keep a copy here
+  sudo c3tctl deck list                  what is on the web now
+  sudo c3tctl deck unpublish --date 21SEP""")
+    deck_actions = deck_parser.add_subparsers(dest='deck_action', metavar='ACTION')
+    deck_actions.add_parser('list', help='what is published, and where')
+    deck_actions.add_parser('unpublish', help='take one date off the web'
+                            ).add_argument('--date', type=date_arg, required=True,
+                                           metavar='DATE', help='practice date. ' + DATES)
+    deck_parser.add_argument('--date', type=date_arg, metavar='DATE',
+                             help='practice date. ' + DATES)
+    deck_parser.add_argument('--force', action='store_true',
+                             help='rebuild even when nothing has changed')
+    deck_parser.add_argument('--out', metavar='FILE',
+                             help='also write a copy here, for a laptop or a projector stick')
+    deck_parser.add_argument('--quiet', action='store_true',
+                             help='say nothing when there is no practice on that date')
 
     roster_parser = add('roster', 'apply or show the roster', """\
 Fetch the merged main of c3t-roster and make the host match it.
@@ -1658,7 +1749,7 @@ leader on the night.""")
     add('schedule', 'load the practice calendar into the database', """\
 Rebuild the calendar seed from schedule.py and load it.
 
-Seeds all 25 practice dates with their windows and leads, plus the HTB windows, section
+Seeds all 26 practice dates with their windows and leads, plus the HTB windows, section
 assignments and THM targets. Also writes the per-date authoring drafts under
 out/range, which preserve each deck's exact PE text and deliberately invent no targets,
 tiers or verifiers.
@@ -1751,7 +1842,7 @@ Snapshot the platform into /var/lib/c3t/backups.
 Contains a PostgreSQL custom-format dump, Gitea's supported live dump - not a copy of a
 running sqlite file - the artifacts, the exercise and roster checkouts and the permanent
 identity ledger. A directory is only labelled complete when it is, and finished snapshots
-carry SHA-256 manifests with 30-day retention.
+carry SHA-256 manifests. Two are kept, which is the last two weeks.
 
 Protect the destination: a backup holds flag and session credentials as well as training
 records.
@@ -1759,7 +1850,10 @@ records.
 c3t-backup.timer runs this at 0200 on Sundays and two snapshots are kept, which is the last
 two weeks. It was nightly with thirty days kept, which rewrote several gigabytes of dump and
 rsync every night for a range whose records only change on the two evenings a week it is
-used. c3t-offhost-backup.timer copies the finished snapshot away at 0400 the same morning.
+used. c3t-offhost-backup.timer copies the finished snapshot away at 0400 the same
+morning, when `offhost_backup` in /etc/c3t/config.yml names a destination. Set to `disabled`
+it is not enabled at all, which is the state a range with no off-host destination should be
+in - a unit that fails every week is one people learn to ignore.
 `c3tctl doctor` fails if the newest snapshot is more than nine days old, so a Sunday that
 does not run is visible on the Monday."""
         ).add_argument('--offhost', action='store_true',
@@ -1828,7 +1922,12 @@ fills in for the CIC.
 Sections are replayed from the section a cadet was in on the night in question, not the
 one they are in today, so an old report does not change when the roster does.""")
     report.add_argument('--week', action='store_true', help='the last seven days')
-    report.add_argument('--date', metavar='DATE', help='a single practice date instead')
+    # type=date_arg like every other --date on this tool. Without it the string went
+    # straight into the query and the API answered `HTTP 422: Invalid isoformat string:
+    # '21SEP'` - to the one person on the team whose manual documents `report --date 21SEP`
+    # as the way to read a single night.
+    report.add_argument('--date', type=date_arg, metavar='DATE',
+                        help='a single practice date instead. ' + DATES)
     report.add_argument('--json', action='store_true',
                         help='the whole payload rather than the AAR text')
 
@@ -2040,6 +2139,18 @@ The CIC gets the new records in their login banner; this is the whole file.""")
         deploy(args.date)
     elif args.command == 'sections':
         section_boards(args.date)
+    elif args.command == 'deck':
+        if args.deck_action is None and args.date is None:
+            raise ValueError('Name a date: c3tctl deck --date today. '
+                             '`c3tctl deck list` shows what is published.')
+        try:
+            deck(args)
+        except ValueError as exc:
+            # A day with no practice on it is not a fault when a timer asked, and it is when
+            # a person did. The timer fires every day; only two of them are practice days.
+            if args.quiet and 'No deck for' in str(exc):
+                return
+            raise
     elif args.command == 'teardown':
         for _, doc in manifest_files(DATA / 'exercises', args.date):
             print(request('/teardown', {'exercise': doc['id']}, runner=True))
@@ -2128,7 +2239,8 @@ The CIC gets the new records in their login banner; this is the whole file.""")
     elif args.command == 'export':
         print(json.dumps(request('/internal/export?semester=' + urllib.parse.quote(args.semester)), indent=2))
     elif args.command == 'report':
-        query = urllib.parse.urlencode({'week': str(args.week).lower(), **({'date': args.date} if args.date else {})})
+        query = urllib.parse.urlencode({'week': str(args.week).lower(),
+                                        **({'date': args.date.isoformat()} if args.date else {})})
         payload = request('/internal/report?' + query)
         # The API already composes the AAR text; printing the envelope around it and leaving
         # the reader to find it was the bug. --json still hands over the whole payload.
@@ -2160,9 +2272,200 @@ The CIC gets the new records in their login banner; this is the whole file.""")
 # without this, staging tonight's exercise and then looking at the brief still showed it as
 # not staged, for up to the five minutes until the timer next ran. An item has to stop being
 # listed the moment the thing it reports is dealt with, or the list stops being trusted.
+DECKS = DATA / 'decks'
+DECK_MANIFEST = DECKS / '.built.json'
+# Served by c3t-edge from a read-only bind mount. On 443 only: port 80 is the one page with
+# no login exchange on it and it stays one page.
+DECK_URL = 'https://172.31.1.2/decks/'
+
+
+def deck_slug(name):
+    """`2026-09-16 C3T Practice - Linux CLI.pptx` -> `2026-09-16-linux-cli.pptx`.
+
+    The built name is written for somebody's Downloads folder and has spaces in it. This is
+    written for a URL a Section Leader reads out loud at 1700, so it has neither spaces nor
+    percent-escapes in it.
+    """
+    stem = Path(name).stem
+    date, _, topic = stem.partition(' ')
+    topic = topic.split(' - ', 1)[-1] if ' - ' in topic else topic
+    slug = re.sub(r'[^a-z0-9]+', '-', topic.lower()).strip('-')
+    return f'{date}-{slug or "practice"}.pptx'
+
+
+def deck_index():
+    """Rewrite /decks/index.html from whatever is actually published.
+
+    Generated rather than nginx autoindex, because the useful listing names the topic and
+    the day of the week, and an index of raw filenames sorted by byte order is not that.
+    """
+    rows = []
+    for path in sorted(DECKS.glob('*.pptx'), reverse=True):
+        stamp = dt.datetime.fromtimestamp(path.stat().st_mtime)
+        date = path.stem[:10]
+        try:
+            day = dt.date.fromisoformat(date).strftime('%a %d %b %Y')
+        except ValueError:
+            day = date
+        topic = path.stem[11:].replace('-', ' ').title()
+        rows.append(f'      <li><a href="{path.name}">{topic}</a>'
+                    f'<span>{day} &middot; {path.stat().st_size // 1024} KB '
+                    f'&middot; built {stamp:%d %b %H:%M}</span></li>')
+    body = '\n'.join(rows) or '      <li><span>Nothing published yet.</span></li>'
+    DECKS.mkdir(parents=True, exist_ok=True)
+    atomic_write(DECKS / 'index.html', DECK_PAGE % body, mode=0o644)
+
+
+DECK_PAGE = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>C3T practice decks</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 0; padding: 2rem 1rem; }
+  main { max-width: 42rem; margin: 0 auto; }
+  h1 { font-size: 1.3rem; margin: 0 0 .25rem; }
+  p.note { margin: 0 0 1.5rem; opacity: .7; font-size: .9rem; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem;
+       padding: .75rem 0; border-top: 1px solid rgba(128,128,128,.35); }
+  li span { opacity: .65; font-size: .85rem; font-variant-numeric: tabular-nums; }
+  a { text-decoration: none; font-weight: 600; }
+  a:hover { text-decoration: underline; }
+</style></head>
+<body><main>
+  <h1>C3T practice decks</h1>
+  <p class="note">Built from the merged section plans. The accepted answers for a graded
+  drill are not in here - they stay on the range.</p>
+  <ul>
+%s
+  </ul>
+</main></body></html>
+"""
+
+
+def build_deck(day, force=False):
+    """Build one practice deck from the XO-merged section plans and publish it.
+
+    WHY THIS EXISTS. A Section Leader's plan merges into c3t-lessons and becomes a Drill
+    Board within five minutes, and the board is what the range grades. The deck is the other
+    half - the thing on the projector at 1620 - and until now nothing carried a merged plan
+    into it. Somebody had to notice the merge, copy the YAML out of the checkout into an
+    authoring tree on their own laptop, run the build there and carry the file back. That is
+    three chances to project last week's drills at this week's section.
+
+    The build is the same build.py the authoring repository runs. C3T_PLAN_DIR points it at
+    the approved checkout, so what is rendered is exactly what the XO merged and nothing a
+    person retyped on the way.
+    """
+    date = day.isoformat()
+    # Asked here rather than left to build.py, whose refusal is an argparse "invalid choice"
+    # listing all twenty-six practice dates. The useful answer to "build Thursday's deck" is
+    # that Thursday is not a practice day and when the next one is.
+    sys.path.insert(0, str(SOURCE))
+    try:
+        import schedule
+        scheduled = [row['date'] for row in schedule.DAYS]
+    except Exception:                                              # noqa: BLE001
+        scheduled = []
+    if scheduled and date not in scheduled:
+        upcoming = [d for d in sorted(scheduled) if d >= dt.date.today().isoformat()]
+        raise ValueError(f'No deck for {date}: no practice is scheduled that day.'
+                         + (f' The next one is {upcoming[0]}.' if upcoming else ''))
+
+    checkout = DATA / 'lesson-source'
+    sha = 'no-checkout'
+    if (checkout / '.git').is_dir():
+        sha = approved_checkout(checkout, read_config().get('lesson_branch', 'main'))
+    plans = checkout / 'sections'
+
+    try:
+        built = json.loads(DECK_MANIFEST.read_text())
+    except (OSError, ValueError):
+        built = {}
+    platform = (SOURCE / '.platform-commit').read_text().strip() if (SOURCE / '.platform-commit').is_file() else ''
+    stamp = {'plans': sha, 'platform': platform}
+    current = built.get(date)
+    if not force and current and {k: current.get(k) for k in stamp} == stamp \
+            and (DECKS / str(current.get('file', ''))).is_file():
+        return DECKS / current['file'], False
+
+    DECKS.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='c3t-deck-') as scratch:
+        environment = dict(os.environ, C3T_PLAN_DIR=str(plans) if plans.is_dir() else '')
+        result = run([sys.executable, str(SOURCE / 'build.py'), date, '--out', scratch],
+                     capture_output=True, env=environment, check=False)
+        produced = sorted(Path(scratch).glob('*.pptx'))
+        if result.returncode or not produced:
+            detail = (result.stderr or result.stdout or '').strip().splitlines()
+            raise ValueError(f'No deck for {date}: ' + (detail[-1] if detail else 'build produced nothing'))
+        name = deck_slug(produced[0].name)
+        # Replaced whole, never appended to: a half-written pptx that nginx is already
+        # serving is a cadet downloading a corrupt file and not knowing it.
+        destination = DECKS / name
+        shutil.copyfile(produced[0], destination.with_suffix('.new'))
+        os.chmod(destination.with_suffix('.new'), 0o644)
+        os.replace(destination.with_suffix('.new'), destination)
+
+    for other in DECKS.glob(f'{date}-*.pptx'):
+        if other.name != name:          # the topic was renamed; do not leave both on the web
+            other.unlink()
+    built[date] = {**stamp, 'file': name, 'at': dt.datetime.now().astimezone().isoformat(timespec='seconds')}
+    atomic_write(DECK_MANIFEST, json.dumps(built, indent=2, sort_keys=True), mode=0o644)
+    deck_index()
+    return DECKS / name, True
+
+
+def deck(args):
+    """`c3tctl deck` - build tonight's slides from what the Section Leaders merged."""
+    if args.deck_action == 'list':
+        try:
+            built = json.loads(DECK_MANIFEST.read_text())
+        except (OSError, ValueError):
+            built = {}
+        published = sorted(DECKS.glob('*.pptx'), reverse=True)
+        if not published:
+            print(f'Nothing published. Build one: sudo c3tctl deck --date today')
+            return
+        width = max(len(p.name) for p in published)
+        print(f'\n  Published at {tint(DECK_URL, "accent")}\n')
+        for path in published:
+            record = built.get(path.stem[:10], {})
+            when = (record.get('at') or '')[:16].replace('T', ' ')
+            print(f'  {path.name.ljust(width)}  {path.stat().st_size // 1024:>5} KB'
+                  + (f'   built {when}' if when else ''))
+        print()
+        return
+
+    if args.deck_action == 'unpublish':
+        date = args.date.isoformat()
+        removed = [p.name for p in DECKS.glob(f'{date}-*.pptx')]
+        for path in DECKS.glob(f'{date}-*.pptx'):
+            path.unlink()
+        try:
+            built = json.loads(DECK_MANIFEST.read_text())
+            built.pop(date, None)
+            atomic_write(DECK_MANIFEST, json.dumps(built, indent=2, sort_keys=True), mode=0o644)
+        except (OSError, ValueError):
+            pass
+        deck_index()
+        print(f'Removed {len(removed)} deck(s) for {date}.' if removed else f'Nothing published for {date}.')
+        return
+
+    path, rebuilt = build_deck(args.date, force=args.force)
+    if args.out:
+        shutil.copyfile(path, Path(args.out))
+        print(f'Wrote {args.out}')
+    if not rebuilt:
+        print(f'{path.name} is already current for {args.date}. --force rebuilds it anyway.')
+    else:
+        print(f'Built {path.name} from the merged plans for {args.date}.')
+    print(f'On the web: {DECK_URL}{path.name}')
+
+
 CHANGES_THE_BRIEF = frozenset({
     'deploy', 'teardown', 'sections', 'roster', 'schedule', 'reap', 'approve',
-    'visitor', 'demo', 'retire', 'htb', 'thm', 'backup', 'plans', 'targets',
+    'visitor', 'demo', 'retire', 'htb', 'thm', 'backup', 'plans', 'targets', 'deck',
 })
 
 

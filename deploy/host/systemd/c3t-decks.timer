@@ -1,0 +1,18 @@
+[Unit]
+Description=Publish today's practice deck from the merged section plans
+
+[Timer]
+# Twice, and five minutes behind the boards each time. 1550 is the ordinary case: the plans
+# merged, c3t-sections built the boards at 1545, and the deck on the projector now says the
+# same thing. 1705 is the one that matters - a Section Leader who merges at 1650 on the day
+# would otherwise stand in front of last week's slides, and nobody would know until 1715.
+#
+# A rebuild that would change nothing is skipped by the command itself, so the second run
+# costs a git fetch and a hash comparison on the days it has nothing to do.
+OnCalendar=*-*-* 15:50:00
+OnCalendar=*-*-* 17:05:00
+Persistent=false
+RandomizedDelaySec=20
+
+[Install]
+WantedBy=timers.target

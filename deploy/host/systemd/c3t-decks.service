@@ -1,0 +1,12 @@
+[Unit]
+Description=Publish today's practice deck from the merged section plans
+Requires=c3t.service
+After=c3t.service c3t-sections.service
+
+[Service]
+Type=oneshot
+UMask=0022
+# --quiet because this fires every day and only two days a week are practice days. A date
+# with no practice on it is not a fault when a timer asked; it still is when a person did.
+ExecStart=/usr/bin/flock -n /run/c3t-decks.lock /usr/local/sbin/c3tctl deck --date today --quiet
+TimeoutStartSec=300

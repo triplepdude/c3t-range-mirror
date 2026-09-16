@@ -56,11 +56,24 @@ def path(home=None):
 
 def read(home=None):
     """The settings for this account. Never raises: a broken profile is not a broken login."""
+    return parse(home)[0]
+
+
+def parse(home=None):
+    """(settings, the keys this account actually wrote down).
+
+    Two return values because "vim" and "they asked for vim" are different facts and the
+    merged dictionary cannot tell them apart. editor() used to test the merged value against
+    the default and treat a match as "nothing written", so a cadet who deliberately put
+    `editor = vim` in their profile got whatever $EDITOR said instead - while `c3t profile`
+    read the same merged dictionary and told them, correctly, that their editor was vim.
+    """
     values = dict(DEFAULTS)
+    declared = set()
     try:
         text = path(home).read_text(encoding='utf-8', errors='replace')
     except OSError:
-        return values
+        return values, declared
     for line in text.splitlines():
         line = line.split('#', 1)[0].strip()
         if '=' not in line:
@@ -72,7 +85,8 @@ def read(home=None):
         if key in CHOICES and value.lower() not in CHOICES[key]:
             continue
         values[key] = value.lower() if key in CHOICES else value
-    return values
+        declared.add(key)
+    return values, declared
 
 
 def editor(home=None):
@@ -84,9 +98,9 @@ def editor(home=None):
     floor - every workspace has it, and a cadet who lands in an editor they cannot quit
     loses ten minutes of the block.
     """
-    settings = read(home)
+    settings, declared = parse(home)
     written = settings.get('editor')
-    if written and written != DEFAULTS['editor']:
+    if 'editor' in declared and written:
         chosen = written
     else:
         chosen = os.getenv('EDITOR') or os.getenv('VISUAL') or written or DEFAULTS['editor']
