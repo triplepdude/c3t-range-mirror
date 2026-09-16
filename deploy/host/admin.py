@@ -1837,7 +1837,9 @@ examples:
   sudo c3tctl deck list                  what is on the web now
   sudo c3tctl deck unpublish --date 21SEP""")
     deck_actions = deck_parser.add_subparsers(dest='deck_action', metavar='ACTION')
-    deck_actions.add_parser('list', help='what is published, and where')
+    deck_list_parser = deck_actions.add_parser('list', help='what is published, and where')
+    deck_list_parser.add_argument('--all', action='store_true',
+                                  help='include the nights that have already gone by')
     deck_actions.add_parser('unpublish', help='take one date off the web'
                             ).add_argument('--date', type=date_arg, required=True,
                                            metavar='DATE', help='practice date. ' + DATES)
@@ -2445,7 +2447,13 @@ def deck_index():
         topics = {row['date']: row['topic'] for row in schedule.DAYS}
     except Exception:                                              # noqa: BLE001
         topics = {}
-    rows = []
+    # Split on the date, not on how many there are. By December the semester is thirty
+    # decks and the one on the projector tonight is twenty-ninth down the page, so the
+    # nights that have gone by fold into a closed section instead of pushing it off screen.
+    # Archived, not removed: the files stay exactly where they were and every link still
+    # resolves, which matters because these URLs get pasted into chats and survive.
+    today = dt.date.today().isoformat()
+    current, past = [], []
     for path in sorted(DECKS.glob('*.pptx'), reverse=True):
         stamp = dt.datetime.fromtimestamp(path.stat().st_mtime)
         date = path.stem[:10]
@@ -2454,12 +2462,19 @@ def deck_index():
         except ValueError:
             day = date
         topic = topics.get(date) or path.stem[11:].replace('-', ' ').title()
-        rows.append(f'      <li><a href="{path.name}">{topic}</a>'
-                    f'<span>{day} &middot; {path.stat().st_size // 1024} KB '
-                    f'&middot; built {stamp:%d %b %H:%M}</span></li>')
-    body = '\n'.join(rows) or '      <li><span>Nothing published yet.</span></li>'
+        row = (f'      <li><a href="{path.name}">{topic}</a>'
+               f'<span>{day} &middot; {path.stat().st_size // 1024} KB '
+               f'&middot; built {stamp:%d %b %H:%M}</span></li>')
+        (current if date >= today else past).append(row)
+    body = '\n'.join(current) or '      <li><span>Nothing tonight or still ahead.</span></li>'
+    archive = ''
+    if past:
+        nights = '1 earlier night' if len(past) == 1 else f'{len(past)} earlier nights'
+        archive = ('\n  <details class="archive">\n'
+                   f'    <summary>{nights}</summary>\n    <ul>\n'
+                   + '\n'.join(past) + '\n    </ul>\n  </details>')
     DECKS.mkdir(parents=True, exist_ok=True)
-    atomic_write(DECKS / 'index.html', DECK_PAGE % body, mode=0o644)
+    atomic_write(DECKS / 'index.html', DECK_PAGE % (body, archive), mode=0o644)
 
 
 DECK_PAGE = """<!doctype html>
@@ -2478,6 +2493,10 @@ DECK_PAGE = """<!doctype html>
   li span { opacity: .65; font-size: .85rem; font-variant-numeric: tabular-nums; }
   a { text-decoration: none; font-weight: 600; }
   a:hover { text-decoration: underline; }
+  details.archive { margin-top: 1.75rem; }
+  details.archive summary { cursor: pointer; font-size: .9rem; opacity: .7;
+                            padding: .4rem 0; }
+  details.archive ul { margin-top: .25rem; opacity: .8; }
 </style></head>
 <body><main>
   <h1>C3T practice decks</h1>
@@ -2485,7 +2504,7 @@ DECK_PAGE = """<!doctype html>
   drill are not in here - they stay on the range.</p>
   <ul>
 %s
-  </ul>
+  </ul>%s
 </main></body></html>
 """
 
@@ -2573,13 +2592,25 @@ def deck(args):
         if not published:
             print(f'Nothing published. Build one: sudo c3tctl deck --date today')
             return
-        width = max(len(p.name) for p in published)
+        # Same rule as the web index and `c3t decks`: tonight and ahead by default, and
+        # everything behind us one flag away. Nothing is moved or deleted - `--all` is a
+        # view, so a deck from September is still served at the URL it has always had.
+        today = dt.date.today().isoformat()
+        shown = published if args.all else [p for p in published if p.stem[:10] >= today]
+        hidden = len(published) - len(shown)
         print(f'\n  Published at {tint(DECK_URL, "accent")}\n')
-        for path in published:
+        if not shown:
+            print('  Nothing for today or any night still ahead.')
+        width = max((len(p.name) for p in shown), default=1)
+        for path in shown:
             record = built.get(path.stem[:10], {})
             when = (record.get('at') or '')[:16].replace('T', ' ')
             print(f'  {path.name.ljust(width)}  {path.stat().st_size // 1024:>5} KB'
                   + (f'   built {when}' if when else ''))
+        if hidden:
+            nights = 'night' if hidden == 1 else 'nights'
+            print(f'\n  {hidden} earlier {nights} archived.  '
+                  f'{tint("sudo c3tctl deck list --all", "accent")}')
         print()
         return
 

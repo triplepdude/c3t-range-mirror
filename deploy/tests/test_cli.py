@@ -598,3 +598,61 @@ class TaskListIsReadable(unittest.TestCase):
         printed = out.getvalue()
         self.assertIn('c3t --exercise section-2026-09-16-black submit 1 <flag>', printed,
                       'a hint that drops --exercise sends a cadet to the wrong board')
+
+
+class PastDatesAreArchived(unittest.TestCase):
+    """Listings that grow all semester show what is ahead, and keep the rest one flag away."""
+
+    rows = [{'date': '2026-09-11', 'id': 'a'}, {'date': '2026-09-16', 'id': 'b'},
+            {'date': '2026-11-15', 'id': 'c'}]
+
+    def test_only_dates_that_have_gone_by_are_folded_away(self):
+        out = cli.archive_past({'exercises': list(self.rows), 'today': '2026-09-16'}, 'exercises')
+        self.assertEqual([r['id'] for r in out['exercises']], ['b', 'c'],
+                         'today is not past and must never be archived')
+        self.assertEqual(out['archived'], 1)
+
+    def test_all_keeps_everything_and_reports_nothing_hidden(self):
+        out = cli.archive_past({'exercises': list(self.rows), 'today': '2026-11-16'},
+                               'exercises', keep_all=True)
+        self.assertEqual(len(out['exercises']), 3)
+        self.assertEqual(out['archived'], 0, 'a flag that hides nothing must say so, or the '
+                                             'footer offers to bring back what is already there')
+
+    def test_the_platform_date_wins_over_this_machines_clock(self):
+        # A workspace in another timezone, or a container whose clock has drifted, must not
+        # decide what counts as tonight. The API stamps `today` from the range timezone.
+        out = cli.archive_past({'decks': list(self.rows), 'today': '2026-12-25'}, 'decks')
+        self.assertEqual(out['decks'], [])
+        self.assertEqual(out['archived'], 3)
+
+    def test_a_row_with_no_date_is_not_silently_dropped_as_ancient(self):
+        # '' sorts below every real date, so the obvious comparison files a malformed row
+        # under "ancient" and the fault disappears from the only screen anyone looks at.
+        out = cli.archive_past({'exercises': [{'id': 'x'}], 'today': '2026-09-16'}, 'exercises')
+        self.assertEqual(out['archived'], 0)
+        self.assertEqual([r['id'] for r in out['exercises']], ['x'],
+                         'a row with no date is a data fault and must stay where it is seen')
+
+    def test_an_empty_listing_still_says_how_to_look_back(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            cli.display(cli.archive_past({'exercises': list(self.rows), 'today': '2026-12-25'},
+                                         'exercises'), 'never')
+        printed = out.getvalue()
+        self.assertIn('c3t exercises --all', printed,
+                      'an empty table with no way back reads as a broken platform')
+
+    def test_the_footer_names_the_command_that_brings_them_back(self):
+        for command, key in (('exercises', 'exercises'), ('decks', 'decks')):
+            with self.subTest(command=command):
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    cli.archive_note({'archived': 4}, 'never', command)
+                self.assertIn(f'c3t {command} --all', out.getvalue())
+
+    def test_nothing_archived_prints_no_footer_at_all(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            cli.archive_note({'archived': 0}, 'never', 'decks')
+        self.assertEqual(out.getvalue(), '')

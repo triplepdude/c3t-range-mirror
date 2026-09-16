@@ -100,11 +100,16 @@ def parser():
     # lot of typing for "what am I meant to be doing", and the section block is thirty-five
     # minutes long. Both default to today.
     sub.add_parser('welcome', help='the login card: tonight, and where to start')
-    sub.add_parser('decks', help='the published slide decks, and the link to open one')
+    decks_cmd = sub.add_parser('decks', help='the published slide decks, and the link to open one')
+    decks_cmd.add_argument('--all', action='store_true',
+                           help='include the nights that have already gone by')
     sub.add_parser('drills', help="tonight's drills on your own section board")
     sub.add_parser('boards', help="every section's Drill Board tonight")
-    for name in ('status','start','tasks','reset','extend','history','web','exercises','async','evidence'):
+    for name in ('status','start','tasks','reset','extend','history','web','async','evidence'):
         sub.add_parser(name)
+    ex = sub.add_parser('exercises')
+    ex.add_argument('--all', action='store_true',
+                    help='include the nights that have already gone by')
     guide = sub.add_parser('howto')
     guide.add_argument('role', nargs='?', choices=('cadet', 'sl', 'xo', 'cic'),
                        help='read another role\'s manual; yours is the default')
@@ -339,6 +344,47 @@ def cadet_grid(cadets, mode='auto'):
     print()
 
 
+def archive_past(value, key, keep_all=False):
+    """Fold dates that have gone by out of a listing, and count what was folded.
+
+    Every one of these lists grows all semester and never shrinks. `c3t exercises` is 72
+    lines in September with one night behind it; by December it is four times that, and the
+    thing somebody is looking for - tonight, and the next few - has sunk to the bottom.
+
+    Nothing is deleted and no state is written. A date is archived because it is past, which
+    means the rule needs no upkeep and cannot be wrong about a date that has not arrived.
+    Every archived row is one flag away, and naming one directly by number never stopped
+    working, because this filters what is shown and not what exists.
+    """
+    rows = value.get(key) or []
+    if keep_all:
+        value['archived'] = 0
+        return value
+    # The platform's date, not this machine's. The API stamps it from the range timezone,
+    # and a workspace agreeing with the server about what "today" is matters most at exactly
+    # the hour somebody is still working - which is the hour they are furthest apart.
+    import datetime as _dt
+    today = str(value.get('today') or _dt.date.today())
+    # A row is archived only when it has a date and that date has gone by. An undated row is
+    # a data fault, and '' sorts below every real date, so the obvious comparison would file
+    # it under "ancient" and make the fault invisible. Never hide what you could not classify.
+    current = [row for row in rows
+               if not row.get('date') or str(row['date']) >= today]
+    value['archived'] = len(rows) - len(current)
+    value[key] = current
+    return value
+
+
+def archive_note(value, mode, command):
+    """The one line that says what was hidden and how to get it back."""
+    hidden = value.get('archived') or 0
+    if not hidden:
+        return
+    nights = 'date' if hidden == 1 else 'dates'
+    print('  ' + colour(f"{hidden} earlier {nights} archived.", 'muted', mode)
+          + colour(f"  Bring them back:  c3t {command} --all", 'accent', mode))
+
+
 def deck_list(value, mode='auto'):
     """Every published deck, with tonight's called out and the link written in full.
 
@@ -351,9 +397,14 @@ def deck_list(value, mode='auto'):
     decks = value.get('decks') or []
     today = str(value.get('today') or '')
     if not decks:
-        print('\n  ' + colour('No deck has been published yet.', 'muted', mode))
-        print('  ' + colour(f"They appear at {value.get('index_url', '')} once built.",
-                            'muted', mode) + '\n')
+        if value.get('archived'):
+            print('\n  ' + colour('No deck for today or any night still ahead.', 'muted', mode))
+            archive_note(value, mode, 'decks')
+            print()
+        else:
+            print('\n  ' + colour('No deck has been published yet.', 'muted', mode))
+            print('  ' + colour(f"They appear at {value.get('index_url', '')} once built.",
+                                'muted', mode) + '\n')
         return
     width = max((len(str(d.get('lesson') or '')) for d in decks), default=20)
     print('\n  ' + colour('PUBLISHED DECKS', 'heading', mode)
@@ -374,6 +425,7 @@ def deck_list(value, mode='auto'):
         print('             ' + colour(str(deck.get('url') or ''), 'accent', mode)
               + colour(f"   {note}", 'fail' if deck.get('missing') else 'muted', mode))
     print('  ' + colour(mark['rule'] * min(76, 14 + width + 30), 'muted', mode))
+    archive_note(value, mode, 'decks')
     print('  ' + colour('All of them: ', 'muted', mode)
           + colour(str(value.get('index_url') or ''), 'accent', mode) + '\n')
 
@@ -523,6 +575,17 @@ def display(value, mode='auto', exercise=None):
         print('still work: c3t roster confirm [--present U] [--late U] [--absent U] [--excused U REASON]')
         return
     if 'exercises' in value:
+        # An empty table after the last night of the semester reads as a broken platform.
+        # Say what is true instead: everything is behind us, and here is how to look back.
+        if not value['exercises']:
+            if value.get('archived'):
+                print('\n  ' + colour('Nothing scheduled today or ahead. The semester is behind you.',
+                                      'muted', mode))
+                archive_note(value, mode, 'exercises')
+            else:
+                print('\n  ' + colour('No exercises on the calendar yet.', 'muted', mode))
+            print()
+            return
         print(colour('  #  DATE        LESSON                             STATE','heading',mode))
         for item in value['exercises']:
             state = 'ready' if item.get('deployed') else 'not staged'
@@ -532,8 +595,10 @@ def display(value, mode='auto', exercise=None):
                 name, number = f"{(item.get('section') or '').capitalize()} drills", '  -'
             print(f"{number}  {item['date']}  {str(name)[:33]:<33}  {state}")
             print(f"     {dim_note(item['id'],mode)}")
-        print('\nName one before the command, by number:  c3t --exercise 7 tasks')
-        print('Your own section board today:            c3t --exercise board tasks')
+        print()
+        archive_note(value, mode, 'exercises')
+        print('  Name one before the command, by number:  c3t --exercise 7 tasks')
+        print('  Your own section board today:            c3t --exercise board tasks')
         return
     if value.get('queued'):
         print(colour('[OK] '+value['message'],'ok',mode))
@@ -1688,8 +1753,9 @@ def main(argv=None):
     elif command == 'boards':
         print(colour('  c3t exercises   (filtered to tonight\'s section boards)', 'muted', args.color))
         import datetime as _dt
-        rows = request('exercises')['exercises']
-        today = str(_dt.date.today())
+        listing = request('exercises')
+        rows = listing['exercises']
+        today = str(listing.get('today') or _dt.date.today())
         boards = [r for r in rows if r.get('origin') == 'section-plan' and str(r['date']) == today]
         if not boards:
             print('\n  No Drill Boards tonight. The 1715 block runs off the projector.\n')
@@ -1753,6 +1819,8 @@ names a target is also something your cadets can `c3t start`.
                 if hasattr(args,key):
                     query[key] = str(getattr(args,key)).lower() if key=='week' else getattr(args,key)
             result = request(command,query=query)
+            if command in ('exercises','decks'):
+                result = archive_past(result, command, keep_all=getattr(args, 'all', False))
         elif command in ('start','reset','extend','web'):
             result = request(command,body)
         elif command=='howto':

@@ -497,7 +497,10 @@ def read_command(command: str, exercise_id: str | None = None, uid: str | None =
         if command=='decks':
             return deck_index(conn)
         if command=='exercises':
-            return {'exercises':numbered(conn,conn.execute('SELECT id,date,lesson,kind,definition IS NOT NULL deployed,definition->>\'opens\' opens,definition->>\'closes\' closes,definition->>\'origin\' origin,definition->>\'section\' section FROM practices ORDER BY date,id').fetchall())}
+            # `today` travels with the rows so the CLI archives against the range's own date
+            # rather than the clock in whatever container happens to be asking.
+            return {'today':str(local_date()),
+                    'exercises':numbered(conn,conn.execute('SELECT id,date,lesson,kind,definition IS NOT NULL deployed,definition->>\'opens\' opens,definition->>\'closes\' closes,definition->>\'origin\' origin,definition->>\'section\' section FROM practices ORDER BY date,id').fetchall())}
         try:
             p = queries.practice(conn,exercise_id,actor=a)
         except HTTPException as exc:

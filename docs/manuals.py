@@ -66,6 +66,7 @@ few weeks you will be typing them directly, which is the point.
 | `c3t drills` | Tonight's Drill Board for your own section, and how to hand each one in |
 | `c3t boards` | Every section's Drill Board tonight, and the number that opens each |
 | `c3t decks` | The published slide decks and the link to each, to open on your laptop |
+| `c3t decks --all` | Those, plus every night that has already gone by |
 | `c3t submit 3 FLAG` | Hand in a flag or a one-line answer for task 3 |
 | `c3t check 3` | Run the automated checker against your work on task 3 |
 | `c3t upload 3 file` | Hand in a file for task 3 |
@@ -74,7 +75,8 @@ few weeks you will be typing them directly, which is the point.
 | `c3t extend` | Buy your target more time |
 | `c3t reset` | Rebuild your workspace. Your files survive |
 | `c3t history` | Every submission and every night you have trained |
-| `c3t exercises` | Every exercise, and the short number that names it |
+| `c3t exercises` | Tonight and everything still ahead, and the short number that names each |
+| `c3t exercises --all` | Those, plus the nights already behind you |
 | `c3t --exercise 7 tasks` | Work a different night by its number |
 | `c3t hint 2` | Take a hint on a task, recorded against your work |
 | `c3t attest` | The no-AI affirmation, before an assessment night |
