@@ -123,11 +123,16 @@ def scoped_cadets(conn, actor, section=None):
 
 def task_grid(conn, p, cadet):
     tasks = conn.execute('SELECT * FROM tasks WHERE practice_id=%s ORDER BY task_id', (p['id'],)).fetchall()
-    attempts = conn.execute('SELECT task_id,accepted,submitted_at,verifier_error,reviewed_by FROM submissions WHERE practice_id=%s AND uid=%s ORDER BY submitted_at,id', (p['id'], cadet['uid'])).fetchall()
+    attempts = conn.execute('SELECT task_id,accepted,submitted_at,verifier_error,reviewed_by,score FROM submissions WHERE practice_id=%s AND uid=%s ORDER BY submitted_at,id', (p['id'], cadet['uid'])).fetchall()
     by_id = {}
     for row in attempts:
-        state = by_id.setdefault(row['task_id'],{'complete':False,'completed_at':None,'verifier_error':False})
+        state = by_id.setdefault(row['task_id'],{'complete':False,'completed_at':None,'verifier_error':False,'score':None})
         state['verifier_error'] = row['verifier_error']
+        # The latest hand-written score is the one that stands, and a later decision that names
+        # no score clears an earlier one - otherwise a Section Leader could not undo a partial
+        # mark except by inventing another number.
+        if row['reviewed_by']:
+            state['score'] = row['score']
         if row['accepted']:
             state['complete'] = True
             state['completed_at'] = state['completed_at'] or row['submitted_at']
@@ -141,6 +146,12 @@ def task_grid(conn, p, cadet):
         result.append({'task_id': task['task_id'], 'tier': task['tier'], 'text': task['text'], 'verify': task['verify'],
                        'points': task['points'], 'required': required(task, cadet['section']),
                        'status': 'complete' if state.get('complete') else 'attempted' if state else 'not_started',
+                       # What the task is worth, and what they actually got. A hand-written
+                       # score wins over both; without one a pass is worth full marks and
+                       # anything else is worth nothing, exactly as before scoring existed.
+                       'awarded': (state['score'] if state.get('score') is not None
+                                   else task['points'] if state.get('complete') else 0),
+                       'scored_by_hand': state.get('score') is not None,
                        'completed_at': state.get('completed_at'), 'verifier_error': state.get('verifier_error', False)})
     return result
 
@@ -261,7 +272,7 @@ def public_snapshot(conn):
                                (section,)).fetchall()
         grids = [progress(conn,p,c) for c in members] if p else []
         sections.append({'section':section,'members':len(members),'started':sum(bool(g['started_at']) for g in grids),
-                         'minimum':sum(g['tier_minimum'] for g in grids),'points':sum(t['points'] for g in grids for t in g['tasks'] if t['status']=='complete')})
+                         'minimum':sum(g['tier_minimum'] for g in grids),'points':sum(t['awarded'] for g in grids for t in g['tasks'])})
     # Assessment mode suppresses public completion aggregates and standings.
     assessment = bool(p and p['definition'] and p['definition'].get('mode')=='assessment')
     if assessment:

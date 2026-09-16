@@ -97,9 +97,15 @@ CREATE TABLE IF NOT EXISTS submissions (
  id bigserial PRIMARY KEY, practice_id text NOT NULL, task_id integer NOT NULL,
  uid text NOT NULL REFERENCES cadets(uid), submitted_at timestamptz NOT NULL DEFAULT now(),
  accepted boolean NOT NULL, evidence text NOT NULL DEFAULT '', verifier_error boolean NOT NULL DEFAULT false,
- artifact_hash text, reviewed_by text REFERENCES cadets(uid),
+ artifact_hash text, reviewed_by text REFERENCES cadets(uid), score integer,
  FOREIGN KEY(practice_id,task_id) REFERENCES tasks(practice_id,task_id)
 );
+-- score is the points a Section Leader awarded by hand, and NULL means they did not say -
+-- a task that passed is worth its full points and one that did not is worth none, which is
+-- how every mark before this one was recorded. Stated as an ALTER as well as a column so a
+-- range that was built before scoring existed gains it: db-init.sh only runs on an empty
+-- database, so a CREATE TABLE line alone would never reach one that already has rows.
+ALTER TABLE submissions ADD COLUMN IF NOT EXISTS score integer;
 CREATE INDEX IF NOT EXISTS submissions_lookup ON submissions(practice_id,uid,task_id);
 CREATE TABLE IF NOT EXISTS instances (
  id bigserial PRIMARY KEY, practice_id text REFERENCES practices(id), uid text REFERENCES cadets(uid),

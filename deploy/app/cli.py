@@ -121,6 +121,8 @@ def parser():
     review.add_argument('--download',metavar='SHA256'); review.add_argument('--output',metavar='FILE')
     decision = review.add_mutually_exclusive_group(); decision.add_argument('--accept',action='store_true'); decision.add_argument('--reject',action='store_true')
     review.add_argument('--reason')
+    review.add_argument('--score', type=int, metavar='N',
+                        help='award N of the task points instead of all or none')
     thm = sub.add_parser('thm'); thm.add_argument('values',nargs='*'); thm.add_argument('--path'); thm.add_argument('--note')
     htb = sub.add_parser('htb'); htb.add_argument('action',nargs='?',choices=('start','user','root','evidence','review'))
     htb.add_argument('value',nargs='?'); htb.add_argument('--notes',action='store_true'); htb.add_argument('--file'); htb.add_argument('--window')
@@ -1137,15 +1139,29 @@ def sign_off(args, body, query):
     if pick is None:
         return record
     task = tasks[pick]
-    decision = tui.choose(f"Task {task['task_id']}: {task['text'][:60]}", ['accept', 'reject'])
+    worth = task.get('points', 0)
+    decision = tui.choose(f"Task {task['task_id']}: {task['text'][:60]}",
+                          [('accept', f'full marks, {worth}'),
+                           ('reject', 'no marks'),
+                           ('part marks', f'some of the {worth}')])
     if decision is None:
         return record
+    score = None
+    if decision == 2:
+        # Asked before the rationale, because the number is the thing they came here to
+        # change and the sentence is easier to write once it is settled.
+        typed = tui.ask(f'  how many of the {worth}?')
+        if typed is None or not typed.strip().isdigit() or not 0 <= int(typed) <= worth:
+            print(f'A score is a whole number from 0 to {worth}. Nothing was recorded.')
+            return record
+        score = int(typed)
     reason = tui.ask('  what you saw (required, and the reassessment reads it)')
     if not reason:
         print('A manual decision needs a written rationale. Nothing was recorded.')
         return record
     return request('review', {**body, 'uid': uid, 'task_id': task['task_id'],
-                              'accepted': decision == 0, 'evidence': reason})
+                              'accepted': decision != 1, 'evidence': reason,
+                              **({'score': score} if score is not None else {})})
 
 
 def htb_sign_off(args, body):
@@ -1348,6 +1364,7 @@ The same things, typed, for a script or a hurry:
 
   c3t roster confirm --present a.cadet --late s.smith --excused z.ning "ACFT retest"
   c3t review a.cadet --task 2 --accept --reason "explained the flags"
+  c3t review a.cadet --task 8 --accept --score 12 --reason "report ran, no SUID section"
   c3t htb review a.cadet --confirm | --reject --reason TEXT
   c3t thm set a.cadet 55 --path NCL
 
@@ -1486,7 +1503,9 @@ names a target is also something your cadets can `c3t start`.
                     p.error('Name the cadet: c3t review USER --task N --accept --reason TEXT')
                 if not args.task or not args.reason:
                     p.error('Review decisions require --task and --reason')
-                result = request('review',{**body,'uid':args.uid,'task_id':args.task,'accepted':args.accept,'evidence':args.reason})
+                result = request('review',{**body,'uid':args.uid,'task_id':args.task,
+                                            'accepted':args.accept,'evidence':args.reason,
+                                            **({'score':args.score} if args.score is not None else {})})
             elif screens_on(args):
                 result = sign_off(args,body,query)
                 if result is None:

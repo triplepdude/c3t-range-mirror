@@ -694,7 +694,7 @@ def submit(conn,a,p,command,body):
     task = conn.execute('SELECT * FROM tasks WHERE practice_id=%s AND task_id=%s',(p['id'],task_id)).fetchone()
     if not task:
         raise HTTPException(404,'Unknown task')
-    uid, reviewed, sha, error = a['uid'],None,None,False
+    uid, reviewed, sha, error, score = a['uid'],None,None,False,None
     if command=='review':
         uid = body['uid']
         target = get_cadet(conn,uid)
@@ -713,6 +713,14 @@ def submit(conn,a,p,command,body):
         if not evidence or type(body.get('accepted')) is not bool:
             raise ValueError('A manual decision requires accepted=true/false and a written rationale')
         accepted = body['accepted']
+        # Partial credit. Without it every task was all or nothing, so a Section Leader looking
+        # at work that was most of the way there had to call it a pass or a zero and write the
+        # truth in the rationale where nothing could count it.
+        if body.get('score') is not None:
+            if type(body['score']) is not int or not 0 <= body['score'] <= task['points']:
+                raise ValueError(f"A score is a whole number from 0 to {task['points']}, "
+                                 f"which is what task {task_id} is worth.")
+            score = body['score']
     else:
         if not conn.execute('SELECT 1 FROM instances WHERE practice_id=%s AND uid=%s',(p['id'],uid)).fetchone():
             raise HTTPException(409,'Run c3t start before submitting work.')
@@ -750,9 +758,9 @@ def submit(conn,a,p,command,body):
                 evidence += '\nAwaiting Section Leader review'
     if error:
         accepted = False
-    conn.execute('INSERT INTO submissions(practice_id,task_id,uid,accepted,evidence,verifier_error,artifact_hash,reviewed_by) VALUES(%s,%s,%s,%s,%s,%s,%s,%s)', (p['id'],task_id,uid,accepted,evidence[:16000],error,sha,reviewed))
-    audit(conn,a['uid'],'task.'+command,{'practice':p['id'],'task':task_id,'uid':uid,'accepted':accepted,'verifier_error':error})
-    return {'accepted':accepted,'verifier_error':error,'evidence':evidence,'artifact_hash':sha}
+    conn.execute('INSERT INTO submissions(practice_id,task_id,uid,accepted,evidence,verifier_error,artifact_hash,reviewed_by,score) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s)', (p['id'],task_id,uid,accepted,evidence[:16000],error,sha,reviewed,score))
+    audit(conn,a['uid'],'task.'+command,{'practice':p['id'],'task':task_id,'uid':uid,'accepted':accepted,'verifier_error':error,'score':score})
+    return {'accepted':accepted,'verifier_error':error,'evidence':evidence,'artifact_hash':sha,'score':score}
 
 def htb_write(conn,a,action,body):
     rows = queries.async_rows(conn,a,body.get('window_id'))

@@ -228,3 +228,73 @@ def test_exercise_window_and_teardown_callback(platform):
     with test_db() as conn:
         conn.execute("UPDATE practices SET definition=jsonb_set(definition,'{closes}',to_jsonb((now()-interval '1 second')::text)) WHERE id=%s",(exercise['id'],))
     assert client.post('/v1/start',json=body,headers=tokens['alice']).status_code==409
+
+
+def test_a_section_leader_can_award_part_marks_on_any_task(platform):
+    """Scoring a task, rather than passing or failing it.
+
+    Every mark before this was all or nothing, so a Section Leader looking at work that was
+    most of the way there had to call it a pass or a zero and put the truth in the rationale,
+    where nothing could count it. A score is the points awarded; `accepted` stays the separate
+    question of whether they met the bar, because that is what the tier minimum reads.
+    """
+    client,host,tokens,test_db,exercise,cadets = platform
+    base = {'exercise_id':exercise['id']}
+    assert client.post('/v1/start',json=base,headers=tokens['alice']).status_code==200
+
+    # Task 4 is manual and worth 10. Part marks on work that passed.
+    scored = client.post('/v1/review',json={**base,'uid':'alice','task_id':4,'accepted':True,
+                                            'score':6,'evidence':'ran it, no reasoning'},
+                         headers=tokens['leader'])
+    assert scored.status_code==200, scored.text
+    assert scored.json()['score']==6
+
+    grid = client.get('/v1/status',params=base,headers=tokens['alice']).json()['progress']
+    task4 = next(t for t in grid['tasks'] if t['task_id']==4)
+    assert task4['status']=='complete'          # they met the bar
+    assert task4['points']==10                  # what it was worth
+    assert task4['awarded']==6                  # what they got
+    assert task4['scored_by_hand'] is True
+
+    # A pass with no score is still worth full marks, exactly as before scoring existed.
+    assert client.post('/v1/review',json={**base,'uid':'alice','task_id':1,'accepted':True,
+                                          'evidence':'correct'},headers=tokens['leader']).status_code==200
+    grid = client.get('/v1/status',params=base,headers=tokens['alice']).json()['progress']
+    task1 = next(t for t in grid['tasks'] if t['task_id']==1)
+    assert task1['awarded']==task1['points'] and task1['scored_by_hand'] is False
+
+    # A later decision that names no score clears the earlier one, or a Section Leader could
+    # never undo a partial mark except by inventing another number.
+    assert client.post('/v1/review',json={**base,'uid':'alice','task_id':4,'accepted':True,
+                                          'evidence':'talked it through, full marks'},
+                       headers=tokens['leader']).status_code==200
+    grid = client.get('/v1/status',params=base,headers=tokens['alice']).json()['progress']
+    task4 = next(t for t in grid['tasks'] if t['task_id']==4)
+    assert task4['awarded']==10 and task4['scored_by_hand'] is False
+
+
+def test_a_score_outside_the_tasks_points_is_refused(platform):
+    """The refusal names the number, because the person typing it is marking under time."""
+    client,host,tokens,test_db,exercise,cadets = platform
+    base = {'exercise_id':exercise['id']}
+    assert client.post('/v1/start',json=base,headers=tokens['alice']).status_code==200
+    for bad in (11, -1, 'six', 4.5):
+        answer = client.post('/v1/review',json={**base,'uid':'alice','task_id':4,'accepted':True,
+                                                'score':bad,'evidence':'x'},headers=tokens['leader'])
+        assert answer.status_code!=200, f'{bad!r} was accepted as a score'
+    assert '0 to 10' in client.post('/v1/review',json={**base,'uid':'alice','task_id':4,
+                                    'accepted':True,'score':11,'evidence':'x'},
+                                    headers=tokens['leader']).text
+
+
+def test_a_cadet_cannot_score_their_own_task(platform):
+    """Scoring is a staff act and a manual decision still has to come from somebody else."""
+    client,host,tokens,test_db,exercise,cadets = platform
+    base = {'exercise_id':exercise['id']}
+    assert client.post('/v1/start',json=base,headers=tokens['alice']).status_code==200
+    assert client.post('/v1/review',json={**base,'uid':'alice','task_id':4,'accepted':True,
+                                          'score':10,'evidence':'me'},
+                       headers=tokens['alice']).status_code==403
+    assert client.post('/v1/review',json={**base,'uid':'alice','task_id':4,'accepted':True,
+                                          'score':10,'evidence':'mate'},
+                       headers=tokens['bob']).status_code==403

@@ -333,8 +333,9 @@ now, and teach it off the projector if it does not land - the block runs either 
 already knows which one is yours.
 
 ```
-c3t review                  pick a cadet, pick a task, accept or reject
+c3t review                  pick a cadet, pick a task, accept, reject or part marks
 c3t review a.cadet --task 2 --accept --reason "explained the flags"
+c3t review a.cadet --task 8 --accept --score 12 --reason "ran, no SUID section"
 c3t report --week           your section's week, for the AAR you owe the XO
 ```
 
@@ -367,6 +368,7 @@ confirm or reject.
 | Your plan did not merge | Teach off the projector. The block does not depend on the range |
 | A target will not start | `c3t reset` then `c3t start`. Then tell the XO |
 | A verifier is wrong | `c3t review ... --accept --reason` and move on |
+| The work is most of the way there | `--score N` awards part of the task's points; `accepted` still says whether they met the bar |
 | The range is down entirely | The offline bundle. Collect names against tasks on paper, give it to the XO the same night |
 
 > Nothing on this page requires the range to be up. That is deliberate. The range makes the
