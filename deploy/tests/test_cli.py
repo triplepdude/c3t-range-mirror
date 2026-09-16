@@ -420,3 +420,52 @@ class BriefAcknowledgement(unittest.TestCase):
         self.attention.acknowledge(payload['items'], by='tester')
         self.assertEqual(self.attention.restore(), 1)
         self.assertEqual(len(self.attention.visible(payload)[0]), 1)
+
+
+class MenuReadsMachineReadableState(unittest.TestCase):
+    """A menu item that parses prose breaks the day somebody rewords the prose.
+
+    This has now happened twice. The demo item grepped `demo status` for the words "is
+    enabled", and rewording that sentence turned the item into an error message. The visitor
+    item asked for `visitor list` - the human table - and ran json.loads on it, so the parse
+    failed every time and the except handler reported all five slots free. That reads as "No
+    visitor slot is open" and quietly refuses to close the one that is.
+
+    Both commands have a --json form. These tests assert the menu asks for it.
+    """
+
+    def calls_for(self, fn, stdout):
+        seen = []
+
+        class Result:
+            def __init__(self, text):
+                self.stdout = text
+
+        def fake_ctl(args, *rest, **kw):
+            seen.append(list(args))
+            return Result(stdout)
+
+        with patch.object(cli, 'ctl', fake_ctl):
+            return seen, fn()
+
+    def test_the_visitor_menu_asks_for_json(self):
+        seen, rows = self.calls_for(cli.visitor_slots, '[{"uid":"visitor01","active":true}]')
+        self.assertEqual(seen, [['visitor', 'list', '--json']])
+        self.assertEqual(rows[0]['uid'], 'visitor01')
+
+    def test_a_visitor_slot_that_is_open_is_reported_open(self):
+        """The bug in one line: the table parsed as JSON produced 'nothing is open'."""
+        _, rows = self.calls_for(cli.visitor_slots,
+                                 '[{"uid":"visitor01","active":true,"full_name":"Test"}]')
+        self.assertTrue([r for r in rows if r.get('active')])
+
+    def test_unreadable_visitor_state_is_not_reported_as_all_free(self):
+        """The old fallback invented five free slots out of a failed parse. 'I cannot tell'
+        and 'nothing is open' are different answers and only one of them is honest."""
+        _, rows = self.calls_for(cli.visitor_slots, '  VISITOR SLOTS   five permanent slots')
+        self.assertIsNone(rows)
+
+    def test_the_demo_menu_asks_for_json(self):
+        seen, state = self.calls_for(cli.demo_state, '{"enabled": true}')
+        self.assertEqual(seen, [['demo', 'status', '--json']])
+        self.assertTrue(state['enabled'])

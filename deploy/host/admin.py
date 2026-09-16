@@ -1491,6 +1491,31 @@ def demo(args):
                   'regardless:\nthe switch is what decides.')
 
 
+def visitor_records():
+    """What is known about each visitor slot, from both places a slot can be opened.
+
+    The immediate switch writes /etc/c3t/visitor-overrides.json; `--approval pr` writes the
+    visitors block of the merged roster. Neither knows about the other, so anything that reads
+    one of them alone is right about half the slots and silently wrong about the rest.
+    """
+    records = {}
+    try:
+        import yaml
+        document = yaml.safe_load((DATA / 'roster/roster.yml').read_text()) or {}
+        for row in document.get('visitors') or []:
+            if isinstance(row, dict) and row.get('user'):
+                records[row['user']] = dict(row)
+    except Exception:                                              # noqa: BLE001
+        pass
+    try:
+        for user, row in json.loads((CONFIG_DIR / 'visitor-overrides.json').read_text()).items():
+            # The override is the later decision and wins, but only for the keys it carries.
+            records[user] = {**records.get(user, {}), **row}
+    except (OSError, ValueError):
+        pass
+    return records
+
+
 def visitor_public_key(args):
     """The guest's public key, however it arrived, as a validated file on disk.
 
@@ -1552,14 +1577,17 @@ def visitor(args):
     if args.visitor_action == 'list':
         rows = [r for r in json.loads((DATA / 'roster-state.json').read_text())
                 if r['uid'].startswith('visitor')]
+        # A slot can be opened two ways and both have to render the same. `visitor enable
+        # --approval pr` lands in the merged roster and leaves nothing in the override file;
+        # the immediate path writes the override and nothing in the roster. Reading only the
+        # overrides showed a slot opened by pull request with a blank expiry, which is the one
+        # column that says when it closes itself.
+        overrides = visitor_records()
+        for row in rows:
+            row['expires'] = str(overrides.get(row['uid'], {}).get('expires') or '')
         if getattr(args, 'json', False):
             print(json.dumps(rows, indent=2))
             return
-        overrides_path = CONFIG_DIR / 'visitor-overrides.json'
-        try:
-            overrides = json.loads(overrides_path.read_text())
-        except (OSError, ValueError):
-            overrides = {}
         print()
         print('  ' + tint('VISITOR SLOTS', 'heading')
               + tint('   five permanent slots, indices 21 to 25', 'muted'))

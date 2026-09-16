@@ -626,17 +626,31 @@ SECTIONS = ('black', 'gold', 'grey', 'red')
 
 
 def visitor_slots():
-    """The five slots as the last roster sync left them, or all five as free if unreadable."""
-    result = ctl(['visitor', 'list'], capture=True)
+    """The five slots as the host reports them, or None when it could not say.
+
+    `--json`, not the table. This asked for the table and ran json.loads on it, so the parse
+    failed every single time and the except handler returned all five slots as free. That
+    reads on screen as "No visitor slot is open" and quietly refuses to close the one that is -
+    a guest account left open because the menu guessed instead of asking properly.
+
+    None rather than a guess, for the same reason. A menu that cannot read the state has to
+    say so: "all free" is the one wrong answer that loses a guest their access or keeps it.
+    """
+    result = ctl(['visitor', 'list', '--json'], capture=True)
     try:
-        return json.loads(result.stdout)
-    except ValueError:
-        return [{'uid': f'visitor{n:02d}', 'active': False, 'full_name': ''} for n in range(1, 6)]
+        rows = json.loads(result.stdout)
+    except (ValueError, AttributeError):
+        return None
+    return rows if isinstance(rows, list) else None
 
 
 def open_a_visitor_slot(args):
     """The five slots are slots, not people. Fill one in for a named guest until a date."""
     rows = visitor_slots()
+    if rows is None:
+        print(colour('\n  The visitor slots could not be read from the host. '
+                     'Try: sudo c3tctl visitor list', 'fail', args.color))
+        return
     free = [row for row in rows if not row.get('active')]
     if not free:
         print(colour('\nAll five slots are in use. Close one first.', 'warning', args.color))
@@ -695,12 +709,19 @@ def open_a_visitor_slot(args):
 
 
 def close_a_visitor_slot(args):
-    rows = [row for row in visitor_slots() if row.get('active')]
+    slots = visitor_slots()
+    if slots is None:
+        print(colour('\n  The visitor slots could not be read from the host. '
+                     'Try: sudo c3tctl visitor list', 'fail', args.color))
+        return
+    rows = [row for row in slots if row.get('active')]
     if not rows:
         print(colour('\nNo visitor slot is open.', 'ok', args.color))
         return
     pick = tui.choose('Close which slot?',
-                      [(row['uid'], row.get('full_name', '')) for row in rows])
+                      [(row['uid'], ' '.join(filter(None, [row.get('full_name', ''),
+                        'expires ' + row['expires'] if row.get('expires') else ''])))
+                       for row in rows])
     if pick is None:
         return
     slot = rows[pick]['uid']
