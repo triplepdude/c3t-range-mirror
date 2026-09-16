@@ -1671,7 +1671,7 @@ down what is running. Expired instances are collected by reap on their own anywa
 Turn the section training plans the XO has merged into that night's Drill Boards.
 
 A board is one practices row and its drills, on a 1715 to 1750 window rather than the
-team's 1620 to 1820. A board that already has a signed-off drill is frozen and will not
+team's 1630 to 1820. A board that already has a signed-off drill is frozen and will not
 be rewritten.
 
 A plan that names no target is database-only: every task is verify: manual, tier: all,
@@ -2349,7 +2349,7 @@ def build_deck(day, force=False):
 
     WHY THIS EXISTS. A Section Leader's plan merges into c3t-lessons and becomes a Drill
     Board within five minutes, and the board is what the range grades. The deck is the other
-    half - the thing on the projector at 1620 - and until now nothing carried a merged plan
+    half - the thing on the projector at 1630 - and until now nothing carried a merged plan
     into it. Somebody had to notice the merge, copy the YAML out of the checkout into an
     authoring tree on their own laptop, run the build there and carry the file back. That is
     three chances to project last week's drills at this week's section.

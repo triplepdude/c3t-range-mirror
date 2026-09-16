@@ -39,7 +39,7 @@ same three strings are used twice:
   `SUBMITTED PLAN`. With no merged plan the slide falls back to the default drills from that
   night's lesson and is stamped `DEFAULT - NOT YET SUBMITTED`.
 - **On the range.** `c3tctl sections` compiles them into your section's Drill Board: one
-  practice row and its drills, open 1715 to 1750 rather than the team's 1620 to 1820. A plan
+  practice row and its drills, open 1715 to 1750 rather than the team's 1630 to 1820. A plan
   that names no `target:` is database-only and every drill is signed off by you; a plan that
   names one from `sections/TARGETS.yml` is staged, your cadets get that box on their own /24,
   and a drill may be `verify: answer` or `verify: flag` instead. Your cadets read them with
