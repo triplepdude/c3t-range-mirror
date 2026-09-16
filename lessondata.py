@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+TARGET_KEY = __import__("re").compile(r"[a-z][a-z0-9-]{1,30}")
 SECTIONS = ("black", "gold", "grey", "red")
 
 # content/SCHEMA.md: "No placeholders (no TODO, no lorem, no xxx)". A draft line that
@@ -78,6 +79,44 @@ def validate_lesson(lesson, slug):
                 continue  # HTTP examples need an empty line between headers and body.
             string(item, f"{where}[{i}]", limit)
 
+    def graded_drills(value, where):
+        """Three drills, each a plain string or a spec that says how it is graded.
+
+        A bare string is a drill the Section Leader signs off standing in the room, and that
+        is all a shipped default could ever be. A spec is the same words plus the grading, in
+        exactly the vocabulary a submitted plan uses - so a default and a plan compile through
+        one path and a drill cannot be graded one way on the slide and another on the range.
+        """
+        for i, item in enumerate(sequence(value, where, 3, 3), 1):
+            place = f"{where}[{i}]"
+            if isinstance(item, str):
+                string(item, place, 105)
+                continue
+            if not isinstance(item, dict):
+                fail(place, "must be a string or a mapping")
+                continue
+            for key in sorted(item.keys() - {"text", "verify", "answers", "exact", "where"}):
+                fail(f"{place}.{key}", "unknown field")
+            string(item.get("text"), f"{place}.text", 105)
+            verify = item.get("verify", "manual")
+            if verify not in ("manual", "answer", "flag"):
+                fail(f"{place}.verify", "must be manual, answer or flag")
+            if verify == "answer":
+                answers = item.get("answers")
+                if not isinstance(answers, (list, tuple)) or not 1 <= len(answers) <= 5:
+                    fail(f"{place}.answers", "an answered drill needs 1-5 accepted answers")
+                else:
+                    for j, answer in enumerate(answers, 1):
+                        string(answer, f"{place}.answers[{j}]", 80)
+                if "exact" in item and not isinstance(item["exact"], bool):
+                    fail(f"{place}.exact", "must be true or false")
+            elif "answers" in item or "exact" in item:
+                fail(place, "answers and exact belong to a verify: answer drill")
+            if verify == "flag" and not lesson.get("section_target"):
+                fail(place, "a flag drill needs the lesson to name a section_target")
+            if verify != "flag" and "where" in item:
+                fail(f"{place}.where", "a flag place belongs to a verify: flag drill")
+
     def pairs(value, where, low, high, limits):
         for i, pair in enumerate(sequence(value, where, low, high), 1):
             if not isinstance(pair, (tuple, list)) or len(pair) != 2:
@@ -87,7 +126,7 @@ def validate_lesson(lesson, slug):
                 string(pair[j], f"{where}[{i}][{j + 1}]", limit)
 
     required = ("slug", "topic", "tagline", "objectives", "key_terms", "concepts", "demo", "cheatsheet", "section_drills", "pe", "pitfalls", "resources", "checks")
-    lesson = mapping(lesson, "LESSON", required, ("diagrams",))
+    lesson = mapping(lesson, "LESSON", required, ("diagrams", "section_target"))
     if lesson.get("slug") != slug:
         fail("slug", "must match the content filename")
     for key, limit in (("topic", 40), ("tagline", 110)):
@@ -112,7 +151,13 @@ def validate_lesson(lesson, slug):
     pairs(lesson.get("cheatsheet"), "cheatsheet", 9, 10, (34, 55))
     drills = mapping(lesson.get("section_drills"), "section_drills", SECTIONS)
     for section in SECTIONS:
-        strings(drills.get(section), f"section_drills.{section}", 3, 3, 105)
+        graded_drills(drills.get(section), f"section_drills.{section}")
+    # The catalogue box a section gets when nobody filed a plan. Optional, and the name is
+    # only shape-checked here: whether it exists is the range's question, and this file is
+    # also read in a checkout that has no catalogue in it.
+    target = lesson.get("section_target")
+    if target is not None and not (isinstance(target, str) and TARGET_KEY.fullmatch(target)):
+        fail("section_target", "must be a catalogue name like linux-box")
     pe = mapping(lesson.get("pe"), "pe", ("title", "scenario", "tasks", "deliverable", "stretch"))
     for key, limit in (("title", 45), ("scenario", 200), ("deliverable", 120), ("stretch", 120)):
         string(pe.get(key), f"pe.{key}", limit)

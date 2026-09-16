@@ -520,17 +520,48 @@ Merging it prints {section} section's slide for {date} and creates their Drill B
         method='POST')
 
 
-def section_boards(day):
-    """Compile the merged section plans for one date into Drill Boards.
+def lesson_defaults(day):
+    """The drills and default box a lesson ships for a section that filed no plan.
 
-    A board with no target is a practices row and three tasks in the database and nothing
-    else. It is deliberately not written under /srv/c3t/exercises, so runner.manifest()
-    cannot resolve it and c3t start refuses - the drills are signed off by the Section
-    Leader standing in the room, which is what the 1715 block already is.
+    Returns (drills_by_section, target) or (None, None) on a date that is not a lesson -
+    a review night, a workshop, the reassessments - where there is nothing to fall back to.
+    """
+    sys.path.insert(0, str(SOURCE))
+    try:
+        from schedule import DAYS
+        row = next((d for d in DAYS if d['date'] == str(day)), None)
+        if not row or not row.get('slug'):
+            return None, None
+        import lessondata
+        lesson = lessondata.load_lesson(row['slug'])
+    except Exception as exc:                                       # noqa: BLE001
+        print(f'  !! no lesson defaults for {day}: {exc}', file=sys.stderr)
+        return None, None
+    return lesson.get('section_drills') or None, lesson.get('section_target')
+
+
+def section_boards(day):
+    """Compile the section plans for one date into Drill Boards, and fill the gaps.
+
+    A board with no target is a practices row and its drills in the database and nothing
+    else. It is not written under /srv/c3t/exercises, so runner.manifest() cannot resolve it
+    and `c3t start` refuses - there is nothing to start.
 
     A board whose plan names a catalogue target is staged, so the cadet gets a real box on
     their own /24 for the block. What is staged is written here from the catalogue, not
     copied from the plan.
+
+    WHAT HAPPENS WHEN NOBODY FILES A PLAN. Until now, nothing: the section had a slide and
+    the range had no idea the block existed, so a Section Leader who ran out of week left
+    their cadets with a projector and thirty-five minutes. The lesson already ships three
+    drills per section for exactly that case - they have always been on the slide - so those
+    now become a board too, with the lesson's own default box under them and as much of the
+    grading done by the platform as the drills allow.
+
+    A filed plan always wins. The board id is the same either way, so a plan merged at 1650
+    replaces the default the 1545 run made, and the only thing that freezes a board is a
+    drill somebody has already signed off. A plan that says `range: false` is a decision, not
+    a gap, and is left alone.
 
     Reads only sections/*.yml out of the XO-merged main branch of c3t-lessons. One bad
     plan is reported and skipped; it never stops the other three sections.
@@ -545,11 +576,13 @@ def section_boards(day):
     plans, problems = sectionplans.load_all(plan_dir=str(checkout / 'sections'))
     for path, message in problems:
         print(f'  !! {path}: {message}', file=sys.stderr)
-    made = []
+    made, covered = [], set()
     for (date, section), plan in sorted(plans.items()):
         if date != str(day):
             continue
         if not plan['range']:
+            # A decision, not a gap. Do not hand this section a default board tonight.
+            covered.add(section)
             print(f'  -- {section}: plan says range: false; slide only')
             continue
         definition = board_definition(day, section, plan, sha)
@@ -574,6 +607,42 @@ def section_boards(day):
                       file=sys.stderr)
         print(f'  ++ {definition["id"]}  {len(definition["tasks"])} drills  '
               f'{definition["lead"]}{note}')
+        covered.add(section)
+
+    defaults, default_target = lesson_defaults(day)
+    for section in sorted(set(sectionplans.SECTION_KEYS) - covered) if defaults else []:
+        entries = defaults.get(section) or []
+        if not entries:
+            continue
+        plan = {'drills': [sectionplans.drill_text(entry) for entry in entries],
+                'drill_specs': [sectionplans.drill_spec(entry) for entry in entries],
+                'target': default_target, 'range': True, 'submitted_by': None}
+        try:
+            definition = board_definition(day, section, plan, sha)
+        except Exception as exc:                                   # noqa: BLE001
+            # A lesson naming a box this range does not have, or a flag drill with nowhere
+            # to put a flag. The other sections still get theirs.
+            print(f'  !! {section}: default board not built ({exc}); slide only', file=sys.stderr)
+            continue
+        definition['source'] = 'lesson-default'
+        try:
+            request('/internal/exercises', {'definition': definition})
+        except Exception as exc:                                   # noqa: BLE001
+            print(f'  !! {definition["id"]}: {exc}', file=sys.stderr)
+            continue
+        made.append(definition['id'])
+        note = ''
+        if default_target:
+            try:
+                stage_board(definition, default_target)
+                note = f'  target {default_target}'
+            except Exception as exc:                               # noqa: BLE001
+                print(f'  !! {definition["id"]}: target not staged ({exc}); drills only',
+                      file=sys.stderr)
+        graded = sum(1 for task in definition['tasks'] if task['verify'] != 'manual')
+        print(f'  ++ {definition["id"]}  {len(definition["tasks"])} drills  '
+              f'{definition["lead"]} (lesson default, {graded} graded by the platform){note}')
+
     if not made:
         print(f'No Drill Boards for {day}; the 1715 block runs off the projector.')
     return made

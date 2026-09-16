@@ -216,26 +216,80 @@ LESSON = {
         ("sudo -l", "List commands you may run via sudo"),
         ("set -x ; cmd ; set +x", "Echo each command after the shell expands it"),
     ],
+    # The box a section gets when nobody filed a plan, and the drills that run on it.
+    # Written as questions about the BOX rather than about the cadet's own workspace: the
+    # box is built from a pinned image, so every answer below was measured on it once and
+    # stays true, while a count taken in a Kali workspace changes the next time that image
+    # is rebuilt. Eleven of the twelve are graded by the platform.
+    "section_target": "linux-box",
     "section_drills": {
         "black": [
-            "Diff this box's SUID and getcap lists against a clean Kali baseline, rating each extra on GTFOBins",
-            "Write an inventory script safe on filenames with spaces and newlines; prove it with find -print0",
-            "Recover a deleted but still open file through /proc/PID/fd and explain why the bytes survived rm",
+            {
+                "text": "The agent on 9001 refuses any name holding '..'. Name the Python call an absolute path defeats.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Which single character at the front of a FETCH name walks it out of the backup root?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Read the flag out of root's home directory through that agent and hand it in",
+                "verify": "flag",
+                "where": "root-home",
+            },
         ],
         "gold": [
-            "Inventory users, SUID files, cron jobs and writable paths in one script, then defend two findings",
-            "Grep an extracted webroot for credentials, then prove each hit true or false before reporting it",
-            "Break a teammate's one-liner with a filename containing a space, harden it, show the set -x proof",
+            {
+                "text": "FETCH the handover note from the agent's backup root. What date does the note carry?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Make the agent read /etc/passwd off the box. What login shell does the drillsvc account have?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Pull the flag out of the world-writable share the agent backs up, and hand it in",
+                "verify": "flag",
+                "where": "shared",
+            },
         ],
         "grey": [
-            "printf 'Failed for %s\\n' $(shuf -re root admin jhicks -n 40) > ~/d.log, then count each account",
-            "Find every SUID binary and every world writable directory, and justify one of each as normal or not",
-            "Cut a supplied 100MB log to the ten lines that matter in one pipeline, explaining every stage",
+            {
+                "text": "Port 9001 greets you as Postfix and is not. Talk to it and name the service it really runs.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Ask that service for STATUS. Which directory does it call its backup root?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "The same reply names the script the nightly job runs. Give its full path.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
         "red": [
-            "On Kali run pwd, ls -la, cd /etc, cat os-release, then say out loud what each output told you",
-            "Run awk -F: '$3>=1000 {print $1}' /etc/passwd, then ls /home, and name the one account with no home",
-            "Run echo $HOME, then echo '$HOME', then echo \"$HOME\", and write down why the middle one differs",
+            {
+                "text": "Scan the box with nmap. How many TCP ports are open?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "The page on port 80 hides a filename in an HTML comment. Name that file.",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
+            {
+                "text": "Read that file. Which port did the old service move to?",
+                "verify": "answer",
+                "answers": ["removed-from-mirror"],
+            },
         ],
     },
     "pe": {

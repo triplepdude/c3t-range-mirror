@@ -350,9 +350,38 @@ def load_all(strict=False, plan_dir=None):
     return plans, problems
 
 
+def drill_text(entry):
+    """The words of a drill, whether it was written as a string or as a graded spec.
+
+    A shipped default may be either. The slide only ever wants the words; the Drill Board
+    wants how it is graded as well. One accessor so the two never disagree about which is
+    which.
+    """
+    if isinstance(entry, dict):
+        return str(entry.get("text", ""))
+    return str(entry)
+
+
+def drill_spec(entry):
+    """A drill as {text, verify, ...} - the shape board_task builds from.
+
+    A bare string is a drill somebody signs off in the room, which is what every shipped
+    default used to be. Anything the platform can grade says so explicitly.
+    """
+    if isinstance(entry, dict):
+        return dict(entry)
+    return {"text": str(entry), "verify": "manual"}
+
+
 def apply(date, drills_by_section, plans, problems):
-    """Overlay submitted plans onto the default drills for one practice date."""
-    merged = dict(drills_by_section)
+    """Overlay submitted plans onto the default drills for one practice date.
+
+    What comes back is always three strings per section, because the slide is the only
+    consumer and a slide has no use for a verifier. The graded form of a shipped default is
+    read off the lesson by the host when it compiles the board.
+    """
+    merged = {key: [drill_text(entry) for entry in value]
+              for key, value in drills_by_section.items()}
     meta = {}
     for key in SECTION_KEYS:
         plan = plans.get((date, key))

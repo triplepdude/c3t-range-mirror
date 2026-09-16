@@ -20,8 +20,9 @@ override is switched off, so there is no way round it.
 The merge authorities are the CIC, the XO and the three coaches. No approval is recorded;
 the merge is the decision. Everybody else, every cadet, can open a pull request here and
 cannot land it, so one of those five reading it and merging it is the second pair of eyes on
-every change. Repository admin, which is the power to rewrite this rule, is narrower still:
-the CIC and the coaches.
+every change. Repository admin, which is the power to rewrite this rule, is held by the same
+five: the CIC, the XO and the three coaches. Nobody else has it, and a cadet cannot get it by
+being added as a collaborator - write access and admin are separate grants here.
 
 Sign in at **https://172.31.1.2/git/** from the EECSNet VPN. Two things stop a first clone
 before you reach any of this, and both are dealt with in

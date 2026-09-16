@@ -452,8 +452,9 @@ class SectionBoardTests(unittest.TestCase):
     def test_a_merged_plan_becomes_one_database_only_board(self):
         data = self.checkout({'2026-09-21/black.yml': self.PLAN})
         made, calls = self.boards(data, dt.date(2026, 9, 21))
-        self.assertEqual(made, ['section-2026-09-21-black'])
-        self.assertEqual(len(calls), 1)
+        # Black filed a plan; the other three get the lesson's defaults behind it. This test
+        # is about the shape of the one that was filed.
+        self.assertIn('section-2026-09-21-black', made)
         path, payload, runner = calls[0]
         # /stage is what puts an exercise where the runner can resolve and execute it.
         self.assertEqual(path, '/internal/exercises')
@@ -462,6 +463,8 @@ class SectionBoardTests(unittest.TestCase):
         self.assertEqual(definition['target'], {'profile': 'none'})
         self.assertEqual(definition['section'], 'black')
         self.assertEqual(definition['origin'], 'section-plan')
+        # A filed plan is never marked as the fallback, whatever else is on the night.
+        self.assertNotIn('source', definition)
         self.assertEqual([t['verify'] for t in definition['tasks']], ['manual'] * 3)
         self.assertEqual([t['tier'] for t in definition['tasks']], ['all'] * 3)
         self.assertTrue(all('check' not in t for t in definition['tasks']))
@@ -472,22 +475,81 @@ class SectionBoardTests(unittest.TestCase):
         self.assertFalse((data / 'exercises').exists())
 
     def test_range_false_produces_a_slide_and_no_board(self):
+        """range: false is a decision, and a decision outranks the safety net.
+
+        Every other section on this date gets the lesson's own drills compiled into a board.
+        Gold asked not to be on the range tonight, so gold gets nothing, and the default must
+        not quietly put them back on it.
+        """
         data = self.checkout({'2026-09-21/gold.yml': self.PLAN + 'range: false\n'})
-        made, calls = self.boards(data, dt.date(2026, 9, 21))
-        self.assertEqual((made, calls), ([], []))
+        made, _ = self.boards(data, dt.date(2026, 9, 21))
+        self.assertNotIn('section-2026-09-21-gold', made)
+        self.assertEqual(sorted(made), ['section-2026-09-21-black', 'section-2026-09-21-grey',
+                                        'section-2026-09-21-red'])
 
     def test_one_bad_plan_never_costs_the_other_sections_their_board(self):
         data = self.checkout({'2026-09-21/black.yml': self.PLAN,
                               '2026-09-21/red.yml': 'drills: [1, 2\n',
                               '2026-09-21/grey.yml': self.PLAN})
         made, _ = self.boards(data, dt.date(2026, 9, 21))
-        self.assertEqual(made, ['section-2026-09-21-black', 'section-2026-09-21-grey'])
+        self.assertIn('section-2026-09-21-black', made)
+        self.assertIn('section-2026-09-21-grey', made)
+        # Red's plan is unparseable, so red is a gap and gets the lesson's own drills rather
+        # than nothing. A broken plan should cost a Section Leader their words, not their block.
+        self.assertIn('section-2026-09-21-red', made)
 
     def test_a_plan_for_another_date_is_not_deployed_tonight(self):
         data = self.checkout({'2026-09-21/black.yml': self.PLAN,
                               '2026-09-28/black.yml': self.PLAN})
         made, _ = self.boards(data, dt.date(2026, 9, 21))
-        self.assertEqual(made, ['section-2026-09-21-black'])
+        self.assertTrue(all(board.startswith('section-2026-09-21-') for board in made), made)
+
+    def test_a_section_with_no_plan_gets_the_lesson_s_own_drills(self):
+        """The safety net. A Section Leader who ran out of week used to leave their cadets a
+        projector and thirty-five minutes; the lesson has always shipped three drills for
+        exactly that case, and now they reach the range."""
+        data = self.checkout({})
+        made, calls = self.boards(data, dt.date(2026, 9, 16))
+        self.assertEqual(sorted(made), ['section-2026-09-16-black', 'section-2026-09-16-gold',
+                                        'section-2026-09-16-grey', 'section-2026-09-16-red'])
+        definitions = {c[1]['definition']['section']: c[1]['definition'] for c in calls}
+        for section, definition in definitions.items():
+            self.assertEqual(definition['source'], 'lesson-default', section)
+            self.assertEqual(definition['target']['catalogue'], 'linux-box', section)
+            self.assertEqual(len(definition['tasks']), 3, section)
+
+    def test_the_shipped_defaults_are_graded_by_the_platform_not_by_hand(self):
+        """The point of writing them as specs. A fallback nobody signs off is a fallback that
+        still works when the Section Leader who would have signed it is the one who is absent."""
+        data = self.checkout({})
+        _, calls = self.boards(data, dt.date(2026, 9, 16))
+        verifiers = [task['verify'] for c in calls for task in c[1]['definition']['tasks']]
+        self.assertEqual(len(verifiers), 12)
+        self.assertEqual([v for v in verifiers if v == 'manual'], [], 'a default is hand-graded')
+        for call in calls:
+            for task in call[1]['definition']['tasks']:
+                if task['verify'] == 'answer':
+                    self.assertTrue(task['answers'], task['text'])
+                if task['verify'] == 'flag':
+                    self.assertTrue(task['flag_location'].startswith('/'), task['text'])
+
+    def test_a_filed_plan_replaces_the_default_under_the_same_name(self):
+        """Same board id either way, so the 1545 default is overwritten by a plan merged at
+        1650 rather than sitting beside it as a second board for the same section."""
+        data = self.checkout({'2026-09-16/grey.yml': self.PLAN})
+        _, calls = self.boards(data, dt.date(2026, 9, 16))
+        grey = [c[1]['definition'] for c in calls
+                if c[1]['definition']['id'] == 'section-2026-09-16-grey']
+        self.assertEqual(len(grey), 1)
+        self.assertNotIn('source', grey[0])
+        self.assertEqual(grey[0]['lead'], 'LeaderA')
+
+    def test_a_night_that_is_not_a_lesson_has_nothing_to_fall_back_to(self):
+        """Review nights, the workshop and the reassessments ship no section drills. Those
+        are run off the projector by design and must not invent a board."""
+        data = self.checkout({})
+        made, calls = self.boards(data, dt.date(2026, 10, 10))
+        self.assertEqual((made, calls), ([], []))
 
     def test_a_missing_lesson_checkout_is_not_an_error_on_a_practice_night(self):
         directory = tempfile.TemporaryDirectory()
