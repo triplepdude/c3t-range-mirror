@@ -215,7 +215,8 @@ def tonight(today=None):
             ['docker', 'exec', 'c3t-c3t-db-1', 'psql', '-U', 'postgres', '-d', 'c3t', '-t', '-A',
              '-c', "SELECT coalesce(json_agg(row_to_json(t)),'[]') FROM ("
                    " SELECT id,date,lesson,definition IS NOT NULL AS deployed,"
-                   " definition->>'origin' AS origin FROM practices"
+                   " definition->>'origin' AS origin, definition->>'source' AS source,"
+                   " definition->>'section' AS section FROM practices"
                    " WHERE date>=current_date ORDER BY date,id LIMIT 12) t"],
             capture_output=True, text=True, timeout=20).stdout.strip() or '[]')
     except Exception as exc:                                       # noqa: BLE001
@@ -240,6 +241,19 @@ def tonight(today=None):
             out.append(item('now', 'range',
                             f'{len(boards)} of 4 Drill Boards compiled for tonight',
                             'c3t-sections.timer compiles boards at 1545. A plan merged after that needs a manual run.',
+                            'sudo c3tctl sections --date today'))
+        # Not a failure any more, and still worth reading. Every section has a board because
+        # the lesson's own drills fill a gap, so the old "0 of 4 boards" alarm would never
+        # fire again - and it was the only thing that ever told the CIC nobody had written a
+        # plan. Which sections are on the fallback is the fact that item was really carrying.
+        fallback = sorted(row['section'] for row in boards
+                          if row.get('source') == 'lesson-default' and row.get('section'))
+        if fallback:
+            names = ', '.join(name.capitalize() for name in fallback)
+            out.append(item('soon', 'plan',
+                            f'{len(fallback)} of 4 sections are on the lesson defaults tonight',
+                            f'{names} filed no plan, so their block runs the drills the lesson ships. '
+                            'Graded by the platform; a plan merged before 1715 still replaces them.',
                             'sudo c3tctl sections --date today'))
     return out
 
