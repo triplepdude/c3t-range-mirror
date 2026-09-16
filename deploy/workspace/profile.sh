@@ -18,3 +18,25 @@ if [ -r "$HOME/.config/c3t/profile" ]; then
     unset __c3t_editor
 fi
 export EDITOR VISUAL
+
+# Shell history, written as it happens rather than on a clean exit.
+#
+# Bash appends ~/.bash_history when a login shell exits normally. A cadet who closes the
+# terminal, drops the VPN or has their container recycled under them loses the lot - and from
+# 21 SEP a Practice Exercise checker reads that file as evidence that a command was actually
+# run. Losing it would fail work that was done, which is the worst way for a checker to be
+# wrong, so each command is appended the moment it is entered.
+#
+# histappend as well as -a, because two terminals are normal on a practice night and the
+# default is for the second one to close and truncate what the first wrote. A cadet who set
+# either of these themselves keeps their own value.
+shopt -s histappend 2>/dev/null || true
+: "${HISTSIZE:=5000}"
+: "${HISTFILESIZE:=20000}"
+export HISTSIZE HISTFILESIZE
+case "${PROMPT_COMMAND:-}" in
+    *history\ -a*) ;;
+    '') PROMPT_COMMAND='history -a' ;;
+    *)  PROMPT_COMMAND="history -a; ${PROMPT_COMMAND}" ;;
+esac
+export PROMPT_COMMAND
