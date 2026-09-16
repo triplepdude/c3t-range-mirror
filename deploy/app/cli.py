@@ -6,19 +6,21 @@ import os
 from pathlib import Path
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import urllib.error
 import urllib.parse
 import urllib.request
 
 try:
-    from .colours import colour, supports_colour
+    from .colours import colour, PALETTE, supports_colour
     from . import tui
     from . import preferences
 except ImportError:
-    from colours import colour, supports_colour
+    from colours import colour, PALETTE, supports_colour
     import tui
     import preferences
 
@@ -94,6 +96,12 @@ def parser():
     p.add_argument('--plain',action='store_true',
                    help='Never draw a screen; print and exit, the way flags always did')
     sub = p.add_subparsers(dest='command')
+    # Two shorthands for the two things a cadet reads most. `c3t --exercise board tasks` is a
+    # lot of typing for "what am I meant to be doing", and the section block is thirty-five
+    # minutes long. Both default to today.
+    sub.add_parser('welcome', help='the login card: tonight, and where to start')
+    sub.add_parser('drills', help="tonight's drills on your own section board")
+    sub.add_parser('boards', help="every section's Drill Board tonight")
     for name in ('status','start','tasks','reset','extend','history','web','exercises','async','evidence'):
         sub.add_parser(name)
     guide = sub.add_parser('howto')
@@ -139,13 +147,278 @@ def state_line(task, mode):
     note = ' [verifier error: ask SL]' if task.get('verifier_error') else ''
     return f"{task['task_id']:>2}  {task['tier'].upper():6} {task['text']}  "+colour(f'{marker} {state.replace("_"," ")}',style,mode)+note
 
-def display(value, mode='auto'):
+TIER_STYLE = {'all': 'accent', 'grey+': 'grey', 'gold+': 'gold', 'black': 'black'}
+
+# How a cadet hands this particular task in.
+#
+# The verify type was the most useful field on the board and the only one never shown. A
+# cadet who cannot see it types `c3t submit` at an upload task, is told the flag is wrong,
+# and believes their answer was judged - which is a true sentence about the wrong question.
+HAND_IN = {'flag': 'submit {n} <flag>', 'answer': 'submit {n} <answer>',
+           'script': 'check {n}', 'artifact': 'upload {n} <file>', 'manual': None}
+
+
+def glyphs():
+    """Box drawing where the terminal can take it, ASCII where it cannot.
+
+    A cadet piping `c3t tasks` into a file, or on a console without a UTF-8 locale, gets a
+    list that still lines up instead of a column of question marks.
+    """
+    try:
+        '\u2714\u25d0\u00b7\u2500'.encode(sys.stdout.encoding or 'ascii')
+    # TypeError too: `encoding` is not guaranteed to be a string. Anything that wraps or
+    # replaces stdout can leave something else there, and this runs on the login path, where
+    # an exception is a cadet staring at a traceback instead of tonight's card.
+    except (UnicodeEncodeError, LookupError, AttributeError, TypeError, ValueError):
+        return {'complete': '+', 'attempted': '~', 'not_started': '.', 'rule': '-',
+                'turn': '`-', 'dot': '-'}
+    return {'complete': '\u2714', 'attempted': '\u25d0', 'not_started': '\u00b7',
+            'rule': '\u2500', 'turn': '\u2514\u2500', 'dot': '\u00b7'}
+
+
+# House style for a task text is "do the work; hand in A, B and C" - the work and the proof
+# in one paragraph. Run together they read as sixty words of instruction, and a cadet who has
+# done the work still has to re-read the whole thing to find out what to submit. Split on the
+# seam the text already has.
+HAND_IN_SEAM = re.compile(r'[,;:]\s+(?:and\s+|then\s+)?hand in\s+', re.I)
+
+
+def task_parts(text):
+    """(what to do, what to hand in). The second is None when the text has no such seam."""
+    pieces = HAND_IN_SEAM.split(text, maxsplit=1)
+    # The four-word floor keeps a text that merely opens with "Hand in ..." from being split
+    # into an empty instruction and a deliverable.
+    if len(pieces) == 2 and len(pieces[0].split()) >= 4:
+        return pieces[0].rstrip(' ,;:'), pieces[1].strip()
+    return text, None
+
+
+def task_table(tasks, mode='auto', exercise=None):
+    """The board a cadet actually reads, laid out in columns that line up.
+
+    The old single line put the status marker after the task text, so on a board where the
+    texts are different lengths - which is every board - no two markers were in the same
+    column and the one question being asked ("what is left?") could not be answered by
+    looking. Marker first, fixed width, and the text wraps under itself instead of running
+    off an 80-column terminal.
+    """
+    mark = glyphs()
+    width = max(60, min(shutil.get_terminal_size((100, 24)).columns, 110))
+    tier_width = max((len(t['tier']) for t in tasks), default=5)
+    number_width = max((len(str(t['task_id'])) for t in tasks), default=2)
+    # 2 indent + marker + 2 + number + 2 + tier + 2 ... + right-hand points column
+    left = 2 + 1 + 2 + number_width + 2 + tier_width + 2
+    points_width = 8
+    text_width = max(24, width - left - points_width)
+
+    print()
+    print('  ' + colour(f"{'':3}{'#':>{number_width}}  {'TIER':<{tier_width}}  "
+                        f"{'TASK':<{text_width}}{'POINTS':>{points_width}}", 'heading', mode))
+    print('  ' + colour(mark['rule'] * (width - 2), 'muted', mode))
+
+    for task in tasks:
+        state = task['status']
+        work, deliverable = task_parts(task['text'])
+        lines = textwrap.wrap(work, text_width) or ['']
+        worth = task.get('points')
+        got = task.get('awarded')
+        # A part mark says both numbers, because "14" alone on a 20-point task reads as a
+        # task worth 14 rather than as a task somebody marked down.
+        plain = f"{got}/{worth}" if state == 'complete' and task.get('scored_by_hand') else str(worth)
+        score = colour(plain, 'ok' if state == 'complete' else 'muted', mode)
+        head = ('  ' + colour(f"{mark[state]:<3}", {'complete': 'ok', 'attempted': 'warning',
+                                                    'not_started': 'muted'}[state], mode)
+                + colour(f"{task['task_id']:>{number_width}}", 'heading', mode) + '  '
+                + colour(f"{task['tier'].upper():<{tier_width}}", TIER_STYLE.get(task['tier'], 'muted'), mode)
+                + '  ' + f"{lines[0]:<{text_width}}")
+        # Padded by hand rather than with a format spec: `score` carries escape codes, and
+        # str.format counts those as characters, which is what pushed the column out of true.
+        print(head + ' ' * max(1, points_width - len(plain)) + score)
+        for line in lines[1:]:
+            print(' ' * left + line)
+        if deliverable:
+            wrapped = textwrap.wrap('Hand in: ' + deliverable, text_width,
+                                    subsequent_indent='         ')
+            for line in wrapped:
+                print(' ' * left + colour(line, 'muted', mode))
+        if task.get('verifier_error'):
+            print(' ' * left + colour('verifier error - ask your Section Leader', 'fail', mode))
+        elif state != 'complete':
+            shape = HAND_IN.get(task.get('verify'))
+            prefix = f"c3t --exercise {exercise} " if exercise else 'c3t '
+            hint = (prefix + shape.format(n=task['task_id'])) if shape else \
+                'hand-checked by your Section Leader'
+            print(' ' * (left - 3) + colour(mark['turn'] + ' ' + hint, 'muted', mode))
+
+    done = sum(t['status'] == 'complete' for t in tasks)
+    earned = sum(t.get('awarded') or 0 for t in tasks)
+    total = sum(t.get('points') or 0 for t in tasks)
+    needed = [t for t in tasks if t.get('required')]
+    summary = f"{done}/{len(tasks)} done  {mark['dot']}  {earned}/{total} points"
+    if needed:
+        left_required = sum(t['status'] != 'complete' for t in needed)
+        summary += f"  {mark['dot']}  " + (
+            'tier minimum met' if not left_required
+            else f"{left_required} required for your tier still open")
+    print('  ' + colour(mark['rule'] * (width - 2), 'muted', mode))
+    print('  ' + colour(summary, 'accent' if not needed or done == len(tasks) else 'warning', mode))
+    print()
+
+
+def cadet_grid(cadets, mode='auto'):
+    """Every cadet's board on one screen, instead of every task text once per cadet.
+
+    The tasks are the same for all of them - only `required` moves with the section - so the
+    old layout reprinted twelve paragraphs twenty times and a Section Leader scrolled a page
+    and a half to answer "who is stuck?". The texts are the legend, printed once; each cadet
+    is one row of markers under the task numbers, which is the question actually being asked.
+    """
+    if not cadets:
+        print(colour('  Nobody on this section has started.', 'muted', mode))
+        return
+    mark = glyphs()
+    width = max(60, min(shutil.get_terminal_size((100, 24)).columns, 110))
+    legend = max((c['tasks'] for c in cadets), key=len)
+
+    print()
+    print('  ' + colour('TASKS TONIGHT', 'heading', mode))
+    number_width = max((len(str(t['task_id'])) for t in legend), default=2)
+    tier_width = max((len(t['tier']) for t in legend), default=5)
+    indent = 2 + number_width + 2 + tier_width + 2
+    text_width = max(24, width - indent - 8)
+    for task in legend:
+        lines = textwrap.wrap(task_parts(task['text'])[0], text_width) or ['']
+        print('  ' + colour(f"{task['task_id']:>{number_width}}", 'heading', mode) + '  '
+              + colour(f"{task['tier'].upper():<{tier_width}}", TIER_STYLE.get(task['tier'], 'muted'), mode)
+              + '  ' + f"{lines[0]:<{text_width}}" + colour(f"{task['points']:>6}", 'muted', mode))
+        for line in lines[1:]:
+            print(' ' * indent + line)
+
+    uid_width = max(max(len(c['uid']) for c in cadets), 7)
+    cell = number_width + 1
+    strip_header = ''.join(f"{t['task_id']:>{number_width}} " for t in legend)
+    print()
+    print('  ' + colour(f"{'CADET':<{uid_width}}  {'TIER':<6}  {'REQ':<5}  "
+                        f"{strip_header}{'POINTS':>8}", 'heading', mode))
+    print('  ' + colour(mark['rule'] * min(width - 2,
+                        uid_width + 2 + 6 + 2 + 5 + 2 + len(strip_header) + 8), 'muted', mode))
+    for c in sorted(cadets, key=lambda c: (-c['required_complete'], c['uid'])):
+        strip = ''
+        by_id = {t['task_id']: t for t in c['tasks']}
+        for task in legend:
+            state = by_id.get(task['task_id'], {}).get('status', 'not_started')
+            strip += colour(f"{mark[state]:>{number_width}} ",
+                            {'complete': 'ok', 'attempted': 'warning', 'not_started': 'muted'}[state], mode)
+        earned = sum(t.get('awarded') or 0 for t in c['tasks'])
+        total = sum(t.get('points') or 0 for t in c['tasks'])
+        met = c['tier_minimum']
+        print('  ' + colour(f"{c['uid']:<{uid_width}}", 'heading', mode) + '  '
+              + colour(f"{c['section'].upper():<6}", c['section'], mode) + '  '
+              + colour(f"{str(c['required_complete']) + '/' + str(c['required_total']):<5}",
+                       'ok' if met else 'warning', mode) + '  '
+              + strip + colour(f"{str(earned) + '/' + str(total):>8}",
+                               'ok' if met else 'muted', mode)
+              + (colour('  reset x' + str(c['resets']), 'muted', mode) if c.get('resets') else ''))
+    behind = sorted(c['uid'] for c in cadets if not c['tier_minimum'])
+    print('  ' + colour(mark['rule'] * min(width - 2,
+                        uid_width + 2 + 6 + 2 + 5 + 2 + len(strip_header) + 8), 'muted', mode))
+    print('  ' + colour(f"{len(cadets) - len(behind)}/{len(cadets)} have met their tier minimum"
+                        + (f"  {mark['dot']}  behind: " + ', '.join(behind) if behind else ''),
+                        'accent' if not behind else 'warning', mode))
+    print()
+
+
+def welcome(args):
+    """The card a cadet sees the moment they log in.
+
+    Written from evidence rather than taste. On the night of 16 SEP fifteen cadets logged in,
+    seven typed nothing at all, and only two ever ran `c3t` - because what greeted them at
+    the prompt was the stock Kali copyright notice, which says nothing about tonight and
+    never mentions the one command that does anything. The shell was a dead end with a legal
+    disclaimer on it.
+
+    Two rules hold this together. It never fails: a platform that cannot be reached still
+    prints something that tells a cadet what to type, and every path returns 0, because the
+    banner must never be the reason a login breaks. And it always ends with a command, so
+    there is no state a cadet can land in where the next move is not written on the screen.
+    """
+    mark = glyphs()
+    mode = args.color
+    width = max(58, min(shutil.get_terminal_size((78, 24)).columns, 78))
+    rule = colour(mark['rule'] * width, 'muted', mode)
+
+    def card_open(right=''):
+        head = colour('C3T', 'accent', mode) + colour('  BFE-Server', 'muted', mode)
+        pad = max(1, width - 3 - len('  BFE-Server') - len(re.sub(r'\x1b\[[0-9;]*m', '', right)))
+        print('\n' + head + ' ' * pad + right)
+        print(rule)
+
+    try:
+        state = request('status', query={})
+    except (OSError, RuntimeError, ValueError):
+        # The platform is unreachable. Say so plainly, say what is safe, and still end on a
+        # command - a cadet staring at a bare prompt is the failure this whole card exists
+        # to prevent, and it is worst of all on the night something is actually broken.
+        card_open()
+        print(colour('  The platform did not answer just now.', 'warning', mode))
+        print('  Your files in /home/cadet are safe and untouched.')
+        print('  Try ' + colour('c3t status', 'accent', mode)
+              + '. If that fails too, tell your Section Leader.\n')
+        return 0
+
+    account = state.get('account') or {}
+    practice = state.get('practice') or {}
+    progress = state.get('progress') or {}
+    section = str(account.get('section') or '').lower()
+    card_open(colour(str(account.get('uid') or ''), 'heading', mode)
+              + '  ' + colour(section.upper(), section if section in PALETTE else 'muted', mode))
+
+    if practice.get('id'):
+        attendance = str(state.get('attendance') or '')
+        short = ('marked present' if attendance.lower().startswith('present')
+                 else 'draft - your SL confirms it' if 'DRAFT' in attendance
+                 else attendance[:34] or 'not marked')
+        print('  ' + colour('Tonight   ', 'muted', mode)
+              + f"{practice.get('date', '')}  {practice.get('lesson', '')}"
+              + colour(f"   {mark['dot']} {short}", 'muted', mode))
+        done, total = progress.get('required_complete', 0), progress.get('required_total', 0)
+        left = max(0, total - done)
+        print('  ' + colour('Your work ', 'muted', mode)
+              + colour(f"{done}/{total}", 'ok' if total and not left else 'warning', mode)
+              + ' tier tasks done'
+              + (colour(f"   {mark['dot']} {left} still open", 'warning', mode) if left else
+                 colour(f"   {mark['dot']} tier minimum met", 'ok', mode)))
+        if progress.get('notes_required') and not progress.get('notes_submitted'):
+            print('  ' + colour('Deliverable still owed', 'warning', mode)
+                  + colour('   c3t notes', 'accent', mode))
+        first = [('c3t', 'the menu. Everything is in here, nothing to memorise'),
+                 ('c3t tasks', "tonight's task list, and how to hand each one in"),
+                 ('c3t drills', "your section's Drill Board for the 1715 block")]
+    else:
+        print('  ' + colour('Tonight   ', 'muted', mode) + 'no practice is scheduled.')
+        first = [('c3t', 'the menu. Everything is in here, nothing to memorise'),
+                 ('c3t async', 'Hack The Box and TryHackMe, and what is due'),
+                 ('c3t exercises', 'every night on the calendar, past and coming')]
+
+    print()
+    print('  ' + colour('START HERE', 'heading', mode))
+    for command, what in first:
+        print('    ' + colour(f"{command:<14}", 'accent', mode) + colour(what, 'muted', mode))
+    print()
+    print('  ' + colour('Lost?', 'muted', mode) + ' ' + colour('c3t howto', 'accent', mode)
+          + colour('     Every command: ', 'muted', mode) + colour('c3t help', 'accent', mode)
+          + colour('     This card again: ', 'muted', mode) + colour('c3t welcome', 'accent', mode))
+    if state.get('demo_warning'):
+        print('  ' + colour(state['demo_warning'], 'warning', mode))
+    print()
+    return 0
+
+
+def display(value, mode='auto', exercise=None):
     if 'text' in value and 'nights' in value:
         print(value['text']); return
     if 'tasks' in value:
-        print(colour(' #  TIER   TASK / STATUS','heading',mode))
-        for task in value['tasks']:
-            print(state_line(task,mode))
+        task_table(value['tasks'], mode, exercise)
         return
     if 'account' in value:
         a,p,g = value['account'],value['practice'],value['progress']
@@ -184,10 +457,7 @@ def display(value, mode='auto'):
                 print(colour('  [!] STALLED — fewer than four days remain','warning',mode))
         return
     if 'cadets' in value:
-        for c in value['cadets']:
-            print(colour(f"{c['uid']} {c['section'].upper()}",c['section'],mode)+f" | {c['required_complete']}/{c['required_total']} tier | {'minimum met' if c['tier_minimum'] else 'behind'} | resets {c['resets']}")
-            for task in c['tasks']:
-                print('  '+state_line(task,mode))
+        cadet_grid(value['cadets'], mode)
         return
     if 'roster' in value:
         print(colour('Attendance DRAFT — login evidence requires human confirmation','heading',mode))
@@ -1240,6 +1510,10 @@ def cadet_tree():
         ('My exercise', 'tonight, and the deliverable', [
             ("Start tonight's exercise", 'brings up your target', cli_leaf(['start'])),
             ('Task list', 'and where you are on it', cli_leaf(['tasks'])),
+            ("Tonight's Drill Board", "your section's drills, and how to hand each one in",
+             cli_leaf(['drills'])),
+            ("Every section's board", 'what the other sections are working tonight',
+             cli_leaf(['boards'])),
             ('Hand in a flag or an answer', '', cli_leaf('submit')),
             ('Verify a task', 'runs the automated checker', cli_leaf('check')),
             ('Upload an artifact', '', cli_leaf('upload')),
@@ -1307,6 +1581,11 @@ def run_tree(args, nodes, title):
             else:
                 argv = build_argv(action[1], args)
                 if argv is not None:
+                    # Shown for the same reason ctl() shows its own: a menu that runs something
+                    # invisible teaches nobody the command, and the command is what a cadet needs
+                    # at 1750 when the menu is two screens away and they are in a hurry.
+                    print(colour('$ c3t ' + ' '.join(str(part) for part in argv),
+                                 'muted', args.color))
                     main(argv)
         except SystemExit:
             pass
@@ -1346,6 +1625,27 @@ def main(argv=None):
     if chosen['screens'] == 'off':
         args.plain = True
     tui.PLAIN = not supports_colour(args.color)
+    if command == 'drills':
+        # Exactly `c3t --exercise board tasks`, and it says so, because the shorthand should
+        # teach the long form rather than replace it.
+        print(colour('  c3t --exercise board tasks', 'muted', args.color))
+        args.exercise, command, args.command = 'board', 'tasks', 'tasks'
+    elif command == 'boards':
+        print(colour('  c3t exercises   (filtered to tonight\'s section boards)', 'muted', args.color))
+        import datetime as _dt
+        rows = request('exercises')['exercises']
+        today = str(_dt.date.today())
+        boards = [r for r in rows if r.get('origin') == 'section-plan' and str(r['date']) == today]
+        if not boards:
+            print('\n  No Drill Boards tonight. The 1715 block runs off the projector.\n')
+            return 0
+        print()
+        print(colour(f"  {'SECTION':<10}{'BOARD':<34}STATE", 'heading', args.color))
+        for row in sorted(boards, key=lambda r: r['id']):
+            section = (row.get('section') or '').capitalize()
+            print(f"  {section:<10}{row['id']:<34}{'ready' if row.get('deployed') else 'not staged'}")
+        print('\n  Yours:  c3t drills          Another section:  c3t --exercise ID tasks\n')
+        return 0
     if command=='help':
         if args.topic=='sl':
             print("""Most of these open a screen you drive with the arrow keys. You never have to
@@ -1382,6 +1682,10 @@ names a target is also something your cadets can `c3t start`.
         else:
             p.print_help()
         return 0
+    if command == 'welcome':
+        # Outside the try below on purpose: welcome() owns every one of its own failures,
+        # because this runs on the login path and must not print a traceback at a cadet.
+        return welcome(args)
     body = {'exercise_id':args.exercise}
     query = {'exercise_id':args.exercise}
     try:
@@ -1557,7 +1861,7 @@ names a target is also something your cadets can `c3t start`.
         if args.json:
             print(json.dumps(result,ensure_ascii=False))
         else:
-            display(result,args.color)
+            display(result, args.color, args.exercise)
         return 1 if result.get('accepted') is False else 0
     except (OSError,RuntimeError,ValueError) as exc:
         print(colour('[FAIL] '+str(exc)+draft_kept(),'fail',args.color),file=sys.stderr)

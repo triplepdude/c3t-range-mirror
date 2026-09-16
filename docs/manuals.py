@@ -59,9 +59,12 @@ few weeks you will be typing them directly, which is the point.
 
 | Command | What it does |
 |---|---|
+| `c3t welcome` | The card you get at login: tonight, where you are, and where to start |
 | `c3t status` | Tonight at a glance: are you marked present, what is open, what is left |
 | `c3t start` | Starts tonight's exercise and brings up your target if it has one |
 | `c3t tasks` | The task list, and which ones you have finished |
+| `c3t drills` | Tonight's Drill Board for your own section, and how to hand each one in |
+| `c3t boards` | Every section's Drill Board tonight, and the number that opens each |
 | `c3t submit 3 FLAG` | Hand in a flag or a one-line answer for task 3 |
 | `c3t check 3` | Run the automated checker against your work on task 3 |
 | `c3t upload 3 file` | Hand in a file for task 3 |

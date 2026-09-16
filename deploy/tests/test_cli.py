@@ -1,4 +1,6 @@
 """The range CLI: the screens, and the promise that every flag still works without one."""
+from contextlib import redirect_stdout
+import io
 import os
 from pathlib import Path
 import sys
@@ -469,3 +471,110 @@ class MenuReadsMachineReadableState(unittest.TestCase):
         seen, state = self.calls_for(cli.demo_state, '{"enabled": true}')
         self.assertEqual(seen, [['demo', 'status', '--json']])
         self.assertTrue(state['enabled'])
+
+
+class LoginCardNeverBreaksALogin(unittest.TestCase):
+    """`c3t welcome` runs on the login path, so it is not allowed to fail.
+
+    Every one of these is a way a cadet could have been dropped at a bare prompt - or worse,
+    at a Python traceback - on the night something upstream was broken. That is the exact
+    failure the card exists to prevent, so it has to hold hardest when the platform does not.
+    """
+
+    def card(self, state):
+        args = type('Args', (), {'color': 'never'})()
+        out = io.StringIO()
+        with patch.object(cli, 'request', state), redirect_stdout(out):
+            code = cli.welcome(args)
+        return code, out.getvalue()
+
+    def test_an_unreachable_platform_still_names_a_command(self):
+        def boom(*a, **k):
+            raise RuntimeError('Connection refused')
+        code, printed = self.card(boom)
+        self.assertEqual(code, 0, 'the login card must exit 0 even when the API is down')
+        self.assertIn('c3t status', printed, 'a cadet left with no command to type is the '
+                                             'failure this card exists to prevent')
+
+    def test_a_timeout_is_not_a_traceback(self):
+        def slow(*a, **k):
+            raise OSError('timed out')
+        code, printed = self.card(slow)
+        self.assertEqual(code, 0)
+        self.assertNotIn('Traceback', printed)
+
+    def test_garbage_from_the_api_does_not_raise(self):
+        for payload in ({}, {'account': None, 'practice': None, 'progress': None},
+                        {'account': {}, 'practice': {'id': 'x'}, 'progress': {}}):
+            with self.subTest(payload=payload):
+                code, _ = self.card(lambda *a, **k: payload)
+                self.assertEqual(code, 0)
+
+    def test_a_night_with_no_practice_still_says_where_to_go(self):
+        code, printed = self.card(lambda *a, **k: {
+            'account': {'uid': 'a.cadet', 'section': 'gold'}, 'practice': {}, 'progress': {}})
+        self.assertEqual(code, 0)
+        self.assertIn('no practice', printed)
+        self.assertIn('c3t async', printed)
+
+    def test_it_names_the_work_when_there_is_work(self):
+        code, printed = self.card(lambda *a, **k: {
+            'account': {'uid': 'a.cadet', 'section': 'gold'},
+            'practice': {'id': '2026-09-16-linux-cli', 'lesson': 'Linux CLI', 'date': '2026-09-16'},
+            'progress': {'required_complete': 1, 'required_total': 4}, 'attendance': 'present'})
+        self.assertEqual(code, 0)
+        self.assertIn('1/4', printed)
+        self.assertIn('3 still open', printed)
+        self.assertIn('c3t tasks', printed)
+
+
+class TaskListIsReadable(unittest.TestCase):
+    """The board a cadet reads. House style is 'do the work; hand in A, B and C'."""
+
+    def test_the_hand_in_seam_is_found_however_it_is_punctuated(self):
+        for text, work in (
+                ('Find the sudoers file; hand in the path', 'Find the sudoers file'),
+                ('Find the sudoers file, hand in the path', 'Find the sudoers file'),
+                ('Find the sudoers file: hand in the path', 'Find the sudoers file'),
+                ('Find the sudoers file, and hand in the path', 'Find the sudoers file'),
+                ('Find the sudoers file, then hand in the path', 'Find the sudoers file')):
+            with self.subTest(text=text):
+                self.assertEqual(cli.task_parts(text), (work, 'the path'))
+
+    def test_a_text_with_no_seam_is_left_whole(self):
+        self.assertEqual(cli.task_parts('Read the flag out of the drill directory'),
+                         ('Read the flag out of the drill directory', None))
+
+    def test_a_text_that_opens_with_hand_in_is_not_split_into_nothing(self):
+        # Without the word floor this became ('', 'the path'), and the board printed a task
+        # with no instruction on it at all.
+        work, deliverable = cli.task_parts('Hand in the path')
+        self.assertEqual(work, 'Hand in the path')
+        self.assertIsNone(deliverable)
+
+    def test_every_status_and_verify_type_renders(self):
+        tasks = [{'task_id': n, 'tier': tier, 'text': 'Do a thing; hand in the proof',
+                  'verify': verify, 'points': 10, 'required': True, 'status': status,
+                  'awarded': 0, 'scored_by_hand': False, 'verifier_error': False}
+                 for n, (tier, verify, status) in enumerate(
+                     [('all', 'flag', 'complete'), ('grey+', 'answer', 'attempted'),
+                      ('gold+', 'script', 'not_started'), ('black', 'artifact', 'not_started'),
+                      ('all', 'manual', 'not_started')], start=1)]
+        out = io.StringIO()
+        with redirect_stdout(out):
+            cli.task_table(tasks, 'never')
+        printed = out.getvalue()
+        for expected in ('c3t submit 2 <answer>', 'c3t check 3', 'c3t upload 4 <file>',
+                         'hand-checked by your Section Leader'):
+            self.assertIn(expected, printed, f'the board never told anyone how to hand in: {expected}')
+
+    def test_the_exercise_prefix_survives_into_the_hand_in_hint(self):
+        tasks = [{'task_id': 1, 'tier': 'all', 'text': 'Do a thing', 'verify': 'flag',
+                  'points': 10, 'required': True, 'status': 'not_started', 'awarded': 0,
+                  'scored_by_hand': False, 'verifier_error': False}]
+        out = io.StringIO()
+        with redirect_stdout(out):
+            cli.task_table(tasks, 'never', 'section-2026-09-16-black')
+        printed = out.getvalue()
+        self.assertIn('c3t --exercise section-2026-09-16-black submit 1 <flag>', printed,
+                      'a hint that drops --exercise sends a cadet to the wrong board')

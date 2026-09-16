@@ -40,3 +40,19 @@ case "${PROMPT_COMMAND:-}" in
     *)  PROMPT_COMMAND="history -a; ${PROMPT_COMMAND}" ;;
 esac
 export PROMPT_COMMAND
+
+# The login card.
+#
+# What a cadet saw here before was the stock Kali copyright notice: four lines of warranty
+# disclaimer, and nothing about C3T, tonight, or the one command that does anything. On
+# 16 SEP fifteen cadets logged in behind that banner, seven typed nothing at all, and only
+# two ever ran `c3t`. The shell was a dead end and nobody had told them otherwise.
+#
+# Guarded three ways, because this runs on the login path and must never be the reason a
+# login is slow or broken: only an interactive terminal (so the runner's own `docker exec`
+# and every checker container skip it), only when c3t is installed, and under a timeout.
+# `c3t welcome` handles its own failures and exits 0 even when the API is down, so the
+# fallback below is for the case where it could not run at all.
+if [ -t 1 ] && [ -z "${C3T_NO_WELCOME:-}" ] && command -v c3t >/dev/null 2>&1; then
+    timeout 8 c3t welcome 2>/dev/null || printf '\n  C3T  BFE-Server\n\n  Type  %s  and press Return to see tonight.\n\n' 'c3t'
+fi
