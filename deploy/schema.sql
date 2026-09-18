@@ -138,6 +138,19 @@ CREATE TABLE IF NOT EXISTS thm_targets (
  window_id text REFERENCES htb_windows(id), section text NOT NULL, path text NOT NULL,
  percent integer NOT NULL CHECK(percent BETWEEN 0 AND 100), PRIMARY KEY(window_id,section)
 );
+-- A section with no TryHackMe licences to hand out.
+--
+-- Deliberately not hung off htb_windows like thm_targets is. A licence shortage is a fact
+-- about the semester, not about a fortnight, and a per-window row would have to be set again
+-- for every window anybody adds later - which means the first one somebody forgets quietly
+-- puts the section back on the stalled list.
+--
+-- The reason is NOT NULL because this is the kind of row that outlives the person who set
+-- it, and "why is black exempt?" in November needs an answer that is not archaeology.
+CREATE TABLE IF NOT EXISTS thm_exemptions (
+ section text PRIMARY KEY, reason text NOT NULL,
+ set_by text REFERENCES cadets(uid), set_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS htb_progress (
  window_id text REFERENCES htb_windows(id), uid text REFERENCES cadets(uid),
  state text NOT NULL CHECK(state IN ('not_started','in_progress','user','complete')),

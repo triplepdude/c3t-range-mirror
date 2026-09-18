@@ -390,6 +390,42 @@ def admin_thm(body: dict):
     with db() as conn:
         return thm_set(conn,{'uid':'host','roles':['admin']},body,admin=True)
 
+@app.get('/internal/thm-exemptions', dependencies=[Depends(host_auth)])
+def admin_thm_exemptions():
+    with db() as conn:
+        return {'exemptions': conn.execute(
+            'SELECT section,reason,set_by,set_at FROM thm_exemptions ORDER BY section').fetchall()}
+
+
+@app.post('/internal/thm-exemptions', dependencies=[Depends(host_auth)])
+def admin_thm_exempt(body: dict):
+    """Mark a section exempt from TryHackMe for the semester, or lift it.
+
+    Section-level and window-independent on purpose: a licence shortage is a fact about the
+    semester, and a per-window row would have to be set again for every window added later.
+    """
+    section = str(body.get('section') or '')
+    if section not in SECTIONS:
+        raise ValueError(f"A section is one of {', '.join(sorted(SECTIONS))}.")
+    with db() as conn:
+        if body.get('clear'):
+            gone = conn.execute('DELETE FROM thm_exemptions WHERE section=%s RETURNING section',
+                                (section,)).fetchone()
+            audit(conn,'host','thm.exempt.clear',{'section':section})
+            return {'section':section,'exempt':False,
+                    'message':(f'{section} is back on TryHackMe.' if gone
+                               else f'{section} was not exempt.')}
+        reason = ' '.join(str(body.get('reason') or '').split())[:200]
+        if not reason:
+            raise ValueError('An exemption needs a reason; it outlives whoever set it.')
+        conn.execute('INSERT INTO thm_exemptions(section,reason,set_by) VALUES(%s,%s,%s)'
+                     ' ON CONFLICT(section) DO UPDATE SET reason=EXCLUDED.reason,'
+                     ' set_by=EXCLUDED.set_by,set_at=now()', (section, reason, None))
+        audit(conn,'host','thm.exempt',{'section':section,'reason':reason})
+        return {'section':section,'exempt':True,'reason':reason,
+                'message':f'{section} is exempt from TryHackMe: {reason}'}
+
+
 def store_artifact(body):
     encoded = body.get('data')
     if not isinstance(encoded,str) or len(encoded)>4*((MAX_ARTIFACT+2)//3):

@@ -2094,6 +2094,18 @@ skill set.""")
     setter.add_argument('percent', type=int, help='0 to 100')
     setter.add_argument('--path', required=True, choices=['CPTC', 'WEBEX', 'FORENSICS', 'NCL'],
                         help='which path the percentage is against')
+    exempt = thm.add_parser('exempt', help='a section with no licences to hand out',
+                            description='Mark a section exempt from TryHackMe for the '
+                                        'semester, or lift an exemption.\n\n'
+                                        'An exempt section reads green on `c3t async` and on '
+                                        'the dashboard instead of "no report", and is never '
+                                        'counted as behind on a path it was never given a '
+                                        'licence for. Anyone on the section who does report '
+                                        'progress still has it recorded and shown.')
+    exempt.add_argument('section', choices=['black', 'gold', 'grey', 'red'])
+    exempt.add_argument('--reason', help='why, for whoever reads this in November')
+    exempt.add_argument('--clear', action='store_true', help='lift the exemption instead')
+    thm.add_parser('exemptions', help='which sections are exempt, and why')
     importer = thm.add_parser('import', help='load many from a CSV',
                               description='Load many rows from a CSV with columns uid,path,percent.')
     importer.add_argument('file', type=Path, metavar='FILE', help='CSV with columns uid,path,percent')
@@ -2395,6 +2407,22 @@ The CIC gets the new records in their login banner; this is the whole file.""")
             print()
     elif args.command == 'htb':
         print(request('/internal/async-load', json.loads(args.sheet.read_text())))
+    elif args.command == 'thm' and args.action == 'exemptions':
+        rows = request('/internal/thm-exemptions')['exemptions']
+        if not rows:
+            print('No section is exempt from TryHackMe.')
+        for row in rows:
+            print(f"  {row['section']:<6} {row['reason']}"
+                  + (f"  (set by {row['set_by']})" if row.get('set_by') else ''))
+    elif args.command == 'thm' and args.action == 'exempt':
+        if args.clear:
+            print(request('/internal/thm-exemptions', {'section': args.section, 'clear': True}))
+        else:
+            if not args.reason:
+                raise ValueError('An exemption needs --reason. Somebody will read this in '
+                                 'November and "why is black exempt?" should not be archaeology.')
+            print(request('/internal/thm-exemptions',
+                          {'section': args.section, 'reason': args.reason}))
     elif args.command == 'thm':
         rows = [{'uid': args.uid, 'percent': args.percent, 'path': args.path}] if args.action == 'set' else list(csv.DictReader(args.file.open()))
         for row in rows:

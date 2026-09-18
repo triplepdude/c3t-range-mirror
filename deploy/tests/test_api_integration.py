@@ -342,7 +342,7 @@ def test_the_web_drop_can_hand_a_file_to_a_task(platform, monkeypatch):
     refused = client.post('/drop', json={**payload,'purpose':'task','task_id':4}, headers=headers)
     assert refused.status_code == 409, refused.text
 
-    assert client.post('/start', json={'exercise_id':exercise['id']}, headers=tokens['alice']).status_code == 200
+    assert client.post('/v1/start', json={'exercise_id':exercise['id']}, headers=tokens['alice']).status_code == 200
 
     # Task 4 is manual. It takes a file, and the point of taking it is that the upload is
     # what puts the work in front of a Section Leader.
@@ -373,3 +373,51 @@ def test_the_web_drop_can_hand_a_file_to_a_task(platform, monkeypatch):
     assert 'value="task"' in page.text
     assert '<option value="3">' in page.text and '<option value="4">' in page.text
     assert '<option value="1">' not in page.text and '<option value="2">' not in page.text
+
+def test_a_section_with_no_thm_licences_is_exempt_for_the_semester(platform):
+    """Exemption is section-level and window-independent, so it survives new windows."""
+    client,host,tokens,test_db,exercise,cadets = platform
+    today = str(common.local_date())
+    with test_db() as conn:
+        conn.execute("INSERT INTO htb_windows(id,opens,closes) VALUES('W1',%s,%s)",
+                     (today, str(common.local_date()+timedelta(days=20))))
+
+    def sections_of_exempt():
+        rows = client.get('/v1/async', headers=tokens['xo']).json()['cadets']
+        return {c['uid']: c['thm_exempt'] for c in rows}
+
+    assert not any(sections_of_exempt().values()), 'nobody is exempt before it is set'
+
+    # A reason is required: this row outlives whoever set it.
+    blank = client.post('/internal/thm-exemptions', json={'section':'gold'}, headers=host)
+    assert blank.status_code == 422, blank.text
+
+    bad = client.post('/internal/thm-exemptions', json={'section':'purple','reason':'x'}, headers=host)
+    assert bad.status_code == 422, bad.text
+
+    set_it = client.post('/internal/thm-exemptions',
+                         json={'section':'gold','reason':'not enough licences'}, headers=host)
+    assert set_it.status_code == 200, set_it.text
+    assert set_it.json()['exempt'] is True
+
+    flags = sections_of_exempt()
+    by_section = {c['uid']: c['section'] for c in cadets}
+    for uid, exempt in flags.items():
+        assert exempt == (by_section[uid] == 'gold'), f'{uid} exemption follows its section'
+
+    # A window added later is covered without anybody setting it again - the point of
+    # hanging this off the section rather than off the window.
+    with test_db() as conn:
+        conn.execute("INSERT INTO htb_windows(id,opens,closes) VALUES('W2',%s,%s)",
+                     (today, str(common.local_date()+timedelta(days=40))))
+    later = client.get('/v1/async', headers=tokens['xo'], params={'window_id':'W2'}).json()['cadets']
+    assert any(c['thm_exempt'] for c in later), 'a new window lost the exemption'
+
+    listed = client.get('/internal/thm-exemptions', headers=host).json()['exemptions']
+    assert [row['section'] for row in listed] == ['gold']
+    assert listed[0]['reason'] == 'not enough licences'
+
+    cleared = client.post('/internal/thm-exemptions', json={'section':'gold','clear':True}, headers=host)
+    assert cleared.status_code == 200 and cleared.json()['exempt'] is False, cleared.text
+    assert not any(sections_of_exempt().values()), 'clearing left somebody exempt'
+    assert client.get('/internal/thm-exemptions', headers=host).json()['exemptions'] == []

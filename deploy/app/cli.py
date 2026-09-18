@@ -556,8 +556,16 @@ def display(value, mode='auto', exercise=None):
             thm = c.get('thm') or {}
             print(f"{c['uid']} | {box.get('machine','unassigned')} | HTB {c['htb']['state']} ({c['source']}) | {c['days_left']} days left")
             percent,target = thm.get('percent'),c['thm_target']
-            bar = '['+'#'*(percent//5)+'-'*(20-percent//5)+']' if percent is not None else '[no report]'
-            print(f"  THM {c['thm_path']} {bar} {percent if percent is not None else '?'}% | target {target if target is not None else 'not configured'} | source {thm.get('source','none')}")
+            if c.get('thm_exempt'):
+                # Green, and it says why. "no report" against a blank target is what this
+                # line used to print for a section that has no licences to report against,
+                # and a Section Leader reading that sees somebody who has not started.
+                reason = c.get('thm_exempt_reason') or 'no licence'
+                done = f" | reported {percent}%" if percent is not None else ''
+                print('  ' + colour(f"THM {c['thm_path']} [exempt] {reason}{done}", 'ok', mode))
+            else:
+                bar = '['+'#'*(percent//5)+'-'*(20-percent//5)+']' if percent is not None else '[no report]'
+                print(f"  THM {c['thm_path']} {bar} {percent if percent is not None else '?'}% | target {target if target is not None else 'not configured'} | source {thm.get('source','none')}")
             if c['stalled']:
                 print(colour('  [!] STALLED — fewer than four days remain','warning',mode))
         return

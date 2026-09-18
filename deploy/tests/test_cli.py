@@ -656,3 +656,52 @@ class PastDatesAreArchived(unittest.TestCase):
         with redirect_stdout(out):
             cli.archive_note({'archived': 0}, 'never', 'decks')
         self.assertEqual(out.getvalue(), '')
+
+
+class ThmExemptSectionsReadGreen(unittest.TestCase):
+    """A section with no TryHackMe licences is not behind; it was never given the chance.
+
+    Before this, `c3t async` printed "[no report] ?% | target not configured" for every cadet
+    on a section that had no licences to report against - which is exactly what it prints for
+    somebody who simply has not started, on a screen a Section Leader reads to find people
+    who have not started.
+    """
+
+    def row(self, **over):
+        base = {'uid': 'a.cadet', 'section': 'black', 'guest': False, 'assignment': None,
+                'htb': {'state': 'not_started'}, 'source': 'none', 'thm': None,
+                'thm_path': 'CPTC', 'thm_target': None, 'thm_exempt': False,
+                'thm_exempt_reason': None, 'days_left': 20, 'stalled': False}
+        base.update(over)
+        return {'window': {'id': 'W'}, 'cadets': [base]}
+
+    def shown(self, value):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            cli.display(value, 'never')
+        return out.getvalue()
+
+    def test_an_exempt_cadet_says_exempt_and_why(self):
+        printed = self.shown(self.row(thm_exempt=True, thm_exempt_reason='no licences'))
+        self.assertIn('[exempt]', printed)
+        self.assertIn('no licences', printed)
+        self.assertNotIn('no report', printed,
+                         'an exempt section reading "no report" is the whole bug')
+        self.assertNotIn('not configured', printed)
+
+    def test_an_exemption_with_no_reason_still_says_something(self):
+        printed = self.shown(self.row(thm_exempt=True))
+        self.assertIn('[exempt]', printed)
+        self.assertIn('no licence', printed)
+
+    def test_work_actually_done_on_an_exempt_section_is_not_thrown_away(self):
+        # One person on black having a licence does not make the section un-exempt, and their
+        # reported figure must not vanish because of a policy about everybody else.
+        printed = self.shown(self.row(thm_exempt=True, thm_exempt_reason='no licences',
+                                      thm={'percent': 60, 'source': 'self'}))
+        self.assertIn('reported 60%', printed)
+
+    def test_a_section_that_is_not_exempt_is_untouched(self):
+        printed = self.shown(self.row(section='gold', thm_path='WEBEX'))
+        self.assertIn('no report', printed)
+        self.assertNotIn('exempt', printed)

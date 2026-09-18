@@ -194,6 +194,10 @@ def async_rows(conn, actor, window_id=None):
         window = conn.execute('SELECT * FROM htb_windows WHERE opens<=%s AND closes>=%s ORDER BY opens DESC LIMIT 1', (local_date(),local_date())).fetchone()
     if not window:
         return {'window': None, 'cadets': [], 'message': 'No asynchronous assignment window is active.'}
+    # One query, not one per cadet: this is a handful of rows that never varies inside a
+    # listing, and it is read for every person on the roster.
+    exempt = {row['section']: row for row in
+              conn.execute('SELECT section,reason FROM thm_exemptions').fetchall()}
     rows = []
     for c in scoped_cadets(conn, actor):
         if c['uid'] == 'demo':
@@ -207,6 +211,13 @@ def async_rows(conn, actor, window_id=None):
         rows.append({'uid':c['uid'], 'section':c['section'], 'guest':'guest' in c['roles'], 'assignment':assignment,
                      'htb':claim or {'state':state}, 'source':'section_leader' if claim and claim['confirmed_by'] else 'self' if claim else 'none',
                      'thm':thm, 'thm_path':path, 'thm_target':target['percent'] if target else None,
+                     # A section with no licences is not behind on TryHackMe; it was never
+                     # given the chance to be. The progress row still travels if somebody on
+                     # an exempt section did report one - an exemption is permission to skip
+                     # it, not an instruction to throw away work that was actually done.
+                     'thm_exempt':c['section'] in exempt,
+                     'thm_exempt_reason':(exempt[c['section']]['reason']
+                                          if c['section'] in exempt else None),
                      'days_left':(window['closes']-local_date()).days,
                      'stalled':state=='not_started' and 0<=(window['closes']-local_date()).days<4})
     return {'window':window, 'cadets':rows}
