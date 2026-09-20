@@ -1,18 +1,18 @@
 {
-  "taken_at": "2026-09-14T14:11:26+00:00",
+  "taken_at": "2026-09-20T07:00:33+00:00",
   "host": "bitsforeveryone",
-  "platform_commit": "060690613a51fed03ecb9d7ade60f90f8968fa86",
+  "platform_commit": "d90a2e131bf186cc809636f4d6c43aac2e2e2f9f",
   "row_counts": {
     "cadets": 34,
-    "practices": 26,
-    "tasks": 24,
-    "attendance": 15,
-    "submissions": 0,
-    "notes": 0,
+    "practices": 34,
+    "tasks": 60,
+    "attendance": 34,
+    "submissions": 5,
+    "notes": 1,
     "htb_windows": 5,
-    "htb_progress": 0,
-    "thm_progress": 0,
-    "section_plans": 0
+    "htb_progress": 1,
+    "thm_progress": 2,
+    "section_plans": 1
   },
   "note": "Counts only, so a restore can be checked against what was lost. No names."
 }
