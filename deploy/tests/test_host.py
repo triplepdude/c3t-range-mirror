@@ -724,3 +724,83 @@ class AnswerKeyAccessTests(unittest.TestCase):
         source = (ROOT / 'deploy/host/roster.py').read_text()
         self.assertIn("{'xo', 'cic', 'platform_owner'}", source)
         self.assertEqual(admin.KEY_ROLES, frozenset({'xo', 'cic', 'platform_owner'}))
+
+
+class RangeViewTests(unittest.TestCase):
+    """`c3tctl range`: is this night ready, and what is actually running."""
+
+    ROWS = [
+        {'id': '2026-09-21-networking', 'date': '2026-09-21', 'lesson': 'Networking',
+         'kind': 'lesson', 'staged': True, 'origin': '', 'profile': 'none', 'section': '',
+         'window_start': '2026-09-21 20:20:00+00', 'window_end': '2026-09-21 22:20:00+00'},
+    ] + [
+        {'id': f'section-2026-09-21-{s}', 'date': '2026-09-21', 'lesson': 'Networking',
+         'kind': 'practice', 'staged': True, 'origin': 'section-plan', 'profile': 'personal',
+         'section': s, 'window_start': None, 'window_end': None}
+        for s in ('black', 'gold', 'grey')
+    ]
+
+    def state(self, rows, plans=(), tasks=()):
+        import datetime as dt
+        def fake_sql(statement):
+            if 'FROM practices' in statement and 'count(*)' not in statement:
+                return list(rows)
+            if 'section_plans' in statement:
+                return list(plans)
+            if 'FROM tasks' in statement:
+                return list(tasks)
+            if 'FROM instances' in statement:
+                return []
+            return []
+        with patch.object(admin, 'sql_rows', fake_sql), \
+             patch.object(admin, 'live_range', lambda: {'workspaces': [], 'targets': [],
+                                                        'domains': [], 'instances': [],
+                                                        'expired': []}):
+            return admin.range_state(dt.date(2026, 9, 21))
+
+    def test_a_missing_drill_board_is_reported_as_missing(self):
+        # Red filed nothing and nothing built a default for it. Four sections train every
+        # night, so three staged boards is a gap, not a complete night.
+        state = self.state(self.ROWS)
+        by_section = {b['section']: b for b in state['boards']}
+        self.assertEqual(sorted(s for s, b in by_section.items() if b['row']),
+                         ['black', 'gold', 'grey'])
+        self.assertIsNone(by_section['red']['row'], 'red has no board and must say so')
+        self.assertEqual(len(state['boards']), 4, 'every section is always listed')
+
+    def test_the_practice_exercise_is_told_apart_from_the_boards(self):
+        state = self.state(self.ROWS)
+        self.assertEqual(state['exercise']['id'], '2026-09-21-networking')
+        self.assertTrue(all(b['row'] is None or b['row']['origin'] == 'section-plan'
+                            for b in state['boards']))
+
+    def test_a_merged_plan_and_a_default_board_are_not_the_same_thing(self):
+        merged = self.state(self.ROWS, plans=[{'section': 'black', 'state': 'merged',
+                                               'pull_number': 12}])
+        by_section = {b['section']: b for b in merged['boards']}
+        self.assertEqual(by_section['black']['source'], 'section plan')
+        self.assertEqual(by_section['gold']['source'], 'default drills',
+                         'a section that filed nothing still gets a board, and it is not '
+                         'the same claim as one that did')
+
+    def test_a_night_with_nothing_on_the_calendar_is_not_a_crash(self):
+        state = self.state([])
+        self.assertIsNone(state['exercise'])
+        self.assertEqual([b['row'] for b in state['boards']], [None] * 4)
+
+    def test_a_stored_utc_window_is_read_back_in_local_time(self):
+        # Postgres renders timestamptz with a two-digit offset and Python 3.10's
+        # fromisoformat refuses it. An operator reading 20:20 for a block that starts at
+        # 1620 has been misled about the only number here they might act on.
+        self.assertEqual(admin.local_window('2026-09-21 20:20:00+00',
+                                            '2026-09-21 22:20:00+00'), '1620-1820')
+
+    def test_an_unreadable_window_says_so_rather_than_guessing(self):
+        self.assertEqual(admin.local_window('not a time', None), '?-?')
+
+    def test_the_command_it_prints_is_one_c3tctl_takes_back(self):
+        import datetime as dt
+        stamped = admin.stamp(dt.date(2026, 9, 7))
+        self.assertEqual(stamped, '07SEP2026')
+        self.assertEqual(admin.date_arg(stamped), dt.date(2026, 9, 7),
+                         'a printed command that does not parse is worse than no command')

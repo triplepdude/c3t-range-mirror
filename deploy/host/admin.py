@@ -2078,6 +2078,35 @@ sign-off.""")
     htb.add_argument('action', choices=['load'], help='only load is supported')
     htb.add_argument('sheet', type=Path, metavar='FILE', help='JSON export to load')
 
+    archive_parser = add('archive', 'fold nights that have gone by out of the published page', """\
+Rewrite the parts of the platform that cannot work out for themselves that a night has passed.
+
+Almost nothing needs this. The listings and the menus archive against today at the moment
+somebody looks, so they are right every day on their own. /decks/index.html is the exception:
+it is a static page with no script allowed, so its "earlier nights" fold is baked in when the
+file is written, and between publishes it goes stale.
+
+Runs daily from c3t-archive.timer. Running it by hand is for when the timer has not come
+round yet.""")
+    archive_parser.add_argument('--dry-run', action='store_true',
+                                help='say what would change and change nothing')
+
+    range_parser = add('range', 'what is on the range for one night, and how to put it there', """\
+Everything that decides whether a night can run, on one screen.
+
+The Practice Exercise, the four Drill Boards, the deck, and what is actually running right
+now - read from the database, from Docker and from libvirt rather than from any one of them,
+because they disagree and the disagreement is the interesting part.
+
+It reads and never writes. What is missing is printed as the command that would fix it.
+
+  sudo c3tctl range                  tonight
+  sudo c3tctl range --date tomorrow  the next practice, before it matters
+  sudo c3tctl range --json           the same facts, for a script""")
+    range_parser.add_argument('--date', type=date_arg, metavar='DATE',
+                              help='today, tomorrow, 21SEP2026 or 2026-09-21')
+    range_parser.add_argument('--json', action='store_true', help='machine-readable')
+
     thm_parser = add('thm', 'record TryHackMe path progress', """\
 Record TryHackMe progress against a path.
 
@@ -2284,7 +2313,11 @@ The CIC gets the new records in their login banner; this is the whole file.""")
     args = p.parse_args()
     if os.geteuid() != 0:
         sys.exit('c3tctl: must run as root (sudo c3tctl ...)')
-    if args.command == 'deploy':
+    if args.command == 'archive':
+        archive_sweep(args.dry_run)
+    elif args.command == 'range':
+        range_view(args)
+    elif args.command == 'deploy':
         deploy(args.date)
     elif args.command == 'sections':
         section_boards(args.date)
@@ -2300,6 +2333,10 @@ The CIC gets the new records in their login banner; this is the whole file.""")
             # A day with no practice on it is not a fault when a timer asked, and it is when
             # a person did. The timer fires every day; only two of them are practice days.
             if args.quiet and 'No deck for' in str(exc):
+                # Still rewrite the index. Most days have no lesson, this is the path every
+                # one of them takes, and returning here is what let the published page keep
+                # calling a deck from four days ago tonight's.
+                deck_index()
                 return
             raise
     elif args.command == 'teardown':
@@ -2703,6 +2740,252 @@ def sql_rows(statement):
         return json.loads((out.stdout or '').strip() or '[]')
     except ValueError:
         return []
+
+
+def archive_sweep(dry_run=False):
+    """Fold nights that have gone by out of the places that cannot work it out themselves.
+
+    Almost nothing here needs a sweep. `c3t exercises`, `c3t decks` and the menus all archive
+    on a comparison against today, computed at the moment somebody looks, so they are right
+    every day without anybody running anything.
+
+    /decks/index.html is the exception, and the reason this exists. It is a static file behind
+    a Content-Security-Policy of default-src 'none' - no script, deliberately, because these
+    URLs get pasted around - so the page cannot ask what today is. The past/current split is
+    baked in when the file is written, and it was only ever written when a deck was published.
+    Between publishes it rots: on 20 SEP the index still listed the 16 SEP deck as current,
+    four days after that lesson, because nothing had been published since.
+
+    So: rewrite it, on a timer, and the fold is never more than a day out.
+    """
+    today = dt.date.today().isoformat()
+    decks = sorted(DECKS.glob('*.pptx'))
+    past = [p.name for p in decks if p.stem[:10] < today]
+    if not dry_run:
+        deck_index()
+    verb = 'would archive' if dry_run else 'archived'
+    print(f"decks: {len(decks) - len(past)} current, {len(past)} {verb}"
+          + (f" ({', '.join(past[:3])}{'...' if len(past) > 3 else ''})" if past else ''))
+    exercises = sql_rows("SELECT count(*) FILTER (WHERE date < current_date) AS past,"
+                         ' count(*) AS total FROM practices')
+    if exercises:
+        row = exercises[0]
+        print(f"exercises: {row['total'] - row['past']} current, {row['past']} behind us"
+              ' (archived live, no sweep needed)')
+    return {'decks_archived': len(past)}
+
+
+
+def range_state(day):
+    """Everything that decides whether a night can run, read in one pass.
+
+    Split from the printing so a test can assert on the facts rather than on the layout,
+    and so `--json` says exactly what the screen says.
+    """
+    date = day.isoformat()
+    rows = sql_rows(
+        "SELECT id,date::text AS date,lesson,kind,(definition IS NOT NULL) AS staged,"
+        " coalesce(definition->>'origin','') AS origin,"
+        " coalesce(definition->'target'->>'profile','') AS profile,"
+        " coalesce(definition->>'section','') AS section,"
+        " window_start::text AS window_start,window_end::text AS window_end"
+        f" FROM practices WHERE date='{date}' ORDER BY id")
+    plans = {r['section']: r for r in sql_rows(
+        "SELECT section,state,pull_number FROM section_plans"
+        f" WHERE practice_date='{date}'")}
+    tasks = {r['practice_id']: r['n'] for r in sql_rows(
+        "SELECT practice_id,count(*) AS n FROM tasks GROUP BY practice_id")}
+
+    exercise = next((r for r in rows if r['origin'] != 'section-plan'), None)
+    boards = []
+    for section in ('black', 'gold', 'grey', 'red'):
+        row = next((r for r in rows if r['origin'] == 'section-plan'
+                    and (r['section'] == section or r['id'].endswith('-' + section))), None)
+        plan = plans.get(section)
+        boards.append({'section': section, 'row': row, 'plan': plan,
+                       'tasks': tasks.get((row or {}).get('id'), 0),
+                       # A merged plan is the Section Leader's own drills; without one the
+                       # board is the lesson's three defaults, which is a board either way.
+                       'source': 'section plan' if plan and plan['state'] == 'merged'
+                                 else 'default drills' if row else None})
+    if exercise:
+        exercise['tasks'] = tasks.get(exercise['id'], 0)
+
+    deck = None
+    try:
+        built = json.loads(DECK_MANIFEST.read_text())
+        record = built.get(date)
+        if record and (DECKS / record['file']).is_file():
+            deck = {'file': record['file'], 'at': record.get('at', ''),
+                    'url': DECK_URL + record['file']}
+    except (OSError, ValueError):
+        pass
+
+    return {'date': date, 'exercise': exercise, 'boards': boards, 'deck': deck,
+            'live': live_range()}
+
+
+def live_range():
+    """What is actually running right now, asked of Docker and libvirt rather than the database.
+
+    The two disagree, and the disagreement is the interesting part. Instance rows are written
+    when a cadet runs `c3t start` and cleared when something tears the box down; a reap that
+    misses leaves a row claiming a box exists when nothing is running. Reading only the
+    database would report a range that is up when it is not.
+    """
+    def names(*filters):
+        out = run(['docker', 'ps', '--format', '{{.Names}}', *filters],
+                  capture_output=True, check=False, timeout=15)
+        return sorted(n for n in (out.stdout or '').split() if n)
+
+    workspaces = names('--filter', 'label=c3t.kind=workspace')
+    targets = names('--filter', 'label=c3t.kind=target')
+    domains = []
+    out = run(['virsh', 'list', '--name'], capture_output=True, check=False, timeout=15)
+    domains = sorted(n for n in (out.stdout or '').split() if n.startswith('c3t'))
+    rows = sql_rows("SELECT practice_id,uid,profile,expires_at::text AS expires_at,"
+                    " (expires_at < now()) AS expired FROM instances"
+                    " WHERE destroyed_at IS NULL ORDER BY practice_id,uid")
+    return {'workspaces': workspaces, 'targets': targets, 'domains': domains,
+            'instances': rows, 'expired': [r for r in rows if r['expired']]}
+
+
+def range_view(args):
+    """What is on the range for one night, and the commands that put the rest there.
+
+    WHY THIS EXISTS. Answering "is tomorrow ready?" meant four commands and knowing which
+    four: a psql query for whether the exercise is staged, another for the four Drill
+    Boards, `c3tctl deck list` for the slides, and `docker ps` for whether anything is
+    actually running - and then holding the answers side by side in your head. The state
+    was all there; nothing put it on one screen, so in practice nobody checked and the
+    first sign of a night that had not been staged was a room full of cadets.
+
+    It reads and never writes. Everything it suggests is printed as a command to run, not
+    offered as a prompt, because staging a night is a decision and this is a status screen.
+    """
+    day = args.date or dt.date.today()
+    state = range_state(day)
+    if getattr(args, 'json', False):
+        print(json.dumps(state, indent=2, sort_keys=True, default=str))
+        return
+
+    today = dt.date.today()
+    when = {0: 'today', 1: 'tomorrow', -1: 'yesterday'}.get((day - today).days)
+    when = when or ('in ' + str((day - today).days) + ' days' if day > today
+                    else str((today - day).days) + ' days ago')
+    print('\n  ' + tint('RANGE', 'heading') + '  ' + day.strftime('%A %d %b %Y')
+          + '   ' + tint(when, 'muted'))
+    print('  ' + tint('\u2500' * 74, 'muted'))
+
+    todo = []
+
+    exercise = state['exercise']
+    print('\n  ' + tint('PRACTICE EXERCISE', 'heading'))
+    if not exercise:
+        print('    ' + tint('nothing on the calendar for this date', 'muted'))
+    elif not exercise['staged']:
+        print(f"    {exercise['id']}")
+        print('    ' + tint('on the calendar, not staged', 'warn')
+              + tint(f"  \u00b7 {exercise['lesson']}", 'muted'))
+        todo.append((f"sudo c3tctl deploy --date {stamp(day)}",
+                     'stage the exercise and build the four Drill Boards'))
+    else:
+        window = ''
+        if exercise.get('window_start'):
+            # Local time. Postgres hands these back in UTC, and an operator reading
+            # "20:20-22:20" for a block that starts at 1620 has been told the wrong thing
+            # about the only number on this screen they might act on.
+            window = '  \u00b7 ' + local_window(exercise['window_start'],
+                                                exercise.get('window_end'))
+        box = exercise.get('profile') or 'none'
+        print(f"    {exercise['id']}")
+        print('    ' + tint('staged', 'ok')
+              + tint(f"  \u00b7 {exercise['lesson']}  \u00b7 {exercise['tasks']} tasks"
+                     f"{window}  \u00b7 box: {box}", 'muted'))
+
+    print('\n  ' + tint('DRILL BOARDS', 'heading') + tint('   the 1715 block', 'muted'))
+    missing_boards = [b for b in state['boards'] if not b['row']]
+    for board in state['boards']:
+        row, plan = board['row'], board['plan']
+        if not row:
+            print(f"    {board['section']:<7}" + tint('no board', 'warn'))
+            continue
+        note = board['source'] or ''
+        if plan and plan['state'] != 'merged':
+            note += f"  \u00b7 plan #{plan['pull_number']} {plan['state']}"
+        print(f"    {board['section']:<7}" + tint('staged', 'ok')
+              + tint(f"  \u00b7 {board['tasks']} drills  \u00b7 box: "
+                     f"{row.get('profile') or 'none'}  \u00b7 {note}", 'muted'))
+    if missing_boards and exercise and exercise['staged']:
+        todo.append((f"sudo c3tctl sections --date {stamp(day)}",
+                     'build the missing Drill Boards'))
+
+    print('\n  ' + tint('DECK', 'heading'))
+    if state['deck']:
+        print('    ' + tint('published', 'ok')
+              + tint(f"  \u00b7 built {state['deck']['at'][:16].replace('T', ' ')}", 'muted'))
+        print('    ' + tint(state['deck']['url'], 'accent'))
+    elif exercise:
+        print('    ' + tint('not published', 'warn'))
+        todo.append((f"sudo c3tctl deck --date {stamp(day)}", 'build and publish the slides'))
+    else:
+        print('    ' + tint('no lesson, no deck', 'muted'))
+
+    live = state['live']
+    print('\n  ' + tint('UP RIGHT NOW', 'heading'))
+    print('    workspaces  ' + (tint(str(len(live['workspaces'])) + ' running', 'ok')
+                                if live['workspaces'] else tint('none', 'muted')))
+    boxes = len(live['targets']) + len(live['domains'])
+    print('    boxes       ' + (tint(f"{boxes} running", 'ok') if boxes else tint('none', 'muted')))
+    if live['instances']:
+        stale = live['expired']
+        line = f"{len(live['instances'])} open"
+        print('    instances   ' + tint(line, 'muted')
+              + (tint(f"   {len(stale)} past their expiry and not reaped", 'warn') if stale else ''))
+        for row in live['instances'][:4]:
+            print('                ' + tint(f"{row['practice_id']}  {row['uid']}"
+                                            f"  expires {row['expires_at'][:16]}", 'muted'))
+        if len(live['instances']) > 4:
+            print('                ' + tint(f"... and {len(live['instances']) - 4} more", 'muted'))
+    else:
+        print('    instances   ' + tint('none', 'muted'))
+
+    if todo:
+        print('\n  ' + tint('TO BRING IT UP', 'heading'))
+        width = max(len(command) for command, _ in todo)
+        for command, why in todo:
+            print('    ' + tint(command.ljust(width), 'accent') + tint('   ' + why, 'muted'))
+    elif exercise and exercise['staged']:
+        print('\n  ' + tint('Nothing to do. The range is staged for this night.', 'ok'))
+    print()
+
+
+def local_window(start, end):
+    """A stored UTC window, written in the range's own timezone."""
+    # The configured timezone if it can be read, and the range's own otherwise. This is a
+    # status screen formatting a clock; it has no business failing because /etc/c3t is
+    # root-only, and the fallback is the value that file almost always holds anyway.
+    try:
+        name = read_config().get('timezone', 'America/New_York')
+    except (OSError, ValueError):
+        name = 'America/New_York'
+    zone = __import__('zoneinfo').ZoneInfo(name)
+    # app.common.parse_time, not datetime.fromisoformat. Postgres renders timestamptz with a
+    # two-digit offset - "2026-09-21 20:20:00+00" - and 3.10's fromisoformat only takes
+    # +HH:MM. Writing a fourth private parser here is how that bug came back the first time.
+    sys.path.insert(0, str(SOURCE / 'deploy'))
+    from app.common import parse_time
+    def when(text):
+        try:
+            return parse_time(text).astimezone(zone).strftime('%H%M')
+        except (TypeError, ValueError):
+            return '?'
+    return f"{when(start)}-{when(end)}"
+
+
+def stamp(day):
+    """A date written the way c3tctl takes it back, so a printed command can be pasted."""
+    return f"{day.day:02d}{day.strftime('%b').upper()}{day.year}"
 
 
 def key_file(exercise_id):

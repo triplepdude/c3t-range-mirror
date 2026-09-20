@@ -487,6 +487,23 @@ with no arguments and it tells you how.
 > You cannot approve your own work, at any privilege level. That is Gitea's rule and it is not
 > one the platform can or should route around. Your own changes go to the CIC or a coach.
 
+## Is tonight ready?
+
+One screen, before anything else:
+
+```
+sudo c3tctl range                      tonight
+sudo c3tctl range --date tomorrow       the next practice, before it matters
+sudo c3tctl range --json                the same facts, for a script
+```
+
+It shows the Practice Exercise, the four Drill Boards, the deck, and what is actually running
+right now - read from the database, from Docker and from libvirt rather than from any one of
+them, because they disagree and the disagreement is the thing worth seeing. Anything missing
+is printed as the command that would fix it. It reads and never writes.
+
+It is in the menu too, first under **Tonight's range**.
+
 ## Staging a night
 
 A merge is not a deployment. `c3t-deploy.timer` stages tomorrow at 0300; anything merged after
@@ -496,6 +513,12 @@ that is yours to stage:
 sudo c3tctl sections --date 21SEP      compile merged plans into Drill Boards
 sudo c3tctl deploy --date 21SEP2026    stage the approved exercise
 ```
+
+`sudo c3tctl archive` folds nights that have gone by out of the published decks page.
+`c3t-archive.timer` runs it daily at 0345 and you should not need to. The listings and the
+menus archive themselves against today every time somebody looks; the decks page is a static
+file with no script allowed, so its "earlier nights" fold is only right when something
+rewrites it.
 
 `deploy` refuses unless the exact merged commit carries a green `c3t/exercise` status posted by
 the platform account. It never rebuilds a Dockerfile or pulls a tag after approval. If it

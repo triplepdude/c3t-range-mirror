@@ -705,3 +705,66 @@ class ThmExemptSectionsReadGreen(unittest.TestCase):
         printed = self.shown(self.row(section='gold', thm_path='WEBEX'))
         self.assertIn('no report', printed)
         self.assertNotIn('exempt', printed)
+
+
+class TheDatePickerArchivesPastNights(unittest.TestCase):
+    """Which half of the calendar survives depends on what the caller is about to do."""
+
+    LISTING = {'today': '2026-09-20', 'exercises': [
+        {'id': 'a', 'date': '2026-09-09', 'lesson': 'Intro'},
+        {'id': 'b', 'date': '2026-09-16', 'lesson': 'Linux CLI'},
+        {'id': 'c', 'date': '2026-09-20', 'lesson': 'Today'},
+        {'id': 'd', 'date': '2026-09-21', 'lesson': 'Networking'},
+        {'id': 'e', 'date': '2026-09-23', 'lesson': 'HTTP'},
+        {'id': 'board', 'date': '2026-09-21', 'lesson': 'Black drills',
+         'origin': 'section-plan'},
+    ]}
+
+    def offered(self, scope):
+        seen = {}
+        def choose(prompt, options):
+            seen['options'] = options
+            return None
+        with patch.object(cli, 'request', lambda *a, **k: self.LISTING), \
+             patch.object(cli.tui, 'choose', choose):
+            cli.practice_date('Which?', scope=scope)
+        # option 0 is always the literal "today"; the rest are real dates
+        return [date for date, _ in seen['options'][1:]]
+
+    def test_staging_a_night_is_never_offered_one_that_has_gone(self):
+        self.assertEqual(self.offered('upcoming'), ['2026-09-20', '2026-09-21', '2026-09-23'])
+
+    def test_marking_and_reporting_get_the_calendar_the_other_way_up(self):
+        # Nearest first: the night somebody means is the one that just happened.
+        self.assertEqual(self.offered('recent'), ['2026-09-20', '2026-09-16', '2026-09-09'])
+
+    def test_all_still_reaches_everything(self):
+        self.assertEqual(len(self.offered('all')), 5)
+
+    def test_a_section_board_is_never_a_date_you_pick(self):
+        # Four boards share each practice date; offering them would be the same night
+        # listed five times.
+        for scope in ('upcoming', 'recent', 'all'):
+            with self.subTest(scope=scope):
+                self.assertEqual(len(self.offered(scope)), len(set(self.offered(scope))))
+
+    def test_a_long_calendar_is_capped_and_says_so(self):
+        many = {'today': '2026-09-20', 'exercises': [
+            {'id': str(n), 'date': f'2026-1{n // 28}-{n % 28 + 1:02d}', 'lesson': 'L'}
+            for n in range(30)]}
+        seen = {}
+        with patch.object(cli, 'request', lambda *a, **k: many), \
+             patch.object(cli.tui, 'choose', lambda p, o: seen.setdefault('o', o) and None):
+            cli.practice_date('Which?', scope='upcoming', limit=5)
+        labels = [label for label, _ in seen['o']]
+        self.assertIn('today', labels[0])
+        self.assertTrue(any('more not shown' in label for label in labels),
+                        'a truncated picker that does not say so is a picker that lies')
+
+    def test_an_empty_scope_falls_back_to_typing_a_date(self):
+        # Every night is behind us and the caller wants an upcoming one: ask, do not
+        # present an empty list with only "today" on it.
+        past = {'today': '2026-12-31', 'exercises': self.LISTING['exercises']}
+        with patch.object(cli, 'request', lambda *a, **k: past), \
+             patch.object(cli.tui, 'ask', lambda prompt: '2027-01-04'):
+            self.assertEqual(cli.practice_date('Which?', scope='upcoming'), '2027-01-04')

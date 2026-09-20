@@ -893,24 +893,54 @@ def ctl(argv, mode='auto', capture=False):
     return subprocess.run(command)
 
 
-def practice_date(prompt='Which date?'):
-    """Pick a practice date rather than typing one, because a typo here is a silent no-op."""
+def practice_date(prompt='Which date?', scope='upcoming', limit=12):
+    """Pick a practice date rather than typing one, because a typo here is a silent no-op.
+
+    The list is archived against today, and which half survives depends on what the caller
+    is about to do. Staging a night, building its boards and publishing its deck are all
+    acts on a night that has not happened; offering last month for those is thirty wrong
+    answers in front of the handful of right ones. Marking, tearing down and reporting are
+    acts on a night that has, so those get the list the other way up.
+
+    `all` exists and nothing uses it by default, because a picker that can reach any date
+    is a picker where the common case is buried - which is the state this replaced.
+    """
     try:
-        rows = request('exercises')['exercises']
+        listing = request('exercises')
+        rows = listing['exercises']
     except RuntimeError:
-        rows = []
+        listing, rows = {}, []
+    import datetime as _dt
+    today = str(listing.get('today') or _dt.date.today())
     dates, seen = [], set()
     for row in rows:
-        if row.get('origin') == 'section-plan' or str(row['date']) in seen:
+        when = str(row.get('date') or '')
+        if row.get('origin') == 'section-plan' or when in seen or not when:
             continue
-        seen.add(str(row['date']))
-        dates.append((str(row['date']), str(row.get('lesson') or row['id'])))
+        if scope == 'upcoming' and when < today:
+            continue
+        if scope == 'recent' and when > today:
+            continue
+        seen.add(when)
+        dates.append((when, str(row.get('lesson') or row['id'])))
+    # Nearest first either way: the night somebody means is almost always the next one or
+    # the last one, and it should be the first thing under the cursor, not the furthest.
+    dates.sort(reverse=(scope == 'recent'))
+    hidden = max(0, len(dates) - limit)
+    dates = dates[:limit]
     if not dates:
         typed = tui.ask('  date, as 2026-09-21')
         return typed or None
-    pick = tui.choose(prompt, [('today', 'whatever is scheduled for today')] + dates)
+    options = [('today', 'whatever is scheduled for today')] + dates
+    if hidden:
+        options.append((f'... {hidden} more not shown',
+                        'type a date instead, as 2026-09-21'))
+    pick = tui.choose(prompt, options)
     if pick is None:
         return None
+    if hidden and pick == len(options) - 1:
+        typed = tui.ask('  date, as 2026-09-21')
+        return typed or None
     return 'today' if pick == 0 else dates[pick - 1][0]
 
 
@@ -1220,6 +1250,28 @@ def set_a_thm_percentage(args):
          ('CPTC', 'WEBEX', 'FORENSICS', 'NCL')[path]], args.color)
 
 
+def what_is_on_the_range(args):
+    """Is tonight ready, and if not, what is missing.
+
+    Offers tonight without asking, because that is the question nine times in ten, and only
+    then lets somebody look at another night. A picker in front of the common case is a
+    picker somebody stops opening.
+    """
+    pick = tui.choose('Which night?', [
+        ('tonight', 'what is staged and what is running right now'),
+        ('tomorrow', 'before it matters'),
+        ('another night', 'pick a date')])
+    if pick is None:
+        return
+    if pick == 2:
+        date = practice_date('Which night?')
+        if not date:
+            return
+    else:
+        date = ('today', 'tomorrow')[pick]
+    ctl(['range', '--date', date], args.color)
+
+
 def stage_an_exercise(args):
     date = practice_date('Stage which night?')
     if date:
@@ -1238,7 +1290,7 @@ def read_the_answer_key(args):
     Beside the sign-off items rather than under reports, because that is when it is wanted:
     it is 1750, a cadet has handed something in, and the question is whether it is right.
     """
-    date = practice_date('The answer key for which night?')
+    date = practice_date('The answer key for which night?', scope='recent')
     if date:
         ctl(['key', '--date', date], args.color)
 
@@ -1256,7 +1308,7 @@ def publish_the_deck(args):
 
 
 def tear_down_a_date(args):
-    date = practice_date('Tear down which night?')
+    date = practice_date('Tear down which night?', scope='recent')
     if not date:
         return
     if tui.confirm(f'Destroy every running target for {date}? Records are untouched.',
@@ -1265,7 +1317,7 @@ def tear_down_a_date(args):
 
 
 def one_nights_report(args):
-    date = practice_date('Report on which night?')
+    date = practice_date('Report on which night?', scope='recent')
     if date:
         ctl(['report', '--date', date], args.color)
 
@@ -1292,7 +1344,11 @@ def admin_tree():
     return [
         ('What is waiting on you', 'Gitea, the platform and systemd in one list', show_brief),
         ('Merge a pull request', 'all three repositories, with the CI state', merge_something),
-        ("Tonight's range", 'stage it, build the boards, check it', [
+        ("Tonight's range", 'what is up, stage it, build the boards, check it', [
+            # First, because it is the question the other seven items are answers to, and
+            # until now it took four commands to ask.
+            ('What is on the range', 'the PE, the boards, the deck, and what is running',
+             what_is_on_the_range),
             ('Stage an exercise for a night', 'approval does not stage it; this does', stage_an_exercise),
             ('Build the Drill Boards', 'required for a plan merged after 1545', build_the_boards),
             ('Publish the deck', "the same plans, on the projector and at /decks/", publish_the_deck),

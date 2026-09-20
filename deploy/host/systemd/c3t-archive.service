@@ -1,0 +1,10 @@
+[Unit]
+Description=Fold nights that have gone by out of the published decks page
+Requires=c3t.service
+After=c3t.service
+
+[Service]
+Type=oneshot
+UMask=0022
+ExecStart=/usr/bin/flock -n /run/c3t-archive.lock /usr/local/sbin/c3tctl archive
+TimeoutStartSec=120

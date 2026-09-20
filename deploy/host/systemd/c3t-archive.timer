@@ -1,0 +1,16 @@
+[Unit]
+Description=Fold nights that have gone by out of the published decks page
+
+[Timer]
+# Daily, not weekly, and the difference is the whole point. A deck stops being current the
+# morning after its lesson, so a weekly sweep leaves the published page calling a deck from
+# last Monday "tonight" for up to six days - and that page is the one whose links get pasted
+# into chats. Daily bounds the error at a day and the sweep costs a directory listing.
+#
+# 0345: after c3t-deploy at 0300 has staged tomorrow, before anybody is awake to read it.
+OnCalendar=*-*-* 03:45:00
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target
