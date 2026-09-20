@@ -2905,7 +2905,13 @@ def range_view(args):
 
     print('\n  ' + tint('DRILL BOARDS', 'heading') + tint('   the 1715 block', 'muted'))
     missing_boards = [b for b in state['boards'] if not b['row']]
-    for board in state['boards']:
+    if not exercise and len(missing_boards) == 4:
+        # Sunday. Four sections listed as "no board" on a night with no practice reads as
+        # four failures, and a status screen that cries wolf on the quiet days is one
+        # nobody reads on the loud ones.
+        print('    ' + tint('no practice tonight', 'muted'))
+        missing_boards = []
+    for board in state['boards'] if exercise or missing_boards else []:
         row, plan = board['row'], board['plan']
         if not row:
             print(f"    {board['section']:<7}" + tint('no board', 'warn'))

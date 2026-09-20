@@ -804,3 +804,34 @@ class RangeViewTests(unittest.TestCase):
         self.assertEqual(stamped, '07SEP2026')
         self.assertEqual(admin.date_arg(stamped), dt.date(2026, 9, 7),
                          'a printed command that does not parse is worse than no command')
+
+    def printed(self, rows):
+        import datetime as dt, io
+        from contextlib import redirect_stdout
+        # Built before range_state is patched. Building it inside the patch makes the stub
+        # call the function it is standing in for, which recurses until Python gives up.
+        state = self.state(rows)
+        args = type('Args', (), {'date': dt.date(2026, 9, 21), 'json': False})()
+        out = io.StringIO()
+        with patch.object(admin, 'range_state', lambda day: state), redirect_stdout(out):
+            admin.range_view(args)
+        return out.getvalue()
+
+    def test_a_night_with_no_practice_does_not_read_as_four_failures(self):
+        # Sunday. Four sections listed as "no board" on a night nothing is scheduled is a
+        # status screen crying wolf on the quiet days, which is how it stops being read on
+        # the loud ones.
+        printed = self.printed([])
+        self.assertIn('no practice tonight', printed)
+        self.assertNotIn('no board', printed)
+        self.assertNotIn('TO BRING IT UP', printed,
+                         'there is nothing to bring up on a night with no lesson')
+
+    def test_a_night_that_is_scheduled_but_unstaged_names_the_command(self):
+        rows = [{'id': '2026-09-21-networking', 'date': '2026-09-21', 'lesson': 'Networking',
+                 'kind': 'lesson', 'staged': False, 'origin': '', 'profile': '', 'section': '',
+                 'window_start': None, 'window_end': None}]
+        printed = self.printed(rows)
+        self.assertIn('not staged', printed)
+        self.assertIn('no board', printed, 'a scheduled night with no boards is a real gap')
+        self.assertIn('c3tctl deploy --date 21SEP2026', printed)
