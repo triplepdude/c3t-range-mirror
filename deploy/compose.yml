@@ -68,6 +68,11 @@ services:
       # the firewall drops workspace traffic to the host, so nginx is not reachable from the
       # one place the question gets asked.
       - /srv/c3t/decks:/srv/c3t/decks:ro
+      # Staging only, and writable. The served directory above stays read-only to this
+      # container: c3t-api runs as uid 10001 and /srv/c3t/decks is root's, so a deck that
+      # reaches the web does so because root put it there. An upload lands here and a
+      # root-owned unit picks it up.
+      - /srv/c3t/deck-uploads:/srv/c3t/deck-uploads
     ports: ['127.0.0.1:8000:8000']
     networks:
       control: {ipv4_address: 172.21.0.10}

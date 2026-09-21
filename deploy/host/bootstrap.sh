@@ -178,7 +178,7 @@ systemctl reload ssh
 systemctl enable --now unattended-upgrades
 systemctl enable --now c3t-backup.timer c3t-reap.timer c3t-deploy.timer \
     c3t-monitor.timer c3t-prune.timer c3t-roster.path c3t-roster.timer c3t-ci.timer c3t-demo-reset.timer \
-    c3t-sections.timer c3t-plans.timer c3t-decks.timer c3t-archive.timer
+    c3t-sections.timer c3t-plans.timer c3t-decks.timer c3t-archive.timer c3t-deck-upload.path
 # The off-host copy is the one timer that is not enabled unconditionally. With no
 # destination it fails every week by design, to say the copies do not exist; but once an
 # operator has decided not to keep any, re-enabling that on every install just leaves a

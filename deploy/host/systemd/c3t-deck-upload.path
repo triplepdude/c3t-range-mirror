@@ -1,0 +1,15 @@
+[Unit]
+Description=Watch for practice decks staged by the upload page
+
+[Path]
+# The same shape as c3t-roster.path. A Section Leader uploading at 1600 for a 1630 lesson
+# needs the deck on the web now, not on the next timer, and a poll frequent enough to feel
+# immediate is a poll that runs all night for the two days a week it has anything to do.
+#
+# The directory and not the file: the name is <date>.pptx and the date is not known in
+# advance. PathChanged on a directory fires on any entry appearing or changing in it.
+PathChanged=/srv/c3t/deck-uploads
+Unit=c3t-deck-upload.service
+
+[Install]
+WantedBy=multi-user.target

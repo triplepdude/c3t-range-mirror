@@ -504,6 +504,24 @@ is printed as the command that would fix it. It reads and never writes.
 
 It is in the menu too, first under **Tonight's range**.
 
+## Replacing tonight's deck
+
+The deck is built from the plans the XO merged, and that is almost always what you want -
+merge and do nothing. When it is not (a guest instructor's slides, a rebuild you cannot wait
+for), Section Leaders and above can put a .pptx on the web themselves:
+
+Run `c3t web`, open the link, and choose **Replace a deck**.
+
+Three things worth knowing before you do:
+
+- **One deck covers the whole night, including every section's slide.** Replacing it replaces
+  all four sections. It is the team's deck, not yours.
+- **It is checked before it goes up.** It must be a real .pptx, and it may not print the
+  accepted answer to any graded drill for that night - `/decks/` has no login in front of it,
+  so a deck that gives an answer away gives it to everybody. A refusal names what leaked.
+- **The deck you replaced is kept**, and an uploaded deck is not overwritten by the 1550 or
+  1705 rebuild. To go back to the built version: `sudo c3tctl deck --date 21SEP2026 --force`.
+
 ## Staging a night
 
 A merge is not a deployment. `c3t-deploy.timer` stages tomorrow at 0300; anything merged after

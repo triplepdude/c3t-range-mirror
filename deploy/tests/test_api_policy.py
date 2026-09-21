@@ -501,3 +501,70 @@ def test_rebuilding_a_workspace_does_not_need_a_practice(monkeypatch):
     out = api.write_command('reset',{},who)
     assert sent['endpoint']=='/rebuild'
     assert out['rebuilt'] and 'home directory' in out['message']
+
+
+# --------------------------------------------------------------------------------------
+# Replacing a published deck. /decks/ is served without a login, so the only thing standing
+# between an upload and every cadet's browser is what these functions refuse.
+
+def a_presentation(extra=None, declared='presentationml.presentation.main+xml'):
+    import zipfile
+    buf = io.BytesIO()
+    # Deflated, like a real pptx. Stored, the bomb fixture below is genuinely 600 MB.
+    with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as bundle:
+        bundle.writestr('[Content_Types].xml', f'<Types>{declared}</Types>')
+        bundle.writestr('ppt/presentation.xml', '<p/>')
+        for name, body in (extra or {}).items():
+            bundle.writestr(name, body)
+    return buf.getvalue()
+
+def test_a_real_presentation_is_accepted():
+    assert api.looks_like_a_deck(a_presentation()) is None
+
+@pytest.mark.parametrize('payload,because', [
+    (b'hello world', 'plain text'),
+    (b'<html><script>alert(1)</script></html>', 'html'),
+    (b'%PDF-1.7 something', 'a pdf'),
+    (b'', 'nothing at all'),
+])
+def test_things_that_are_not_presentations_are_refused(payload, because):
+    complaint = api.looks_like_a_deck(payload)
+    assert complaint, f'{because} was accepted as a deck'
+    assert 'pptx' in complaint or 'presentation' in complaint
+
+def test_a_zip_that_is_not_a_presentation_is_refused():
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w') as bundle:
+        bundle.writestr('notes.txt', 'nothing to see')
+    assert api.looks_like_a_deck(buf.getvalue())
+
+def test_the_declared_content_type_has_to_agree_with_the_filenames():
+    # A docx renamed, or a zip built to carry the right member names. The names alone are
+    # attacker-chosen; the declared type is the part Office actually writes.
+    spoofed = a_presentation(declared='wordprocessingml.document.main+xml')
+    assert api.looks_like_a_deck(spoofed)
+
+def test_a_zip_bomb_is_refused_without_decompressing_it():
+    bomb = a_presentation(extra={'payload': b'\0' * (600 * 1024 * 1024)})
+    assert len(bomb) < 2 * 1024 * 1024, 'the fixture should be small on disk'
+    assert api.looks_like_a_deck(bomb)
+
+def test_a_truncated_upload_is_a_sentence_not_a_traceback():
+    whole = a_presentation()
+    assert api.looks_like_a_deck(whole[:len(whole) // 2])
+
+@pytest.mark.parametrize('headers,allowed', [
+    ({}, True),
+    ({'sec-fetch-site': 'same-origin'}, True),
+    ({'sec-fetch-site': 'none'}, True),
+    ({'sec-fetch-site': 'cross-site'}, False),
+    ({'sec-fetch-site': 'same-site'}, False),
+    ({'origin': 'https://172.31.1.2'}, True),
+    ({'origin': 'https://evil.example'}, False),
+])
+def test_a_post_another_site_asked_for_is_refused(headers, allowed):
+    # same-site rather than same-origin is deliberately refused: the range serves Gitea from
+    # this same origin, so "same-site" is not a statement that this page asked for it.
+    request = type('R', (), {'headers': headers})()
+    assert api.same_origin(request) is allowed

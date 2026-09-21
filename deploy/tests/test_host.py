@@ -835,3 +835,60 @@ class RangeViewTests(unittest.TestCase):
         self.assertIn('not staged', printed)
         self.assertIn('no board', printed, 'a scheduled night with no boards is a real gap')
         self.assertIn('c3tctl deploy --date 21SEP2026', printed)
+
+
+class UploadedDeckGateTests(unittest.TestCase):
+    """The checks root runs before a Section Leader's slides reach an unauthenticated URL."""
+
+    ANSWERS = [{'definition': {'answers': ['svc_backup', 'svc backup']}},
+               {'definition': {'answers': ['9001']}},
+               {'definition': {'answers': ['no']}}]
+
+    def leaked(self, text, rows=None):
+        with patch.object(admin, 'sql_rows', lambda statement: list(
+                self.ANSWERS if rows is None else rows)):
+            return admin.leaked_answers('2026-09-21', text)
+
+    def test_an_accepted_answer_printed_on_a_slide_is_caught(self):
+        self.assertEqual(self.leaked('The duty account is svc_backup, which cannot log in.'),
+                         ['svc_backup'])
+
+    def test_matching_ignores_case_and_spacing_the_way_grading_does(self):
+        self.assertTrue(self.leaked('Look for   SVC_BACKUP   on the box.'))
+
+    def test_an_answer_inside_a_longer_word_is_not_a_leak(self):
+        # "9001" inside "19001" is a different number, and flagging it refuses honest decks.
+        self.assertEqual(self.leaked('Port 19001 and host 9001x are not the answer.'), [])
+
+    def test_a_very_short_answer_is_skipped(self):
+        # 'no' appears in ordinary prose. Matching it would refuse every deck ever written.
+        self.assertEqual(self.leaked('There is no shell on that box.',
+                                     rows=[{'definition': {'answers': ['no']}}]), [])
+
+    def test_a_clean_deck_passes(self):
+        self.assertEqual(self.leaked('Enumerate the service and report what you find.'), [])
+
+    def test_answers_arriving_as_json_text_are_still_read(self):
+        # sql_rows goes through json_agg, and a jsonb column can come back either way.
+        import json as _json
+        rows = [{'definition': _json.dumps({'answers': ['svc_backup']})}]
+        self.assertEqual(self.leaked('the account is svc_backup', rows=rows), ['svc_backup'])
+
+    def test_the_published_name_matches_what_a_rebuild_would_produce(self):
+        # Two names for one night puts two decks on the public index, each claiming to be
+        # that lesson. The upload must land on the name build_deck would have used.
+        import types
+        fake = types.SimpleNamespace(DAYS=[{'date': '2026-09-21', 'topic': 'Networking'}])
+        with patch.dict('sys.modules', {'schedule': fake}):
+            self.assertEqual(admin.deck_name_for('2026-09-21'), '2026-09-21-networking.pptx')
+            self.assertEqual(
+                admin.deck_name_for('2026-09-21'),
+                admin.deck_slug('2026-09-21 C3T Practice - Networking.pptx'),
+                'deck_name_for and deck_slug must not drift')
+
+    def test_a_date_with_no_lesson_is_refused_rather_than_guessed(self):
+        import types
+        fake = types.SimpleNamespace(DAYS=[{'date': '2026-09-21', 'topic': 'Networking'}])
+        with patch.dict('sys.modules', {'schedule': fake}):
+            with self.assertRaises(ValueError):
+                admin.deck_name_for('2026-09-22')

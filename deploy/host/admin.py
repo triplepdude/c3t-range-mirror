@@ -1840,6 +1840,15 @@ examples:
     deck_list_parser = deck_actions.add_parser('list', help='what is published, and where')
     deck_list_parser.add_argument('--all', action='store_true',
                                   help='include the nights that have already gone by')
+    publish_parser = deck_actions.add_parser(
+        'publish-upload', help='put staged Section Leader uploads on the web',
+        description='Publish decks a Section Leader uploaded from the browser.\n\n'
+                    'Runs as root from c3t-deck-upload.path the moment one is staged, '
+                    'because /srv/c3t/decks belongs to root and the web tier does not. '
+                    'Re-checks the bytes, refuses a deck that prints a graded drill\'s '
+                    'accepted answer, and keeps whatever it replaced.')
+    publish_parser.add_argument('--dry-run', action='store_true',
+                                help='say what would be published and publish nothing')
     deck_actions.add_parser('unpublish', help='take one date off the web'
                             ).add_argument('--date', type=date_arg, required=True,
                                            metavar='DATE', help='practice date. ' + DATES)
@@ -2497,6 +2506,166 @@ def deck_slug(name):
     return f'{date}-{slug or "practice"}.pptx'
 
 
+DECK_UPLOADS = Path('/srv/c3t/deck-uploads')
+DECK_SUPERSEDED = Path('/srv/c3t/deck-superseded')
+
+
+def deck_name_for(date):
+    """The published filename for a date, derived the way build_deck derives it.
+
+    Not a fourth copy of the rule. build.py names its output
+    `<date> C3T Practice - <topic>.pptx` and build_deck runs that through deck_slug; this
+    reproduces both steps from the same schedule so an uploaded deck lands on exactly the
+    name a rebuild would produce. Any drift here leaves two decks for one night on the
+    public index, each claiming to be that lesson.
+    """
+    sys.path.insert(0, str(SOURCE))
+    try:
+        import schedule
+        topic = next((d['topic'] for d in schedule.DAYS if d['date'] == str(date)), None)
+    except Exception:                                                  # noqa: BLE001
+        topic = None
+    if not topic:
+        raise ValueError(f'No lesson is scheduled on {date}, so there is no deck to replace.')
+    return deck_slug(f"{date} C3T Practice - {str(topic).replace('/', '-')}.pptx")
+
+
+def deck_text(path):
+    """Every word the slides show, flattened. Tables and notes included."""
+    from pptx import Presentation
+    words = []
+    for slide in Presentation(str(path)).slides:
+        for shape in slide.shapes:
+            if shape.has_text_frame:
+                words.append(shape.text_frame.text)
+            if getattr(shape, 'has_table', False) and shape.has_table:
+                for row in shape.table.rows:
+                    words.extend(cell.text for cell in row.cells)
+        if slide.has_notes_slide and slide.notes_slide.notes_text_frame is not None:
+            words.append(slide.notes_slide.notes_text_frame.text)
+    return ' '.join(words)
+
+
+def leaked_answers(date, text):
+    """Accepted drill answers for this night that the uploaded slides print.
+
+    This is the property /decks/ is unauthenticated because of. A generated deck cannot
+    carry an answer - build.py never receives them and lessondata refuses a lesson whose
+    answer appears on a sibling slide - so an uploaded deck is the first way one could
+    reach a public URL. Root checks it, because root is the only party here that can.
+
+    Short answers are skipped for the same reason the authoring check skips them: a two or
+    three character answer is not given away by appearing somewhere, and matching them
+    would refuse every deck.
+    """
+    haystack = ' '.join(str(text).lower().split())
+    found = []
+    for row in sql_rows("SELECT definition FROM tasks WHERE practice_id IN"
+                        f" (SELECT id FROM practices WHERE date='{date}')"):
+        definition = row.get('definition') or {}
+        if isinstance(definition, str):
+            try:
+                definition = json.loads(definition)
+            except ValueError:
+                continue
+        for answer in definition.get('answers') or []:
+            needle = ' '.join(str(answer).lower().split())
+            if len(needle) < 4:
+                continue
+            if re.search(r'(?<![a-z0-9])' + re.escape(needle) + r'(?![a-z0-9])', haystack):
+                found.append(str(answer))
+    return sorted(set(found))
+
+
+def publish_uploads(dry_run=False):
+    """Put staged Section Leader decks on the web, or say why not.
+
+    Runs as root from c3t-deck-upload.path the moment the API stages one. The API has
+    already checked that the bytes are a presentation; everything that needs the database,
+    the schedule or write access to the served directory happens here.
+    """
+    DECK_UPLOADS.mkdir(parents=True, exist_ok=True)
+    staged = sorted(DECK_UPLOADS.glob('*.pptx'))
+    if not staged:
+        print('No deck is waiting to be published.')
+        return []
+    published = []
+    for source in staged:
+        date = source.stem
+        sidecar = source.with_suffix('.json')
+        try:
+            meta = json.loads(sidecar.read_text())
+        except (OSError, ValueError):
+            meta = {}
+        who = meta.get('by', 'unknown')
+
+        def refuse(why):
+            print(f'{date}: refused ({who}): {why}', file=sys.stderr)
+            rejected = DECK_SUPERSEDED / f'rejected-{date}-{int(dt.datetime.now().timestamp())}.pptx'
+            DECK_SUPERSEDED.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(source), str(rejected))
+            sidecar.unlink(missing_ok=True)
+            atomic_write(DECK_UPLOADS / f'{date}.refused',
+                         json.dumps({'why': why, 'by': who,
+                                     'at': dt.datetime.now().astimezone().isoformat(timespec='seconds')},
+                                    indent=2), mode=0o664)
+
+        try:
+            name = deck_name_for(date)
+        except ValueError as exc:
+            refuse(str(exc))
+            continue
+        try:
+            text = deck_text(source)
+        except Exception as exc:                                       # noqa: BLE001
+            refuse(f'that .pptx could not be opened ({type(exc).__name__})')
+            continue
+        leaked = leaked_answers(date, text)
+        if leaked:
+            # The one refusal that is not about file formats. /decks/ has no login in front
+            # of it, so a deck that prints an accepted answer hands every cadet a graded
+            # drill before the block starts.
+            refuse('it prints the accepted answer to a graded drill on a page with no login: '
+                   + ', '.join(repr(a) for a in leaked[:3])
+                   + (f' and {len(leaked) - 3} more' if len(leaked) > 3 else ''))
+            continue
+        if dry_run:
+            print(f'{date}: would publish as {name} (uploaded by {who})')
+            continue
+
+        DECKS.mkdir(parents=True, exist_ok=True)
+        DECK_SUPERSEDED.mkdir(parents=True, exist_ok=True)
+        existing = DECKS / name
+        if existing.is_file():
+            # Outside the served tree. A deck withdrawn because it was wrong must not stay
+            # downloadable from the directory it was withdrawn from.
+            keep = DECK_SUPERSEDED / f'{name}.{int(existing.stat().st_mtime)}'
+            shutil.copyfile(existing, keep)
+            os.chmod(keep, 0o640)
+        shutil.copyfile(source, existing.with_suffix('.new'))
+        os.chmod(existing.with_suffix('.new'), 0o644)
+        os.replace(existing.with_suffix('.new'), existing)
+        for other in DECKS.glob(f'{date}-*.pptx'):
+            if other.name != name:
+                other.unlink()
+        try:
+            built = json.loads(DECK_MANIFEST.read_text())
+        except (OSError, ValueError):
+            built = {}
+        built[date] = {'file': name, 'source': 'upload', 'by': who,
+                       'at': dt.datetime.now().astimezone().isoformat(timespec='seconds'),
+                       'sha256': meta.get('sha256', '')}
+        atomic_write(DECK_MANIFEST, json.dumps(built, indent=2, sort_keys=True), mode=0o644)
+        deck_index()
+        source.unlink(missing_ok=True)
+        sidecar.unlink(missing_ok=True)
+        (DECK_UPLOADS / f'{date}.refused').unlink(missing_ok=True)
+        published.append(name)
+        print(f'{date}: published {name}, uploaded by {who}. '
+              f'The deck it replaced is in {DECK_SUPERSEDED}.')
+    return published
+
+
 def deck_index():
     """Rewrite /decks/index.html from whatever is actually published.
 
@@ -2616,6 +2785,24 @@ def build_deck(day, force=False):
     platform = (SOURCE / '.platform-commit').read_text().strip() if (SOURCE / '.platform-commit').is_file() else ''
     stamp = {'plans': sha, 'platform': platform}
     current = built.get(date)
+    # An uploaded deck holds the slot until somebody says otherwise.
+    #
+    # Without this the 1550 and 1705 timers quietly rebuild over a Section Leader's upload -
+    # and worse than overwrite it, the unlink loop below deletes it outright when the topic
+    # slug differs, with no error and nothing kept. The first anybody would know is the
+    # projector at 1715. --force still rebuilds, and keeps a copy of what it replaced.
+    if current and current.get('source') == 'upload' \
+            and (DECKS / str(current.get('file', ''))).is_file():
+        held = DECKS / current['file']
+        if not force:
+            print(f"{date}: keeping the deck {current.get('by', 'a Section Leader')} uploaded. "
+                  f'Rebuild from the merged plans with: sudo c3tctl deck --date {date} --force')
+            return held, False
+        DECK_SUPERSEDED.mkdir(parents=True, exist_ok=True)
+        keep = DECK_SUPERSEDED / f"{held.name}.{int(held.stat().st_mtime)}"
+        shutil.copyfile(held, keep)
+        os.chmod(keep, 0o640)
+        print(f'{date}: rebuilding over an uploaded deck; the upload is kept at {keep}')
     if not force and current and {k: current.get(k) for k in stamp} == stamp \
             and (DECKS / str(current.get('file', ''))).is_file():
         return DECKS / current['file'], False
@@ -2648,6 +2835,10 @@ def build_deck(day, force=False):
 
 def deck(args):
     """`c3tctl deck` - build tonight's slides from what the Section Leaders merged."""
+    if args.deck_action == 'publish-upload':
+        publish_uploads(args.dry_run)
+        return
+
     if args.deck_action == 'list':
         try:
             built = json.loads(DECK_MANIFEST.read_text())

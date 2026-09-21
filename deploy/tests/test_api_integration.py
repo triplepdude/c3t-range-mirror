@@ -7,6 +7,7 @@ The runner is replaced at the network boundary, so no Docker targets are launche
 import base64
 from contextlib import contextmanager
 from datetime import timedelta
+import json
 import os
 from pathlib import Path
 import sys
@@ -421,3 +422,65 @@ def test_a_section_with_no_thm_licences_is_exempt_for_the_semester(platform):
     assert cleared.status_code == 200 and cleared.json()['exempt'] is False, cleared.text
     assert not any(sections_of_exempt().values()), 'clearing left somebody exempt'
     assert client.get('/internal/thm-exemptions', headers=host).json()['exemptions'] == []
+
+def test_only_staff_can_replace_a_published_deck(platform, monkeypatch, tmp_path):
+    """/decks/ has no login in front of it, so this endpoint is the whole gate.
+
+    Nothing here reaches the served directory: c3t-api runs as uid 10001 and /srv/c3t/decks
+    is root's. A pass means the bytes are staged for the root-owned publisher, which runs
+    the checks that need the database and the schedule.
+    """
+    import base64 as _b64, io as _io, zipfile as _zip
+    client,host,tokens,test_db,exercise,cadets = platform
+
+    def deck(declared='presentationml.presentation.main+xml'):
+        buf = _io.BytesIO()
+        with _zip.ZipFile(buf,'w',_zip.ZIP_DEFLATED) as z:
+            z.writestr('[Content_Types].xml', f'<Types>{declared}</Types>')
+            z.writestr('ppt/presentation.xml','<p/>')
+        return _b64.b64encode(buf.getvalue()).decode()
+
+    staging = tmp_path/'deck-uploads'
+    monkeypatch.setattr(api,'DECK_UPLOADS',staging)
+    today = str(common.local_date())
+    body = {'date':today,'filename':'whatever they called it.pptx','data':deck()}
+    H = {'X-C3T-Deck':'1'}
+
+    def as_person(uid):
+        with test_db() as conn:
+            return api.get_cadet(conn,uid)
+
+    # A cadet holds a perfectly valid session. That is not the same as being staff.
+    monkeypatch.setattr(api,'drop_actor',lambda request: as_person('alice'))
+    assert client.post('/decks/upload',json=body,headers=H).status_code == 403
+    assert client.get('/decks/upload').status_code == 403
+
+    monkeypatch.setattr(api,'drop_actor',lambda request: as_person('leader'))
+    page = client.get('/decks/upload')
+    assert page.status_code == 200 and 'Replace a practice deck' in page.text
+
+    # CSRF: the page header and the origin both have to say this page asked for it.
+    assert client.post('/decks/upload',json=body).status_code == 400
+    assert client.post('/decks/upload',json=body,
+                       headers={**H,'Origin':'https://evil.example'}).status_code == 400
+
+    for bad,why in ((_b64.b64encode(b'<html>').decode(),'html'),
+                    (deck('wordprocessingml.document.main+xml'),'a spoofed docx')):
+        refused = client.post('/decks/upload',json={**body,'data':bad},headers=H)
+        assert refused.status_code == 422, f'{why} was accepted: {refused.text}'
+
+    # "2026-13-99" passes \d{4}-\d{2}-\d{2} and is not a day. Without the calendar check it
+    # reached Postgres and came back a 500, blaming the platform for its own missing check.
+    for bad_date in ('2026-13-99','２０２６-09-21','2030-01-01','../../etc'):
+        refused = client.post('/decks/upload',json={**body,'date':bad_date},headers=H)
+        assert refused.status_code == 422, f'{bad_date!r} was accepted: {refused.text}'
+
+    ok = client.post('/decks/upload',json=body,headers=H)
+    assert ok.status_code == 200, ok.text
+    staged = staging/f'{today}.pptx'
+    assert staged.is_file(), 'the deck was accepted and not staged'
+    assert 'whatever' not in staged.name, 'the upload named its own file'
+    assert json.loads((staging/f'{today}.json').read_text())['by'] == 'leader'
+    with test_db() as conn:
+        row = conn.execute("SELECT * FROM audit_log WHERE action='deck.upload'").fetchone()
+    assert row and row['actor'] == 'leader'

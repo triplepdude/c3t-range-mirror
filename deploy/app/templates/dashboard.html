@@ -4,7 +4,7 @@
 <link rel="stylesheet" href="/static/dashboard.css"></head>
 <body class="{{ 'projector' if projector else '' }}">
 <header><a href="/">C3T <span>BFE-Server</span></a><span>{{ title }}</span></header>
-{% if actor and not projector %}<nav><a href="/detail/">My record</a>{% if 'section_leader' in actor.roles or 'xo' in actor.roles or 'cic' in actor.roles or 'platform_owner' in actor.roles %}<a href="/section/{{ actor.section }}">Section</a><a href="/season">Season</a>{% endif %}<a href="/async">HTB / THM</a><a href="/exercises">Exercises</a>{% if 'xo' in actor.roles or 'cic' in actor.roles or 'platform_owner' in actor.roles %}<a href="/range">Range</a>{% endif %}<span>{{ actor.uid }}</span></nav>{% endif %}
+{% if actor and not projector %}<nav><a href="/detail/">My record</a>{% if 'section_leader' in actor.roles or 'xo' in actor.roles or 'cic' in actor.roles or 'platform_owner' in actor.roles %}<a href="/section/{{ actor.section }}">Section</a><a href="/season">Season</a><a href="/decks/upload">Replace a deck</a>{% endif %}<a href="/async">HTB / THM</a><a href="/exercises">Exercises</a>{% if 'xo' in actor.roles or 'cic' in actor.roles or 'platform_owner' in actor.roles %}<a href="/range">Range</a>{% endif %}<span>{{ actor.uid }}</span></nav>{% endif %}
 <main><h1>{{ title }}</h1>
 {% if stale %}<p class="banner warning">STALE: the API or database is unavailable. Displaying available records; new work may not be reflected.</p>{% endif %}
 {% if error %}<p class="banner">{{ error }}</p>{% endif %}

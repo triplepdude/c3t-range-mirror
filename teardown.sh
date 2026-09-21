@@ -38,6 +38,7 @@ UNITS="c3t.service c3t-firewall.service c3t-dnswatch.service
        c3t-sections.service c3t-sections.timer
        c3t-decks.service c3t-decks.timer
        c3t-archive.service c3t-archive.timer
+       c3t-deck-upload.service c3t-deck-upload.path
        c3t-plans.service c3t-plans.timer
        c3t-monitor.service c3t-monitor.timer
        c3t-prune.service c3t-prune.timer
