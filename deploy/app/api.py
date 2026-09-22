@@ -57,7 +57,7 @@ def actor(authorization: str | None = Header(default=None)):
 def validate_time(value):
     return parse_time(value)
 
-# A Drill Board is a scoring instrument, not a night. Its 1715-1750 window sits inside the
+# A Drill Board is a scoring instrument, not a night. Its 1715-1820 window sits inside the
 # team practice's, so without this every login between those times would record attendance
 # once for the night and once more for each section board deployed that day.
 NOT_A_BOARD = "(definition IS NULL OR definition->>'origin' IS DISTINCT FROM 'section-plan')"

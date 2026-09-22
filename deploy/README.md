@@ -113,7 +113,7 @@ them to SL laptops before practice.
 
 Section Leaders do not author exercises. They push `sections/<date>/<section>.yml` to
 `c3t-lessons`; the XO merges, and the same three drills become that section's slide and its
-**Drill Board** for the 1715-1750 block.
+**Drill Board** for the 1715-1820 block.
 
 ```sh
 sudo c3tctl sections --date today      # normally the c3t-sections.timer at 1545 does this

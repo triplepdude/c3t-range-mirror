@@ -14,7 +14,7 @@ a date always builds.
 A merged plan is read twice. The deck generator turns the three drills into the
 section's slide, and (unless the plan says `range: false`) the host turns the same
 three strings into a Drill Board: a database-only practice for that section's
-1715-1750 block whose three tasks are manually signed off by the Section Leader.
+1715-1820 block whose three tasks are manually signed off by the Section Leader.
 One list, two consumers - so the board and the projector can never disagree.
 
 Loading NEVER raises. A malformed plan on a practice day must not take the deck

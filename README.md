@@ -250,8 +250,8 @@ whole block.
 |---|---|
 | Daily, 1630 | `c3t roster`, then `c3t roster confirm` — with absences and excusals by name. **You are not confirming a screen, you are signing for your people** |
 | Daily, 1630 | Report to the XO: roster, uniform and equipment, AAR status, plan status, award nomination |
-| Daily, 1715–1750 | Teach your own section at your own section's level. Everyone works, nobody watches |
-| Daily, 1750–1820 | Circulate during the PE. `c3t progress` shows who has not started — that cadet is your job tonight |
+| Daily, 1715–1820 | Your block, start to finish: teach your own section at your own section's level, then the PE. Everyone works, nobody watches |
+| Daily, 1750–1820 | Conditional release. `c3t progress` shows who has not started — that cadet is your job tonight |
 | Daily, before release | `c3t review <cadet>` for anything needing judgement. Mark `manual` tasks honestly |
 | Weekly | Write next week's section drills and open the pull request — see [`docs/Section-Leader-Guide.md`](docs/Section-Leader-Guide.md) |
 | Weekly | AAR to the XO for any practice or competition since last week |

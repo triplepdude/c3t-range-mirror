@@ -305,7 +305,11 @@ def promote_images(sha):
                 raise ValueError('Loaded image differs from tested image: ' + item['reference'])
 
 
-SECTION_OPENS, SECTION_CLOSES = dt.time(17, 15), dt.time(17, 50)
+# The Section Leader's block runs to the end of the night now, not to 1750. 1750 is when
+# conditional release begins, not when the block stops: a cadet still working at 1800 is
+# working inside their section's board, and closing it at 1750 marked them absent from the
+# half hour they were actually being taught in.
+SECTION_OPENS, SECTION_CLOSES = dt.time(17, 15), dt.time(18, 20)
 
 
 def board_definition(day, section, plan, sha):

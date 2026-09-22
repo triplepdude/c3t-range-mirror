@@ -471,7 +471,7 @@ class SectionBoardTests(unittest.TestCase):
         self.assertEqual([t['tier'] for t in definition['tasks']], ['all'] * 3)
         self.assertTrue(all('check' not in t for t in definition['tasks']))
         self.assertTrue(definition['opens'].startswith('2026-09-21T17:15:00'))
-        self.assertTrue(definition['closes'].startswith('2026-09-21T17:50:00'))
+        self.assertTrue(definition['closes'].startswith('2026-09-21T18:20:00'))
         self.assertNotEqual(definition['opens'][-6:], definition['opens'][:6])  # carries an offset
         # A plan that names no target stages nothing, so the runner cannot resolve its board
         # and `c3t start` refuses. Checked against this board's own directory rather than the

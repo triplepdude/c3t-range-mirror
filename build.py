@@ -87,6 +87,9 @@ def build_lesson(i, day):
         if day.get("equipment") else None)
     if day.get("equipment"):
         equipment_slide(d)
+    prior = previous_lesson(i)
+    if prior:
+        recap_slide(d, prior, load(prior["slug"]))
     objectives_slide(d, L["topic"], L["tagline"], L["objectives"], L["key_terms"])
     for n, c in enumerate(L["concepts"]):
         concept_slide(d, c, n + 1, len(L["concepts"]))
@@ -143,6 +146,59 @@ def covered_before(i):
         elif day["kind"] == "review":
             out = []
     return out
+
+
+def previous_lesson(i):
+    """The lesson taught before this one, or None when this is the first.
+
+    Specials and reviews are skipped: a recap is there to reconnect tonight to the last
+    thing that was actually taught, and a competition night taught nothing.
+    """
+    for day in reversed(DAYS[:i]):
+        if day["kind"] == "lesson":
+            return day
+    return None
+
+
+def recap_slide(d, day, L):
+    """Open the night by naming what the last one taught.
+
+    Every deck starts here now. A practice is a fortnight of asynchronous work apart from
+    the one before it, and the room has been asked to pick up a thread it last touched two
+    weeks ago; starting cold on tonight's objectives spends the first ten minutes of the
+    main lesson rebuilding context that a slide can restate in thirty seconds.
+
+    Key terms rather than objectives: an objective is what somebody was meant to leave with,
+    and a term with its definition beside it is the thing they can be asked to recall out
+    loud. The point is a question to the room, not a paragraph to read at them.
+    """
+    from deckgen import ML, TOP, BOT, CW, WHITE, Pt
+    s = d._new(title=f"Last time: {L['topic']}")
+    d.eyebrow(s, ML, TOP, CW,
+              f"{dstr(day['date'])}  |  taught by {day['leader']}  |  recall before we build on it")
+    d.note_card(s, ML, TOP + 0.34, CW, 0.80, "Where we left off", L["tagline"], size=14)
+
+    terms = list(L.get("key_terms") or [])[:4]
+    if not terms:
+        return
+    y = TOP + 1.42
+    step = (BOT - y) / max(len(terms), 1)
+    ch = step - 0.08
+    for term, definition in terms:
+        d.card(s, ML, y, CW, ch, fill=WHITE)
+        b, tf = d.text(s, ML + 0.12, y + 0.05, CW - 0.24, ch - 0.10)
+        from deckgen import MSO_ANCHOR
+        tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+        para = tf.paragraphs[0]
+        para.space_after = Pt(0)
+        run = para.add_run()
+        run.text = f"{term} - "
+        run.font.bold = True
+        run.font.size = Pt(14)
+        tail = para.add_run()
+        tail.text = str(definition)
+        tail.font.size = Pt(13.5)
+        y += step
 
 
 def block_review_slide(d, items):
@@ -235,6 +291,9 @@ def build_special(i, day):
 
     accountability_slide(d, S.get("accountability_note"),
                          first_practice=(day["kind"] == "intro"))
+    prior = previous_lesson(i)
+    if prior:
+        recap_slide(d, prior, load(prior["slug"]))
     if S.get("objectives"):
         objectives_slide(d, day["topic"], S["tagline"], S["objectives"], S["key_terms"])
     if day["kind"] == "review":

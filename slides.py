@@ -20,8 +20,8 @@ SECTION_META = [(key, str(num), name, lead, path, SECTION_LEVELS[key])
 TIMELINE = [
     ("1630-1635", "Accountability & Agenda", "SSH to BFE-Server; Section LDRs confirm the roster to the XO"),
     ("1635-1715", "Main Lesson", "Champion / Section LDR teaches the whole team"),
-    ("1715-1750", "Section Training", "Each Section LDR teaches their own section"),
-    ("1750-1820", "Practical Exercise", "Mandatory. Conditional release once your SL signs you off"),
+    ("1715-1820", "Section Leader's Time", "Your Section LDR runs the block: section training and the practical exercise"),
+    ("1750-1820", "Conditional Release", "Once your Section LDR has signed off your work"),
 ]
 
 
@@ -334,7 +334,7 @@ def check_slide(d, checks, resources):
 def breakout_board(d, htb_row, note=None):
     s = d._new(title="Section Training - Breakout")
     d.eyebrow(s, ML, TOP, 9.0,
-              "1715-1750  |  Section LDRs take their own section - level-matched training")
+              "1715-1820  |  Section LDRs take their own section - level-matched training, then the practical exercise")
     y = TOP + 0.34
     cw = (CW - 3 * 0.20) / 4
     x = ML
@@ -417,7 +417,7 @@ def section_slide(d, key, drills, htb_row, topic, plan=None, date=None):
 def pe_slide(d, pe, range_strip=None):
     s = d._new(title="Practical Exercise")
     d.eyebrow(s, ML, TOP, 10.5,
-              "1750-1820  |  Mandatory  |  Conditional release from 1750 once signed off")
+              "Inside the 1715-1820 section block  |  Mandatory  |  Conditional release from 1750 once signed off")
     d.note_card(s, ML, TOP + 0.30, CW, 0.82, pe["title"], pe["scenario"], size=13)
 
     y = TOP + 1.24

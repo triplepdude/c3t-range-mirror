@@ -143,7 +143,7 @@ grey, then gold, then black - and a higher section does everything below it too.
 
 Anyone may attempt anything above their tier and it counts. Nobody is stopped from trying.
 
-## The practical exercise, 1750 to 1820
+## The practical exercise, inside your section block
 
 The PE is mandatory and it is what your Section Leader signs off before you are released. Two
 things get you through it:
@@ -216,7 +216,7 @@ SECTION_LEADER = {
 Four things, and nobody else does them for you:
 
 1. **Attendance.** You are not confirming a screen. You are signing for your people.
-2. **The 1715 block.** Thirty-five minutes, your section, at your section's level.
+2. **The 1715 block.** Sixty-five minutes, your section, at your section's level.
 3. **Sign-offs.** The PE and the Hack The Box claims. A claim is not a completion until you
    say it is.
 4. **The report to the XO at 1630** - roster, uniform and equipment, AAR status, plan status,
@@ -235,8 +235,8 @@ and `c3t howto cadet` shows you what your cadets were told.
 | 1620 | Attendance opens. Logins from now on count |
 | 1630 | `c3t roster`, then report to the XO |
 | 1635-1715 | Main lesson, whole team. You are a cadet in the room |
-| 1715-1750 | Your block. Your Drill Board, or your own three drills |
-| 1750-1820 | The PE. You grade and release |
+| 1715-1820 | Your block, start to finish. Your Drill Board or your own three drills, then the PE |
+| 1750-1820 | Conditional release. You grade, you sign off, you release |
 
 ## Attendance
 

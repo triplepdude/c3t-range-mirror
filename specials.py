@@ -58,7 +58,7 @@ SPECIALS = {
              bullets=[
                  "1630-1635 accountability to your Section Leader, who reports to the XO",
                  "1635-1715 main lesson to the whole team, taught by the Champion or a Section Leader",
-                 "1715-1750 section training, taught by your Section Leader at your level",
+                 "1715-1820 section block, taught by your Section Leader at your level",
                  "1750-1820 mandatory practical exercise. Conditional release once your SL signs you off",
              ],
              depth="The main lesson is built floor-to-ceiling on purpose. If it is easy for you, the "

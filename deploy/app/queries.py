@@ -305,7 +305,7 @@ def public_snapshot(conn):
         from zoneinfo import ZoneInfo
         import os
         instant = now().astimezone(ZoneInfo(os.getenv('C3T_TIMEZONE','America/New_York')))
-        blocks = [('1630','Accountability'),('1635','Main lesson'),('1715','Section training'),('1750','Practical exercise'),('1820','Release')]
+        blocks = [('1630','Accountability'),('1635','Main lesson'),('1715',"Section Leader's time"),('1750','Conditional release'),('1820','End')]
         minute = instant.hour*60+instant.minute
         for i,(clock,label) in enumerate(blocks):
             starts = int(clock[:2])*60+int(clock[2:])

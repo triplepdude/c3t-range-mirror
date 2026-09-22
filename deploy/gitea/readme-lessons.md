@@ -1,6 +1,6 @@
 # c3t-lessons
 
-Section training plans for the 1715-1750 block. This is the Section Leaders' repository.
+Section training plans for the 1715-1820 block. This is the Section Leaders' repository.
 
 ## The three repositories
 
