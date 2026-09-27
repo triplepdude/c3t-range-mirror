@@ -1,9 +1,9 @@
 {
-  "date": "2026-09-21",
+  "date": "2026-09-23",
   "commit": "28a5e869b85a09de5ad3aac9b655d17540c46ba3",
   "ci_url": "https://172.31.1.2/git/c3t/c3t-exercises/commit/28a5e869b85a09de5ad3aac9b655d17540c46ba3",
   "exercises": [
-    "2026-09-21-networking"
+    "2026-09-23-http-web"
   ],
-  "deployed_at": "2026-09-16T22:46:26.244101+00:00"
+  "deployed_at": "2026-09-22T07:00:31.435029+00:00"
 }
