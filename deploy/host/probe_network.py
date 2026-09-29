@@ -66,12 +66,40 @@ def main():
         # fails exactly the way a blocked connection does. Taking the first active account on
         # the roster therefore turned a missing container into "Workspace cannot reach the
         # API", which sends an operator to look at the firewall for a problem that is not there.
+        #
+        # A real workspace when one is running, and one of our own when none is. The rule
+        # being tested is `-s 172.24.n.10/32 -d 172.21.0.10 --dport 8000` - a /32 on the
+        # workspace address - so the three probe containers above cannot stand in for it:
+        # they sit at .249 and .250, the rule does not cover them, and a refusal from there
+        # would be correct rather than a finding.
+        #
+        # Requiring a live workspace made this check depend on somebody being logged in. The
+        # nightly recycle removes every workspace container, so between 0005 and the first
+        # login of the next practice there are none, and an operator checking the range
+        # BEFORE the night - which is the useful time to check it - got a hard FAIL naming a
+        # firewall that was fine. The daily 1700 doctor in the manual sat in that window.
         workspace = command('docker', 'ps', '--filter', 'label=c3t.kind=workspace',
                             '--format', '{{.Names}}').split()
-        if not workspace:
-            raise RuntimeError('No workspace container is running. Have one cadet log in, '
-                               'then run doctor --network again.')
-        workspace = workspace[0]
+        if workspace:
+            workspace = workspace[0]
+        else:
+            # A spare index: the firewall writes the .10 rule for 1..46 unconditionally, so
+            # an index above the roster has a working rule and no cadet who could collide
+            # with it. Picked from the top down, skipping any network that already exists.
+            taken = set(command('docker', 'network', 'ls', '--format', '{{.Name}}').split())
+            spare = next((n for n in range(46, 0, -1) if f'c3t-u{n}' not in taken), None)
+            if spare is None:
+                raise RuntimeError('No spare cadet index to stand a probe workspace on; '
+                                   'have one cadet log in and run doctor --network again.')
+            name = f'c3t-u{spare}'
+            runner.network(name, f'172.24.{spare}.0/24', name)
+            created_networks.append(name)
+            workspace = prefix + '-workspace'
+            command('docker', 'run', '-d', '--name', workspace, '--network', name,
+                    '--ip', f'172.24.{spare}.10', '--cap-drop', 'ALL', '--read-only',
+                    '--memory', '64m', '--pids-limit', '32', '--entrypoint', 'sleep',
+                    runner.workspace_image, 'infinity')
+            created.append(workspace)
         if not probe(workspace, '172.21.0.10', 8000):
             raise RuntimeError('Workspace cannot reach the API')
         # A real known-open host destination is stronger than an arbitrary campus IP ping.
