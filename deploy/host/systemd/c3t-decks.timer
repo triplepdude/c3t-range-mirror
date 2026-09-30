@@ -1,5 +1,5 @@
 [Unit]
-Description=Publish today's practice deck from the merged section plans
+Description=Publish the coming week's practice decks from the merged section plans
 
 [Timer]
 # Twice, and five minutes behind the boards each time. 1550 is the ordinary case: the plans

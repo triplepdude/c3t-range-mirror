@@ -1858,6 +1858,9 @@ examples:
                                            metavar='DATE', help='practice date. ' + DATES)
     deck_parser.add_argument('--date', type=date_arg, metavar='DATE',
                              help='practice date. ' + DATES)
+    deck_parser.add_argument('--ahead', type=int, metavar='DAYS', nargs='?', const=7,
+                             help='build every lesson from today out to DAYS ahead '
+                                  '(default 7) instead of one date')
     deck_parser.add_argument('--force', action='store_true',
                              help='rebuild even when nothing has changed')
     deck_parser.add_argument('--out', metavar='FILE',
@@ -2337,8 +2340,9 @@ The CIC gets the new records in their login banner; this is the whole file.""")
     elif args.command == 'key':
         answer_key(args)
     elif args.command == 'deck':
-        if args.deck_action is None and args.date is None:
-            raise ValueError('Name a date: c3tctl deck --date today. '
+        if args.deck_action is None and args.date is None and args.ahead is None:
+            raise ValueError('Name a date: c3tctl deck --date today, or a window: '
+                             'c3tctl deck --ahead 7. '
                              '`c3tctl deck list` shows what is published.')
         try:
             deck(args)
@@ -2837,6 +2841,61 @@ def build_deck(day, force=False):
     return DECKS / name, True
 
 
+def publish_ahead(days, quiet=False, force=False):
+    """Publish the deck for every lesson from today out to `days` days ahead.
+
+    WHY THIS EXISTS. A deck was only ever built on the day it was taught: c3t-decks.timer
+    ran `--date today` at 1550 and 1705, so the slides for next Monday did not exist until
+    next Monday afternoon. Nobody could read ahead, a Section Leader could not see what the
+    main lesson was going to cover before writing drills against it, and the first chance to
+    notice that a lesson builds badly was ninety minutes before it was taught.
+
+    Every deck here is the default build - whatever plans are merged at the time, and the
+    lesson's own three drills per section where none are. That is the point: a deck a week
+    out is a draft of a real thing rather than a promise, and it is rebuilt by the same
+    timer every day until the night itself, so a plan merged on Thursday is on the slides
+    by Thursday evening without anybody asking.
+
+    Idempotent by construction. build_deck compares the merged-plans commit and the platform
+    commit against what it built last time and returns early when neither moved, so the
+    ordinary run of this does nothing at all and says so quietly.
+    """
+    sys.path.insert(0, str(SOURCE))
+    try:
+        import schedule
+        scheduled = sorted(row['date'] for row in schedule.DAYS)
+    except Exception as exc:                                           # noqa: BLE001
+        raise ValueError(f'No lesson schedule to read: {exc}') from exc
+    today = dt.date.today()
+    horizon = today + dt.timedelta(days=int(days))
+    upcoming = [d for d in scheduled if today.isoformat() <= d <= horizon.isoformat()]
+    if not upcoming:
+        if not quiet:
+            print(f'No lesson falls in the next {days} days.')
+        return []
+
+    built, skipped, failed = [], [], []
+    for date in upcoming:
+        try:
+            # build_deck takes a date, not the ISO string the schedule stores.
+            path, rebuilt = build_deck(dt.date.fromisoformat(date), force=force)
+        except Exception as exc:                                       # noqa: BLE001
+            # One lesson that will not build must not stop the other six. A deck a week out
+            # failing is a thing to fix this week, not a reason to leave the rest unbuilt.
+            failed.append((date, str(exc).splitlines()[-1] if str(exc) else type(exc).__name__))
+            continue
+        (built if rebuilt else skipped).append((date, path.name))
+    for date, name in built:
+        print(f'{date}: published {name}')
+    for date, why in failed:
+        print(f'{date}: not built - {why}', file=sys.stderr)
+    if not quiet and not built and not failed:
+        print(f'{len(skipped)} deck(s) in the next {days} days, all current.')
+    if built or failed:
+        deck_index()
+    return [name for _, name in built]
+
+
 def deck(args):
     """`c3tctl deck` - build tonight's slides from what the Section Leaders merged."""
     if args.deck_action == 'publish-upload':
@@ -2887,6 +2946,10 @@ def deck(args):
             pass
         deck_index()
         print(f'Removed {len(removed)} deck(s) for {date}.' if removed else f'Nothing published for {date}.')
+        return
+
+    if getattr(args, 'ahead', None) is not None:
+        publish_ahead(args.ahead, quiet=args.quiet, force=args.force)
         return
 
     path, rebuilt = build_deck(args.date, force=args.force)

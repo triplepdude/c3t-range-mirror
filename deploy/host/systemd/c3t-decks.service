@@ -1,12 +1,21 @@
 [Unit]
-Description=Publish today's practice deck from the merged section plans
+Description=Publish the coming week's practice decks from the merged section plans
 Requires=c3t.service
 After=c3t.service c3t-sections.service
 
 [Service]
 Type=oneshot
 UMask=0022
+# --ahead 7, not --date today. A deck used to exist only on the day it was taught, so the
+# slides for next Monday did not exist until next Monday afternoon: nobody could read ahead,
+# a Section Leader could not see what the main lesson would cover before writing drills
+# against it, and the first chance to notice a lesson builds badly was ninety minutes before
+# it was taught. The window includes today, so the 1705 run still catches a plan merged at
+# 1650 for tonight.
+#
 # --quiet because this fires every day and only two days a week are practice days. A date
 # with no practice on it is not a fault when a timer asked; it still is when a person did.
-ExecStart=/usr/bin/flock -n /run/c3t-decks.lock /usr/local/sbin/c3tctl deck --date today --quiet
+# build_deck compares the merged-plans and platform commits against what it built last time,
+# so the ordinary run rebuilds nothing and the week's decks cost a hash comparison each.
+ExecStart=/usr/bin/flock -n /run/c3t-decks.lock /usr/local/sbin/c3tctl deck --ahead 7 --quiet
 TimeoutStartSec=300

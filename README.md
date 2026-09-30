@@ -55,7 +55,7 @@ deck itself, from the same merged plans that become the section **Drill Boards**
 | | When | Unit |
 |---|---|---|
 | Drill Boards | 1545, and 0300 the night before | `c3t-sections.timer` |
-| The deck, at **https://172.31.1.2/decks/** | 1550, and again at 1705 | `c3t-decks.timer` |
+| The decks, at **https://172.31.1.2/decks/** | 1550, and again at 1705 — every lesson in the next 7 days | `c3t-decks.timer` |
 
 The second deck run is the one that matters: a Section Leader who merges at 1650 still gets
 their drills on the projector before the 1715 block. Later than that,

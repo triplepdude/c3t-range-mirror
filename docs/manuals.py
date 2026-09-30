@@ -286,7 +286,10 @@ c3t plan
 ```
 
 Merge it and then do nothing. Nobody rebuilds anything for you and you send nobody a file.
-Your board is compiled at 1545, and your slide is rebuilt at 1550 and **again at 1705**, so
+Every lesson in the next seven days has a deck on the web already, built from whatever is
+merged at the time - so you can read ahead, and see what the main lesson will cover before
+you write drills against it. Your board is compiled at 1545, and your slide is rebuilt at
+1550 and **again at 1705**, so
 merging at 1650 on the day still puts your drills on the projector before the block. Every
 deck is published at **https://172.31.1.2/decks/** as it is built, which is where you open it
 on the night and where a cadet who missed it goes afterwards. Your drills and your name are
