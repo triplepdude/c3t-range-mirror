@@ -149,7 +149,8 @@ def dim_note(text, mode):
 
 def state_line(task, mode):
     state = task['status']
-    marker,style = {'complete':('[OK]','ok'),'attempted':('[..]','warning'),'not_started':('[--]','muted')}[state]
+    marker,style = {'complete':('[OK]','ok'),'attempted':('[..]','warning'),
+                    'awaiting_review':('[>>]','accent'),'not_started':('[--]','muted')}[state]
     note = ' [verifier error: ask SL]' if task.get('verifier_error') else ''
     return f"{task['task_id']:>2}  {task['tier'].upper():6} {task['text']}  "+colour(f'{marker} {state.replace("_"," ")}',style,mode)+note
 
@@ -185,9 +186,11 @@ def glyphs():
     # replaces stdout can leave something else there, and this runs on the login path, where
     # an exception is a cadet staring at a traceback instead of tonight's card.
     except (UnicodeEncodeError, LookupError, AttributeError, TypeError, ValueError):
-        return {'complete': '+', 'attempted': '~', 'not_started': '.', 'rule': '-',
+        return {'complete': '+', 'attempted': '~', 'awaiting_review': '>',
+                'not_started': '.', 'rule': '-',
                 'turn': '`-', 'dot': '-'}
-    return {'complete': '\u2714', 'attempted': '\u25d0', 'not_started': '\u00b7',
+    return {'complete': '\u2714', 'attempted': '\u25d0', 'awaiting_review': '\u25b8',
+            'not_started': '\u00b7',
             'rule': '\u2500', 'turn': '\u2514\u2500', 'dot': '\u00b7'}
 
 
@@ -242,6 +245,7 @@ def task_table(tasks, mode='auto', exercise=None):
         plain = f"{got}/{worth}" if state == 'complete' and task.get('scored_by_hand') else str(worth)
         score = colour(plain, 'ok' if state == 'complete' else 'muted', mode)
         head = ('  ' + colour(f"{mark[state]:<3}", {'complete': 'ok', 'attempted': 'warning',
+                                                    'awaiting_review': 'accent',
                                                     'not_started': 'muted'}[state], mode)
                 + colour(f"{task['task_id']:>{number_width}}", 'heading', mode) + '  '
                 + colour(f"{task['tier'].upper():<{tier_width}}", TIER_STYLE.get(task['tier'], 'muted'), mode)
@@ -256,7 +260,10 @@ def task_table(tasks, mode='auto', exercise=None):
                                     subsequent_indent='         ')
             for line in wrapped:
                 print(' ' * left + colour(line, 'muted', mode))
-        if task.get('verifier_error'):
+        if state == 'awaiting_review':
+            print(' ' * (left - 3) + colour(mark['turn'] + ' ', 'muted', mode)
+                  + colour('handed in \u2014 waiting on your Section Leader', 'accent', mode))
+        elif task.get('verifier_error'):
             print(' ' * left + colour('verifier error - ask your Section Leader', 'fail', mode))
         elif state != 'complete':
             shape, note = HAND_IN.get(task.get('verify'), ('', 'ask your Section Leader'))
@@ -324,7 +331,8 @@ def cadet_grid(cadets, mode='auto'):
         for task in legend:
             state = by_id.get(task['task_id'], {}).get('status', 'not_started')
             strip += colour(f"{mark[state]:>{number_width}} ",
-                            {'complete': 'ok', 'attempted': 'warning', 'not_started': 'muted'}[state], mode)
+                            {'complete': 'ok', 'attempted': 'warning',
+                             'awaiting_review': 'accent', 'not_started': 'muted'}[state], mode)
         earned = sum(t.get('awarded') or 0 for t in c['tasks'])
         total = sum(t.get('points') or 0 for t in c['tasks'])
         met = c['tier_minimum']
@@ -383,6 +391,45 @@ def archive_note(value, mode, command):
     nights = 'date' if hidden == 1 else 'dates'
     print('  ' + colour(f"{hidden} earlier {nights} archived.", 'muted', mode)
           + colour(f"  Bring them back:  c3t {command} --all", 'accent', mode))
+
+
+def review_queue(value, mode='auto'):
+    """What is waiting for a sign-off, oldest first.
+
+    Every task on a team practice night is `verify: manual` by design - the manifests say so,
+    because a night has to run identically whether or not the range is up. That makes a staff
+    sign-off the only route to a mark, and until now nothing listed what was waiting for one:
+    `c3t review` needed a cadet's name and a task number, so you had to already know the
+    answer to the question you were asking. One cadet's upload sat unreviewed for twenty days.
+    """
+    mark = glyphs()
+    waiting = value.get('waiting') or []
+    if not waiting:
+        print('\n  ' + colour('Nothing is waiting for a sign-off.', 'ok', mode))
+        print('  ' + colour('A hand-in appears here the moment a cadet uploads it.',
+                            'muted', mode) + '\n')
+        return
+    width = max(len(str(row.get('uid') or '')) for row in waiting)
+    print('\n  ' + colour(f"{len(waiting)} HAND-IN(S) WAITING FOR A SIGN-OFF", 'heading', mode))
+    print('  ' + colour(mark['rule'] * 74, 'muted', mode))
+    for row in waiting:
+        when = str(row.get('submitted_at') or '')[:16].replace('T', ' ')
+        print('  ' + colour(f"{str(row.get('uid') or ''):<{width}}", 'heading', mode)
+              + colour(f"  task {row.get('task_id')}  {str(row.get('tier') or '').upper()}"
+                       f"  {row.get('points')} pts  {when}", 'muted', mode))
+        for line in textwrap.wrap(task_parts(str(row.get('text') or ''))[0], 68) or ['']:
+            print('      ' + line)
+        print('      ' + colour(f"c3t review {row.get('uid')} --task {row.get('task_id')}"
+                                ' --accept --reason "..."', 'accent', mode))
+        if row.get('artifact_hash'):
+            print('      ' + colour(f"c3t review {row.get('uid')} "
+                                    f"--download {row['artifact_hash'][:16]}... --output work",
+                                    'muted', mode))
+    print('  ' + colour(mark['rule'] * 74, 'muted', mode))
+    print('  ' + colour('Part marks:', 'muted', mode)
+          + colour(' --score N', 'accent', mode)
+          + colour('   Everything for one cadet:', 'muted', mode)
+          + colour(' c3t review <uid>', 'accent', mode) + '\n')
 
 
 def deck_list(value, mode='auto'):
@@ -524,6 +571,9 @@ def display(value, mode='auto', exercise=None):
         return
     if 'decks' in value:
         deck_list(value, mode)
+        return
+    if 'waiting' in value:
+        review_queue(value, mode)
         return
     if 'account' in value:
         a,p,g = value['account'],value['practice'],value['progress']

@@ -123,11 +123,18 @@ def scoped_cadets(conn, actor, section=None):
 
 def task_grid(conn, p, cadet):
     tasks = conn.execute('SELECT * FROM tasks WHERE practice_id=%s ORDER BY task_id', (p['id'],)).fetchall()
-    attempts = conn.execute('SELECT task_id,accepted,submitted_at,verifier_error,reviewed_by,score FROM submissions WHERE practice_id=%s AND uid=%s ORDER BY submitted_at,id', (p['id'], cadet['uid'])).fetchall()
+    attempts = conn.execute('SELECT task_id,accepted,submitted_at,verifier_error,reviewed_by,score,artifact_hash FROM submissions WHERE practice_id=%s AND uid=%s ORDER BY submitted_at,id', (p['id'], cadet['uid'])).fetchall()
     by_id = {}
     for row in attempts:
-        state = by_id.setdefault(row['task_id'],{'complete':False,'completed_at':None,'verifier_error':False,'score':None})
+        state = by_id.setdefault(row['task_id'],{'complete':False,'completed_at':None,'verifier_error':False,'score':None,'awaiting':False})
         state['verifier_error'] = row['verifier_error']
+        # Handed in and nobody has looked at it yet. A manual task is accepted only by a
+        # staff sign-off, so the upload itself is stored accepted=false - which is the same
+        # value a failed checker writes, and both rendered as "attempted". A cadet who did
+        # the work and a cadet whose script was rejected looked identical, and the one piece
+        # of real work anybody has handed in sat unreviewed for twenty days.
+        state['awaiting'] = bool(row['artifact_hash']) and not row['accepted'] \
+            and not row['reviewed_by'] and not row['verifier_error']
         # The latest hand-written score is the one that stands, and a later decision that names
         # no score clears an earlier one - otherwise a Section Leader could not undo a partial
         # mark except by inventing another number.
@@ -145,7 +152,9 @@ def task_grid(conn, p, cadet):
         state = by_id.get(task['task_id'], {})
         result.append({'task_id': task['task_id'], 'tier': task['tier'], 'text': task['text'], 'verify': task['verify'],
                        'points': task['points'], 'required': required(task, cadet['section']),
-                       'status': 'complete' if state.get('complete') else 'attempted' if state else 'not_started',
+                       'status': ('complete' if state.get('complete')
+                                  else 'awaiting_review' if state.get('awaiting')
+                                  else 'attempted' if state else 'not_started'),
                        # What the task is worth, and what they actually got. A hand-written
                        # score wins over both; without one a pass is worth full marks and
                        # anything else is worth nothing, exactly as before scoring existed.

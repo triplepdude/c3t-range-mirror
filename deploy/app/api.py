@@ -386,7 +386,12 @@ def instances_destroyed(body: dict):
         raise ValueError('Specify exercise_id or uid; an unscoped destruction report is refused')
     with db() as conn:
         rows = conn.execute('UPDATE instances SET destroyed_at=now() WHERE destroyed_at IS NULL AND (%s::text IS NULL OR practice_id=%s) AND (%s::text IS NULL OR uid=%s) RETURNING id,practice_id,uid', (exercise_id,exercise_id,uid,uid)).fetchall()
-        audit(conn,'host','instances.destroyed',{'exercise_id':exercise_id,'uid':uid,'reason':body.get('reason','host teardown'),'count':len(rows)})
+        # Only when something was destroyed. The reap timer posts here every ten minutes
+        # whether or not a box was running, and 5,494 of the 5,496 rows this had written
+        # carried count: 0 - a record that a periodic job ran, filed in the log that is
+        # supposed to say what happened to the range.
+        if rows:
+            audit(conn,'host','instances.destroyed',{'exercise_id':exercise_id,'uid':uid,'reason':body.get('reason','host teardown'),'count':len(rows)})
     return {'destroyed':len(rows)}
 
 @app.post('/internal/web-exchange', dependencies=[Depends(web_auth)])
@@ -599,6 +604,27 @@ def read_command(command: str, exercise_id: str | None = None, uid: str | None =
         if command=='progress':
             require_staff(a)
             return {'practice':p['id'],'cadets':[queries.progress(conn,p,c) for c in queries.scoped_cadets(conn,a,section) if c['uid']!='demo']}
+        if command=='review' and not uid:
+            # The queue. `c3t review` needed a cadet's name, so a Section Leader had to
+            # already know who had handed something in and on which task - and nothing
+            # anywhere listed that. The design of these nights is deliberately paper-graded
+            # (every team task is verify: manual, and the manifests say so), which makes a
+            # sign-off the only route to a mark; the half that was missing was any way to
+            # see what was waiting for one. One upload sat unreviewed for twenty days.
+            require_staff(a)
+            scoped = {c['uid'] for c in queries.scoped_cadets(conn,a,section)}
+            waiting = [row for row in conn.execute(
+                'SELECT s.uid,s.task_id,s.submitted_at,s.artifact_hash,s.evidence,'
+                ' t.text,t.tier,t.points,t.verify'
+                ' FROM submissions s JOIN tasks t'
+                '   ON t.practice_id=s.practice_id AND t.task_id=s.task_id'
+                ' WHERE s.practice_id=%s AND s.reviewed_by IS NULL AND NOT s.accepted'
+                '   AND NOT s.verifier_error AND s.artifact_hash IS NOT NULL'
+                ' ORDER BY s.submitted_at', (p['id'],)).fetchall()
+                if row['uid'] in scoped]
+            return {'practice':p['id'],'waiting':waiting,
+                    'message':('Nothing is waiting for a sign-off.' if not waiting else
+                               f'{len(waiting)} hand-in(s) waiting for a sign-off.')}
         if command=='review':
             target = get_cadet(conn,uid or a['uid'])
             require_staff(a,target)
