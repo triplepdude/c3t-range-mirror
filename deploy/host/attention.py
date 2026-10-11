@@ -308,9 +308,72 @@ def platform():
     return out
 
 
+def unused(today=None):
+    """Nights that ran and produced nothing, and work nobody has looked at.
+
+    WHY THIS EXISTS. Between 23 SEP and 10 OCT this range held six practice nights and
+    recorded, across all of them: no exercise started, no work handed in, and after 01 OCT no
+    attendance confirmed by anybody. One cadet's upload from 21 SEP sat twenty days without a
+    decision. Every one of those facts was in the database the whole time and none of them was
+    on this screen, so the brief reported a healthy platform - approvals pending, decks built,
+    timers green - while nobody was using it.
+
+    A brief that only reports what the platform owes you cannot tell you the range has gone
+    quiet. These four checks are the ones that would have said so on the first night.
+    """
+    from admin import sql_rows
+    rows = []
+
+    waiting = sql_rows(
+        "SELECT s.uid, s.task_id, s.practice_id,"
+        " (now()::date - s.submitted_at::date) AS days"
+        " FROM submissions s WHERE s.reviewed_by IS NULL AND NOT s.accepted"
+        "  AND NOT s.verifier_error AND s.artifact_hash IS NOT NULL"
+        " ORDER BY s.submitted_at LIMIT 20")
+    if waiting:
+        oldest = max(int(row['days'] or 0) for row in waiting)
+        rows.append(item('now' if oldest >= 1 else 'soon', 'review',
+                         f"{len(waiting)} hand-in(s) waiting for a sign-off"
+                         + (f', the oldest for {oldest} days' if oldest else ''),
+                         'A manual task is only marked by a staff sign-off, so nothing here '
+                         'has scored. ' + ', '.join(f"{r['uid']} task {r['task_id']}"
+                                                    for r in waiting[:4]),
+                         'sudo c3tctl key --date today   # then: c3t review <uid> --task N --accept'))
+
+    # Practice nights behind us that recorded nothing at all.
+    quiet = sql_rows(
+        "SELECT p.date::text AS date, p.lesson,"
+        " (SELECT count(*) FROM attendance a WHERE a.practice_id=p.id) AS confirmed,"
+        " (SELECT count(*) FROM instances i WHERE i.practice_id=p.id) AS started,"
+        " (SELECT count(*) FROM submissions s WHERE s.practice_id=p.id) AS handed_in"
+        " FROM practices p"
+        " WHERE p.date < current_date AND p.date > current_date - 21"
+        "  AND (p.definition IS NULL OR p.definition->>'origin' IS DISTINCT FROM 'section-plan')"
+        " ORDER BY p.date")
+    blank = [r for r in quiet if not int(r['confirmed'] or 0)]
+    if blank:
+        rows.append(item('soon', 'attendance',
+                         f"{len(blank)} practice night(s) in the last three weeks with no "
+                         'attendance confirmed',
+                         'Attendance is written only by `c3t roster confirm`, so these nights '
+                         'have no record that anybody was there: '
+                         + ', '.join(r['date'] for r in blank[:6]),
+                         'c3t roster confirm   # the Section Leader for each section'))
+    dead = [r for r in quiet if not int(r['started'] or 0) and not int(r['handed_in'] or 0)]
+    if len(dead) >= 2:
+        rows.append(item('soon', 'engagement',
+                         f"{len(dead)} practice night(s) in a row produced no work at all",
+                         'No exercise started and nothing handed in on: '
+                         + ', '.join(r['date'] for r in dead[:6])
+                         + '. Either nobody is logging in, or something refuses them when '
+                           'they do.',
+                         'sudo c3tctl range --date <night>   # and check c3t start is accepted'))
+    return rows
+
+
 def gather(today=None):
     everything = []
-    for source in (pull_requests, plans_and_boxes, platform):
+    for source in (pull_requests, plans_and_boxes, platform, unused):
         try:
             everything.extend(source())
         except Exception as exc:                                   # noqa: BLE001

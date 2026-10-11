@@ -892,3 +892,56 @@ class UploadedDeckGateTests(unittest.TestCase):
         with patch.dict('sys.modules', {'schedule': fake}):
             with self.assertRaises(ValueError):
                 admin.deck_name_for('2026-09-22')
+
+
+class BriefNoticesAnUnusedRange(unittest.TestCase):
+    """A brief that only reports what the platform owes you cannot say the range went quiet."""
+
+    QUIET = [{'date': '2026-10-06', 'lesson': 'Bash', 'confirmed': 0, 'started': 0, 'handed_in': 0},
+             {'date': '2026-10-07', 'lesson': 'Files', 'confirmed': 0, 'started': 0, 'handed_in': 0},
+             {'date': '2026-10-08', 'lesson': 'Docker', 'confirmed': 0, 'started': 0, 'handed_in': 0}]
+    HELD = [{'uid': 's.leaderb', 'task_id': 1, 'practice_id': '2026-09-21-networking', 'days': 20}]
+
+    def brief(self, waiting, nights):
+        attention = module('attention_tests', ROOT / 'deploy/host/attention.py')
+        fake = type(sys)('admin')
+        # The nights query counts submissions in a subselect, so it contains "FROM
+        # submissions" too. Discriminate on the outer FROM, not on any mention of it.
+        fake.sql_rows = lambda statement: (
+            list(nights) if 'FROM practices p' in statement else list(waiting))
+        with patch.dict('sys.modules', {'admin': fake}):
+            return attention.unused()
+
+    def kinds(self, rows):
+        return {row['kind'] for row in rows}
+
+    def test_a_hand_in_nobody_has_looked_at_is_action_now(self):
+        rows = self.brief(self.HELD, [])
+        held = next(r for r in rows if r['kind'] == 'review')
+        self.assertEqual(held['urgency'], 'now', 'work waiting 20 days is not a "when time allows"')
+        self.assertIn('20 days', held['summary'])
+        self.assertIn('s.leaderb', held['detail'])
+
+    def test_nights_with_no_attendance_confirmed_are_named(self):
+        rows = self.brief([], self.QUIET)
+        missing = next(r for r in rows if r['kind'] == 'attendance')
+        for date in ('2026-10-06', '2026-10-08'):
+            self.assertIn(date, missing['detail'])
+
+    def test_one_quiet_night_is_not_yet_a_pattern(self):
+        # Half the calendar is not a practice night and a single blank evening happens.
+        # Two in a row is the signal; one is noise that would train somebody to ignore this.
+        rows = self.brief([], self.QUIET[:1])
+        self.assertNotIn('engagement', self.kinds(rows))
+        self.assertIn('attendance', self.kinds(rows))
+
+    def test_a_healthy_range_produces_no_items_at_all(self):
+        busy = [{'date': '2026-10-06', 'lesson': 'Bash', 'confirmed': 19, 'started': 14,
+                 'handed_in': 31}]
+        self.assertEqual(self.brief([], busy), [],
+                         'a brief that nags on a good night is a brief nobody reads')
+
+    def test_every_item_carries_a_command_somebody_can_run(self):
+        for row in self.brief(self.HELD, self.QUIET):
+            with self.subTest(kind=row['kind']):
+                self.assertTrue(row['do'], 'an item with no action is a complaint')
