@@ -192,6 +192,23 @@ def validate_definition(d):
         raise ValueError('Draft exercises cannot be deployed')
     if validate_time(d['closes']) <= validate_time(d['opens']):
         raise ValueError('Invalid exercise dates')
+    # `opens` has to fall on the night this exercise is for.
+    #
+    # Nothing tied the two together, and 2026-10-15-burp-suite shipped with
+    # opens: 2026-10-22 - a week after its own practice. queries.practice checks
+    # definition['opens'] rather than the practice window, so that night would have been
+    # closed for the whole of itself: every `c3t start` answered "The exercise is not open",
+    # with no deployment error anywhere to say why. A date that is not its own date is
+    # always a mistake, so it is refused here rather than discovered on the projector.
+    #
+    # Only the date is checked, not the time. A later opening inside the night is a
+    # legitimate choice - an assessment the lead does not want started during the lesson -
+    # and this must not quietly overrule it.
+    zone = __import__('zoneinfo').ZoneInfo(os.getenv('C3T_TIMEZONE', 'America/New_York'))
+    opens_on = validate_time(d['opens']).astimezone(zone).date()
+    if str(opens_on) != str(d['date']):
+        raise ValueError(f"Exercise {d['id']} is dated {d['date']} but opens on {opens_on}; "
+                         'an exercise must open on its own practice night.')
     if d['target']['profile'] not in ('none','personal','shared','vm'):
         raise ValueError('Invalid target profile')
     if d.get('origin')=='section-plan':
