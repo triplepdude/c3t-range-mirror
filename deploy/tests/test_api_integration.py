@@ -484,3 +484,44 @@ def test_only_staff_can_replace_a_published_deck(platform, monkeypatch, tmp_path
     with test_db() as conn:
         row = conn.execute("SELECT * FROM audit_log WHERE action='deck.upload'").fetchone()
     assert row and row['actor'] == 'leader'
+
+def test_roster_sync_audits_what_changed_and_stays_quiet_otherwise(platform):
+    """The audit log is for changes; that a periodic job ran is what journald is for.
+
+    This wrote a row naming all thirty-three accounts on every run, and the timer runs every
+    five minutes whether anybody merged anything or not. By mid-October 13,843 of 19,551 rows
+    - 70.8% of the forensic record - were identical no-ops, and the events worth having (a
+    session invalidated, an exercise started, a deck replaced) were buried among them.
+    """
+    client,host,tokens,test_db,exercise,cadets = platform
+
+    def audit_rows():
+        with test_db() as conn:
+            return conn.execute("SELECT * FROM audit_log WHERE action='roster.sync'"
+                                ' ORDER BY id').fetchall()
+
+    def auth_version(uid):
+        with test_db() as conn:
+            return conn.execute('SELECT auth_version FROM cadets WHERE uid=%s',
+                                (uid,)).fetchone()['auth_version']
+
+    settled = len(audit_rows())
+    before = auth_version('alice')
+
+    # The fixture's own sync already ran. Repeating it must add nothing.
+    for _ in range(3):
+        assert client.post('/internal/roster',json={'cadets':cadets},headers=host).status_code==200
+    assert len(audit_rows()) == settled, 'a sync that changed nothing wrote an audit row'
+    assert auth_version('alice') == before, 'a no-op sync invalidated a session'
+
+    moved = [dict(c, section='black') if c['uid']=='alice' else c for c in cadets]
+    assert client.post('/internal/roster',json={'cadets':moved},headers=host).status_code==200
+    rows = audit_rows()
+    assert len(rows) == settled + 1, 'a real change was not audited'
+    assert rows[-1]['data']['updated'] == ['alice'], rows[-1]['data']
+    assert auth_version('alice') == before + 1, 'a section move must still log them out'
+
+    dropped = [c for c in moved if c['uid'] != 'bob']
+    result = client.post('/internal/roster',json={'cadets':dropped},headers=host)
+    assert result.json()['deactivated'] == 1, result.json()
+    assert audit_rows()[-1]['data']['deactivated'] == ['bob'], audit_rows()[-1]['data']

@@ -99,6 +99,11 @@ def sync_roster(body: dict):
             raise ValueError('Workspace IDs must be non-system Unix accounts')
         seen.add(uid)
         indices.add(c['index'])
+    # What this sync actually changed, for the audit row below. Separate from `changed`
+    # further down, which decides whether to invalidate a cadet's sessions and must keep
+    # its exact meaning - this is a wider net, because a name or uid correction is worth
+    # recording even though it does not log anybody out.
+    created, updated = [], []
     with db() as conn:
         for c in rows:
             old = conn.execute('SELECT * FROM cadets WHERE uid=%s', (c['uid'],)).fetchone()
@@ -109,6 +114,12 @@ def sync_roster(body: dict):
             active = c.get('active',True)
             changed = old and (old['key_digest']!=key_digest or old['section']!=c['section'] or old['roles']!=roles or old['active']!=active)
             version = old['auth_version'] + int(bool(changed)) if old else 1
+            if not old:
+                created.append(c['uid'])
+            elif changed or old['full_name'] != c.get('full_name', c['uid']) \
+                    or old['unix_uid'] != int(c['unix_uid']) \
+                    or old['unix_gid'] != int(c.get('unix_gid', c['unix_uid'])):
+                updated.append(c['uid'])
             # joined is written here, not left to the column's CURRENT_DATE default: that
             # default is the database server's date, which is UTC, while every date the
             # platform reasons about is the local practice date. Between 2000 and midnight
@@ -121,9 +132,24 @@ def sync_roster(body: dict):
                          (c['uid'],c.get('full_name',c['uid']),c['section'],roles,active,c['index'],c['unix_uid'],c.get('unix_gid',c['unix_uid']),version,key_digest,local_date()))
             if not old or old['section'] != c['section']:
                 conn.execute('INSERT INTO section_history(uid,section,reason) VALUES(%s,%s,%s)', (c['uid'],c['section'],'roster sync' if old else 'initial'))
-        conn.execute('UPDATE cadets SET active=false,auth_version=auth_version+1 WHERE active AND NOT(uid=ANY(%s))', (list(seen),))
-        audit(conn,'host','roster.sync',{'accounts':list(seen)})
-    return {'synced':len(rows)}
+        gone = [row['uid'] for row in conn.execute(
+            'UPDATE cadets SET active=false,auth_version=auth_version+1'
+            ' WHERE active AND NOT(uid=ANY(%s)) RETURNING uid', (list(seen),)).fetchall()]
+        # Only when something moved, and naming what moved.
+        #
+        # This used to write a row listing all thirty-three account names on every run. The
+        # timer syncs every five minutes whether or not anybody merged anything, so by the
+        # middle of October 13,843 of the 19,551 rows in audit_log - 70.8% of the entire
+        # forensic record, 8.3 MB of a 21 MB database - were identical no-ops, and the events
+        # that matter (a session invalidated, an exercise started, a deck replaced) were
+        # buried among them. An audit log is for what changed; that a periodic job ran is
+        # what journald is for, and systemd already records every invocation.
+        if created or updated or gone:
+            audit(conn, 'host', 'roster.sync',
+                  {'created': created, 'updated': updated, 'deactivated': gone,
+                   'accounts': len(seen)})
+    return {'synced': len(rows), 'created': len(created), 'updated': len(updated),
+            'deactivated': len(gone)}
 
 @app.post('/internal/practices', dependencies=[Depends(host_auth)])
 def seed_practices(body: dict):
