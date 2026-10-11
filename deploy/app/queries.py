@@ -1,5 +1,6 @@
 """SELECT-only reporting shared by the API and the isolated web process."""
 from datetime import timedelta
+import os
 from statistics import median
 
 from fastapi import HTTPException
@@ -94,8 +95,27 @@ def practice(conn, exercise_id=None, require_open=False, actor=None):
         # parse_time, not fromisoformat: these values come back out of Postgres, and a
         # bare fromisoformat both rejects its offset format on 3.10 and would silently
         # accept a timestamp with no offset at all.
-        if not parse_time(definition['opens']) <= now() < parse_time(definition['closes']):
-            raise HTTPException(409, 'The exercise is not open.')
+        opens, closes = parse_time(definition['opens']), parse_time(definition['closes'])
+        if not opens <= now() < closes:
+            # Say when, not just no.
+            #
+            # "The exercise is not open." is every cadet who tried during the main lesson,
+            # told nothing about whether to come back in five minutes or next week. Across
+            # the weeks every exercise opened at 1750 inside a 1620-1820 window, so this
+            # sentence was the entire answer for 90 of every 110 minutes, and a cadet who
+            # read it had no reason to run the command again that night - or any night.
+            from zoneinfo import ZoneInfo
+            zone = ZoneInfo(os.getenv('C3T_TIMEZONE', 'America/New_York'))
+            local = opens.astimezone(zone)
+            if now() < opens:
+                when = ('at ' + local.strftime('%H%M') if local.date() == local_date()
+                        else local.strftime('on %a %d %b at %H%M'))
+                raise HTTPException(409, f"This exercise opens {when}. Until then: "
+                                         'c3t tasks to read what is coming, c3t drills for '
+                                         "your section's board.")
+            raise HTTPException(409, 'This exercise closed '
+                                     + closes.astimezone(zone).strftime('on %a %d %b at %H%M')
+                                     + '. c3t exercises lists what is open.')
     return row
 
 def scoped_cadets(conn, actor, section=None):
