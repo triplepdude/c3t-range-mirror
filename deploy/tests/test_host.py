@@ -1065,3 +1065,54 @@ class ReapTellsTheDatabaseWhatItDestroyed(unittest.TestCase):
         # every practice they have ever started.
         posted = self.reap(['a.cadet', '', ':2026-10-14-nmap'])
         self.assertEqual([p for p, _ in posted if p == '/internal/instances-destroyed'], [])
+
+
+class DoctorNoticesAUnitThatIsNotScheduled(unittest.TestCase):
+    """Counting what is there can never notice what is not.
+
+    check_units counted `systemctl list-timers c3t-*` and reported "N timers scheduled, none
+    failed". A timer somebody disabled, or that an upgrade never enabled, is not failed - it
+    is absent, the count silently drops by one, and the check stays green. That is exactly
+    the failure its own docstring calls the quietest this platform has.
+    """
+
+    def doctor(self, states, config=None):
+        def fake_run(argv, **kwargs):
+            out = ''
+            if argv[:2] == ['systemctl', 'list-units']:
+                out = ''
+            elif argv[:2] == ['systemctl', 'is-enabled']:
+                out = states.get(argv[2], 'enabled')
+            return type('R', (), {'stdout': out, 'returncode': 0})()
+        with patch.object(admin, 'run', fake_run), \
+             patch.object(admin, 'read_config', lambda: config or {}):
+            return admin.check_units()
+
+    def test_a_disabled_timer_fails_the_check_and_is_named(self):
+        with self.assertRaises(ValueError) as caught:
+            self.doctor({'c3t-backup.timer': 'disabled'})
+        message = str(caught.exception)
+        self.assertIn('c3t-backup.timer', message)
+        self.assertIn('disabled', message)
+        self.assertIn('systemctl enable', message, 'a failure with no remedy is a complaint')
+
+    def test_a_unit_that_was_never_installed_is_caught_too(self):
+        with self.assertRaises(ValueError) as caught:
+            self.doctor({'c3t-deck-upload.path': ''})
+        self.assertIn('absent', str(caught.exception))
+
+    def test_everything_enabled_passes_and_counts_what_it_checked(self):
+        result = self.doctor({})
+        self.assertIn('units scheduled', result)
+        self.assertIn('none failed', result)
+
+    def test_the_off_host_copy_being_off_by_choice_is_not_a_failure(self):
+        # With no destination it fails every week by design, so bootstrap disables it when
+        # config says so. Flagging an operator's decision is how a check gets ignored.
+        result = self.doctor({'c3t-offhost-backup.timer': 'disabled'},
+                             config={'offhost_backup': 'disabled'})
+        self.assertIn('disabled by config', result)
+
+    def test_but_it_is_a_failure_when_config_did_not_ask_for_that(self):
+        with self.assertRaises(ValueError):
+            self.doctor({'c3t-offhost-backup.timer': 'disabled'}, config={})

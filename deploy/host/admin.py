@@ -1155,9 +1155,38 @@ def check_units():
     names = [word for word in failed if word.startswith('c3t-')]
     if names:
         raise ValueError('failed: ' + ', '.join(names) + ' (journalctl -u ' + names[0] + ' -n 50)')
-    timers = run(['systemctl', 'list-timers', '--no-legend', '--plain', 'c3t-*'],
-                 capture_output=True, check=False).stdout.splitlines()
-    return f'{len([t for t in timers if t.strip()])} timers scheduled, none failed'
+    # Against the units this repository ships, not against whatever is currently scheduled.
+    #
+    # This counted `systemctl list-timers c3t-*` and said "N timers scheduled, none failed".
+    # A timer that somebody disabled, or that an upgrade never enabled, is not failed - it is
+    # absent. The count quietly dropped by one and the check stayed green, which is precisely
+    # the failure the docstring above calls the quietest this platform has. Counting what is
+    # there can never notice what is not.
+    expected = sorted(path.name for path in (SOURCE / 'deploy/host/systemd').glob('*')
+                      if path.suffix in ('.timer', '.path'))
+    # One deliberate exception. With no destination configured the off-host copy fails every
+    # week by design, so bootstrap disables it when config.yml says so; flagging that here
+    # would turn an operator's decision into a permanent red tick, which is how a check
+    # teaches people to ignore it.
+    optional = set()
+    try:
+        if str(read_config().get('offhost_backup', '')).lower() == 'disabled':
+            optional.add('c3t-offhost-backup.timer')
+    except (OSError, ValueError):
+        pass
+    missing = []
+    for unit in expected:
+        if unit in optional:
+            continue
+        state = run(['systemctl', 'is-enabled', unit],
+                    capture_output=True, check=False).stdout.strip()
+        if state != 'enabled':
+            missing.append(f'{unit} is {state or "absent"}')
+    if missing:
+        raise ValueError('not scheduled: ' + '; '.join(missing)
+                         + ' (sudo systemctl enable --now ' + missing[0].split()[0] + ')')
+    return (f'{len(expected) - len(optional)} of {len(expected)} units scheduled, none failed'
+            + (f'; {", ".join(sorted(optional))} disabled by config' if optional else ''))
 
 
 def check_backup():
