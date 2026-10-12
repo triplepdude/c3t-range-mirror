@@ -958,6 +958,7 @@ def submit(conn,a,p,command,body):
     if not task:
         raise HTTPException(404,'Unknown task')
     uid, reviewed, sha, error, score = a['uid'],None,None,False,None
+    awaiting = False
     if command=='review':
         uid = body['uid']
         target = get_cadet(conn,uid)
@@ -1035,11 +1036,17 @@ def submit(conn,a,p,command,body):
                     evidence += '\nVerifier unavailable — Section Leader may review manually.'
             elif task['verify']=='manual':
                 evidence += '\nAwaiting Section Leader review'
+                # Said out loud, because accepted=false is the only other thing the caller
+                # has to go on and it is indistinguishable from a rejection. Every team task
+                # on every night is manual, so this is the ordinary outcome of doing the work
+                # correctly - and the CLI was printing it in red as "[FAIL] not accepted".
+                awaiting = True
     if error:
         accepted = False
     conn.execute('INSERT INTO submissions(practice_id,task_id,uid,accepted,evidence,verifier_error,artifact_hash,reviewed_by,score) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s)', (p['id'],task_id,uid,accepted,evidence[:16000],error,sha,reviewed,score))
     audit(conn,a['uid'],'task.'+command,{'practice':p['id'],'task':task_id,'uid':uid,'accepted':accepted,'verifier_error':error,'score':score})
-    return {'accepted':accepted,'verifier_error':error,'evidence':evidence,'artifact_hash':sha,'score':score}
+    return {'accepted':accepted,'verifier_error':error,'evidence':evidence,'artifact_hash':sha,
+            'score':score,'awaiting_review':awaiting}
 
 def htb_write(conn,a,action,body):
     rows = queries.async_rows(conn,a,body.get('window_id'))

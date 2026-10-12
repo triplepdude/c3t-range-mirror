@@ -356,6 +356,18 @@ def promote_images(sha):
 SECTION_OPENS, SECTION_CLOSES = dt.time(17, 15), dt.time(18, 20)
 
 
+def board_minutes():
+    """How long a Drill Board is open, in minutes, plus a little slack.
+
+    The slack is because a cadet who starts their box at 1715 exactly is the exception; one
+    who starts at 1719 and is still working at 1820 is the rule, and `c3t extend` should be
+    for a deliberate choice rather than for the clock being wrong.
+    """
+    opens = dt.datetime.combine(dt.date(2000, 1, 1), SECTION_OPENS)
+    closes = dt.datetime.combine(dt.date(2000, 1, 1), SECTION_CLOSES)
+    return int((closes - opens).total_seconds() // 60) + 10
+
+
 def board_definition(day, section, plan, sha):
     """One merged section plan as an exercise definition. Data only, by construction.
 
@@ -379,7 +391,15 @@ def board_definition(day, section, plan, sha):
         'mode': 'practice',
         'opens': dt.datetime.combine(day, SECTION_OPENS, zone).isoformat(),
         'closes': dt.datetime.combine(day, SECTION_CLOSES, zone).isoformat(),
-        'target': (catalogue.manifest_target(plan['target']) if plan.get('target')
+        # The box has to outlast the block it is for.
+        #
+        # manifest_target takes ttl_minutes from the catalogue, which is 45 - comfortable
+        # when a board ran 1715 to 1750. The block runs to 1820 now, so a 45-minute box died
+        # at 1800 and took the last twenty minutes of the Section Leader's own time with it,
+        # mid-drill, for every cadet at once. Derived from the window rather than written
+        # down again, so the next schedule change carries it.
+        'target': (dict(catalogue.manifest_target(plan['target']),
+                        ttl_minutes=board_minutes()) if plan.get('target')
                    else {'profile': 'none'}),
         'tasks': [board_task(index, spec, plan.get('target'))
                   for index, spec in enumerate(plan.get('drill_specs')

@@ -117,7 +117,12 @@ def parser():
     prof.add_argument('--edit',action='store_true',help='open it in your editor, creating it first')
     help_cmd = sub.add_parser('help')
     help_cmd.add_argument('topic',nargs='?')
-    flag = sub.add_parser('submit'); flag.add_argument('task_id',type=int); flag.add_argument('flag')
+    flag = sub.add_parser('submit'); flag.add_argument('task_id',type=int)
+    # nargs='+', because plenty of accepted answers are phrases - "svc backup", "the intake
+    # log", "500 unknown verb" - and a single positional turned those into an argparse error
+    # about unrecognized arguments. Joined with single spaces, which is exactly what
+    # grade_answer normalises to anyway, so quoting still works and not quoting now does too.
+    flag.add_argument('flag', nargs='+', metavar='ANSWER')
     check = sub.add_parser('check'); check.add_argument('task_id',type=int)
     upload = sub.add_parser('upload'); upload.add_argument('task_id',type=int); upload.add_argument('file')
     notes = sub.add_parser('notes'); notes.add_argument('--file')
@@ -673,7 +678,17 @@ def display(value, mode='auto', exercise=None):
     if 'url' in value:
         print(value['url']); print(value['message']); return
     if 'accepted' in value:
-        print(colour('[OK] accepted' if value['accepted'] else '[FAIL] not accepted','ok' if value['accepted'] else 'fail',mode))
+        # Three outcomes, not two. A manual task is marked by a person, so handing one in
+        # returns accepted=false - the same value a wrong flag returns. This printed
+        # "[FAIL] not accepted" in red at a cadet who had just done the work correctly, on
+        # every team task of every night, and exited 1 so a script would read it as an error.
+        if value.get('awaiting_review'):
+            print(colour('[>>] handed in', 'accent', mode))
+            print('Your Section Leader signs this one off. '
+                  'It is on their queue now; nothing more to do.')
+        else:
+            print(colour('[OK] accepted' if value['accepted'] else '[FAIL] not accepted',
+                         'ok' if value['accepted'] else 'fail', mode))
         if value.get('evidence'):
             print(value['evidence'])
         return
@@ -1986,7 +2001,10 @@ names a target is also something your cadets can `c3t start`.
         elif command in ('submit','check','upload'):
             body['task_id'] = args.task_id
             if command=='submit':
-                body['flag'] = args.flag
+                # nargs='+' gives a list. Joined with single spaces, which is what
+                # grade_answer collapses to, so `c3t submit 1 svc backup` and
+                # `c3t submit 1 "svc  backup"` reach the grader identically.
+                body['flag'] = ' '.join(args.flag) if isinstance(args.flag, list) else args.flag
             elif command=='upload':
                 body.update(file_data(args.file))
             result = request(command,body)
@@ -2120,7 +2138,9 @@ names a target is also something your cadets can `c3t start`.
             print(json.dumps(result,ensure_ascii=False))
         else:
             display(result, args.color, args.exercise)
-        return 1 if result.get('accepted') is False else 0
+        # Filed for review is not a failure, so it is not a non-zero exit either.
+        return 1 if result.get('accepted') is False \
+            and not result.get('awaiting_review') else 0
     except (OSError,RuntimeError,ValueError) as exc:
         print(colour('[FAIL] '+str(exc)+draft_kept(),'fail',args.color),file=sys.stderr)
         return 1
