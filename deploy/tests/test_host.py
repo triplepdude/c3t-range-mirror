@@ -1153,3 +1153,32 @@ class DisabledByConfigIsARuleNotAUnit(unittest.TestCase):
                 # and a destination configured is not permission to be off either
                 with self.assertRaises(ValueError):
                     self.units({unit: 'disabled'}, {key: '/srv/elsewhere'})
+
+
+class TheAnswerGateFailsClosed(unittest.TestCase):
+    """"Nothing leaked" and "I could not check" must not be the same answer.
+
+    sql_rows returns [] for no rows and [] for could-not-ask. For every other caller that is
+    harmless; for this one it is the only gate between an unauthenticated /decks/ page and a
+    published answer key, so an outage used to publish the deck.
+    """
+
+    def test_an_unreachable_database_raises_rather_than_reporting_no_leak(self):
+        with patch.object(admin, 'sql_rows', lambda statement: []):
+            with self.assertRaises(admin.LeakCheckUnavailable):
+                admin.leaked_answers('2026-10-14', 'any slide text at all')
+
+    def test_a_reachable_database_with_no_answers_is_a_clean_pass(self):
+        def rows(statement):
+            return [{'reachable': 1}] if 'reachable' in statement else []
+        with patch.object(admin, 'sql_rows', rows):
+            self.assertEqual(admin.leaked_answers('2026-10-14', 'clean slides'), [])
+
+    def test_and_a_real_leak_is_still_caught(self):
+        def rows(statement):
+            if 'reachable' in statement:
+                return [{'reachable': 1}]
+            return [{'definition': {'answers': ['svc_backup']}}]
+        with patch.object(admin, 'sql_rows', rows):
+            self.assertEqual(admin.leaked_answers('2026-10-14', 'the account is svc_backup'),
+                             ['svc_backup'])

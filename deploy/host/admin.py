@@ -2693,6 +2693,10 @@ def deck_text(path):
     return ' '.join(words)
 
 
+class LeakCheckUnavailable(RuntimeError):
+    """The answer check could not be run. Never treat this as "nothing leaked"."""
+
+
 def leaked_answers(date, text):
     """Accepted drill answers for this night that the uploaded slides print.
 
@@ -2705,6 +2709,16 @@ def leaked_answers(date, text):
     three character answer is not given away by appearing somewhere, and matching them
     would refuse every deck.
     """
+    # Prove the database answers before trusting an empty answer list.
+    #
+    # sql_rows returns [] for "no rows" and [] for "could not ask" - psql missing, the
+    # container down, the query rejected. For every other caller that is a fine conflation;
+    # for this one it is the difference between "this deck leaks nothing" and "I have no idea
+    # what this deck leaks", on the single gate standing between an unauthenticated /decks/
+    # page and a published answer key. An outage must not publish the deck.
+    if not sql_rows('SELECT 1 AS reachable'):
+        raise LeakCheckUnavailable(
+            'the database did not answer, so the deck could not be checked for drill answers')
     haystack = ' '.join(str(text).lower().split())
     found = []
     for row in sql_rows("SELECT definition FROM tasks WHERE practice_id IN"
@@ -2794,7 +2808,16 @@ def publish_uploads(dry_run=False):
         except Exception as exc:                                       # noqa: BLE001
             refuse(f'that .pptx could not be opened ({type(exc).__name__})')
             continue
-        leaked = leaked_answers(date, text)
+        try:
+            leaked = leaked_answers(date, text)
+        except LeakCheckUnavailable as exc:
+            # Left staged, not refused: the upload is fine as far as anybody knows, and the
+            # next run publishes it. Refusing would discard a Section Leader's work over an
+            # outage that had nothing to do with them.
+            print(f'{date}: held back ({who}): {exc}. It stays queued; run '
+                  '"sudo c3tctl deck publish-upload" when the platform is back.',
+                  file=sys.stderr)
+            continue
         if leaked:
             # The one refusal that is not about file formats. /decks/ has no login in front
             # of it, so a deck that prints an accepted answer hands every cadet a graded

@@ -381,9 +381,58 @@ def unused(today=None):
     return rows
 
 
+def credentials():
+    """Two things about who can log in as whom, which nothing else looks at.
+
+    Both need a person to decide, which is exactly why they belong on this screen rather
+    than in a fix: the platform cannot know which of three cadets owns a shared key, and it
+    cannot know whether a first-login password has been used yet.
+    """
+    from admin import sql_rows
+    rows = []
+
+    shared = sql_rows(
+        "SELECT key_digest, count(*) AS accounts,"
+        " string_agg(uid || CASE WHEN array_length(roles,1) IS NULL THEN ''"
+        "   ELSE ' (' || array_to_string(roles,',') || ')' END, ', ' ORDER BY uid) AS who"
+        " FROM cadets WHERE active AND key_digest <> ''"
+        " GROUP BY 1 HAVING count(*) > 1")
+    for row in shared:
+        who = str(row.get('who') or '')
+        staff = any(role in who for role in ('section_leader', 'xo', 'cic', 'platform_owner'))
+        rows.append(item('now' if staff else 'soon', 'credentials',
+                         f"One SSH key authorises {row.get('accounts')} accounts"
+                         + (' - including staff' if staff else ''),
+                         'Whoever holds that private key can log in as any of them'
+                         + (', and a Section Leader confirms attendance and signs off drills'
+                            if staff else '') + ': ' + who
+                         + '. The platform cannot tell which one owns it; ask them, then '
+                           'correct c3t-roster so each account carries its own key.',
+                         'sudo c3tctl roster show   # then a c3t-roster pull request'))
+
+    # First-login passwords, in the clear, for as long as the file exists.
+    handout = Path('/etc/c3t/gitea-cadet-users.txt')
+    try:
+        lines = [line for line in handout.read_text().splitlines()
+                 if line.strip() and not line.lower().startswith('username')]
+    except OSError:
+        lines = []
+    if lines:
+        rows.append(item('later', 'credentials',
+                         f'{len(lines)} first-login Gitea passwords are still on disk in '
+                         'the clear',
+                         f'{handout} also carries their .edu addresses. It is root-only and '
+                         'it is in the backup. Once everybody has signed in and set their '
+                         'own password it is a list of live credentials with no remaining '
+                         'purpose.',
+                         f'sudo shred -u {handout}   # once you have confirmed they have all '
+                         'signed in'))
+    return rows
+
+
 def gather(today=None):
     everything = []
-    for source in (pull_requests, plans_and_boxes, platform, unused):
+    for source in (pull_requests, plans_and_boxes, platform, unused, credentials):
         try:
             everything.extend(source())
         except Exception as exc:                                   # noqa: BLE001
