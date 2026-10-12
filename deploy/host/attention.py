@@ -345,7 +345,10 @@ def unused(today=None):
                          'A manual task is only marked by a staff sign-off, so nothing here '
                          'has scored. ' + ', '.join(f"{r['uid']} task {r['task_id']}"
                                                     for r in waiting[:4]),
-                         'sudo c3tctl key --date today   # then: c3t review <uid> --task N --accept'))
+                         'sudo c3tctl key --date today   # then, naming the instrument: '
+                         'c3t --exercise ' + str(waiting[0]['practice_id'])
+                         + ' review ' + str(waiting[0]['uid'])
+                         + ' --task ' + str(waiting[0]['task_id']) + ' --accept --reason "..."'))
 
     # Practice nights behind us that recorded nothing at all.
     quiet = sql_rows(

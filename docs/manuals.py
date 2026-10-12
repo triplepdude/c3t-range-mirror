@@ -363,8 +363,8 @@ already knows which one is yours.
 
 ```
 c3t review                  pick a cadet, pick a task, accept, reject or part marks
-c3t review a.cadet --task 2 --accept --reason "explained the flags"
-c3t review a.cadet --task 8 --accept --score 12 --reason "ran, no SUID section"
+c3t --exercise board review a.cadet --task 2 --accept --reason "explained the flags"
+c3t --exercise board review a.cadet --task 8 --accept --score 12 --reason "no SUID section"
 c3t report --week           your section's week, for the AAR you owe the XO
 ```
 

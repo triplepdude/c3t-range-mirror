@@ -413,17 +413,27 @@ def review_queue(value, mode='auto'):
                        f"  {row.get('points')} pts  {when}", 'muted', mode))
         for line in textwrap.wrap(task_parts(str(row.get('text') or ''))[0], 68) or ['']:
             print('      ' + line)
-        print('      ' + colour(f"c3t review {row.get('uid')} --task {row.get('task_id')}"
+        # --exercise, named. A night with Drill Boards has five instruments open at once, so
+        # the API refuses an unqualified review and tells you to name one (api.py:794) - and
+        # every practice in the calendar except two carries four boards. This screen was
+        # printing the unqualified form, so the command the platform itself handed a Section
+        # Leader answered 409 on the only nights it would ever be typed on.
+        #
+        # Printed rather than defaulted: the guard exists so a mark cannot land on the team
+        # task when somebody meant the board's task of the same number, and quietly choosing
+        # for them would be the mistake it is there to stop.
+        named = f"c3t --exercise {value.get('practice')} review {row.get('uid')}"
+        print('      ' + colour(f"{named} --task {row.get('task_id')}"
                                 ' --accept --reason "..."', 'accent', mode))
         if row.get('artifact_hash'):
-            print('      ' + colour(f"c3t review {row.get('uid')} "
-                                    f"--download {row['artifact_hash'][:16]}... --output work",
-                                    'muted', mode))
+            print('      ' + colour(f"{named} --download {row['artifact_hash'][:16]}..."
+                                    ' --output work', 'muted', mode))
     print('  ' + colour(mark['rule'] * 74, 'muted', mode))
     print('  ' + colour('Part marks:', 'muted', mode)
           + colour(' --score N', 'accent', mode)
           + colour('   Everything for one cadet:', 'muted', mode)
-          + colour(' c3t review <uid>', 'accent', mode) + '\n')
+          + colour(f" c3t --exercise {value.get('practice')} review <uid>", 'accent', mode)
+          + '\n')
 
 
 def deck_list(value, mode='auto'):
@@ -1909,8 +1919,8 @@ learn the flags, and they are all still there when you want them.
 The same things, typed, for a script or a hurry:
 
   c3t roster confirm --present a.cadet --late s.smith --excused z.ning "ACFT retest"
-  c3t review a.cadet --task 2 --accept --reason "explained the flags"
-  c3t review a.cadet --task 8 --accept --score 12 --reason "report ran, no SUID section"
+  c3t --exercise board review a.cadet --task 2 --accept --reason "explained the flags"
+  c3t --exercise board review a.cadet --task 8 --accept --score 12 --reason "no SUID section"
   c3t htb review a.cadet --confirm | --reject --reason TEXT
   c3t thm set a.cadet 55 --path NCL
 
