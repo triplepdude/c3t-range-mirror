@@ -1778,12 +1778,18 @@ a practice day, and what runs each of these for you:
 
 and once a week, on a Sunday morning, which is not a practice day:
 
-  0200   c3t-backup.timer       backup                 local snapshot, two weeks kept
+  0200   c3t-backup.timer       backup                 local snapshot; `backup` drops any
+                                                       older than backup_retention_days
   0300   c3t-offsite.timer      offsite                the public rebuild seed, to GitHub
   0400   c3t-offhost-backup.timer   backup --offhost   only if config.yml names a destination
-  0430   c3t-prune.timer        prune                  drops snapshots past the retention window
+  0430   c3t-prune.timer        (no c3tctl command)    docker builder prune, build cache only
 
 so running these by hand is for when the timer has not come round yet, or has failed.
+There is no `c3tctl prune`: this line used to claim one, and to credit it with dropping
+snapshots past the retention window. It does neither. Snapshot retention happens inside
+`backup` immediately after it takes one, and the 0430 timer prunes Docker's build cache -
+so an operator reading that believed their backups were being aged out by a unit that has
+never touched them.
 
 examples:
   sudo c3tctl doctor --network
