@@ -172,8 +172,52 @@ def approve(repository=None, number=None, listing=False):
         approved = False
     # delete_branch_after_merge stays off: a deleted branch is what breaks a reopened pull
     # request, and the branch costs nothing.
-    gitea_api(base + '/merge', {'Do': 'merge', 'delete_branch_after_merge': False},
-              method='POST', token_file=APPROVER_TOKEN)
+    #
+    # The merge is the one call here that was unguarded, and Gitea answers a refusal with 405
+    # and the reason in the body. urllib raises HTTPError, which stringifies as "HTTP Error
+    # 405: Method Not Allowed" and throws the body away, so the operator got a status line
+    # describing an HTTP verb for a refusal that was actually "The head branch is behind the
+    # base branch". That happened twice on 16 SEP and cost an evening.
+    #
+    # So: say what Gitea said. And for the one refusal that has an obvious remedy - a branch
+    # that main has moved past - take it, once, then merge. Updating a branch is a merge from
+    # main into it, which changes the head commit, so CI has to pass again on the new commit
+    # before the deploy gate will accept it; that is the gate working, and the message says so
+    # rather than leaving somebody to guess why a green pull request stopped being green.
+    def merge_now():
+        gitea_api(base + '/merge', {'Do': 'merge', 'delete_branch_after_merge': False},
+                  method='POST', token_file=APPROVER_TOKEN)
+
+    def refusal(exc):
+        try:
+            detail = json.loads(exc.read() or b'{}')
+        except (ValueError, OSError):
+            detail = {}
+        return str(detail.get('message') or detail.get('error') or '').strip()
+
+    try:
+        merge_now()
+    except urllib.error.HTTPError as exc:
+        why = refusal(exc)
+        if 'behind' not in why.lower():
+            raise ValueError(f'Gitea refused the merge of {repository} #{number}: '
+                             + (why or f'HTTP {exc.code} with no reason given')) from exc
+        print(f'  behind main   {why}')
+        try:
+            gitea_api(base + '/update', {'style': 'merge'}, method='POST',
+                      token_file=APPROVER_TOKEN)
+        except urllib.error.HTTPError as update_exc:
+            raise ValueError(f'{repository} #{number} is behind main and could not be '
+                             'updated: ' + (refusal(update_exc) or f'HTTP {update_exc.code}')
+                             + f'. Update the branch in Gitea and re-run: '
+                               f'sudo c3tctl approve {repository} {number}') from update_exc
+        moved = gitea_api(base)['head']['sha']
+        raise ValueError(
+            f'  updated     {repository} #{number} onto main; its head is now {moved[:12]}.\n'
+            '  not merged  that is a new commit, so the sealed worker has to pass it before '
+            'the deploy gate will take it.\n'
+            f'  next        sudo c3tctl approve {repository} {number}   (once c3t/exercise '
+            'is green on the new commit; c3t-ci.timer picks it up within two minutes)')
     merged = gitea_api(base)
     print(f'  approved as {who}' if approved else
           f'  no approval  {who} opened this one, and Gitea never lets an author approve '

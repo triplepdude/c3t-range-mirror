@@ -945,3 +945,77 @@ class BriefNoticesAnUnusedRange(unittest.TestCase):
         for row in self.brief(self.HELD, self.QUIET):
             with self.subTest(kind=row['kind']):
                 self.assertTrue(row['do'], 'an item with no action is a complaint')
+
+
+class ApproveSaysWhatGiteaSaid(unittest.TestCase):
+    """A refusal has a reason, and 405 is not it.
+
+    Gitea answers a refused merge with 405 and the reason in the body. urllib raises
+    HTTPError, which stringifies as "HTTP Error 405: Method Not Allowed" and discards the
+    body, so the operator was handed a sentence about an HTTP verb when what Gitea had
+    actually said was "The head branch is behind the base branch". That happened twice on
+    16 SEP and cost an evening.
+    """
+
+    BEHIND = 'The head branch is behind the base branch'
+
+    def refuse(self, message, code=405):
+        import io, urllib.error
+        return urllib.error.HTTPError(
+            'https://172.31.1.2/git/api/v1/x', code, 'Method Not Allowed', {},
+            io.BytesIO(json.dumps({'message': message}).encode()))
+
+    def run_approve(self, merge_raises, update_raises=None, head='a' * 40):
+        calls = []
+        def fake(path, data=None, method=None, token_file='gitea-token'):
+            calls.append(path)
+            if path.endswith('/merge'):
+                if merge_raises:
+                    raise merge_raises
+                return {}
+            if path.endswith('/update'):
+                if update_raises:
+                    raise update_raises
+                return {}
+            if path == '/user':
+                return {'login': 'r.ott'}
+            if path.endswith('/reviews'):
+                return {}
+            return {'state': 'open', 'head': {'ref': 'topic', 'sha': head,
+                                              'repo': {'name': 'c3t-exercises'}}}
+        with patch.object(admin, 'gitea_api', fake), \
+             patch.object(admin, 'platform_status',
+                          lambda repo, sha: {'status': 'success'}), \
+             patch.dict(os.environ, {'SUDO_USER': 'r.ott'}, clear=False), \
+             patch.object(admin, 'CONFIG_DIR', self.config):
+            with self.assertRaises(ValueError) as caught:
+                admin.approve('c3t-exercises', 8)
+        return str(caught.exception), calls
+
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.config = Path(self.tmp.name)
+        (self.config / 'gitea-approver-token').write_text('a' * 48)
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_an_unexplained_refusal_quotes_gitea_rather_than_the_status_line(self):
+        message, _ = self.run_approve(self.refuse('Pull request has merge conflicts'))
+        self.assertIn('merge conflicts', message)
+        self.assertNotIn('Method Not Allowed', message,
+                         'the operator was told the HTTP verb again instead of the reason')
+
+    def test_a_branch_behind_main_is_updated_and_the_next_step_is_named(self):
+        message, calls = self.run_approve(self.refuse(self.BEHIND))
+        self.assertTrue(any(c.endswith('/update') for c in calls),
+                        'a branch behind main has an obvious remedy and it was not taken')
+        self.assertIn('sudo c3tctl approve c3t-exercises 8', message,
+                      'it updated the branch and did not say what to do next')
+        self.assertIn('sealed worker', message,
+                      'a new head commit needs CI again, and that must not be a surprise')
+
+    def test_an_update_that_itself_fails_says_so_and_does_not_claim_success(self):
+        message, _ = self.run_approve(self.refuse(self.BEHIND),
+                                      update_raises=self.refuse('Not allowed', code=403))
+        self.assertIn('could not be updated', message)
+        self.assertIn('Not allowed', message)
