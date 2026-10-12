@@ -6,5 +6,11 @@ After=c3t.service
 [Service]
 Type=oneshot
 UMask=0022
-ExecStart=/usr/bin/flock -n /run/c3t-deck-upload.lock /usr/local/sbin/c3tctl deck publish-upload
+# -w, not -n. One upload changes this directory more than once (the sidecar, then the
+# .part, then the rename), so systemd queues a second activation while the first run is
+# still opening the pptx and querying the database. With -n that second run cannot take
+# the lock, exits 1, and systemd marks the unit failed - so a deck that published
+# perfectly turns the next `c3tctl doctor` red. Waiting serialises them instead; the
+# second run finds the directory already drained and says so.
+ExecStart=/usr/bin/flock -w 120 /run/c3t-deck-upload.lock /usr/local/sbin/c3tctl deck publish-upload
 TimeoutStartSec=180

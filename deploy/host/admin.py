@@ -2594,7 +2594,8 @@ The CIC gets the new records in their login banner; this is the whole file.""")
                 raise ValueError('An exemption needs --reason. Somebody will read this in '
                                  'November and "why is black exempt?" should not be archaeology.')
             print(request('/internal/thm-exemptions',
-                          {'section': args.section, 'reason': args.reason}))
+                          {'section': args.section, 'reason': args.reason,
+                           'set_by': os.environ.get('SUDO_USER')}))
     elif args.command == 'thm':
         rows = [{'uid': args.uid, 'percent': args.percent, 'path': args.path}] if args.action == 'set' else list(csv.DictReader(args.file.open()))
         for row in rows:
@@ -2703,6 +2704,23 @@ def leaked_answers(date, text):
     return sorted(set(found))
 
 
+def retire_deck(path):
+    """Move a published deck out of the served directory, keeping a copy.
+
+    The unlink this replaces was the one place a deck could be destroyed outright. Only the
+    file at the exact target name was ever copied aside; any OTHER deck for the same date -
+    which is what a renamed topic leaves behind - was deleted with nothing kept, while the
+    upload page was telling the Section Leader "The platform keeps the deck it had, and the
+    XO can put it back".
+    """
+    DECK_SUPERSEDED.mkdir(parents=True, exist_ok=True)
+    keep = DECK_SUPERSEDED / f'{path.name}.{int(path.stat().st_mtime)}'
+    shutil.copyfile(path, keep)
+    os.chmod(keep, 0o640)
+    path.unlink()
+    return keep
+
+
 def publish_uploads(dry_run=False):
     """Put staged Section Leader decks on the web, or say why not.
 
@@ -2718,6 +2736,16 @@ def publish_uploads(dry_run=False):
     published = []
     for source in staged:
         date = source.stem
+        # The stem becomes a filename, a schedule lookup and - in leaked_answers below - an
+        # SQL literal, because sql_rows takes no bound parameters. The API validates this at
+        # upload time, but this directory is writable by the web-facing container and the
+        # only thing that would otherwise stop a crafted name reaching that query is
+        # deck_name_for happening to raise first. That is an ordering, not a check, and it
+        # is the single gate standing between an unauthenticated /decks/ URL and a published
+        # answer key. So it is checked here too, first.
+        if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', date, re.ASCII):
+            print(f'{source.name}: ignored, not a date', file=sys.stderr)
+            continue
         sidecar = source.with_suffix('.json')
         try:
             meta = json.loads(sidecar.read_text())
@@ -2773,7 +2801,7 @@ def publish_uploads(dry_run=False):
         os.replace(existing.with_suffix('.new'), existing)
         for other in DECKS.glob(f'{date}-*.pptx'):
             if other.name != name:
-                other.unlink()
+                retire_deck(other)
         try:
             built = json.loads(DECK_MANIFEST.read_text())
         except (OSError, ValueError):
@@ -2952,7 +2980,7 @@ def build_deck(day, force=False):
 
     for other in DECKS.glob(f'{date}-*.pptx'):
         if other.name != name:          # the topic was renamed; do not leave both on the web
-            other.unlink()
+            retire_deck(other)
     built[date] = {**stamp, 'file': name, 'at': dt.datetime.now().astimezone().isoformat(timespec='seconds')}
     atomic_write(DECK_MANIFEST, json.dumps(built, indent=2, sort_keys=True), mode=0o644)
     deck_index()

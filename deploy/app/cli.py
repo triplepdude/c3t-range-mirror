@@ -147,12 +147,6 @@ def parser():
 def dim_note(text, mode):
     return colour(text,'muted',mode)
 
-def state_line(task, mode):
-    state = task['status']
-    marker,style = {'complete':('[OK]','ok'),'attempted':('[..]','warning'),
-                    'awaiting_review':('[>>]','accent'),'not_started':('[--]','muted')}[state]
-    note = ' [verifier error: ask SL]' if task.get('verifier_error') else ''
-    return f"{task['task_id']:>2}  {task['tier'].upper():6} {task['text']}  "+colour(f'{marker} {state.replace("_"," ")}',style,mode)+note
 
 TIER_STYLE = {'all': 'accent', 'grey+': 'grey', 'gold+': 'gold', 'black': 'black'}
 

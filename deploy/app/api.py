@@ -468,10 +468,17 @@ def admin_thm_exempt(body: dict):
         reason = ' '.join(str(body.get('reason') or '').split())[:200]
         if not reason:
             raise ValueError('An exemption needs a reason; it outlives whoever set it.')
+        # Whoever typed sudo, when the host knows and the account is on the roster.
+        # This was a hardcoded None, so schema.sql's `set_by text REFERENCES cadets(uid)` -
+        # there precisely so November's reader knows who decided - could never be filled,
+        # and `c3tctl thm exemptions` prints "(set by ...)" only when it is, which was never.
+        who = str(body.get('set_by') or '') or None
+        if who and not conn.execute('SELECT 1 FROM cadets WHERE uid=%s',(who,)).fetchone():
+            who = None
         conn.execute('INSERT INTO thm_exemptions(section,reason,set_by) VALUES(%s,%s,%s)'
                      ' ON CONFLICT(section) DO UPDATE SET reason=EXCLUDED.reason,'
-                     ' set_by=EXCLUDED.set_by,set_at=now()', (section, reason, None))
-        audit(conn,'host','thm.exempt',{'section':section,'reason':reason})
+                     ' set_by=EXCLUDED.set_by,set_at=now()', (section, reason, who))
+        audit(conn,'host','thm.exempt',{'section':section,'reason':reason,'set_by':who})
         return {'section':section,'exempt':True,'reason':reason,
                 'message':f'{section} is exempt from TryHackMe: {reason}'}
 
@@ -929,6 +936,9 @@ def submit(conn,a,p,command,body):
                 raise ValueError('This task does not accept an artifact.')
             sha,path = store_artifact(body)
             accepted,evidence = task['verify']=='artifact',f'Artifact SHA256 {sha}'
+            said = ' '.join(str(body.get('note') or '').split())[:600]
+            if said:
+                evidence += f'\nCadet note: {said}'
             if task['definition'].get('check') and task['verify']=='artifact':
                 try:
                     result = runner('/verify',{'uid':uid,'exercise_id':p['id'],'task_id':task_id,'artifact_path':path})
@@ -1336,14 +1346,27 @@ def recent_refusals(escape):
     """
     notes = []
     try:
-        markers = sorted(DECK_UPLOADS.glob('*.refused'))
+        markers = list(DECK_UPLOADS.glob('*.refused'))
     except OSError:
         return ''
-    for marker in markers[-3:]:
+    # By when it was refused, and only while it is still news.
+    #
+    # Sorting the filenames sorts by practice date, so a refusal for a night in December
+    # outranked one from this morning. And a marker was only ever cleared by a later
+    # SUCCESSFUL publish for the same date - which is not what usually happens, because the
+    # normal response to "it prints an answer" is to fix the drill or let the XO rebuild.
+    # So the red banner stayed on this page for every Section Leader for the rest of the
+    # semester. Fourteen days is long enough to act on and short enough to stop being wallpaper.
+    recent = []
+    for marker in markers:
         try:
             record = json.loads(marker.read_text())
-        except (OSError, ValueError):
+            when = parse_time(record['at'])
+        except (OSError, ValueError, KeyError, TypeError):
             continue
+        if (now() - when).days <= 14:
+            recent.append((when, marker, record))
+    for _, marker, record in sorted(recent, key=lambda row: row[0], reverse=True)[:3]:
         notes.append(
             f'<p class="note" style="border-left-color:#E05252">'
             f'<strong>{escape(marker.stem)} was not published.</strong> '
@@ -1503,7 +1526,11 @@ def drop_task_choice(conn, cadet, escape):
 
 @app.post('/drop')
 async def drop_upload(request: Request):
-    if request.headers.get('x-c3t-drop') != '1':
+    # same_origin as well as the header, for the reason its own docstring gives: the range
+    # serves Gitea from this origin, so SameSite=strict does not settle it. That argument
+    # applied here the moment this endpoint stopped shelving a file and started writing a
+    # row in submissions on the cadet's behalf.
+    if request.headers.get('x-c3t-drop') != '1' or not same_origin(request):
         raise HTTPException(400, 'Use the drop page; this endpoint is not a form target.')
     cadet = drop_actor(request)
     body = await request.json()
@@ -1527,7 +1554,12 @@ async def drop_upload(request: Request):
             raise HTTPException(422, 'Choose which task this is for.')
         with db() as conn:
             practice = queries.practice(conn, None, require_open=True, actor=cadet)
-            result = submit(conn, cadet, practice, 'upload', {**body, 'task_id': task_id})
+            # The note travels with it. The form asks "What this shows", and for a task
+            # hand-in that sentence was read into the audit row and then thrown away - so
+            # the Section Leader reading the review queue saw the artifact hash and nothing
+            # the cadet wrote about it.
+            result = submit(conn, cadet, practice, 'upload',
+                            {**body, 'task_id': task_id, 'note': note})
             audit(conn, cadet['uid'], 'evidence.drop',
                   {'artifact_hash': result.get('artifact_hash'), 'filename': name,
                    'purpose': purpose, 'task': task_id, 'note': note})
