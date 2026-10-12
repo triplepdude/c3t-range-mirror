@@ -262,7 +262,7 @@ def task_table(tasks, mode='auto', exercise=None):
                 print(' ' * left + colour(line, 'muted', mode))
         if state == 'awaiting_review':
             print(' ' * (left - 3) + colour(mark['turn'] + ' ', 'muted', mode)
-                  + colour('handed in \u2014 waiting on your Section Leader', 'accent', mode))
+                  + colour('handed in - waiting on your Section Leader', 'accent', mode))
         elif task.get('verifier_error'):
             print(' ' * left + colour('verifier error - ask your Section Leader', 'fail', mode))
         elif state != 'complete':
@@ -617,13 +617,13 @@ def display(value, mode='auto', exercise=None):
                 bar = '['+'#'*(percent//5)+'-'*(20-percent//5)+']' if percent is not None else '[no report]'
                 print(f"  THM {c['thm_path']} {bar} {percent if percent is not None else '?'}% | target {target if target is not None else 'not configured'} | source {thm.get('source','none')}")
             if c['stalled']:
-                print(colour('  [!] STALLED — fewer than four days remain','warning',mode))
+                print(colour('  [!] STALLED - fewer than four days remain','warning',mode))
         return
     if 'cadets' in value:
         cadet_grid(value['cadets'], mode)
         return
     if 'roster' in value:
-        print(colour('Attendance DRAFT — login evidence requires human confirmation','heading',mode))
+        print(colour('Attendance DRAFT - login evidence requires human confirmation','heading',mode))
         for c in value['roster']:
             confirmed = c.get('confirmed') or {}
             seen = tui.stamp(c['first_seen'])
@@ -1693,6 +1693,30 @@ def htb_sign_off(args, body):
     return request('htb/review', {**body, 'uid': uid, 'accepted': decision == 1, 'reason': reason})
 
 
+def show_boards(args):
+    """Every section's Drill Board tonight.
+
+    A function rather than a branch so the caller can own its failures: it runs above
+    main's try, and an unreachable API was reaching a cadet as a traceback.
+    """
+    print(colour('  c3t exercises   (filtered to tonight\'s section boards)', 'muted', args.color))
+    import datetime as _dt
+    listing = request('exercises')
+    rows = listing['exercises']
+    today = str(listing.get('today') or _dt.date.today())
+    boards = [r for r in rows if r.get('origin') == 'section-plan' and str(r['date']) == today]
+    if not boards:
+        print('\n  No Drill Boards tonight. The 1715 block runs off the projector.\n')
+        return 0
+    print()
+    print(colour(f"  {'SECTION':<10}{'BOARD':<34}STATE", 'heading', args.color))
+    for row in sorted(boards, key=lambda r: r['id']):
+        section = (row.get('section') or '').capitalize()
+        print(f"  {section:<10}{row['id']:<34}{'ready' if row.get('deployed') else 'not staged'}")
+    print('\n  Yours:  c3t drills          Another section:  c3t --exercise ID tasks\n')
+    return 0
+
+
 def build_argv(action, args):
     """Turn a menu choice into the argv somebody could have typed themselves.
 
@@ -1865,22 +1889,15 @@ def main(argv=None):
         print(colour('  c3t --exercise board tasks', 'muted', args.color))
         args.exercise, command, args.command = 'board', 'tasks', 'tasks'
     elif command == 'boards':
-        print(colour('  c3t exercises   (filtered to tonight\'s section boards)', 'muted', args.color))
-        import datetime as _dt
-        listing = request('exercises')
-        rows = listing['exercises']
-        today = str(listing.get('today') or _dt.date.today())
-        boards = [r for r in rows if r.get('origin') == 'section-plan' and str(r['date']) == today]
-        if not boards:
-            print('\n  No Drill Boards tonight. The 1715 block runs off the projector.\n')
-            return 0
-        print()
-        print(colour(f"  {'SECTION':<10}{'BOARD':<34}STATE", 'heading', args.color))
-        for row in sorted(boards, key=lambda r: r['id']):
-            section = (row.get('section') or '').capitalize()
-            print(f"  {section:<10}{row['id']:<34}{'ready' if row.get('deployed') else 'not staged'}")
-        print('\n  Yours:  c3t drills          Another section:  c3t --exercise ID tasks\n')
-        return 0
+        # Its own handler: this branch sits above main's try, so without one an unreachable
+        # API answers a cadet with a Python traceback instead of the [FAIL] line every other
+        # read command gives them. `welcome` was moved out here too and owns its failures;
+        # this was moved out and did not.
+        try:
+            return show_boards(args)
+        except (OSError, RuntimeError, ValueError) as exc:
+            print(colour('[FAIL] ' + str(exc), 'fail', args.color), file=sys.stderr)
+            return 1
     if command=='help':
         if args.topic=='sl':
             print("""Most of these open a screen you drive with the arrow keys. You never have to

@@ -768,3 +768,36 @@ class TheDatePickerArchivesPastNights(unittest.TestCase):
         with patch.object(cli, 'request', lambda *a, **k: past), \
              patch.object(cli.tui, 'ask', lambda prompt: '2027-01-04'):
             self.assertEqual(cli.practice_date('Which?', scope='upcoming'), '2027-01-04')
+
+
+class BoardsFailsLikeEveryOtherCommand(unittest.TestCase):
+    """`c3t boards` runs above main's try, so it has to own its failures.
+
+    `welcome` was moved out of the handler and given its own; `boards` was moved out and
+    given none, so an unreachable API answered a cadet with a Python traceback instead of
+    the [FAIL] line every other read command gives them.
+    """
+
+    def test_an_unreachable_api_is_a_fail_line_not_a_traceback(self):
+        def down(*a, **k):
+            raise RuntimeError('C3T API unavailable: connection refused')
+        out, err = io.StringIO(), io.StringIO()
+        with patch.object(cli, 'request', down), \
+             redirect_stdout(out), patch('sys.stderr', err):
+            code = cli.main(['--color', 'never', 'boards'])
+        self.assertEqual(code, 1)
+        self.assertIn('[FAIL]', err.getvalue())
+        self.assertIn('connection refused', err.getvalue())
+        self.assertNotIn('Traceback', out.getvalue() + err.getvalue())
+
+    def test_the_board_screen_renders_no_character_a_plain_terminal_cannot_print(self):
+        # glyphs() exists to fall back to ASCII; a literal em dash in the same output
+        # defeats it, and UnicodeEncodeError is a ValueError that main prints as a codec
+        # error over a half-drawn board.
+        tasks = [{'task_id': 1, 'tier': 'all', 'text': 'Do a thing', 'verify': 'manual',
+                  'points': 10, 'required': True, 'status': 'awaiting_review', 'awarded': 0,
+                  'scored_by_hand': False, 'verifier_error': False}]
+        out = io.StringIO()
+        with redirect_stdout(out):
+            cli.task_table(tasks, 'never')
+        out.getvalue().encode('ascii')  # raises if anything here is not printable

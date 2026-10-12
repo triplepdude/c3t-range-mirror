@@ -571,3 +571,37 @@ def test_a_targetless_board_can_still_hand_in_its_graded_drills(platform):
     refused = client.post('/v1/submit',json={'exercise_id':boxed['id'],'task_id':1,'flag':'8080'},
                           headers=tokens['alice'])
     assert refused.status_code == 409 and 'start' in refused.json()['detail'].lower(), refused.text
+
+def test_the_review_queue_drains_when_somebody_decides(platform):
+    """submissions is append-only, so a sign-off adds a row rather than marking the upload.
+
+    Keyed off the upload row's own reviewed_by, the queue never emptied: a hand-in stayed
+    listed after it was accepted, and the brief's "oldest for N days" counted up for ever.
+    """
+    client,host,tokens,test_db,exercise,cadets = platform
+    base = {'exercise_id':exercise['id']}
+    assert client.post('/v1/start',json=base,headers=tokens['alice']).status_code==200
+    upload = {**base,'task_id':4,'filename':'w.txt',
+              'data':base64.b64encode(b'the work').decode()}
+
+    def queue():
+        return client.get('/v1/review',params=base,headers=tokens['leader']).json()['waiting']
+
+    assert queue() == []
+    assert client.post('/v1/upload',json=upload,headers=tokens['alice']).status_code==200
+    assert len(queue()) == 1, 'an upload has to reach the queue'
+
+    signed = client.post('/v1/review',json={**base,'uid':'alice','task_id':4,
+                                            'accepted':True,'evidence':'looks right'},
+                         headers=tokens['leader'])
+    assert signed.status_code == 200, signed.text
+    assert queue() == [], 'the queue did not drain on a sign-off'
+
+    # A re-submission is waiting again; a rejection clears it again; the fix comes back.
+    assert client.post('/v1/upload',json=upload,headers=tokens['alice']).status_code==200
+    assert len(queue()) == 1, 'a later upload must reappear'
+    client.post('/v1/review',json={**base,'uid':'alice','task_id':4,'accepted':False,
+                                   'evidence':'redo the third part'},headers=tokens['leader'])
+    assert queue() == [], 'a rejection is a decision too'
+    assert client.post('/v1/upload',json=upload,headers=tokens['alice']).status_code==200
+    assert len(queue()) == 1, 'the fix after a rejection is waiting again'

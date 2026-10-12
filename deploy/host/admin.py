@@ -1168,12 +1168,21 @@ def check_units():
     # week by design, so bootstrap disables it when config.yml says so; flagging that here
     # would turn an operator's decision into a permanent red tick, which is how a check
     # teaches people to ignore it.
+    #
+    # Both of these follow the same three-state rule in bootstrap.sh: a destination, or the
+    # word "disabled", or absent. Naming only the off-host copy here meant a range that had
+    # deliberately turned the offsite seed off (bootstrap.sh:192) failed this check on every
+    # run - the exact permanent red tick the paragraph above says it is avoiding. The rule
+    # is the thing to encode, not the one unit that happened to be in front of me.
     optional = set()
     try:
-        if str(read_config().get('offhost_backup', '')).lower() == 'disabled':
-            optional.add('c3t-offhost-backup.timer')
+        config = read_config()
     except (OSError, ValueError):
-        pass
+        config = {}
+    for key, unit in (('offhost_backup', 'c3t-offhost-backup.timer'),
+                      ('offsite_repo', 'c3t-offsite.timer')):
+        if str(config.get(key, '')).lower() == 'disabled':
+            optional.add(unit)
     missing = []
     for unit in expected:
         if unit in optional:

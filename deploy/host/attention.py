@@ -324,11 +324,18 @@ def unused(today=None):
     from admin import sql_rows
     rows = []
 
+    # Same predicate as the review queue: submissions is append-only, so a sign-off adds a
+    # row rather than marking the upload. Asking whether THIS row carries a decision keeps
+    # every signed-off hand-in on the brief for ever.
     waiting = sql_rows(
         "SELECT s.uid, s.task_id, s.practice_id,"
         " (now()::date - s.submitted_at::date) AS days"
-        " FROM submissions s WHERE s.reviewed_by IS NULL AND NOT s.accepted"
-        "  AND NOT s.verifier_error AND s.artifact_hash IS NOT NULL"
+        " FROM submissions s WHERE s.artifact_hash IS NOT NULL AND NOT s.accepted"
+        "  AND NOT s.verifier_error"
+        "  AND NOT EXISTS (SELECT 1 FROM submissions d"
+        "                   WHERE d.practice_id=s.practice_id AND d.uid=s.uid"
+        "                     AND d.task_id=s.task_id AND d.id > s.id"
+        "                     AND (d.reviewed_by IS NOT NULL OR d.accepted))"
         " ORDER BY s.submitted_at LIMIT 20")
     if waiting:
         oldest = max(int(row['days'] or 0) for row in waiting)

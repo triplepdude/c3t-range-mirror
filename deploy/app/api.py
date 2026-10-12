@@ -613,13 +613,27 @@ def read_command(command: str, exercise_id: str | None = None, uid: str | None =
             # see what was waiting for one. One upload sat unreviewed for twenty days.
             require_staff(a)
             scoped = {c['uid'] for c in queries.scoped_cadets(conn,a,section)}
+            # "Nobody has decided this yet", not "this row carries no decision".
+            #
+            # submissions is append-only - there is no UPDATE anywhere in this file - so a
+            # sign-off inserts a second row rather than marking the first. Keyed off the
+            # upload row's own reviewed_by, the queue never drained: the original upload kept
+            # reviewed_by IS NULL for ever, so a hand-in stayed listed after it was accepted
+            # and the brief's "oldest for N days" counted up without end.
+            #
+            # A later decision for the same cadet and task clears it; a re-upload after a
+            # rejection puts it back, because that upload's id is higher than the rejection's.
             waiting = [row for row in conn.execute(
                 'SELECT s.uid,s.task_id,s.submitted_at,s.artifact_hash,s.evidence,'
                 ' t.text,t.tier,t.points,t.verify'
                 ' FROM submissions s JOIN tasks t'
                 '   ON t.practice_id=s.practice_id AND t.task_id=s.task_id'
-                ' WHERE s.practice_id=%s AND s.reviewed_by IS NULL AND NOT s.accepted'
-                '   AND NOT s.verifier_error AND s.artifact_hash IS NOT NULL'
+                ' WHERE s.practice_id=%s'
+                '   AND s.artifact_hash IS NOT NULL AND NOT s.accepted AND NOT s.verifier_error'
+                '   AND NOT EXISTS (SELECT 1 FROM submissions d'
+                '                    WHERE d.practice_id=s.practice_id AND d.uid=s.uid'
+                '                      AND d.task_id=s.task_id AND d.id > s.id'
+                '                      AND (d.reviewed_by IS NOT NULL OR d.accepted))'
                 ' ORDER BY s.submitted_at', (p['id'],)).fetchall()
                 if row['uid'] in scoped]
             return {'practice':p['id'],'waiting':waiting,
@@ -1390,13 +1404,20 @@ async def deck_upload(request: Request):
     # The date is the whole name, and it has been matched against \d{4}-\d{2}-\d{2} with
     # re.ASCII - without that flag \d also matches fullwidth and Devanagari digits, and a
     # name is the one thing an upload must never get to influence.
+    # Sidecar first, then the pptx, and the pptx arrives by rename.
+    #
+    # c3t-deck-upload.path watches this directory and publish_uploads globs *.pptx. Writing
+    # the deck first meant the unit could fire and read a sidecar that did not exist yet:
+    # meta fell back to {}, and the deck went on an unauthenticated public page recorded as
+    # uploaded by "unknown" with no sha. Who replaced a published deck is the one fact that
+    # upload path exists to keep.
     staged = DECK_UPLOADS / f'{date}.pptx'
-    staged.with_suffix('.part').write_bytes(data)
-    os.replace(staged.with_suffix('.part'), staged)
     (DECK_UPLOADS / f'{date}.json').write_text(json.dumps(
         {'date': date, 'by': cadet['uid'], 'name': cadet['full_name'], 'sha256': digest,
          'original': str(body.get('filename') or '')[-120:],
          'at': now().isoformat(timespec='seconds')}, indent=2))
+    staged.with_suffix('.part').write_bytes(data)
+    os.replace(staged.with_suffix('.part'), staged)
     with db() as conn:
         audit(conn, cadet['uid'], 'deck.upload',
               {'date': date, 'sha256': digest, 'bytes': len(data)})

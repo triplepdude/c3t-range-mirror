@@ -1116,3 +1116,40 @@ class DoctorNoticesAUnitThatIsNotScheduled(unittest.TestCase):
     def test_but_it_is_a_failure_when_config_did_not_ask_for_that(self):
         with self.assertRaises(ValueError):
             self.doctor({'c3t-offhost-backup.timer': 'disabled'}, config={})
+
+
+class DisabledByConfigIsARuleNotAUnit(unittest.TestCase):
+    """bootstrap disables two units on the same three-state rule; the check knew one."""
+
+    def units(self, states, config):
+        def fake_run(argv, **kwargs):
+            out = '' if argv[:2] == ['systemctl', 'list-units'] \
+                else states.get(argv[2], 'enabled')
+            return type('R', (), {'stdout': out, 'returncode': 0})()
+        with patch.object(admin, 'run', fake_run), \
+             patch.object(admin, 'read_config', lambda: config):
+            return admin.check_units()
+
+    def test_the_offsite_seed_turned_off_by_config_is_not_a_failure(self):
+        # bootstrap.sh:192 disables c3t-offsite.timer when offsite_repo is "disabled",
+        # exactly as it does for the off-host copy. Naming only the latter made a supported
+        # configuration fail doctor on every run.
+        result = self.units({'c3t-offsite.timer': 'disabled'}, {'offsite_repo': 'disabled'})
+        self.assertIn('c3t-offsite.timer disabled by config', result)
+
+    def test_both_can_be_excused_at_once(self):
+        result = self.units({'c3t-offsite.timer': 'disabled',
+                             'c3t-offhost-backup.timer': 'disabled'},
+                            {'offsite_repo': 'disabled', 'offhost_backup': 'disabled'})
+        self.assertIn('offsite', result)
+        self.assertIn('offhost', result)
+
+    def test_but_neither_is_excused_without_the_setting(self):
+        for unit, key in (('c3t-offsite.timer', 'offsite_repo'),
+                          ('c3t-offhost-backup.timer', 'offhost_backup')):
+            with self.subTest(unit=unit):
+                with self.assertRaises(ValueError):
+                    self.units({unit: 'disabled'}, {})
+                # and a destination configured is not permission to be off either
+                with self.assertRaises(ValueError):
+                    self.units({unit: 'disabled'}, {key: '/srv/elsewhere'})
