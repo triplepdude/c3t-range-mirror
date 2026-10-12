@@ -173,6 +173,37 @@ HAND_IN = {'flag': ('submit {n} <flag>', ''), 'answer': ('submit {n} <answer>', 
            'manual': ('upload {n} <file>', 'your Section Leader signs it off')}
 
 
+def local_clock(value, fmt='%Y-%m-%d %H:%M'):
+    """A stored timestamp in the range's own timezone.
+
+    Postgres hands these back in UTC, and the screens that showed them were slicing the
+    string - so a hand-in made at 1756 during the 1715 block was displayed as 2156, four
+    hours out and five once the clocks go back. Nobody reading a practice night wants UTC.
+    """
+    text = str(value or '')
+    if not text:
+        return ''
+    try:
+        from zoneinfo import ZoneInfo
+        import datetime as _dt
+        stamp = text.replace(' ', 'T', 1)
+        if stamp.endswith(('Z', 'z')):
+            stamp = stamp[:-1] + '+00:00'
+        # Postgres writes a two-digit offset - "+00" - and 3.10's fromisoformat only takes
+        # +HH:MM. app.common.parse_time does this normalisation, but common.py is not in the
+        # workspace image (only cli, colours, tui and preferences are), so the rule is
+        # restated rather than imported. Getting this wrong is why the first version of this
+        # function silently fell back to printing UTC.
+        stamp = re.sub(r'([+-])(\d{2})$', r'\1\2:00', stamp)
+        moment = _dt.datetime.fromisoformat(stamp)
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=_dt.timezone.utc)
+        return moment.astimezone(
+            ZoneInfo(os.getenv('C3T_TIMEZONE', 'America/New_York'))).strftime(fmt)
+    except (ValueError, TypeError, ImportError):
+        return text[:16].replace('T', ' ')
+
+
 def glyphs():
     """Box drawing where the terminal can take it, ASCII where it cannot.
 
@@ -241,7 +272,10 @@ def task_table(tasks, mode='auto', exercise=None):
         got = task.get('awarded')
         # A part mark says both numbers, because "14" alone on a 20-point task reads as a
         # task worth 14 rather than as a task somebody marked down.
-        plain = f"{got}/{worth}" if state == 'complete' and task.get('scored_by_hand') else str(worth)
+        # Shown whenever a person wrote a number, not only on a pass. A marked-down attempt
+        # counted toward the cadet's total in the summary line and appeared nowhere above it,
+        # so the total could not be reconciled with anything on the screen.
+        plain = f"{got}/{worth}" if task.get('scored_by_hand') else str(worth)
         score = colour(plain, 'ok' if state == 'complete' else 'muted', mode)
         head = ('  ' + colour(f"{mark[state]:<3}", {'complete': 'ok', 'attempted': 'warning',
                                                     'awaiting_review': 'accent',
@@ -412,7 +446,7 @@ def review_queue(value, mode='auto'):
     print('\n  ' + colour(f"{len(waiting)} HAND-IN(S) WAITING FOR A SIGN-OFF", 'heading', mode))
     print('  ' + colour(mark['rule'] * 74, 'muted', mode))
     for row in waiting:
-        when = str(row.get('submitted_at') or '')[:16].replace('T', ' ')
+        when = local_clock(row.get('submitted_at'))
         print('  ' + colour(f"{str(row.get('uid') or ''):<{width}}", 'heading', mode)
               + colour(f"  task {row.get('task_id')}  {str(row.get('tier') or '').upper()}"
                        f"  {row.get('points')} pts  {when}", 'muted', mode))

@@ -801,3 +801,40 @@ class BoardsFailsLikeEveryOtherCommand(unittest.TestCase):
         with redirect_stdout(out):
             cli.task_table(tasks, 'never')
         out.getvalue().encode('ascii')  # raises if anything here is not printable
+
+
+class ScreensShowLocalTimeAndEveryMarkAwarded(unittest.TestCase):
+    """Postgres stores UTC; nobody reading a practice night wants it."""
+
+    def test_a_stored_timestamp_is_shown_in_the_range_timezone(self):
+        # A hand-in made at 1756 during the 1715 block was displayed as 2156.
+        self.assertEqual(cli.local_clock('2026-09-21 21:56:59.722226+00'), '2026-09-21 17:56')
+
+    def test_every_shape_postgres_and_the_api_actually_write(self):
+        for raw, want in (('2026-11-02T22:15:00+00:00', '2026-11-02 17:15'),  # EST
+                          ('2026-10-14T21:22:00Z', '2026-10-14 17:22'),
+                          ('2026-09-21 21:56:59', '2026-09-21 17:56')):       # naive = UTC
+            with self.subTest(raw=raw):
+                self.assertEqual(cli.local_clock(raw), want)
+
+    def test_a_two_digit_offset_is_not_silently_printed_as_utc(self):
+        # Postgres writes "+00" and 3.10's fromisoformat refuses it. The first version of
+        # local_clock fell back to slicing the string, which looked like it worked.
+        self.assertNotIn('21:56', cli.local_clock('2026-09-21 21:56:59.722226+00'))
+
+    def test_something_unparseable_is_shown_rather_than_crashing_the_screen(self):
+        self.assertEqual(cli.local_clock('not a time'), 'not a time')
+        self.assertEqual(cli.local_clock(None), '')
+
+    def test_a_marked_down_attempt_shows_its_mark_on_its_own_line(self):
+        # The summary sums `awarded` whatever the status, so a part mark on a rejected task
+        # counted toward the total and appeared nowhere above it.
+        tasks = [{'task_id': 1, 'tier': 'all', 'text': 'Do a thing', 'verify': 'manual',
+                  'points': 20, 'required': True, 'status': 'attempted', 'awarded': 5,
+                  'scored_by_hand': True, 'verifier_error': False}]
+        out = io.StringIO()
+        with redirect_stdout(out):
+            cli.task_table(tasks, 'never')
+        printed = out.getvalue()
+        self.assertIn('5/20', printed, 'the mark that counted was not on the task line')
+        self.assertIn('5/20 points', printed, 'and the summary should agree with it')
