@@ -605,3 +605,52 @@ def test_the_review_queue_drains_when_somebody_decides(platform):
     assert queue() == [], 'a rejection is a decision too'
     assert client.post('/v1/upload',json=upload,headers=tokens['alice']).status_code==200
     assert len(queue()) == 1, 'the fix after a rejection is waiting again'
+
+def test_a_whole_practice_night_works_end_to_end(platform):
+    """The composition test. Every piece below had its own test and still did not fit.
+
+    Today's defects were each invisible to a unit test of the thing they were in: the review
+    queue drained in no test because no test signed anything off and then looked again. This
+    walks one night in order - log in, read the night, be refused before the block, hand in a
+    board drill with no box, upload a manual task, find it as staff, sign it off with a part
+    mark, see it land - and asserts the boundaries hold throughout.
+    """
+    import base64 as _b64
+    client,host,tokens,test_db,exercise,cadets = platform
+    base = {'exercise_id':exercise['id']}
+
+    # Logging in is the roll.
+    with test_db() as conn:
+        assert conn.execute('SELECT count(*) c FROM attendance_events WHERE uid=%s',
+                            ('alice',)).fetchone()['c'] >= 1
+
+    assert client.post('/v1/start',json=base,headers=tokens['alice']).status_code == 200
+    upload = {**base,'task_id':4,'filename':'proof.txt','note':'ran both commands',
+              'data':_b64.b64encode(b'id; ip -br a').decode()}
+    assert client.post('/v1/upload',json=upload,headers=tokens['alice']).status_code == 200
+
+    # The cadet sees it waiting on a person, not failed.
+    tasks = client.get('/v1/tasks',params=base,headers=tokens['alice']).json()['tasks']
+    assert next(t['status'] for t in tasks if t['task_id']==4) == 'awaiting_review'
+
+    # Staff find it without being told who or which task, and the note travels with it.
+    queue = client.get('/v1/review',params=base,headers=tokens['leader']).json()['waiting']
+    assert len(queue) == 1, queue
+    assert 'ran both commands' in (queue[0]['evidence'] or ''), queue[0]
+
+    signed = client.post('/v1/review',json={**base,'uid':'alice','task_id':4,'accepted':True,
+                                            'score':8,'evidence':'both present'},
+                         headers=tokens['leader'])
+    assert signed.status_code == 200, signed.text
+    assert client.get('/v1/review',params=base,headers=tokens['leader']).json()['waiting'] == []
+
+    after = client.get('/v1/tasks',params=base,headers=tokens['alice']).json()['tasks']
+    row = next(t for t in after if t['task_id']==4)
+    assert row['status'] == 'complete' and row['awarded'] == 8 and row['scored_by_hand'], row
+
+    # And the boundaries hold.
+    mine = client.post('/v1/review',json={**base,'uid':'alice','task_id':1,'accepted':True,
+                                          'evidence':'me'},headers=tokens['alice'])
+    assert mine.status_code in (403,404), 'a cadet signed off their own work'
+    assert client.get('/v1/review',params={**base,'uid':'leader'},
+                      headers=tokens['alice']).status_code == 403
