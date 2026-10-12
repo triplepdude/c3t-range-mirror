@@ -1776,6 +1776,43 @@ when something is wrong:
 """
 
 
+def reap_and_report(args):
+    """Destroy what has expired, and tell the database what went.
+
+    Lifted out of main's argument chain so it can be tested: the reporting below is
+    the part that was missing for the whole semester, and a branch inside a
+    sixty-arm if is a branch nothing can reach without argv.
+    """
+    cfg = read_config()
+    reaped = request('/reap', {'wipe_demo': args.wipe_demo,
+                               'recycle_workspaces': args.recycle_workspaces,
+                               'workspace_bytes': int(cfg.get('workspace_layer_kib', 10485760)) * 1024},
+                     runner=True)
+    print(reaped)
+    # Tell the database what the runner just destroyed.
+    #
+    # This posted only for the demo account, and only on --wipe-demo. So the runner tore
+    # down a cadet's expired box every ten minutes and the instances row kept
+    # destroyed_at IS NULL for the rest of the year: the database went on claiming a
+    # machine was up long after nothing was running. `c3tctl range` reads both and exists
+    # to show exactly that disagreement, and it was being fed a stale answer.
+    #
+    # The rows did get cleared eventually, which is why this was easy to miss - roster
+    # sync runs on the line below and posts a destruction for any account whose roster
+    # fields changed. That is a coincidence, not a mechanism.
+    #
+    # The runner keys instances as "<user>:<exercise_id>", so each one names both halves
+    # and the update is exact rather than a sweep over everything not destroyed.
+    for key in (reaped or {}).get('reaped') or []:
+        uid, _, exercise = str(key).partition(':')
+        if uid and exercise:
+            request('/internal/instances-destroyed',
+                    {'uid': uid, 'exercise_id': exercise, 'reason': 'expired and reaped'})
+    if args.wipe_demo:
+        request('/internal/instances-destroyed', {'uid': 'demo', 'reason': 'nightly demo reset'})
+    __import__('roster').sync()
+
+
 def main():
     p = Helpful(
         prog='c3tctl',
@@ -2415,14 +2452,7 @@ The CIC gets the new records in their login banner; this is the whole file.""")
         print(request('/internal/practices', {'practices': seed['practices']}))
         print(request('/internal/async-load', {k: seed[k] for k in ('windows', 'assignments', 'targets')}))
     elif args.command == 'reap':
-        cfg = read_config()
-        print(request('/reap', {'wipe_demo': args.wipe_demo,
-                                'recycle_workspaces': args.recycle_workspaces,
-                                'workspace_bytes': int(cfg.get('workspace_layer_kib', 10485760)) * 1024},
-                      runner=True))
-        if args.wipe_demo:
-            request('/internal/instances-destroyed', {'uid': 'demo', 'reason': 'nightly demo reset'})
-        __import__('roster').sync()
+        reap_and_report(args)
     elif args.command == 'doctor':
         doctor(args.network)
     elif args.command == 'backup':

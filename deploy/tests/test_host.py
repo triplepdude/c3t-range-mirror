@@ -1019,3 +1019,49 @@ class ApproveSaysWhatGiteaSaid(unittest.TestCase):
                                       update_raises=self.refuse('Not allowed', code=403))
         self.assertIn('could not be updated', message)
         self.assertIn('Not allowed', message)
+
+
+class ReapTellsTheDatabaseWhatItDestroyed(unittest.TestCase):
+    """The runner tears the box down; the database has to be told, or it keeps claiming it.
+
+    This posted only for the demo account, and only on --wipe-demo. So an expired cadet box
+    was destroyed every ten minutes and its instances row kept destroyed_at IS NULL for the
+    rest of the year. `c3tctl range` reads the database and Docker precisely to show that
+    disagreement, and it was being fed a stale answer.
+    """
+
+    def reap(self, reaped, wipe_demo=False):
+        posted = []
+        def fake(path, body=None, runner=False):
+            posted.append((path, body))
+            return {'reaped': list(reaped), 'recycled': [], 'oversize': [], 'remaining': 0} \
+                if path == '/reap' else {}
+        args = type('Args', (), {'command': 'reap', 'wipe_demo': wipe_demo,
+                                 'recycle_workspaces': False})()
+        roster = type(sys)('roster')
+        roster.sync = lambda: None
+        with patch.object(admin, 'request', fake), \
+             patch.object(admin, 'read_config', lambda: {}), \
+             patch.dict('sys.modules', {'roster': roster}), \
+             patch('builtins.print', lambda *a, **k: None):
+            admin.reap_and_report(args)
+        return posted
+
+    def test_every_reaped_instance_is_reported_with_both_halves_of_its_key(self):
+        posted = self.reap(['a.cadet:2026-10-14-nmap', 'b.cadet:2026-10-14-nmap'])
+        destroyed = [body for path, body in posted if path == '/internal/instances-destroyed']
+        self.assertEqual(len(destroyed), 2, f'reaped two boxes, reported {len(destroyed)}')
+        self.assertEqual({d['uid'] for d in destroyed}, {'a.cadet', 'b.cadet'})
+        for d in destroyed:
+            self.assertEqual(d['exercise_id'], '2026-10-14-nmap',
+                             'without the exercise this would clear unrelated rows')
+
+    def test_reaping_nothing_reports_nothing(self):
+        posted = self.reap([])
+        self.assertEqual([p for p, _ in posted if p == '/internal/instances-destroyed'], [])
+
+    def test_a_malformed_key_is_skipped_rather_than_posted_half_empty(self):
+        # A key with no exercise would post uid-only, which clears that cadet's rows on
+        # every practice they have ever started.
+        posted = self.reap(['a.cadet', '', ':2026-10-14-nmap'])
+        self.assertEqual([p for p, _ in posted if p == '/internal/instances-destroyed'], [])
