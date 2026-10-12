@@ -878,7 +878,20 @@ def submit(conn,a,p,command,body):
                                  f"which is what task {task_id} is worth.")
             score = body['score']
     else:
-        if not conn.execute('SELECT 1 FROM instances WHERE practice_id=%s AND uid=%s',(p['id'],uid)).fetchone():
+        # An instance is required because work is done on a box, and there has to be a box.
+        # When the exercise has no target there is nothing to require, and insisting on one
+        # was a dead end rather than a safeguard: a Drill Board whose plan declines a box is
+        # not written under /srv/c3t/exercises, so runner.manifest() cannot resolve it and
+        # `c3t start` refuses by design - correctly, there is nothing to start. But submit
+        # then refused too, so a platform-graded drill on such a board could not be handed in
+        # by any route at all.
+        #
+        # That was live, not hypothetical. All four boards on 08 OCT had profile 'none' and
+        # carried two or three answer and flag drills each: ten drills the platform was ready
+        # to mark and no cadet could submit. Same shape on 16 SEP.
+        targetless = (p['definition'].get('target') or {}).get('profile') == 'none'
+        if not targetless and not conn.execute(
+                'SELECT 1 FROM instances WHERE practice_id=%s AND uid=%s',(p['id'],uid)).fetchone():
             raise HTTPException(409,'Run c3t start before submitting work.')
         if command=='submit':
             if task['verify'] not in ('flag','answer'):

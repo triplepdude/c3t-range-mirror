@@ -525,3 +525,49 @@ def test_roster_sync_audits_what_changed_and_stays_quiet_otherwise(platform):
     result = client.post('/internal/roster',json={'cadets':dropped},headers=host)
     assert result.json()['deactivated'] == 1, result.json()
     assert audit_rows()[-1]['data']['deactivated'] == ['bob'], audit_rows()[-1]['data']
+
+def test_a_targetless_board_can_still_hand_in_its_graded_drills(platform):
+    """There is nothing to start, so requiring a start was a dead end, not a safeguard.
+
+    A Drill Board whose plan declines a box is not written under /srv/c3t/exercises, so
+    runner.manifest() cannot resolve it and `c3t start` refuses - correctly. But submit
+    required an instance too, so a platform-graded drill on such a board could not be handed
+    in by any route. All four boards on 08 OCT were this shape and carried two or three
+    answer and flag drills each: ten drills the platform was ready to mark and nobody could
+    submit.
+    """
+    client,host,tokens,test_db,exercise,cadets = platform
+    today = str(common.local_date())
+    instant = common.now()
+    board = {'id':f'section-{today}-gold','date':today,'lesson':'Docker',
+             'title':'Gold drills','mode':'practice','origin':'section-plan','section':'gold',
+             'opens':(instant-timedelta(minutes=10)).isoformat(),
+             'closes':(instant+timedelta(hours=2)).isoformat(),
+             'target':{'profile':'none','ttl_minutes':65},'notes_required':False,
+             'tasks':[{'id':1,'tier':'all','text':'Name the port','verify':'answer',
+                       'points':10,'answers':['8080']}]}
+    assert client.post('/internal/exercises',json={'definition':board},headers=host).status_code==200
+
+    start = client.post('/v1/start',json={'exercise_id':board['id']},headers=tokens['alice'])
+    assert start.status_code == 409, 'a board with no box has nothing to start'
+    assert 'no target' in start.json()['detail'].lower()
+    with test_db() as conn:
+        assert conn.execute('SELECT count(*) c FROM instances WHERE practice_id=%s',
+                            (board['id'],)).fetchone()['c'] == 0
+
+    ok = client.post('/v1/submit',json={'exercise_id':board['id'],'task_id':1,'flag':'8080'},
+                     headers=tokens['alice'])
+    assert ok.status_code == 200, ok.text
+    assert ok.json()['accepted'] is True, ok.text
+
+    wrong = client.post('/v1/submit',json={'exercise_id':board['id'],'task_id':1,'flag':'9999'},
+                        headers=tokens['alice'])
+    assert wrong.json()['accepted'] is False, 'a wrong answer must still be wrong'
+
+    # And an exercise that does have a box still requires the box to be up.
+    boxed = {**board,'id':f'section-{today}-grey','section':'grey','title':'Grey drills',
+             'target':{'profile':'personal','ttl_minutes':65,'catalogue':'linux-box'}}
+    assert client.post('/internal/exercises',json={'definition':boxed},headers=host).status_code==200
+    refused = client.post('/v1/submit',json={'exercise_id':boxed['id'],'task_id':1,'flag':'8080'},
+                          headers=tokens['alice'])
+    assert refused.status_code == 409 and 'start' in refused.json()['detail'].lower(), refused.text
