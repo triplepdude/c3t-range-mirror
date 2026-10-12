@@ -654,3 +654,55 @@ def test_a_whole_practice_night_works_end_to_end(platform):
     assert mine.status_code in (403,404), 'a cadet signed off their own work'
     assert client.get('/v1/review',params={**base,'uid':'leader'},
                       headers=tokens['alice']).status_code == 403
+
+def test_a_cadet_cannot_take_the_api_down_with_one_request(platform):
+    """A cadet's CLI talks to the API directly, so nginx's body caps never apply to it.
+
+    Every size check in api.py runs inside a handler - after Starlette has buffered the whole
+    body into memory. One POST declaring a 1.5 GiB body against a 1 GiB container with a
+    single uvicorn worker is an outage for all 34 cadets, and `restart: unless-stopped` makes
+    it a loop. The ceiling has to be enforced before the body is read.
+
+    The other half of this test matters as much: the obvious fix is a blanket /v1 limit, and
+    /v1/{command:path} is ONE route, so a blanket limit either permits an upload (and is no
+    limit) or breaks `c3t notes` and `c3t upload`.
+    """
+    import base64 as _b64
+    client,host,tokens,test_db,exercise,cadets = platform
+    base = {'exercise_id':exercise['id']}
+
+    # Legitimate and large: both of these must still work.
+    assert client.post('/v1/notes',json={**base,'body':'x'*200000},
+                       headers=tokens['alice']).status_code == 200
+    # json escapes non-ASCII as \uXXXX, so this is a ~1.2 MB body for a real deliverable.
+    assert client.post('/v1/notes',json={**base,'body':'漢'*200000},
+                       headers=tokens['alice']).status_code == 200
+    assert client.post('/v1/start',json=base,headers=tokens['alice']).status_code == 200
+    just_under = _b64.b64encode(b'\0'*(10*1024*1024 - 16)).decode()
+    assert client.post('/v1/upload',json={**base,'task_id':3,'filename':'f.bin',
+                                          'data':just_under},
+                       headers=tokens['alice']).status_code == 200
+
+    # Oversized: refused before anything is stored.
+    for payload, where in (
+            ({**base,'body':'y'*9_000_000}, '/v1/notes'),
+            ({**base,'task_id':1,'flag':'z'*900_000}, '/v1/submit'),
+            ({**base,'task_id':3,'filename':'f','data':_b64.b64encode(b'\0'*(20*1024*1024)).decode()},
+             '/v1/upload')):
+        refused = client.post(where,json=payload,headers=tokens['alice'])
+        assert refused.status_code == 413, f'{where} accepted an oversized body: {refused.status_code}'
+        assert 'Nothing was stored' in refused.text
+
+    # And a body that simply arrives large, whatever it declared.
+    raw = client.post('/v1/submit',content=b'{"flag":"' + b'q'*300_000 + b'"}',
+                      headers={**tokens['alice'],'Content-Type':'application/json'})
+    assert raw.status_code == 413, raw.status_code
+
+def test_the_body_ceiling_matches_what_each_handler_already_allows():
+    """A ceiling below a documented limit is a feature removed, not a defence added."""
+    from app.api import body_ceiling, MAX_ARTIFACT, MAX_DECK
+    assert body_ceiling('/v1/upload') > 4 * ((MAX_ARTIFACT + 2) // 3), 'would break c3t upload'
+    assert body_ceiling('/decks/upload') > 4 * ((MAX_DECK + 2) // 3), 'would break a 30 MiB deck'
+    assert body_ceiling('/v1/notes') > 200000 * 6, 'would break a note in a non-Latin script'
+    assert body_ceiling('/v1/submit') < body_ceiling('/v1/upload'), 'a flag is not a file'
+    assert body_ceiling('/anything/else') <= 64 * 1024

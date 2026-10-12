@@ -26,6 +26,92 @@ app = FastAPI(title='C3T range API', docs_url=None, redoc_url=None, openapi_url=
 MAX_ARTIFACT = 10 * 1024 * 1024
 ATTESTATION = 'I affirm that I will use no AI and receive no assistance during this assessment.'
 
+# How many bytes a request may be, by what it is for.
+#
+# WHY THIS EXISTS. A cadet's CLI does not go through nginx. It talks to the API directly at
+# 172.21.0.10:8000, and the firewall permits exactly that - so every client_max_body_size in
+# nginx.conf applies only to the browser paths and none of them protect this one. Every size
+# check in this file runs inside a handler, which is after Starlette has already buffered the
+# whole body into memory. The API has a 1 GiB cap and a single uvicorn worker, so one POST
+# declaring a 1.5 GiB body takes it out, `restart: unless-stopped` brings it back, and the
+# cadet repeats. While it is down `c3t` does nothing for anybody, because the API is the only
+# address a workspace is allowed to reach. No privilege needed beyond a cadet's own token.
+#
+# Keyed on the trailing command, not on the /v1 prefix: /v1/{command:path} is ONE route, so a
+# blanket /v1 ceiling would have to be large enough for an upload and would then be no limit
+# at all for the other twenty commands - or small enough for them and break `c3t upload` and
+# `c3t notes` outright. The ceilings below come from the limits the handlers already enforce,
+# so no request that works today starts failing.
+BODY_CEILINGS = {
+    # base64 of MAX_ARTIFACT is about 13.98 MiB; store_artifact refuses more.
+    'upload': 16 * 1024 * 1024,
+    'htb/evidence': 16 * 1024 * 1024,
+    # 200,000 characters. json.dumps escapes non-ASCII as \uXXXX, so a note in a
+    # non-Latin script is six bytes a character - 1.2 MB for a legitimate deliverable.
+    'notes': 4 * 1024 * 1024,
+    'plan': 4 * 1024 * 1024,
+}
+# A flag, an answer, a roster confirmation for thirty-four cadets: all kilobytes.
+BODY_DEFAULT_V1 = 256 * 1024
+BODY_PATHS = (('/decks/upload', 45 * 1024 * 1024),   # matches nginx.conf
+              ('/drop', 16 * 1024 * 1024),
+              ('/internal/', 16 * 1024 * 1024))
+BODY_DEFAULT = 64 * 1024
+
+
+def body_ceiling(path):
+    """The most this path is ever allowed to send."""
+    if path.startswith('/v1/'):
+        return BODY_CEILINGS.get(path[4:].strip('/'), BODY_DEFAULT_V1)
+    for prefix, ceiling in BODY_PATHS:
+        if path == prefix or path.startswith(prefix.rstrip('/') + '/') or path.startswith(prefix):
+            return ceiling
+    return BODY_DEFAULT
+
+
+@app.middleware('http')
+async def refuse_oversized_bodies(request: Request, call_next):
+    """Refuse a body too large before it is read, and again while it is being read.
+
+    Content-Length alone is not enough: it is absent on a chunked request and it is whatever
+    the client says. So the declared length is checked first, and then the stream itself is
+    counted, which is the half that makes this real rather than advisory.
+    """
+    if request.method in ('GET', 'HEAD', 'OPTIONS'):
+        return await call_next(request)
+    ceiling = body_ceiling(request.url.path)
+    too_big = JSONResponse(status_code=413, content={
+        'detail': f'That request is larger than this endpoint accepts '
+                  f'({ceiling // (1024 * 1024)} MiB). Nothing was stored.'})
+    declared = request.headers.get('content-length')
+    if declared and declared.isdigit() and int(declared) > ceiling:
+        return too_big
+
+    seen = 0
+    original = request.receive
+
+    async def counted():
+        nonlocal seen
+        message = await original()
+        if message.get('type') == 'http.request':
+            seen += len(message.get('body') or b'')
+            if seen > ceiling:
+                # Stop feeding the application. It sees a truncated stream and the client
+                # gets the 413 below rather than a handler error about malformed JSON.
+                raise _BodyTooLarge()
+        return message
+
+    request._receive = counted
+    try:
+        return await call_next(request)
+    except _BodyTooLarge:
+        return too_big
+
+
+class _BodyTooLarge(Exception):
+    """Raised out of the receive wrapper when a stream exceeds its ceiling."""
+
+
 @app.exception_handler(ValueError)
 async def invalid_value(request, exc):
     return JSONResponse(status_code=422, content={'detail':str(exc)})
