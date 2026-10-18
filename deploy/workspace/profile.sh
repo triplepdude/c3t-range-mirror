@@ -56,3 +56,26 @@ export PROMPT_COMMAND
 if [ -t 1 ] && [ -z "${C3T_NO_WELCOME:-}" ] && command -v c3t >/dev/null 2>&1; then
     timeout 8 c3t welcome 2>/dev/null || printf '\n  C3T  BFE-Server\n\n  Type  %s  and press Return to see tonight.\n\n' 'c3t'
 fi
+
+# A near-miss of `c3t` should reach `c3t`, not a dead end.
+#
+# On 14 OCT six people logged in and one of them typed, in order: ls, ls, ls, exit, exit,
+# exit, ls, ls, c, cs, cd, ls, ls, exit, exit. The `c` and the `cs` are somebody reaching for
+# a command they half-remember; bash answered "command not found" twice and they left. The
+# login card had already scrolled off behind the ls output.
+#
+# Only near-misses get the pointer. A cadet who typos `lss` does not need to be told about
+# c3t every time, and a hint that fires on everything is a hint people stop reading.
+command_not_found_handle() {
+    case "$1" in
+        c|c3|ct|cs|ct3|c3t?*|3ct|ce3t|c3y|v3t)
+            printf '%s: not a command. You probably want:\n\n' "$1" >&2
+            printf '  c3t          tonight, and everything you can do\n' >&2
+            printf '  c3t tasks    what you have to hand in\n' >&2
+            printf '  c3t howto    the handbook\n\n' >&2
+            return 127
+            ;;
+    esac
+    printf '%s: command not found\n' "$1" >&2
+    return 127
+}
