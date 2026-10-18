@@ -1,9 +1,9 @@
 {
-  "date": "2026-10-10",
-  "commit": "28a5e869b85a09de5ad3aac9b655d17540c46ba3",
-  "ci_url": "https://172.31.1.2/git/c3t/c3t-exercises/commit/28a5e869b85a09de5ad3aac9b655d17540c46ba3",
+  "date": "2026-10-20",
+  "commit": "8530170cf503019f8c549649479254b4ea6edc5a",
+  "ci_url": "https://172.31.1.2/git/c3t/c3t-exercises/commit/8530170cf503019f8c549649479254b4ea6edc5a",
   "exercises": [
-    "2026-10-10-review-team-ctf"
+    "2026-10-20-web-vulns"
   ],
-  "deployed_at": "2026-10-09T07:00:34.010004+00:00"
+  "deployed_at": "2026-10-18T01:24:33.424291+00:00"
 }
