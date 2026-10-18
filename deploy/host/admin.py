@@ -1218,6 +1218,38 @@ def check_units():
             + (f'; {", ".join(sorted(optional))} disabled by config' if optional else ''))
 
 
+def check_platform_stamp():
+    """Whether /opt/c3t/.platform-commit still describes what is installed there.
+
+    bootstrap.sh writes this from the repository HEAD at install time, and three things read
+    it: the offsite seed records it as "the commit this host was running", build_deck uses it
+    as half the key that decides whether a deck needs rebuilding, and a rebuild checks it out.
+
+    Nothing updates it when files are installed individually, which is how every fix between
+    deploys reaches this host. It had drifted by twenty-nine commits and a week: the seed
+    pushed to the recovery repository named a commit from 11 OCT while the host ran code from
+    the 17th, so a rebuild from that seed would have quietly produced last week's platform.
+    """
+    stamp = SOURCE / '.platform-commit'
+    if not stamp.is_file():
+        raise ValueError('/opt/c3t/.platform-commit is missing; the offsite seed cannot say '
+                         'which commit this host runs (re-run deploy/host/bootstrap.sh)')
+    written = stamp.stat().st_mtime
+    newer = [path for path in SOURCE.rglob('*')
+             if path.suffix in ('.py', '.yml', '.conf', '.sql', '.sh')
+             and '.venv' not in path.parts and '__pycache__' not in path.parts
+             and path.is_file() and path.stat().st_mtime > written + 1]
+    if newer:
+        recent = sorted(newer, key=lambda p: p.stat().st_mtime, reverse=True)[:3]
+        raise ValueError(
+            f'{len(newer)} installed file(s) are newer than .platform-commit '
+            f'({stamp.read_text().strip()[:12]}), so the offsite seed and the deck rebuild '
+            'key both name the wrong commit. Newest: '
+            + ', '.join(str(p.relative_to(SOURCE)) for p in recent)
+            + '  (fix: sudo sh -c "git -C <repo> rev-parse HEAD > /opt/c3t/.platform-commit")')
+    return f'installed tree matches {stamp.read_text().strip()[:12]}'
+
+
 def check_backup():
     """When the last complete snapshot was taken, and whether that is recent enough.
 
@@ -1309,7 +1341,8 @@ def check_isolation():
 CHECKS = (
     ('Services', (('compose project', check_compose), ('API', check_api), ('runner', check_runner))),
     ('This host', (('disk', check_disk), ('sshd config', lambda: (run(['sshd', '-t']), 'valid')[1]),
-                   ('user quotas', check_quotas), ('firewall', check_firewall))),
+                   ('user quotas', check_quotas), ('firewall', check_firewall),
+                   ('installed tree', check_platform_stamp))),
     ('Tonight', (('workspace image', check_workspace_image), ('scheduled units', check_units),
                  ('next deck', check_deck), ('backups', check_backup))),
 )
