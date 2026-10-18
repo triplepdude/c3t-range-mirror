@@ -367,7 +367,8 @@ def unused(today=None):
                          'attendance confirmed',
                          'Attendance is written only by `c3t roster confirm`, so these nights '
                          'have no record that anybody was there: '
-                         + ', '.join(r['date'] for r in blank[:6]),
+                         + ', '.join(r['date'] for r in blank[:6])
+                         + (f' and {len(blank) - 6} more' if len(blank) > 6 else ''),
                          'c3t roster confirm   # the Section Leader for each section'))
     dead = [r for r in quiet if not int(r['started'] or 0) and not int(r['handed_in'] or 0)]
     if len(dead) >= 2:
@@ -375,6 +376,7 @@ def unused(today=None):
                          f"{len(dead)} practice night(s) in a row produced no work at all",
                          'No exercise started and nothing handed in on: '
                          + ', '.join(r['date'] for r in dead[:6])
+                         + (f' and {len(dead) - 6} more' if len(dead) > 6 else '')
                          + '. Either nobody is logging in, or something refuses them when '
                            'they do.',
                          'sudo c3tctl range --date <night>   # and check c3t start is accepted'))
