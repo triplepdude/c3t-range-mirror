@@ -1,9 +1,9 @@
 {
-  "date": "2026-10-20",
+  "date": "2026-10-22",
   "commit": "8530170cf503019f8c549649479254b4ea6edc5a",
   "ci_url": "https://172.31.1.2/git/c3t/c3t-exercises/commit/8530170cf503019f8c549649479254b4ea6edc5a",
   "exercises": [
-    "2026-10-20-web-vulns"
+    "2026-10-22-auth-session"
   ],
-  "deployed_at": "2026-10-18T01:24:33.424291+00:00"
+  "deployed_at": "2026-10-21T07:00:21.543224+00:00"
 }
