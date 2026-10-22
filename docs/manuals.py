@@ -178,6 +178,25 @@ it is a thing the command will not do.
 Whether AI is allowed on a given box is set per window and per section, and it is printed in
 `c3t htb`. Read it before you start.
 
+### Connecting to the Hack The Box VPN
+
+Your workspace can run the Hack The Box VPN, so you can work the box from the same Kali you
+use at practice. scp is closed, so the `.ovpn` comes in by pasting: download it from Hack The
+Box on your laptop, open it in a text editor, copy all of it, and paste it into a file in your
+home directory.
+
+```
+nano ~/htb.ovpn                                  paste, then Ctrl-O, Return, Ctrl-X
+sudo openvpn --config ~/htb.ovpn --daemon --log ~/htb-vpn.log
+ip -br addr show tun0                            a 10.10.x.x address means you are on
+sudo pkill openvpn                               disconnect
+```
+
+The file is in your home, so it survives every rebuild. The connection does not: after
+`c3t reset` or the nightly rebuild at 0005, run the `openvpn` line again. If it says
+`Cannot open TUN/TAP dev /dev/net/tun`, your workspace was built before it had the VPN device;
+`c3t reset` rebuilds it with one and keeps your home.
+
 ## No AI during practice
 
 Between 1630 and 1820 there is no AI assistance, and DNS lookups to the well-known AI

@@ -61,6 +61,22 @@ WORKSPACE_CAPS = tuple(
     ) for arg in ("--cap-add", capability))
 
 
+# The TUN device, so a cadet can bring up the Hack The Box VPN in their own workspace.
+#
+# HTB is half the asynchronous programme - every section has a box per window - and the
+# firewall already lets a workspace reach the internet precisely so a cadet can get there.
+# OpenVPN authenticated and then died on "Cannot open TUN/TAP dev /dev/net/tun", because the
+# device node was never passed in. NET_ADMIN was already in WORKSPACE_CAPS; this was the only
+# piece missing, and it adds no capability a workspace did not already hold. Approved by the
+# platform owner on 22 OCT.
+#
+# What it does make easier is a full-tunnel VPN to anywhere, which routes a cadet's DNS
+# around dnswatch. That was already possible over ssh -D or DNS-over-HTTPS, so the AI-platform
+# record during an assessment has always been evidence rather than enforcement; it is a
+# little more so now.
+TUN_DEVICE = ("--device", "/dev/net/tun")
+
+
 class RunnerError(Exception):
     """An actionable infrastructure error, never a cadet task failure."""
 
@@ -524,7 +540,7 @@ class Runner:
             code, _ = self.docker("inspect", name, check=False)
             if code:
                 self.capacity(instances=False)
-                self.docker("run", "-d", "--name", name, "--hostname", f"ws-{user}",
+                arguments = ("run", "-d", "--name", name, "--hostname", f"ws-{user}",
                     "--label", "c3t.managed=true", "--label", "c3t.kind=workspace",
                     "--label", f"c3t.user={user}", "--network", network, "--ip", f"172.24.{index}.10",
                     # A public resolver, because the gateway this used to point at is the
@@ -533,7 +549,7 @@ class Runner:
                     # pointing at the gateway: they have no egress and must not gain one.
                     "--dns", os.environ.get("C3T_WORKSPACE_DNS", "1.1.1.1"),
                     "--user", f"{info['unix_uid']}:{info['unix_gid']}",
-                    "--cap-drop", "ALL", *WORKSPACE_CAPS,
+                    "--cap-drop", "ALL", *WORKSPACE_CAPS, *TUN_DEVICE,
                     "--memory", "768m", "--cpus", "1", "--pids-limit", "256",
                     # Writable, because a machine you have root on and cannot install a
                     # package on is not a machine anybody recognises. The container is the
@@ -556,6 +572,19 @@ class Runner:
                     "--volume", f"{passwd}:/etc/passwd:ro", "--volume", f"{group}:/etc/group:ro",
                     "--volume", f"{shadow}:/etc/shadow:ro",
                     "--log-opt", "max-size=5m", "--log-opt", "max-file=2", self.workspace_image)
+                # The daemon resolves --device on the host, and this container cannot see the
+                # host's /dev, so whether the node exists is only learned by asking. A host
+                # without it - a kernel built without CONFIG_TUN, or a rebuild onto a box that
+                # never loaded the module - would otherwise refuse every login on the range
+                # to protect a VPN. Retry without the device, and say so.
+                code, output = self.docker(*arguments, check=False)
+                if code and TUN_DEVICE[1] in (output or ""):
+                    LOG.warning("%s: host has no %s; workspace created without VPN support",
+                                name, TUN_DEVICE[1])
+                    self.docker("rm", "-f", name, check=False)
+                    self.docker(*[part for part in arguments if part not in TUN_DEVICE])
+                elif code:
+                    raise RunnerError(f"docker failed ({code}): {(output or '').strip()}")
             else:
                 self.docker("start", name)
             return {"workspace": name, "container": name, "user": user, "ip": f"172.24.{index}.10"}

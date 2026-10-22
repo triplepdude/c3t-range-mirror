@@ -288,6 +288,90 @@ class RunnerTests(unittest.TestCase):
             self.runner.identity({**self.request, "uid": "different"})
 
 
+class RefusesTunDevice(FakeRuntime):
+    """A host whose kernel has no TUN device: the daemon refuses --device /dev/net/tun."""
+
+    def __init__(self, message='error gathering device information while adding custom '
+                               'device "/dev/net/tun": no such file or directory'):
+        super().__init__()
+        self.message = message
+
+    def __call__(self, args, **kwargs):
+        if args[:2] == ["docker", "run"] and "--name" in args and "/dev/net/tun" in args:
+            self.calls.append((args, kwargs))
+            return 125, self.message
+        return super().__call__(args, **kwargs)
+
+
+class WorkspacesCanRunTheHtbVpn(unittest.TestCase):
+    """OpenVPN needs /dev/net/tun. NET_ADMIN was already granted; the device was not.
+
+    A cadet's HTB VPN authenticated and then died on "Cannot open TUN/TAP dev /dev/net/tun".
+    """
+
+    def make(self, runtime):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        chown = patch("runner.service.os.chown", create=True)
+        chown.start()
+        self.addCleanup(chown.stop)
+        runner = Runner(Path(temp.name), runtime)
+        runner.secret_file = Path(temp.name) / "secret"
+        runner.secret_file.write_bytes(b"a" * 64)
+        return runner
+
+    def created(self, runtime):
+        return [args for args, _ in runtime.calls
+                if args[:2] == ["docker", "run"] and "--name" in args]
+
+    request = {"uid": "a.cadet", "index": 1, "unix_uid": 2001, "unix_gid": 2001,
+               "section": "red", "token": "t"}
+
+    def test_a_workspace_is_given_the_tun_device(self):
+        runtime = FakeRuntime()
+        self.make(runtime).workspace(dict(self.request))
+        args = self.created(runtime)[0]
+        self.assertIn("/dev/net/tun", args)
+        self.assertEqual(args[args.index("/dev/net/tun") - 1], "--device")
+
+    def test_it_adds_no_capability_a_workspace_did_not_already_hold(self):
+        # The approval was for a device, not for widening the capability set.
+        runtime = FakeRuntime()
+        self.make(runtime).workspace(dict(self.request))
+        args = self.created(runtime)[0]
+        added = {args[i + 1] for i, a in enumerate(args) if a == "--cap-add"}
+        self.assertNotIn("SYS_ADMIN", added)
+        self.assertNotIn("ALL", added)
+        self.assertNotIn("--privileged", args)
+
+    def test_a_host_without_tun_still_lets_everybody_log_in(self):
+        # Without the fallback, one kernel built without CONFIG_TUN refuses every login.
+        runtime = RefusesTunDevice()
+        result = self.make(runtime).workspace(dict(self.request))
+        self.assertEqual(result["workspace"], "c3t-ws-a.cadet")
+        attempts = self.created(runtime)
+        self.assertEqual(len(attempts), 2, "should try with the device, then without")
+        self.assertIn("/dev/net/tun", attempts[0])
+        self.assertNotIn("/dev/net/tun", attempts[1])
+        self.assertNotIn("--device", attempts[1])
+
+    def test_any_other_failure_still_fails_loudly(self):
+        # The fallback is for the device and nothing else; a quietly retried bad create
+        # would hide a real fault behind a second attempt.
+        class RefusesEverything(FakeRuntime):
+            def __call__(self, args, **kwargs):
+                if args[:2] == ["docker", "run"] and "--name" in args:
+                    self.calls.append((args, kwargs))
+                    return 125, "Conflict. The container name is already in use"
+                return super().__call__(args, **kwargs)
+
+        runtime = RefusesEverything()
+        with self.assertRaises(RunnerError) as caught:
+            self.make(runtime).workspace(dict(self.request))
+        self.assertIn("already in use", str(caught.exception))
+        self.assertEqual(len(self.created(runtime)), 1, "an unrelated failure was retried")
+
+
 class CommandTests(unittest.TestCase):
     def test_output_is_bounded_without_pipe_deadlock(self):
         code, output = run([sys.executable, "-c", "import sys; sys.stdout.write('x'*2000000)"], timeout=5)
