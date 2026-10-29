@@ -1,6 +1,7 @@
 """Authenticated state-changing API. Host and web credentials have separate scopes."""
 from datetime import date as date_type, datetime, timedelta
 import base64
+import errno
 import hashlib
 import hmac
 import io
@@ -10,6 +11,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import shutil
 import zipfile
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
@@ -569,6 +571,14 @@ def admin_thm_exempt(body: dict):
                 'message':f'{section} is exempt from TryHackMe: {reason}'}
 
 
+# Uploads stop before the disk does. The API's own disk quota (deploy/host/quotas.py) caps
+# what hand-ins can hold in total; this is the floor under everything else on the
+# filesystem, so a hand-in is never the write that fills it and takes the database with it.
+UPLOAD_FLOOR_PERCENT = 10
+STORAGE_FULL = ('The range is short of disk space, so uploads are paused. Nothing you have '
+                'already handed in is lost; tell your Section Leader.')
+
+
 def store_artifact(body):
     encoded = body.get('data')
     if not isinstance(encoded,str) or len(encoded)>4*((MAX_ARTIFACT+2)//3):
@@ -583,14 +593,28 @@ def store_artifact(body):
     root = Path(os.getenv('C3T_ARTIFACTS','/srv/c3t/artifacts'))
     root.mkdir(parents=True,exist_ok=True)
     path = root/sha
+    if path.exists():
+        return sha,str(path)
+    disk = shutil.disk_usage(root)
+    if disk.free*100 < disk.total*UPLOAD_FLOOR_PERCENT:
+        raise HTTPException(507, STORAGE_FULL)
+    # Written aside and renamed into place. The name is the content's hash and an existing
+    # name is trusted without being read, so a write that died halfway - a full disk, the
+    # quota below - must never leave a short file under the real name: every later upload of
+    # the same bytes would have been told it succeeded and pointed at the truncated copy.
+    part = root/f'.{sha}.{secrets.token_hex(4)}'
     try:
-        with path.open('xb') as stream:
+        with part.open('xb') as stream:
             stream.write(data)
         # The directory is mounted only into API/runner. The verifier gets this
         # one file read-only and runs under the cadet UID, so it needs read bits.
-        path.chmod(0o644)
-    except FileExistsError:
-        pass
+        part.chmod(0o644)
+        os.replace(part,path)
+    except OSError as exc:
+        part.unlink(missing_ok=True)
+        if exc.errno in (errno.ENOSPC, errno.EDQUOT):
+            raise HTTPException(507, STORAGE_FULL) from exc
+        raise
     return sha,str(path)
 
 DECKS = Path(os.getenv('C3T_DECKS', '/srv/c3t/decks'))

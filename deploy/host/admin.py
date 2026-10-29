@@ -1064,6 +1064,83 @@ everybody and dangerous to nobody. A public repository holding a cadet's record 
 """
 
 
+# Below this the monitor stops only complaining and takes back what it safely can. It is the
+# line the runner already refuses new targets at, so the range is degraded by then anyway.
+RECLAIM_BELOW_PERCENT = 15
+# Under that pressure, what a cadet installed is the first thing to go: a workspace with more
+# than this written outside its home goes back to the image. The home is a bind mount and is
+# never touched, so nobody loses work - and a workspace is the only thing on this host a
+# cadet can grow as root, beyond the reach of their quota.
+RECLAIM_WORKSPACE_BYTES = 2 ** 30
+# Superseded workspace images kept besides the one in use, for a rollback. Each holds about
+# 2.5 GB that no other image shares, and every rebuild used to leave one behind for good.
+WORKSPACE_IMAGES_KEPT = 2
+
+
+def reclaim():
+    """Take back the space that is safe to take, cheapest first, and say what went."""
+    before = shutil.disk_usage(DATA).free
+    run(['docker', 'builder', 'prune', '-af'], capture_output=True, check=False)
+    reaped = reap_and_report(argparse.Namespace(wipe_demo=False, recycle_workspaces=False),
+                             workspace_bytes=RECLAIM_WORKSPACE_BYTES)
+    reset = [row['workspace'] for row in reaped.get('oversize') or []]
+    freed = max(0, shutil.disk_usage(DATA).free - before)
+    return (f'Disk below {RECLAIM_BELOW_PERCENT}% free: cleared the build cache and reset '
+            f'{len(reset)} workspace(s) holding over 1 GiB outside the home'
+            + (f' ({", ".join(reset)})' if reset else '')
+            + f'; {freed / 2 ** 30:.1f} GiB recovered.')
+
+
+def workspace_images():
+    """Each c3t-workspace image as (id, created, [tags]), newest first."""
+    listing = run(['docker', 'image', 'ls', '--no-trunc', '--format', '{{.ID}} {{.Tag}}',
+                   'c3t-workspace'], capture_output=True).stdout
+    tags = {}
+    for line in listing.splitlines():
+        if len(line.split()) == 2 and line.split()[1] != '<none>':
+            image, tag = line.split()
+            tags.setdefault(image, []).append(tag)
+    images = []
+    for image, names in tags.items():
+        created = run(['docker', 'image', 'inspect', '--format', '{{.Created}}', image],
+                      capture_output=True, check=False).stdout.strip()
+        images.append((image, created, sorted(names)))
+    return sorted(images, key=lambda row: row[1], reverse=True)
+
+
+def prune_workspace_images(keep=WORKSPACE_IMAGES_KEPT):
+    """Untag every workspace image but the one in use and the newest `keep` before it.
+
+    Untag, not force-remove: docker refuses to delete an image a container still uses, which
+    is the protection wanted for a workspace that has not been recycled onto the new image
+    yet. That image stays and is tried again next week.
+    """
+    images = workspace_images()
+    current = next((row for row in images if 'local' in row[2]), None)
+    spare = [row for row in images if row is not current]
+    removed, held = [], []
+    for image, _, names in spare[keep:]:
+        for name in names:
+            done = run(['docker', 'image', 'rm', f'c3t-workspace:{name}'],
+                       capture_output=True, check=False)
+            (removed if done.returncode == 0 else held).append(name)
+    return removed, held
+
+
+def prune():
+    """The weekly sweep of what Docker accumulates and nothing else removes."""
+    before = shutil.disk_usage(DATA).free
+    run(['docker', 'builder', 'prune', '-af', '--filter', 'until=168h'], capture_output=True,
+        check=False)
+    removed, held = prune_workspace_images()
+    freed = max(0, shutil.disk_usage(DATA).free - before)
+    print(f'Build cache older than a week cleared; {len(removed)} superseded workspace image '
+          f'tag(s) removed' + (f' ({", ".join(removed)})' if removed else '')
+          + f'; {freed / 2 ** 30:.1f} GiB recovered.')
+    if held:
+        print('Still in use by a container, kept until next week: ' + ', '.join(held))
+
+
 def monitor(as_json=False):
     """Take a capacity reading, record it for the dashboard, and say what it found.
 
@@ -1099,6 +1176,12 @@ def monitor(as_json=False):
         print('  ' + tint('Recorded for the dashboard. c3t-monitor.timer does this every five '
                           'minutes.', 'muted'))
         print()
+    if free < RECLAIM_BELOW_PERCENT:
+        said = reclaim()
+        print('  ' + said)
+        run(['logger', '-p', 'daemon.warning', '-t', 'c3t', said])
+        disk = shutil.disk_usage(DATA)
+        free = round(100 * disk.free / disk.total, 1)
     if free < 20:
         run(['logger', '-p', 'daemon.err', '-t', 'c3t', f'Disk {free}% free: contact {read_config()["owner"]}'])
         raise ValueError(f'Only {free}% disk free; contact {read_config()["owner"]}')
@@ -1148,7 +1231,24 @@ def check_quotas():
     output = run(['quotaon', '-p', mount], capture_output=True, check=False).stdout
     if not re.search(r'user quota on .+ is on', output):
         raise ValueError('user quotas are not enabled')
-    return f'user quotas on {mount}'
+    # The services' own ceilings, which nothing else would notice going missing: hand-ins
+    # and Gitea write as their service, not as the cadet, so these are the only bound on them.
+    services = __import__('quotas').SERVICE_QUOTAS
+    table = run(['repquota', '-n', '-u', mount], capture_output=True, check=False).stdout
+    found = {}
+    for line in table.splitlines():
+        fields = line.split()
+        if len(fields) > 4 and fields[0].lstrip('#').isdigit():
+            found[int(fields[0].lstrip('#'))] = (int(fields[2]), int(fields[3]), int(fields[4]))
+    names = {10001: 'hand-ins', 10002: 'Gitea'}
+    missing = [names.get(uid, str(uid)) for uid in services if not found.get(uid, (0, 0, 0))[2]]
+    if missing:
+        raise ValueError(', '.join(missing) + ' uncapped; sudo python3 /opt/c3t/deploy/host/quotas.py')
+    full = [f'{names.get(uid, uid)} {found[uid][0] // 2 ** 20}G of {found[uid][2] // 2 ** 20}G'
+            for uid in services if found[uid][1] and found[uid][0] > found[uid][1]]
+    if full:
+        return f'user quotas on {mount}; past soft limit: ' + ', '.join(full)
+    return f'user quotas on {mount}, hand-ins and Gitea capped'
 
 
 def check_firewall():
@@ -1844,14 +1944,13 @@ and once a week, on a Sunday morning, which is not a practice day:
                                                        older than backup_retention_days
   0300   c3t-offsite.timer      offsite                the public rebuild seed, to GitHub
   0400   c3t-offhost-backup.timer   backup --offhost   only if config.yml names a destination
-  0430   c3t-prune.timer        (no c3tctl command)    docker builder prune, build cache only
+  0430   c3t-prune.timer        prune                  week-old build cache, and every
+                                                       workspace image but the live one
+                                                       and the two before it
 
 so running these by hand is for when the timer has not come round yet, or has failed.
-There is no `c3tctl prune`: this line used to claim one, and to credit it with dropping
-snapshots past the retention window. It does neither. Snapshot retention happens inside
-`backup` immediately after it takes one, and the 0430 timer prunes Docker's build cache -
-so an operator reading that believed their backups were being aged out by a unit that has
-never touched them.
+`prune` does not touch backups: snapshot retention happens inside `backup`, immediately
+after it takes one.
 
 examples:
   sudo c3tctl doctor --network
@@ -1873,7 +1972,7 @@ when something is wrong:
 """
 
 
-def reap_and_report(args):
+def reap_and_report(args, workspace_bytes=None):
     """Destroy what has expired, and tell the database what went.
 
     Lifted out of main's argument chain so it can be tested: the reporting below is
@@ -1881,9 +1980,10 @@ def reap_and_report(args):
     sixty-arm if is a branch nothing can reach without argv.
     """
     cfg = read_config()
+    ceiling = workspace_bytes or int(cfg.get('workspace_layer_kib', 10485760)) * 1024
     reaped = request('/reap', {'wipe_demo': args.wipe_demo,
                                'recycle_workspaces': args.recycle_workspaces,
-                               'workspace_bytes': int(cfg.get('workspace_layer_kib', 10485760)) * 1024},
+                               'workspace_bytes': ceiling},
                      runner=True)
     print(reaped)
     # Tell the database what the runner just destroyed.
@@ -1908,6 +2008,7 @@ def reap_and_report(args):
     if args.wipe_demo:
         request('/internal/instances-destroyed', {'uid': 'demo', 'reason': 'nightly demo reset'})
     __import__('roster').sync()
+    return reaped or {}
 
 
 def main():
@@ -2132,12 +2233,24 @@ examples:
     approver.add_argument('--list', action='store_true', dest='listing',
                           help='list every open pull request instead, with its CI state')
 
+    add('prune', 'clear old build cache and superseded workspace images', """\
+Take back what Docker accumulates and nothing else removes.
+
+Clears build cache older than a week, then removes every c3t-workspace image except the
+one in use and the two before it, which are kept for a rollback. An image a container
+still uses is kept and tried again next time. Backups are not touched; `backup` ages
+those out itself.
+
+c3t-prune.timer runs this at 0430 every Sunday.""")
+
     add('monitor', 'record range health for the dashboard', """\
 Take a health reading and store it for the dashboard.
 
 Records free disk and the runner's view of running instances. Below 20% free it also logs
 a warning naming the platform owner and exits non-zero; the runner independently refuses
-to start new targets below 15%.
+to start new targets below 15%. Below 15% it also takes space back: it clears Docker's
+build cache and resets every workspace holding more than 1 GiB outside its home. Homes are
+never touched.
 
 c3t-monitor.timer runs this every five minutes."""
         ).add_argument('--json', action='store_true',
@@ -2556,6 +2669,8 @@ The CIC gets the new records in their login banner; this is the whole file.""")
         backup(args.offhost)
     elif args.command == 'monitor':
         monitor(args.json)
+    elif args.command == 'prune':
+        prune()
     elif args.command == 'brief':
         import attention
         if args.restore:

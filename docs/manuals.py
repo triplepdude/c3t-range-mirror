@@ -596,6 +596,7 @@ sudo c3tctl deck --date today      rebuild tonight's slides from the merged plan
 sudo c3tctl deck list              what is published at /decks/, and when it was built
 sudo c3tctl backup                 a snapshot now, rather than waiting for Sunday
 sudo c3tctl monitor                take a health reading for the dashboard
+sudo c3tctl prune                  old build cache and superseded workspace images
 sudo c3tctl htb load FILE          load a reviewed Hack The Box export
 sudo c3tctl thm set a.cadet 55 --path NCL     record a TryHackMe percentage
 sudo c3tctl schedule sync          teach the range a changed calendar
@@ -659,6 +660,17 @@ sudo c3tctl teardown --date 21SEP2026  destroy tonight's targets; records untouc
 
 Nothing in that list destroys a record. `teardown` takes down what is running; submissions,
 attendance and notes all survive it.
+
+### If the disk is filling
+
+The range looks after itself first. Below 15% free the monitor clears Docker's build cache
+and resets any workspace holding more than 1 GiB outside its home; homes are never touched,
+so a cadet loses what they installed and nothing they wrote. Below 10% free, uploads are
+refused with a message telling the cadet to come to you. Hand-ins and Gitea each have their
+own disk quota, so neither can take the whole disk.
+
+If it is still filling, `sudo du -xsh /srv/c3t/* /var/lib/docker /tmp | sort -h` shows
+where, and `sudo c3tctl prune` clears old workspace images without waiting for Sunday.
 
 ## What is not yours
 

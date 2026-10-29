@@ -50,8 +50,11 @@ can remain open.
 
 Workspaces run as their host UID/GID, with a bind-mounted 0700 persistent home.
 Host ext4 user quotas therefore charge cadet writes to the correct account. The
-root filesystem is read-only; `/tmp` is bounded; Linux capabilities are dropped;
-the Docker socket, host root and platform secrets are absent. The only credential
+root filesystem is writable so a cadet can install packages; what they write there
+as root is outside their quota, so `c3tctl reap` resets any workspace whose writable
+layer passes `workspace_layer_kib`, and `c3tctl monitor` resets any past 1 GiB when
+the disk falls below 15% free. Linux capabilities are dropped; the Docker socket,
+host root and platform secrets are absent. The only credential
 is that account's short-lived API token at `/run/c3t/token`. Reset preserves the
 home. The demo nightly wipe and visitor expiry must call the corresponding wipe
 operation, not merely remove a running container.

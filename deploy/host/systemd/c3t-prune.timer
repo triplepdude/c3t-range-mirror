@@ -1,5 +1,5 @@
 [Unit]
-Description=Prune unused Docker build cache
+Description=Prune old C3T build cache and superseded workspace images
 
 [Timer]
 OnCalendar=Sun *-*-* 04:30:00

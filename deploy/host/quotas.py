@@ -7,6 +7,20 @@ import re
 import subprocess
 
 
+# The two service accounts that write to this filesystem on a cadet's behalf. A cadet's own
+# quota (roster.py) does not follow their files once a service writes them: a hand-in is
+# written by the API and a push by Gitea, so without these there was no ceiling on either and
+# a loop of uploads could fill the disk the database lives on.
+#   10001  c3t-api - every hand-in and every uploaded deck (USER in deploy/app/Dockerfile)
+#   10002  Gitea   - every repository (USER_UID in deploy/compose.yml)
+# KiB soft, KiB hard, inodes soft, inodes hard. Hard is the ceiling; at it the upload or push
+# fails with a sentence, and nothing else on the host notices.
+SERVICE_QUOTAS = {
+    10001: (20 * 2 ** 20, 24 * 2 ** 20, 200000, 250000),
+    10002: (8 * 2 ** 20, 10 * 2 ** 20, 400000, 500000),
+}
+
+
 def configure_fstab(text):
     lines = text.splitlines(keepends=True)
     found = 0
@@ -57,6 +71,8 @@ def main():
         if not Path('/aquota.user').exists():
             subprocess.run(['quotacheck', '-cugm', '/'], check=True)
         subprocess.run(['quotaon', '-v', '/'], check=True)
+    for uid, limits in SERVICE_QUOTAS.items():
+        subprocess.run(['setquota', '-u', str(uid), *map(str, limits), '/'], check=True)
 
 
 if __name__ == '__main__':

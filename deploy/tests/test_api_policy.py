@@ -568,3 +568,43 @@ def test_a_post_another_site_asked_for_is_refused(headers, allowed):
     # this same origin, so "same-site" is not a statement that this page asked for it.
     request = type('R', (), {'headers': headers})()
     assert api.same_origin(request) is allowed
+
+
+def _artifact(data=b'evidence'):
+    import base64
+    return {'data': base64.b64encode(data).decode()}
+
+def test_an_upload_is_refused_before_it_can_fill_the_disk(tmp_path, monkeypatch):
+    monkeypatch.setenv('C3T_ARTIFACTS', str(tmp_path))
+    nearly_full = type('usage', (), {'total': 1000, 'used': 950, 'free': 50})
+    monkeypatch.setattr(api.shutil, 'disk_usage', lambda _: nearly_full)
+    with pytest.raises(HTTPException) as refused:
+        api.store_artifact(_artifact())
+    assert refused.value.status_code == 507
+    assert 'Section Leader' in refused.value.detail
+    assert list(tmp_path.iterdir()) == []
+
+def test_a_hand_in_already_stored_needs_no_space(tmp_path, monkeypatch):
+    monkeypatch.setenv('C3T_ARTIFACTS', str(tmp_path))
+    sha, _ = api.store_artifact(_artifact())
+    monkeypatch.setattr(api.shutil, 'disk_usage', lambda _: type('u', (), {'total': 1, 'free': 0}))
+    assert api.store_artifact(_artifact())[0] == sha
+
+def test_a_write_that_runs_out_of_quota_leaves_nothing_behind(tmp_path, monkeypatch):
+    """The name is the hash and an existing name is trusted, so a short file under it would
+    be served as every later copy of the same bytes."""
+    import errno
+    monkeypatch.setenv('C3T_ARTIFACTS', str(tmp_path))
+    real_open = Path.open
+    def over_quota(self, mode='r', *args, **kwargs):
+        if 'x' in mode:
+            stream = real_open(self, mode, *args, **kwargs)
+            stream.write(b'half')
+            stream.close()
+            raise OSError(errno.EDQUOT, 'Disk quota exceeded')
+        return real_open(self, mode, *args, **kwargs)
+    monkeypatch.setattr(Path, 'open', over_quota)
+    with pytest.raises(HTTPException) as refused:
+        api.store_artifact(_artifact())
+    assert refused.value.status_code == 507
+    assert list(tmp_path.iterdir()) == []

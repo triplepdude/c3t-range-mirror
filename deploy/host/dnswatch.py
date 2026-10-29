@@ -138,7 +138,14 @@ def dispatch():
         f'-A C3T-FORWARD -s {RANGE} -o {UPLINK} -p udp --dport 53 -j C3T-AI-DNS',
         f'-A C3T-FORWARD -s {RANGE} -o {UPLINK} -p tcp --dport 53 -j C3T-AI-DNS',
         f'-A C3T-FORWARD -s {RANGE} -o {UPLINK} -p tcp --dport 443 {first} -j C3T-AI-TLS',
-        f'-A C3T-FORWARD -s {RANGE} -o {UPLINK} -p tcp --dport 853 ' + _log('dot', 'dns-over-tls'),
+        # The first packet of each connection, at the same per-source rate as every other
+        # rule here. It used to log every packet of every session, unlimited, and kern.log
+        # rotates weekly with no size cap: one workspace with a DNS-over-TLS resolver set
+        # wrote a line per packet for as long as it ran.
+        f'-A C3T-FORWARD -s {RANGE} -o {UPLINK} -p tcp --dport 853 --syn'
+        f' -m hashlimit --hashlimit-mode srcip --hashlimit-upto 2/minute --hashlimit-burst 3'
+        f' --hashlimit-name c3taidot --hashlimit-htable-expire 600000 '
+        + _log('dot', 'dns-over-tls'),
     ]
 
 

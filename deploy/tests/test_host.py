@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -196,6 +197,15 @@ class AiWatchTests(unittest.TestCase):
             for part in rule.split():
                 if part.startswith('c3tai'):
                     self.assertLessEqual(len(part), 15, rule)
+
+    def test_every_log_rule_is_rate_limited(self):
+        """A LOG rule without a limit writes a kernel line per packet, and kern.log has no
+        size cap. One workspace could fill the disk by talking to the wrong port."""
+        for rule in self.watch.dispatch() + self.watch.chain_rules():
+            if ' -j LOG ' in rule:
+                self.assertIn('-m hashlimit', rule, rule)
+                name = rule.split('--hashlimit-name ', 1)[1].split()[0]
+                self.assertLessEqual(len(name), 15, rule)
 
     def test_watch_rules_only_log(self):
         """This watches; it must never be the reason a lookup fails."""
@@ -1182,3 +1192,88 @@ class TheAnswerGateFailsClosed(unittest.TestCase):
         with patch.object(admin, 'sql_rows', rows):
             self.assertEqual(admin.leaked_answers('2026-10-14', 'the account is svc_backup'),
                              ['svc_backup'])
+
+
+class ServiceQuotaTests(unittest.TestCase):
+    """The uids given a ceiling have to be the uids the services actually run as."""
+
+    def test_the_api_and_gitea_uids_both_have_a_quota(self):
+        import quotas
+        root = Path(__file__).resolve().parents[1]
+        api = re.search(r'^USER (\d+):', (root / 'app/Dockerfile').read_text(), re.M)
+        gitea = re.search(r"USER_UID: '(\d+)'", (root / 'compose.yml').read_text())
+        self.assertEqual({int(api.group(1)), int(gitea.group(1))}, set(quotas.SERVICE_QUOTAS))
+        for soft, hard, soft_inodes, hard_inodes in quotas.SERVICE_QUOTAS.values():
+            self.assertLess(soft, hard)
+            self.assertLess(soft_inodes, hard_inodes)
+
+
+class DiskReclaimTests(unittest.TestCase):
+    """What the host does about its own disk, which nobody watches at 0430 on a Sunday."""
+
+    IMAGES = [('sha256:new', '2026-10-18', ['hint', 'local']),
+              ('sha256:b', '2026-10-12', ['rollback-20261017']),
+              ('sha256:c', '2026-09-20', ['rollback-20261012']),
+              ('sha256:d', '2026-09-18', ['rollback-20260920', 'thm']),
+              ('sha256:e', '2026-09-13', ['rollback-20260913'])]
+
+    def test_prune_keeps_the_live_image_and_the_two_before_it(self):
+        removed = []
+        def fake(args, **_):
+            removed.append(args[-1])
+            return subprocess.CompletedProcess(args, 1 if args[-1].endswith('thm') else 0, '', '')
+        with patch.object(admin, 'workspace_images', return_value=self.IMAGES), \
+             patch.object(admin, 'run', side_effect=fake):
+            gone, held = admin.prune_workspace_images()
+        self.assertEqual(removed, ['c3t-workspace:rollback-20260920', 'c3t-workspace:thm',
+                                   'c3t-workspace:rollback-20260913'])
+        self.assertEqual(held, ['thm'])
+        self.assertNotIn('local', ' '.join(removed))
+
+    def test_prune_never_removes_with_force(self):
+        calls = []
+        with patch.object(admin, 'workspace_images', return_value=self.IMAGES), \
+             patch.object(admin, 'run', side_effect=lambda args, **_: calls.append(args)
+                          or subprocess.CompletedProcess(args, 0, '', '')):
+            admin.prune_workspace_images()
+        self.assertTrue(calls)
+        self.assertFalse([args for args in calls if '-f' in args or '--force' in args])
+
+    def _monitor(self, free_percent, after_percent=None):
+        usage = lambda percent: type('u', (), {'total': 1000, 'free': percent * 10})
+        readings = [usage(free_percent), usage(after_percent or free_percent)]
+        with patch.object(admin.shutil, 'disk_usage', side_effect=lambda _: readings.pop(0)
+                          if len(readings) > 1 else readings[0]), \
+             patch.object(admin, 'request', return_value={'ok': True, 'instances': 0}), \
+             patch.object(admin, 'run'), \
+             patch.object(admin, 'read_config', return_value={'owner': 'the owner'}), \
+             patch.object(admin, 'reclaim', return_value='reclaimed') as reclaim, \
+             patch('builtins.print'):
+            try:
+                admin.monitor(as_json=True)
+                failed = False
+            except ValueError:
+                failed = True
+        return reclaim.called, failed
+
+    def test_a_healthy_disk_is_left_alone(self):
+        self.assertEqual(self._monitor(40), (False, False))
+
+    def test_below_the_line_the_monitor_takes_space_back_first(self):
+        self.assertEqual(self._monitor(12, after_percent=30), (True, False))
+
+    def test_and_still_complains_when_that_was_not_enough(self):
+        self.assertEqual(self._monitor(12, after_percent=13), (True, True))
+
+    def test_reclaim_resets_only_the_fat_workspaces_and_never_the_demo(self):
+        seen = {}
+        def reap(args, workspace_bytes=None):
+            seen.update(vars(args), workspace_bytes=workspace_bytes)
+            return {'oversize': [{'workspace': 'c3t-ws-a.cadet', 'bytes': 3 * 2 ** 30}]}
+        with patch.object(admin, 'reap_and_report', side_effect=reap), \
+             patch.object(admin, 'run'), \
+             patch.object(admin.shutil, 'disk_usage', return_value=type('u', (), {'free': 0})):
+            said = admin.reclaim()
+        self.assertEqual(seen, {'wipe_demo': False, 'recycle_workspaces': False,
+                                'workspace_bytes': 2 ** 30})
+        self.assertIn('c3t-ws-a.cadet', said)
