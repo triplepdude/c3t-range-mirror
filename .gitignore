@@ -6,6 +6,9 @@ AY27 Fall Practice Decks/
 *.pdf
 *.jpg
 *.png
+# Except the poster frames a deck embeds for each YouTube clip: the range builds without
+# the network, so they ship with the lesson. `make posters` fills the folder.
+!content/posters/*.jpg
 qa*/
 
 # Python
