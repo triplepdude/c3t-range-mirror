@@ -1277,3 +1277,29 @@ class DiskReclaimTests(unittest.TestCase):
         self.assertEqual(seen, {'wipe_demo': False, 'recycle_workspaces': False,
                                 'workspace_bytes': 2 ** 30})
         self.assertIn('c3t-ws-a.cadet', said)
+
+
+class PlatformStampTests(unittest.TestCase):
+    """The stamp check must notice installed code moving on, and nothing else."""
+
+    def _tree(self, root, newer):
+        stamp = root / '.platform-commit'
+        stamp.write_text('0' * 40 + '\n')
+        os.utime(stamp, (1_000_000, 1_000_000))
+        path = root / newer
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('x')
+        os.utime(path, (2_000_000, 2_000_000))
+
+    def test_build_output_is_not_an_install(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._tree(Path(tmp), 'out/range/exercises/2026-11-16-rf-basics/exercise.yml')
+            with patch.object(admin, 'SOURCE', Path(tmp)):
+                self.assertIn('matches', admin.check_platform_stamp())
+
+    def test_an_installed_file_newer_than_the_stamp_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._tree(Path(tmp), 'deploy/host/admin.py')
+            with patch.object(admin, 'SOURCE', Path(tmp)):
+                with self.assertRaises(ValueError):
+                    admin.check_platform_stamp()

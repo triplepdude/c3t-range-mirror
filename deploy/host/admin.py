@@ -1335,9 +1335,12 @@ def check_platform_stamp():
         raise ValueError('/opt/c3t/.platform-commit is missing; the offsite seed cannot say '
                          'which commit this host runs (re-run deploy/host/bootstrap.sh)')
     written = stamp.stat().st_mtime
+    # Not out/: that is build output, and `schedule sync` rewrites out/range on every run, so
+    # counting it failed this check after every calendar change with nothing installed.
     newer = [path for path in SOURCE.rglob('*')
              if path.suffix in ('.py', '.yml', '.conf', '.sql', '.sh')
              and '.venv' not in path.parts and '__pycache__' not in path.parts
+             and path.relative_to(SOURCE).parts[0] != 'out'
              and path.is_file() and path.stat().st_mtime > written + 1]
     if newer:
         recent = sorted(newer, key=lambda p: p.stat().st_mtime, reverse=True)[:3]

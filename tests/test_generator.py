@@ -99,7 +99,7 @@ class SectionPlanTests(unittest.TestCase):
 class ExportTests(unittest.TestCase):
     def test_practice_times_follow_daylight_saving_change(self):
         seed = export_lessons.platform_seed()
-        self.assertEqual(len(seed["practices"]), 26)
+        self.assertEqual(len(seed["practices"]), 27)
         # Five windows, not six: the sixth set is not run this year and box 1 runs to
         # 19OCT instead, so every practice day's htb index moved with it.
         self.assertEqual(len(seed["windows"]), 5)
@@ -111,7 +111,7 @@ class ExportTests(unittest.TestCase):
 
     def test_export_preserves_content_and_detects_drift(self):
         with tempfile.TemporaryDirectory() as directory:
-            self.assertEqual(export_lessons.export(directory), 25)
+            self.assertEqual(export_lessons.export(directory), 26)
             root = Path(directory)
             self.assertEqual(export_lessons.verify_exercises(root / "exercises"), [])
             seed = json.loads((root / "platform-seed.json").read_text())
