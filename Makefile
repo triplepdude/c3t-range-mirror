@@ -1,7 +1,7 @@
 PY  ?= python3
 OUT ?= out
 
-.PHONY: all one check test export manuals dates clean
+.PHONY: all one check test export manuals dates posters clean
 
 ## Build every practice deck into out/
 all:
@@ -23,6 +23,10 @@ test:
 ## Show the practice calendar. Change it with: python3 practices.py move 21SEP 22SEP
 dates:
 	@$(PY) practices.py list
+
+## Cache the poster frame of every YouTube clip a lesson embeds, into content/posters.
+posters:
+	PYTHONPATH=/tmp/c3t-libs $(PY) deckgen.py --posters
 
 ## Rebuild the four role manuals as Word documents into out/manuals.
 manuals:

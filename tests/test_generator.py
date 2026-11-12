@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import yaml
 
+import deckgen
 import export_lessons
 import lessondata
 import sectionplans
@@ -164,3 +165,53 @@ class DeckIntegrationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VideoTests(unittest.TestCase):
+    """YouTube clips a concept slide is followed by, and how they reach PowerPoint."""
+
+    def test_the_rf_lesson_satisfies_the_contract(self):
+        lesson = lessondata.load_lesson("rf-basics")
+        self.assertEqual(len(lessondata.lesson_videos(lesson)), 7)
+
+    def test_a_bad_clip_is_refused_with_the_reason(self):
+        lesson = copy.deepcopy(lessondata.load_lesson("rf-basics"))
+        clip = lesson["concepts"][0]["video"]
+        cases = [({"id": "not-a-youtube-id"}, "11-character YouTube video id"),
+                 ({"start": "2:00", "end": "1:00"}, "must come after start"),
+                 ({"start": "0:00", "end": "9:00"}, "exceeds the 6-minute limit"),
+                 ({"start": "90"}, "must both be m:ss"),
+                 ({"autoplay": True}, "unknown field")]
+        for change, reason in cases:
+            with self.subTest(change=change):
+                lesson["concepts"][0]["video"] = {**clip, **change}
+                errors = lessondata.validate_lesson(lesson, "rf-basics")
+                self.assertTrue(any(reason in error for error in errors), errors)
+
+    def test_every_clip_has_a_committed_poster(self):
+        """A host build runs from the installed tree and must never need the network."""
+        for path in sorted((lessondata.ROOT / "content").glob("*.py")):
+            for clip in lessondata.lesson_videos(lessondata.load_lesson(path.stem)):
+                with self.subTest(lesson=path.stem, video=clip["id"]):
+                    self.assertTrue((lessondata.ROOT / "content/posters" / f"{clip['id']}.jpg").is_file())
+
+    def test_a_clip_is_written_the_way_powerpoint_writes_online_video(self):
+        import zipfile
+        deck = deckgen.Deck(str(lessondata.ROOT / "base.pptx"), "test")
+        slide = deck._new(title="Clip")
+        with patch.object(deckgen, "poster", return_value=io.BytesIO(deckgen.stand_in_poster())):
+            pic = deck.online_video(slide, 1, 1, 8, 4.5, "XnoHXyb7dkY", 317, 432, "AM & FM")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "clip.pptx"
+            deck.save(str(path))
+            package = zipfile.ZipFile(path)
+            rels = package.read("ppt/slides/_rels/slide1.xml.rels").decode()
+            xml = package.read("ppt/slides/slide1.xml").decode()
+        link = pic.xpath(".//a:videoFile/@r:link")[0]
+        self.assertIn(f'Id="{link}" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
+                      'relationships/video" Target="https://www.youtube.com/embed/XnoHXyb7dkY?'
+                      'start=317&amp;end=432&amp;rel=0&amp;feature=oembed" TargetMode="External"',
+                      rels)
+        self.assertIn('title="AM &amp; FM"', xml)
+        self.assertIn(f'<p:spTgt spid="{pic.xpath("./p:nvPicPr/p:cNvPr/@id")[0]}"/>', xml)
+        self.assertNotIn("p14:media", xml)

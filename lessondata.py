@@ -21,8 +21,33 @@ SECTIONS = ("black", "gold", "grey", "red")
 PLACEHOLDER = re.compile(r"\b(todo|lorem|fixme|tbd|xxx+)\b", re.I)
 
 
+# A YouTube clip a concept slide is followed by. A clip, not the film: the main lesson is forty
+# minutes, and one video taking a quarter of it is a lesson somebody else is teaching.
+YOUTUBE_ID = re.compile(r"[A-Za-z0-9_-]{11}")
+CLIP_STAMP = re.compile(r"(\d{1,2}):([0-5]\d)")
+MAX_CLIP_SECONDS = 6 * 60
+
+
 class LessonError(ValueError):
     pass
+
+
+def clip_seconds(stamp):
+    """'5:17' as 317. The stamp is checked by validate_lesson before anything reads it."""
+    found = CLIP_STAMP.fullmatch(stamp)
+    return int(found.group(1)) * 60 + int(found.group(2))
+
+
+def concept_videos(concept):
+    """A concept's clips as a list: `video` is one mapping, or a list of up to two."""
+    value = concept.get("video")
+    if value is None:
+        return []
+    return list(value) if isinstance(value, (list, tuple)) else [value]
+
+
+def lesson_videos(lesson):
+    return [clip for concept in lesson.get("concepts", []) for clip in concept_videos(concept)]
 
 
 def load_lesson(slug):
@@ -171,7 +196,7 @@ def validate_lesson(lesson, slug):
     pairs(lesson.get("key_terms"), "key_terms", 6, 6, (22, 80))
     for i, raw in enumerate(sequence(lesson.get("concepts"), "concepts", 5, 6), 1):
         where = f"concepts[{i}]"
-        concept = mapping(raw, where, ("title", "bullets", "depth"), ("code", "callout"))
+        concept = mapping(raw, where, ("title", "bullets", "depth"), ("code", "callout", "video"))
         string(concept.get("title"), f"{where}.title", 45)
         strings(concept.get("bullets"), f"{where}.bullets", 3, 5, 100)
         string(concept.get("depth"), f"{where}.depth", 130)
@@ -179,6 +204,28 @@ def validate_lesson(lesson, slug):
             strings(concept["code"], f"{where}.code", 2, 7, 60)
         if "callout" in concept:
             string(concept["callout"], f"{where}.callout", 120)
+        if "video" in concept:
+            clips = sequence(concept_videos(concept), f"{where}.video", 1, 2)
+            for j, raw_clip in enumerate(clips, 1):
+                place = f"{where}.video[{j}]"
+                clip = mapping(raw_clip, place,
+                               ("id", "title", "channel", "start", "end", "watch_for", "ask"))
+                if not (isinstance(clip.get("id"), str) and YOUTUBE_ID.fullmatch(clip["id"])):
+                    fail(f"{place}.id", "must be an 11-character YouTube video id")
+                string(clip.get("title"), f"{place}.title", 45)
+                string(clip.get("channel"), f"{place}.channel", 30)
+                stamps = [clip.get(key) for key in ("start", "end")]
+                if not all(isinstance(t, str) and CLIP_STAMP.fullmatch(t) for t in stamps):
+                    fail(f"{place}.start", "start and end must both be m:ss, like 5:17")
+                else:
+                    span = clip_seconds(stamps[1]) - clip_seconds(stamps[0])
+                    if span <= 0:
+                        fail(f"{place}.end", "must come after start")
+                    elif span > MAX_CLIP_SECONDS:
+                        fail(f"{place}.end", f"a {span // 60}:{span % 60:02d} clip exceeds the "
+                                             f"{MAX_CLIP_SECONDS // 60}-minute limit")
+                strings(clip.get("watch_for"), f"{place}.watch_for", 2, 3, 70)
+                string(clip.get("ask"), f"{place}.ask", 100)
     demo = mapping(lesson.get("demo"), "demo", ("title", "setup", "steps", "code"))
     string(demo.get("title"), "demo.title", 45)
     string(demo.get("setup"), "demo.setup", 110)

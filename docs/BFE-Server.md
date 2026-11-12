@@ -118,7 +118,7 @@ forensics image library beyond the four scenarios budgeted. Not on the critical 
 
 **Optional — one consumer GPU passed through.** Without it, hashcat is CPU-only and runs
 roughly three orders of magnitude slower than a single modern GPU. That is adequate for
-teaching modes, masks and rules on 16 NOV, and useless for real work. Worth asking for on
+teaching modes, masks and rules on 20 NOV, and useless for real work. Worth asking for on
 training-value grounds, but nothing in this design depends on it.
 
 ### Before anything else
@@ -955,7 +955,7 @@ is the difference between a server that idles and one that falls over.
 |---|---|---|---|
 | `none` | Task runs in the cadet's own workspace | free | Encoding (29 SEP), Python (1 OCT), Bash (6 OCT), File Analysis (7 OCT), Rev (2 NOV), Packet Analysis (29 OCT), Forensics (24 NOV) |
 | `shared` | One container, everyone reaches it | ~500 MB total | HTTP/Web (23 SEP), Burp (15 OCT), Web Vulns (20 OCT), Auth & Session (22 OCT), Nmap (14 OCT) |
-| `personal` | Per-cadet container, spawned on `c3t start`, TTL-destroyed | ~1 GB × headcount | Linux CLI (16 SEP), Networking (21 SEP), Docker (8 OCT), Priv Esc (12 NOV), Password Cracking (16 NOV) |
+| `personal` | Per-cadet container, spawned on `c3t start`, TTL-destroyed | ~1 GB × headcount | Linux CLI (16 SEP), Networking (21 SEP), Docker (8 OCT), Priv Esc (12 NOV), Password Cracking (20 NOV) |
 | `vm` | libvirt domain from a golden qcow2 with a per-cadet overlay | ~2 GB overlay each | Defensive & Hardening (3 NOV), the Samba AD lab, anything needing a real kernel or a full init |
 
 **Shared targets get broken.** A cadet who roots a shared box ruins it for everyone. Use
@@ -1012,7 +1012,7 @@ and per-core performance is unremarkable.
 
 Active Directory is not optional in the curriculum: the HTB assignment sheet lists "one
 Active Directory module" as common to every section's TryHackMe path, Black section's 15 NOV
-box is an AD credential-attack machine, and the 16 NOV Password Cracking lesson covers NTLM
+box is an AD credential-attack machine, and the 20 NOV Password Cracking lesson covers NTLM
 and NTDS directly. The question is only where cadets meet it.
 
 ### The split: the server is Linux, HTB supplies Windows
@@ -1039,7 +1039,7 @@ What works against it, unchanged:
 - `impacket` — `secretsdump`, `GetUserSPNs`, `GetNPUsers`, `psexec`, `smbclient`
 - `NetExec` / CrackMapExec for enumeration, spraying and credential validation
 - BloodHound via the Python collector against LDAP
-- Responder for NTLM capture on the segment, feeding straight into the 16 NOV hashcat lesson
+- Responder for NTLM capture on the segment, feeding straight into the 20 NOV hashcat lesson
 - Kerberoasting and AS-REP roasting, if you deliberately enable RC4 on the service accounts
   rather than leaving Samba's AES default
 
@@ -1049,7 +1049,7 @@ That is the substantial majority of the AD attack surface a CPTC or NCL competit
 
 | Not available on Samba | Where cadets meet it instead |
 |---|---|
-| LSASS dumping, mimikatz | HTB Windows boxes; taught conceptually on 16 NOV |
+| LSASS dumping, mimikatz | HTB Windows boxes; taught conceptually on 20 NOV |
 | Windows-specific privesc (SeImpersonate, unquoted service paths, AlwaysInstallElevated) | HTB Windows boxes; the 12 NOV deck already covers all three |
 | GPO abuse, ADCS attacks | HTB and HTB Academy modules |
 | Real Windows client and endpoint behaviour | HTB |
@@ -1648,7 +1648,7 @@ the lesson that needs it.
 | **6 – 8 OCT** | `c3t report`, hints, `manual` review; `c3t htb` / `c3t thm` self-reporting and `c3t thm set`; dashboard `/` and `/range` | The 8 OCT Docker lesson can legitimately study the platform's own compose files |
 | **10 OCT review** | Multi-exercise mode, section standings and the HTB/THM nudge in the MOTD, **dashboard projector view live on :80** | First test of the platform under a full-team scored event, and the first night the room watches itself compete |
 | **14 – 22 OCT** | Harden isolation; nmap-verify cadet separation; dashboard `/section` and `/async`, token auth on :443; verify remote access over the VPN | The Nmap lesson will find your network mistakes for you. Plan for that, and treat anything a cadet finds as a bug report rather than a problem |
-| **29 OCT – 2 NOV** | `vm` profile, golden images, overlay workflow; provision the Samba AD DC and two Linux domain members | Feeds both 3 NOV and the AD-flavoured half of 16 NOV |
+| **29 OCT – 2 NOV** | `vm` profile, golden images, overlay workflow; provision the Samba AD DC and two Linux domain members | Feeds both 3 NOV and the AD-flavoured half of 20 NOV |
 | **3 NOV** | Attack/defend range: four identical section VMs, `network.attack_from` exception, snapshot reset | Highest-value night of the semester and the one most worth rehearsing |
 | **10 NOV** | Migrate any remaining exercise authoring into Gitea PRs | The Git lesson teaches the workflow the team is already using |
 | **17 – 18 NOV** | `mode: assessment`, `c3t attest`, timing reports, `c3tctl export`; dashboard `/cadet` and `/season` | The `/cadet` page is what the placement conversation is held over |
@@ -1731,5 +1731,5 @@ test 4 load-bearing. Test them; do not assume them.
    the abandoned `proxmox` VM was the evidence. Name a successor
    before the spring assessment and have them do a full teardown-and-redeploy once while the
    current owner is still available to watch.
-2. **GPU for 16 NOV.** Optional. Decide by late October if you want it in place for the
+2. **GPU for 20 NOV.** Optional. Decide by late October if you want it in place for the
    Password Cracking lesson.

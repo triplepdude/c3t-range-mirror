@@ -249,6 +249,47 @@ def concept_slide(d, c, idx, total, label="Main lesson"):
     return s
 
 
+# ---------------------------------------------------------------- video
+def video_slide(d, clip, idx, total, run_total):
+    """A YouTube clip that plays in the slide, straight after the concept it illustrates.
+
+    The frame plays inside PowerPoint, from the clip's start to its end, when the machine at
+    the front has the internet. The link under it opens the same clip in a browser for every
+    other case: no network, a viewer that cannot stream, or a deck opened from a phone.
+    "Watch for" is given before the clip and the question after it, because a video a
+    beginner watches without knowing what to look for is three minutes of nodding.
+    """
+    from lessondata import clip_seconds
+    start, end = clip_seconds(clip["start"]), clip_seconds(clip["end"])
+    span = end - start
+    s = d._new(title=clip["title"])
+    d.eyebrow(s, ML, TOP, CW, f"Video {idx} of {total}  |  {clip['channel']}  |  "
+                              f"clip {clip['start']}-{clip['end']}, {span // 60}:{span % 60:02d}")
+    vw = 8.15
+    vh = vw * 9 / 16
+    vy = TOP + 0.36
+    d.online_video(s, ML, vy, vw, vh, clip["id"], start, end, clip["title"])
+    d.link(s, ML, vy + vh + 0.10, vw, "Not playing?  Open the clip:  ",
+           youtube_link(clip["id"], start))
+
+    px = ML + vw + 0.28
+    pw = CW - vw - 0.28
+    ask_h = 1.42
+    watch_h = vh - ask_h - 0.18
+    d.card(s, px, vy, pw, watch_h, fill=WHITE)
+    d.eyebrow(s, px + 0.18, vy + 0.14, pw - 0.36, "Watch for")
+    d.bullets(s, px + 0.18, vy + 0.46, pw - 0.36, watch_h - 0.56, clip["watch_for"],
+              size=14, gap=10)
+    d.note_card(s, px, vy + watch_h + 0.18, pw, ask_h, "Ask the room after", clip["ask"],
+                size=13)
+    d.notes(s, f"Clip runs {span // 60}:{span % 60:02d}, from {clip['start']} to {clip['end']}, "
+               "and stops on its own. Click the frame to play it; it streams, so the "
+               "presenting machine needs the internet. If it will not play, the link under it "
+               f"opens the same clip in a browser. Read the 'Watch for' list out before you "
+               f"press play. Tonight's clips run {run_total // 60}:{run_total % 60:02d} in all.")
+    return s
+
+
 # ---------------------------------------------------------------- demo
 def demo_slide(d, demo):
     s = d._new(title="Live Demo")

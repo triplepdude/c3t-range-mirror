@@ -58,7 +58,9 @@ LESSON = {
             "depth": "...",                   # REQUIRED, <= 130 chars. The ceiling: an edge case,
                                               # internals detail, or competition trick that a
                                               # very experienced cadet would not already know.
-            "callout": "..."                  # OPTIONAL, <= 120 chars: gotcha / CTF tip
+            "callout": "...",                 # OPTIONAL, <= 120 chars: gotcha / CTF tip
+            "video": {...}                    # OPTIONAL: a YouTube clip shown right after this
+                                              # concept, or a list of two. See "Videos" below.
         }, ...
     ],
     "demo": {                                 # live walkthrough by the Champion
@@ -102,6 +104,28 @@ LESSON = {
 - Commands must be correct and runnable on Kali. No placeholders (no TODO, no lorem, no xxx).
 - Count characters. Every string must be within its limit.
 - The file contains nothing but `LESSON = {...}` (comments are fine).
+
+## Videos
+
+A concept may be followed by one or two YouTube clips. Each becomes its own slide that plays
+the clip inside PowerPoint from `start` to `end` (the presenting machine needs the internet)
+and carries a link that opens the same clip in a browser when it cannot.
+
+```python
+"video": {
+    "id": "XnoHXyb7dkY",            # the 11-character YouTube id
+    "title": "...",                 # <= 45 chars, the slide title
+    "channel": "...",               # <= 30 chars, credited on the slide
+    "start": "5:17", "end": "7:12", # m:ss; a clip, at most 6 minutes
+    "watch_for": ["...", "..."],    # 2 to 3 items, each <= 70 chars: read out before playing
+    "ask": "...",                   # <= 100 chars: the question to the room afterwards
+}
+```
+
+Choose clips from channels you can name, check the video exists and allows embedding, and
+read its captions for the stretch you cut so the slide says what the clip actually says.
+`make posters` caches each clip's thumbnail in `content/posters/`; commit them, because the
+range builds decks from its installed tree and never fetches anything.
 
 `make check` validates this contract. Code examples may contain blank lines, for example
 the required separator between HTTP headers and a body. Optional `diagrams` entries follow

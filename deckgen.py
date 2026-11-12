@@ -4,7 +4,14 @@ from pptx.util import Inches, Pt, Emu
 from pptx.dml.color import RGBColor
 from pptx.enum.text import PP_ALIGN, MSO_ANCHOR, MSO_AUTO_SIZE
 from pptx.enum.shapes import MSO_SHAPE
+from pptx.opc.constants import RELATIONSHIP_TYPE as RT
+from pptx.oxml import parse_xml
+from pptx.oxml.ns import nsdecls
+from xml.sax.saxutils import quoteattr
 import copy
+import io
+import os
+import urllib.request
 
 # ---------------------------------------------------------------- palette
 NAVY   = RGBColor(0x0B, 0x25, 0x45)
@@ -129,6 +136,78 @@ def code_fit(w, lines, size=11.5, title=None, max_h=None):
         if max_h is None or h <= max_h:
             return z, h
     return z, h
+
+
+# ---------------------------------------------------------------- online video
+# Poster frames are committed beside the lessons, so a build needs no network and the host
+# never writes into its own installed tree. `python3 deckgen.py --posters` fills it.
+POSTERS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "content", "posters")
+
+
+def youtube_embed(vid, start, end):
+    """The URL PowerPoint itself stores for an online video: the embed player, not the page."""
+    return (f"https://www.youtube.com/embed/{vid}?start={start}&end={end}"
+            f"&rel=0&feature=oembed")
+
+
+def youtube_link(vid, start):
+    return f"https://youtu.be/{vid}?t={start}"
+
+
+def fetch_poster(vid):
+    """YouTube's thumbnail for `vid`, cropped to 16:9, as JPEG bytes; None if unreachable."""
+    from PIL import Image
+    for name in ("maxresdefault", "hqdefault"):
+        try:
+            with urllib.request.urlopen(f"https://i.ytimg.com/vi/{vid}/{name}.jpg",
+                                        timeout=8) as reply:
+                data = reply.read()
+        except OSError:
+            continue
+        img = Image.open(io.BytesIO(data)).convert("RGB")
+        w, h = img.size
+        tall = w * 9 // 16
+        top = max(0, (h - tall) // 2)
+        out = io.BytesIO()
+        img.crop((0, top, w, top + tall)).save(out, "JPEG", quality=88)
+        return out.getvalue()
+    return None
+
+
+def stand_in_poster():
+    """A plain dark frame with a play mark, for a build that has neither cache nor network."""
+    from PIL import Image, ImageDraw
+    img = Image.new("RGB", (1280, 720), (0x1C, 0x20, 0x26))
+    ImageDraw.Draw(img).polygon([(560, 270), (560, 450), (740, 360)], fill=(0xC9, 0xB4, 0x7E))
+    out = io.BytesIO()
+    img.save(out, "PNG")
+    return out.getvalue()
+
+
+def poster(vid):
+    path = os.path.join(POSTERS, f"{vid}.jpg")
+    if os.path.exists(path):
+        return path
+    data = fetch_poster(vid) or stand_in_poster()
+    return io.BytesIO(data)
+
+
+# A PowerPoint online video: a picture whose videoFile links to the YouTube embed URL by an
+# external relationship. It is the shape PowerPoint writes itself for Insert > Online Video,
+# minus p14:media, which only ever points at a video file embedded in the package.
+VIDEO_PIC = (
+    "<p:pic %s>"
+    "<p:nvPicPr>"
+    "<p:cNvPr id=\"%%d\" name=\"Online Media %%d\" title=%%s>"
+    "<a:hlinkClick r:id=\"\" action=\"ppaction://media\"/>"
+    "</p:cNvPr>"
+    "<p:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></p:cNvPicPr>"
+    "<p:nvPr><a:videoFile r:link=\"%%s\"/></p:nvPr>"
+    "</p:nvPicPr>"
+    "<p:blipFill><a:blip r:embed=\"%%s\"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>"
+    "<p:spPr><a:xfrm><a:off x=\"%%d\" y=\"%%d\"/><a:ext cx=\"%%d\" cy=\"%%d\"/></a:xfrm>"
+    "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr>"
+    "</p:pic>" % nsdecls("a", "p", "r"))
 
 
 class Deck:
@@ -286,8 +365,66 @@ class Deck:
         _para(tf, text, size, color, bold=bold, first=True, space_after=0)
         return shp
 
+    def online_video(self, s, x, y, w, h, vid, start, end, title):
+        """Embed a YouTube clip that plays inside PowerPoint, from `start` to `end` seconds."""
+        part = s.part
+        video = part.relate_to(youtube_embed(vid, start, end), RT.VIDEO, is_external=True)
+        _, image = part.get_or_add_image_part(poster(vid))
+        shapes = s.shapes
+        sid = shapes._next_shape_id
+        pic = parse_xml(VIDEO_PIC % (sid, sid, quoteattr(title), video, image,
+                                     Inches(x), Inches(y), Inches(w), Inches(h)))
+        shapes._spTree.append(pic)
+        shapes._add_video_timing(pic)
+        return pic
+
+    def link(self, s, x, y, w, label, url, size=10.5):
+        """One line of text that opens `url` - the way to the clip when playback is not there."""
+        b, tf = self.text(s, x, y, w, 0.28)
+        tf.margin_left = 0
+        p = tf.paragraphs[0]
+        r = p.add_run()
+        r.text = label
+        r.font.size = Pt(size)
+        r.font.name = BODY
+        r.font.color.rgb = MUTED
+        r2 = p.add_run()
+        r2.text = url.removeprefix("https://")
+        r2.font.size = Pt(size)
+        r2.font.name = MONO
+        r2.font.color.rgb = DKGOLD
+        r2.hyperlink.address = url
+        return b
+
     def notes(self, s, text):
         s.notes_slide.notes_text_frame.text = text
 
     def save(self, path):
         self.prs.save(path)
+
+
+def cache_posters():
+    """Fetch and keep the poster frame of every video any lesson embeds."""
+    import glob
+    from lessondata import load_lesson, lesson_videos
+    os.makedirs(POSTERS, exist_ok=True)
+    for path in sorted(glob.glob(os.path.join(os.path.dirname(POSTERS), "*.py"))):
+        for video in lesson_videos(load_lesson(os.path.basename(path)[:-3])):
+            target = os.path.join(POSTERS, f"{video['id']}.jpg")
+            if os.path.exists(target):
+                continue
+            data = fetch_poster(video["id"])
+            if data:
+                with open(target, "wb") as handle:
+                    handle.write(data)
+                print(f"cached   {video['id']}  {video['title']}")
+            else:
+                print(f"MISSING  {video['id']}  {video['title']} - no network; builds use a stand-in")
+
+
+if __name__ == "__main__":
+    import sys
+    if sys.argv[1:] == ["--posters"]:
+        cache_posters()
+    else:
+        raise SystemExit("usage: python3 deckgen.py --posters")

@@ -118,7 +118,7 @@ targets:
       80, not the sync daemon, so the first half of the night is finding it. Then telling four hash
       formats apart, running john or hashcat against rockyou, and using what came out against the
       daemon on 8140 instead of stopping at the cracked string. Pairs with the Password Cracking
-      lesson on 16 NOV.
+      lesson on 20 NOV.
     route: >-
       The provisioning console on 80 leaves its nightly account export browsable at /exports/, so a
       cadet cracks a hash out of it, authenticates to the provsync daemon on 8140, and that daemon's

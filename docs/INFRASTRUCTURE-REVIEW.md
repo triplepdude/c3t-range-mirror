@@ -143,7 +143,7 @@ difference between a training plan causing a YAML parse and an exercise running 
    exercise on the 25-date calendar uses a VM. Deleting it removes a whole class of failure -
    an earlier audit found the libvirt range isolated such that guests have no route back to the
    cadet networks, and the runner reports a shut-off VM as live. Cost of deleting: the AD night
-   becomes impossible without rebuilding it, and 16 NOV and 12 NOV would both be better with a
+   becomes impossible without rebuilding it, and 20 NOV and 12 NOV would both be better with a
    Windows target. **Recommendation: keep, but fix or disable the two known defects before any
    exercise depends on it.**
 2. **The read-only dashboard** (`deploy/app/web.py`, its templates and its second database

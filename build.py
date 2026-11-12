@@ -6,7 +6,7 @@ from slides import *
 from schedule import DAYS, HTB_WINDOWS, SECTIONS
 from specials import SPECIALS
 import sectionplans
-from lessondata import load_lesson, special_key
+from lessondata import clip_seconds, concept_videos, lesson_videos, load_lesson, special_key
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(ROOT, "out")
@@ -91,8 +91,14 @@ def build_lesson(i, day):
     if prior:
         recap_slide(d, prior, load(prior["slug"]))
     objectives_slide(d, L["topic"], L["tagline"], L["objectives"], L["key_terms"])
+    clips = lesson_videos(L)
+    run_total = sum(clip_seconds(c["end"]) - clip_seconds(c["start"]) for c in clips)
+    shown = 0
     for n, c in enumerate(L["concepts"]):
         concept_slide(d, c, n + 1, len(L["concepts"]))
+        for clip in concept_videos(c):
+            shown += 1
+            video_slide(d, clip, shown, len(clips), run_total)
     for dg in L.get("diagrams", []):
         diagram_slide(d, dg)
     demo_slide(d, L["demo"])
