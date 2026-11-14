@@ -206,6 +206,33 @@ LESSON = {
                 "Clearing persistence last is what stops them re-entering after you close the door.",
             ],
         },
+        {
+            "title": "Six Gates Between a SYN and a Shell",
+            "kind": "flow",
+            "eyebrow": "One inbound SSH connection, and a different file or command controls every gate it passes",
+            "nodes": [
+                "SYN to tcp/22 on eth0",
+                "netfilter INPUT: ufw rules",
+                "listening socket: sshd",
+                "sshd_config: who may try",
+                "authorized_keys, then PAM",
+                "login shell from /etc/passwd",
+            ],
+            "edges": [
+                "ACCEPT or DROP",
+                "delivered to sshd",
+                "auth methods offered",
+                "key or password",
+                "session as that user",
+            ],
+            "caption": "One control per gate: ufw, systemctl disable, sshd_config, authorized_keys, usermod -s. Name the gate first.",
+            "notes": [
+                "ss -tulpn names gate three. A service that is not listening beats any firewall rule in front of it.",
+                "Rotating a password only touches gate five's PAM path; an attacker's authorized_keys entry walks straight through.",
+                "Allow your subnet to tcp/22 before ufw enable, or gate two drops the session you are typing in.",
+                "Gate six is a backstop, not a lock: with /sbin/nologin the login still authenticates, then exits at once.",
+            ],
+        },
     ],
     "demo": {
         "title": "Ten-Minute Hardening of a Live Box",

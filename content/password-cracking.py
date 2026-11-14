@@ -203,6 +203,31 @@ LESSON = {
                 "Rules mutate the wordlist, so one list becomes millions of realistic guesses.",
             ],
         },
+        {
+            "title": "How Responder Catches a NetNTLMv2",
+            "kind": "flow",
+            "eyebrow": "Nothing is read off disk: one failed name lookup hands you an authentication attempt",
+            "nodes": [
+                "Client: DNS has no srv1",
+                "LLMNR multicast, then NBT-NS",
+                "Responder replies: that is me",
+                "Client sends NetNTLMv2 response",
+                "Crack -m 5600, or relay it live",
+            ],
+            "edges": [
+                "no A record",
+                "who has srv1?",
+                "challenge issued",
+                "saved to disk",
+            ],
+            "caption": "The client never sends a stored hash; it sends a keyed response to a challenge you chose.",
+            "notes": [
+                "Responder answers any name DNS does not know, so one mistyped share is enough to collect a credential.",
+                "The response is HMAC-MD5 over that challenge, keyed by the NT hash, so two captures of one password differ.",
+                "It cannot be passed like an NTLM hash: crack it with -m 5600, or relay the live session with ntlmrelayx.",
+                "The defense kills the first hop: disable LLMNR and NBT-NS, and require SMB signing on every host.",
+            ],
+        },
     ],
     "demo": {
         "title": "From Captured Hash to Valid Login",

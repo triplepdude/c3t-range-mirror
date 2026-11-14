@@ -155,6 +155,33 @@ LESSON = {
                 "The timeline is the deliverable: artifacts ordered into what happened and when.",
             ],
         },
+        {
+            "title": "What a Delete Actually Removes",
+            "kind": "flow",
+            "eyebrow": "Nothing is erased: the file name goes first, the bytes go last",
+            "nodes": [
+                "Live file: $MFT record + clusters",
+                "Delete: index entry unlinked",
+                "$MFT record flagged unallocated",
+                "Clusters freed, bytes untouched",
+                "fls -rd, then icat by inode",
+                "Record reused: carve by header",
+            ],
+            "edges": [
+                "rm or Recycle Bin",
+                "name is gone",
+                "$Bitmap updated",
+                "nothing is wiped",
+                "record overwritten",
+            ],
+            "caption": "A delete drops the pointers, not the bytes. While the record lives you recover by inode; then you carve.",
+            "notes": [
+                "fls -rd lists deleted entries only; icat on that inode returns the bytes while the record still names its clusters.",
+                "ext4 zeroes the inode's extent pointers on delete, so icat often returns nothing there and carving is the only route.",
+                "Carved files have no name, path or MACB times, so nothing places them in a timeline until you match their clusters.",
+                "In a CTF the answer often sits in unallocated space: try fls -rd and icat first, then foremost on the whole image.",
+            ],
+        },
     ],
     "demo": {
         "title": "Image to timeline to answer",

@@ -148,6 +148,33 @@ LESSON = {
                 "Optimization inlines and reorders code, so one C function may not map to one function.",
             ],
         },
+        {
+            "title": "How a call to strcmp finds libc",
+            "kind": "flow",
+            "eyebrow": "Lazy binding: the first call resolves the symbol, every later call is one indirect jump",
+            "nodes": [
+                "call strcmp@plt",
+                "PLT stub: jmp *GOT entry",
+                "ld.so resolver stub",
+                "Search link map, LD_PRELOAD first",
+                "GOT slot patched with real addr",
+                "Later calls jump straight to libc",
+            ],
+            "edges": [
+                "indirect jump",
+                "slot unresolved",
+                "reloc index",
+                "symbol found",
+                "no resolver again",
+            ],
+            "notes": [
+                "ltrace hooks the PLT, so a statically linked or inlined strcmp never appears; break on the compare instead.",
+                "LD_PRELOAD wins because the resolver searches your library before libc, which is how you stub out ptrace.",
+                "The resolver entry point is _dl_runtime_resolve; it is what a GOT slot points at before the first call.",
+            "Full RELRO binds every symbol at load time and maps the GOT read-only, which is what checksec is reporting.",
+            ],
+            "caption": "The GOT is a writable table of function pointers, which is why preloading and RELRO both matter.",
+        },
     ],
     "demo": {
         "title": "Cracking a Password Check in 6 Minutes",

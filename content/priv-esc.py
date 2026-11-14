@@ -151,6 +151,33 @@ LESSON = {
                 "Real uid stays your user, so add -p to bash or the shell drops the privilege again.",
             ],
         },
+        {
+            "title": "Why SeImpersonate is already SYSTEM",
+            "kind": "flow",
+            "eyebrow": "No memory corruption: a SYSTEM service is talked into handing you its own token",
+            "nodes": [
+                "Shell as IIS or MSSQL service",
+                "SeImpersonate sits in token",
+                "Named pipe or DCOM you control",
+                "SYSTEM service connects to it",
+                "Impersonate the caller",
+                "Spawn a SYSTEM process",
+            ],
+            "edges": [
+                "whoami /priv",
+                "PrintSpoofer listens",
+                "spoolss RPC coercion",
+                "hands over its token",
+                "DuplicateTokenEx",
+            ],
+            "notes": [
+                "Service accounts, IIS app pools and MSSQL hold this privilege by default, which is why a webshell escalates.",
+                "Listed as Disabled still counts: it sits in the token and the tool enables it before it impersonates.",
+                "PrintSpoofer coerces the print spooler onto a pipe; GodPotato does the same over DCOM and impersonates the caller.",
+                "The calls are ImpersonateNamedPipeClient, then DuplicateTokenEx for a primary token, then CreateProcessWithTokenW.",
+            ],
+            "caption": "A potato exploits no bug. It makes a SYSTEM process authenticate to an endpoint you own.",
+        },
     ],
     "demo": {
         "title": "Low Shell to Root in One Pass",

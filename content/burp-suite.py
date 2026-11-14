@@ -165,6 +165,31 @@ LESSON = {
                 "Every pair lands in HTTP history, so scope early or the log fills with unrelated hosts.",
             ],
         },
+        {
+            "title": "How Burp Gets Inside HTTPS",
+            "kind": "flow",
+            "eyebrow": "One TLS session becomes two, and Burp mints the certificate for the first one",
+            "nodes": [
+                "Firefox: CONNECT target.thm:443",
+                "Burp: 200, tunnel is open",
+                "Burp leaf cert, Burp CA signed",
+                "Firefox trusts it: TLS 1 up",
+                "Burp runs TLS 2 to the server",
+            ],
+            "edges": [
+                "through :8080",
+                "handshake starts",
+                "Authorities store",
+                "plaintext between",
+            ],
+            "caption": "Your browser trusts Burp and Burp trusts the server, so the request sits in cleartext in the middle.",
+            "notes": [
+                "No CA import and TLS 1 fails: Firefox says SEC_ERROR_UNKNOWN_ISSUER. The target is fine, your trust store is not.",
+                "Firefox keeps its own Authorities store, so trusting that CA system-wide or in Chrome does nothing for it.",
+                "TLS 2 is Burp's own session: an expired or self-signed target cert is Burp's warning to accept, not the browser's.",
+                "Burp's CA private key sits in its config file. Copy that file and the same MITM works from any machine.",
+            ],
+        },
     ],
     "demo": {
         "title": "From intercept to confirmed injection",

@@ -153,6 +153,24 @@ LESSON = {
                 "If ping fails while tun0 is up, read the route table before blaming the config file.",
             ],
         },
+        {
+            "title": "AllowedIPs Does Two Jobs",
+            "kind": "split",
+            "eyebrow": "One line in the peer block is both a route you create and a filter on what you accept",
+            "nodes": [
+                "Out, dst in AllowedIPs: encrypt",
+                "Out, dst in no peer: ENOKEY",
+                "In, src inside AllowedIPs: kept",
+                "In, src outside it: dropped",
+            ],
+            "caption": "WireGuard routes by key, not by interface: the same list picks the peer and vets what it may send you.",
+            "notes": [
+                "wg-quick turns every AllowedIPs entry into a route on wg0, which is why one line can hijack your whole table.",
+                "Send to an address no peer claims and the socket fails: ping prints sendmsg: Required key not available.",
+                "The inbound check is what stops one lab peer spoofing another's tunnel IP. It is a filter, not just a route.",
+                "A full-tunnel peer claims every address, so it may source any IP and all of your traffic leaves through it.",
+            ],
+        },
     ],
     "demo": {
         "title": "Connect, verify, then build your own peer",

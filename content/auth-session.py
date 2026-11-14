@@ -188,6 +188,31 @@ LESSON = {
                 "A JWT moves the trust into the token itself, so a weak signature check equals free admin.",
             ],
         },
+        {
+            "title": "What the server actually checks in a JWT",
+            "kind": "flow",
+            "eyebrow": "Three base64url parts, and the signature covers only the first two",
+            "nodes": [
+                "Bearer token on the request",
+                "split on dots, base64url",
+                "HMAC-SHA256(h64.p64, secret)",
+                "compare with the third part",
+                "claims become your identity",
+            ],
+            "edges": [
+                "three parts, two dots",
+                "alg from the header",
+                "server recomputes it",
+                "equal, or 401",
+            ],
+            "caption": "Nothing in a JWT is encrypted; the signature is the only thing stopping you from editing a claim.",
+            "notes": [
+                "alg none drops the HMAC and the compare: edit the role claim, send an empty signature, and it is still trusted.",
+                "Decode without verify is the same hole in code: the compare never runs, so any signature at all is accepted.",
+                "Weak secret keeps every step: hashcat -m 16500 recovers it, then your own re-signed token verifies cleanly.",
+                "The header picks the key before any check runs, so a kid path or jku URL you control aims the HMAC at your key.",
+            ],
+        },
     ],
     "demo": {
         "title": "Two accounts, one broken session",

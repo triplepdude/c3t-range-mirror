@@ -275,3 +275,41 @@ class AnimationTests(unittest.TestCase):
             title = slide.shapes.title.text if slide.shapes.title is not None else ""
             if title.startswith(("Section Training", "Practical Exercise", "Closeout")):
                 self.assertEqual(self.clicks(slide), [], title)
+
+
+class DiagramFitTests(unittest.TestCase):
+    """A diagram label that does not fit its box is broken mid-word on the projector.
+
+    PowerPoint shrinks nothing by itself: it breaks the word. That shipped for months as
+    "spoolss RPC coercio / n", so the renderer now sizes text to the longest word and this
+    keeps any new lesson from reintroducing a label no box can hold.
+    """
+
+    GAP = 0.70
+
+    def labels(self):
+        for path in sorted((lessondata.ROOT / "content").glob("*.py")):
+            lesson = lessondata.load_lesson(path.stem)
+            for diagram in lesson.get("diagrams", []):
+                if diagram.get("kind") == "stack":
+                    continue                      # 7.4in wide; never tight
+                count = len(diagram["nodes"])
+                width = (deckgen.CW - self.GAP * (count - 1)) / count
+                for node in diagram["nodes"]:
+                    yield path.stem, diagram["title"], node, width - 0.22, 9.5, False
+                for edge in diagram.get("edges", []):
+                    yield path.stem, diagram["title"], edge, self.GAP + 0.48, 7.5, True
+
+    def test_every_diagram_label_fits_its_box_as_whole_words(self):
+        for slug, title, text, room, floor, mono in self.labels():
+            with self.subTest(lesson=slug, diagram=title, label=text):
+                longest = max(len(word) for word in text.split())
+                needed = longest * (0.60 if mono else 0.58) * floor
+                self.assertLessEqual(
+                    needed, room * 72,
+                    f"{text!r} needs {needed / 72:.2f}in of {room:.2f}in even at {floor}pt; "
+                    "shorten the label or use fewer nodes")
+
+    def test_fit_size_never_returns_below_the_floor_or_above_the_cap(self):
+        self.assertEqual(deckgen.fit_size("x" * 80, 1.0, 15, 9.5), 9.5)
+        self.assertEqual(deckgen.fit_size("hi", 6.0, 15, 9.5), 15)

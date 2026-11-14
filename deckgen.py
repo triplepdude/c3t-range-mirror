@@ -139,6 +139,18 @@ def code_fit(w, lines, size=11.5, title=None, max_h=None):
     return z, h
 
 
+def fit_size(text, width_in, max_pt, min_pt, mono=False, bold=False):
+    """The largest font size at which the longest WORD in `text` still fits `width_in`.
+
+    A six-node flow leaves each box about 1.45 inches wide, and PowerPoint breaks a word that
+    does not fit rather than shrinking it, so "spoolss RPC coercion" rendered as "coercio / n".
+    Sizing to the longest word instead keeps real API names and tool names intact.
+    """
+    per = 0.60 if mono else (0.58 if bold else 0.52)   # width of one char, in ems
+    longest = max((len(word) for word in str(text).split()), default=1)
+    return max(min_pt, min(max_pt, (width_in * 72.0) / (longest * per)))
+
+
 # ---------------------------------------------------------------- online video
 # Poster frames are committed beside the lessons, so a build needs no network and the host
 # never writes into its own installed tree. `python3 deckgen.py --posters` fills it.

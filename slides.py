@@ -758,8 +758,9 @@ def diagram_slide(d, dg):
             tf = shp.text_frame
             tf.vertical_anchor = MSO_ANCHOR.MIDDLE
             tf.margin_left = tf.margin_right = Inches(0.08)
-            _para(tf, label, 15 if len(label) < 18 else 13, txt, bold=True,
-                  first=True, space_after=0, align=PP_ALIGN.CENTER,
+            _para(tf, label, fit_size(label, bw - 0.22,
+                                      15 if len(label) < 18 else 13, 9.5, bold=True),
+                  txt, bold=True, first=True, space_after=0, align=PP_ALIGN.CENTER,
                   line_spacing=0.95)
             if i < n - 1:
                 ax = x + bw
@@ -773,9 +774,13 @@ def diagram_slide(d, dg):
                 head.line.fill.background(); head.shadow.inherit = False
                 hop = [shaft, head]
                 if i < len(edges):
-                    b, tf2 = d.text(s, ax, y - 0.44, gap, 0.38)
+                    # Wider than the gap and centred on it. The label sits above the row, so
+                    # the extra width is empty slide, and a word like DuplicateTokenEx stays
+                    # one word instead of breaking across lines.
+                    b, tf2 = d.text(s, ax - 0.32, y - 0.44, gap + 0.64, 0.38)
                     tf2.margin_left = tf2.margin_right = 0
-                    _para(tf2, edges[i], 11, DKGOLD, bold=True, first=True,
+                    _para(tf2, edges[i], fit_size(edges[i], gap + 0.48, 11, 7.5, mono=True),
+                          DKGOLD, bold=True, first=True,
                           space_after=0, align=PP_ALIGN.CENTER, font=MONO)
                     hop.append(b)
             x += bw + gap

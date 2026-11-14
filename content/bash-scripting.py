@@ -196,6 +196,30 @@ LESSON = {
                 "Exit status of the pipeline is the last command's unless you set pipefail.",
             ],
         },
+        {
+            "title": "What Bash Does to Your Line, In Order",
+            "kind": "flow",
+            "eyebrow": "Bash rewrites the line in a fixed order before the kernel sees any of it",
+            "nodes": [
+                "your line: rm $f",
+                "expansion: $f -> my file.txt",
+                "word splitting on IFS",
+                "pathname expansion: globs match",
+                "execve: argv = rm, my, file.txt",
+            ],
+            "edges": [
+                "f='my file.txt'",
+                "result is unquoted",
+                "two words now",
+                "quote removal",
+            ],
+            "caption": "Everything above execve is text rewriting; once argv is built, rm cannot tell one filename from two.",
+            "notes": [
+                "Quoting does not skip expansion, only the two steps after it: \"$f\" is never split and never globbed.",
+                "IFS is space, tab and newline, so one scraped line with a space in it breaks a loop over $(cmd).",
+                "A value that expands to * or starts with - gets globbed or read as a flag by the command you ran.",
+            ],
+        },
     ],
     "demo": {
         "title": "Build a live-host and port sweeper live",

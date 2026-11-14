@@ -182,6 +182,30 @@ LESSON = {
                 "Everything above the OS is yours to forge: headers, order, timing, malformed input.",
             ],
         },
+        {
+            "title": "Why recv Hands You Half a Banner",
+            "kind": "flow",
+            "eyebrow": "One send on their end is not one recv on yours",
+            "nodes": [
+                "service writes one 40 byte line",
+                "TCP: a byte stream, not messages",
+                "your kernel receive buffer",
+                "recv(1024): whatever arrived",
+                "loop until b'\\n' or b''",
+            ],
+            "edges": [
+                "send() over there",
+                "split into segments",
+                "copied out as bytes",
+                "short read, go again",
+            ],
+            "caption": "TCP moves bytes, not messages, so framing is your job: loop on a delimiter, never trust one recv.",
+            "notes": [
+                "A short read is not an error. recv returns 1 to 1024 bytes, and only b'' means the peer closed.",
+                "It coalesces too: one recv can return two lines, so append to a buffer and split, not per call.",
+                "No settimeout means a silent or filtered service blocks the loop forever; recvuntil is this loop.",
+            ],
+        },
     ],
     "demo": {
         "title": "From One-Liner to Real Tool",

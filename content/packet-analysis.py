@@ -166,6 +166,25 @@ LESSON = {
                 "Anything not encrypted at layer 7 is recoverable: creds, files, and C2 commands.",
             ],
         },
+        {
+            "title": "Encapsulation: What Wraps What",
+            "kind": "stack",
+            "eyebrow": "Bottom is outermost and first on the wire; each header wraps everything above it",
+            "nodes": [
+                "Ethernet II header: 14 bytes",
+                "IPv4 header: ip.src, ip.ttl",
+                "TCP header: tcp.seq, tcp.flags",
+                "TLS records, when encrypted",
+                "HTTP, SMB, DNS: the app bytes",
+            ],
+            "caption": "Every display filter you type names one of these layers; Follow Stream keeps only the payload above TCP.",
+            "notes": [
+                "Each layer owns a filter prefix: eth.dst, ip.addr, tcp.port, tls, http.host. Click a field to light up its bytes.",
+                "Drop the TLS box and HTTP sits straight on TCP. That is the capture where credentials read in the clear.",
+                "A short snaplen truncates from the top down, so the headers still look fine while the payload is gone.",
+                "Decode As picks the dissector above TCP; on a nonstandard port the top box shows as raw Data until you set it.",
+            ],
+        },
     ],
     "demo": {
         "title": "From raw capture to recovered credentials",

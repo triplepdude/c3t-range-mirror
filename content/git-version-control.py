@@ -203,6 +203,31 @@ LESSON = {
                 "A deleted secret still lives in the commit history until the history itself is rewritten.",
             ],
         },
+        {
+            "title": "From .git/HEAD to a file's bytes",
+            "kind": "flow",
+            "eyebrow": "Four pointer hops, and every one of them is a hash under .git/objects",
+            "nodes": [
+                "HEAD: ref: refs/heads/main",
+                "refs/heads/main: a 40-hex SHA",
+                "commit object: tree + parent",
+                "tree object: names and modes",
+                "blob: the file's bytes",
+            ],
+            "edges": [
+                "names one ref",
+                "the tip commit",
+                "snapshot root",
+                "a hash per entry",
+            ],
+            "caption": "No directory listing is needed: knowing a hash is enough to fetch that object over HTTP.",
+            "notes": [
+                "A loose object lives at .git/objects/ab/cdef...: the first two hex chars are the directory, the other 38 the file.",
+                "Deleting a file commits a new tree that omits it; the old blob stays under its own hash, reachable forever.",
+                "git cat-file -p HASH prints any object; git fsck --lost-found lists the ones no ref points at any more.",
+                "Packed history sits in .git/objects/pack, which git-dumper finds through objects/info/packs and packed-refs.",
+            ],
+        },
     ],
     "demo": {
         "title": "Commit clean, then loot a leaked .git",

@@ -153,6 +153,26 @@ LESSON = {
                 "Trailing data after a format's declared end is the single most common CTF hiding spot.",
             ],
         },
+        {
+            "title": "One File, Two Parsers: PNG plus ZIP",
+            "kind": "stack",
+            "eyebrow": "Offset 0 at the bottom, EOF at the top: the two parsers start at opposite ends",
+            "nodes": [
+                "89 50 4E 47: PNG signature",
+                "IHDR: width, height, CRC32",
+                "IDAT chunks: the pixel data",
+                "IEND: PNG parsers stop here",
+                "50 4B 03 04: ZIP local header",
+                "ZIP central directory, at EOF",
+            ],
+            "notes": [
+                "unzip warns about extra bytes at the beginning and shifts every offset, so the PNG in front costs nothing.",
+                "No viewer reads past IEND, so the picture opens clean and nothing about it looks wrong.",
+                "pngcheck -v names it outright: additional data after IEND chunk. file alone will not say that.",
+                "Confirm the PK offset binwalk reports with xxd first, then carve with dd skip=N conv=notrunc.",
+            ],
+            "caption": "PNG reads up from byte 0 and stops at IEND; unzip reads down from EOF. Both succeed.",
+        },
     ],
     "demo": {
         "title": "One image, four things hidden in it",
