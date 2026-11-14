@@ -18,4 +18,8 @@ UMask=0022
 # build_deck compares the merged-plans and platform commits against what it built last time,
 # so the ordinary run rebuilds nothing and the week's decks cost a hash comparison each.
 ExecStart=/usr/bin/flock -n /run/c3t-decks.lock /usr/local/sbin/c3tctl deck --ahead 7 --quiet
-TimeoutStartSec=300
+# A deck is no longer only a .pptx: it also renders a PDF and one frame per build state so
+# the browser can play it, which is a LibreOffice pass per state and runs to a couple of
+# minutes a deck. --ahead 7 can rebuild several in one go, and at 300s this unit started
+# timing out the day frames were added. The flock above still stops two runs overlapping.
+TimeoutStartSec=1800
