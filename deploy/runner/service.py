@@ -77,6 +77,13 @@ WORKSPACE_CAPS = tuple(
 TUN_DEVICE = ("--device", "/dev/net/tun")
 
 
+# ttyd inside each workspace, published on the control gateway as CONSOLE_BASE + index.
+# deploy/host/firewall.py and deploy/app/web.py restate these by hand; the three processes
+# share no import path.
+CONSOLE_PORT = 7681
+CONSOLE_BASE = 17000
+
+
 class RunnerError(Exception):
     """An actionable infrastructure error, never a cadet task failure."""
 
@@ -550,6 +557,16 @@ class Runner:
                     "--dns", os.environ.get("C3T_WORKSPACE_DNS", "1.1.1.1"),
                     "--user", f"{info['unix_uid']}:{info['unix_gid']}",
                     "--cap-drop", "ALL", *WORKSPACE_CAPS, *TUN_DEVICE,
+                    # The browser console, reachable only from the control bridge.
+                    #
+                    # c3t-control is an internal network and c3t-publish is ingress-only, so
+                    # the edge has no route into a workspace and deliberately never will.
+                    # Publishing ttyd on the control gateway instead gives the edge one
+                    # address it can already reach, and the packet still lands on this
+                    # container's port 7681 and still passes the C3T-FORWARD rule that says
+                    # only the edge may open it. It is bound to 172.21.0.1 and not 0.0.0.0:
+                    # nothing on the cadet networks and nothing off this host can see it.
+                    "--publish", f"172.21.0.1:{CONSOLE_BASE + index}:{CONSOLE_PORT}",
                     "--memory", "768m", "--cpus", "1", "--pids-limit", "256",
                     # Writable, because a machine you have root on and cannot install a
                     # package on is not a machine anybody recognises. The container is the
@@ -587,7 +604,32 @@ class Runner:
                     raise RunnerError(f"docker failed ({code}): {(output or '').strip()}")
             else:
                 self.docker("start", name)
+            self.console(name, info, index)
             return {"workspace": name, "container": name, "user": user, "ip": f"172.24.{index}.10"}
+
+    def console(self, name, info, index):
+        """Serve this cadet's own shell over a websocket, for the browser console.
+
+        ttyd runs inside the workspace as the cadet, not as root, so the console is exactly
+        the shell they already get over SSH and grants nothing extra. It binds the
+        workspace's own address: the only thing allowed to reach port 7681 is the edge, by
+        one firewall rule per index, and the exercise target on the same /24 is explicitly
+        dropped - a target a cadet is attacking must never be able to reach back into their
+        shell. Idempotent, because a restarted workspace comes back through this path.
+        """
+        running, _ = self.docker("exec", name, "pgrep", "-x", "ttyd", check=False)
+        if running == 0:
+            return
+        code, output = self.docker(
+            "exec", "-d", "--user", f"{info['unix_uid']}:{info['unix_gid']}",
+            "--env", "HOME=/home/cadet", "--workdir", "/home/cadet", name,
+            "ttyd", "--port", str(CONSOLE_PORT), "--interface", f"172.24.{index}.10",
+            "--writable", "--max-clients", "4", "bash", "--login",
+            check=False)
+        if code:
+            # A workspace without a console is still a workspace: SSH is unaffected, so this
+            # must never be the reason a login fails.
+            LOG.warning("%s: browser console unavailable: %s", name, (output or "").strip()[:200])
 
     def services(self, exercise, folder):
         target = exercise["target"]

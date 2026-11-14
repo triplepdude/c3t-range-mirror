@@ -21,6 +21,11 @@ def hook(parent, child):
         ipt('-I', parent, '1', '-j', child)
 
 
+# ttyd inside each workspace, reachable only by the edge. Kept here beside the rules that
+# are the whole of its protection.
+CONSOLE_PORT = 7681
+
+
 def install():
     # Reject unsupported nftables Docker backend; iptables-nft frontend is supported.
     if ipt('-S', 'DOCKER-USER', check=False).returncode:
@@ -44,6 +49,15 @@ def install():
         ws = f'172.24.{n}.10/32'
         allow('-s', ws, '-d', '172.21.0.10', '-p', 'tcp', '--dport', '8000', '-j', 'ACCEPT')
         allow('-s', '172.21.0.10', '-d', ws, '-m', 'conntrack', '--ctstate', 'ESTABLISHED,RELATED', '-j', 'ACCEPT')
+        # The browser console. ttyd serves this cadet's own shell on .10:7681, so the two
+        # rules below are the whole of its exposure: the edge may open it, and the exercise
+        # target on this same /24 may not. The DROP comes first because the intra-subnet
+        # ACCEPT underneath is what a target would otherwise ride back into the shell of the
+        # cadet attacking it.
+        allow('-s', f'172.24.{n}.0/24', '-d', ws, '-p', 'tcp', '--dport', str(CONSOLE_PORT),
+              '-m', 'conntrack', '--ctstate', 'NEW', '-j', 'DROP')
+        allow('-s', '172.21.0.50', '-d', ws, '-p', 'tcp', '--dport', str(CONSOLE_PORT), '-j', 'ACCEPT')
+        allow('-s', ws, '-d', '172.21.0.50', '-m', 'conntrack', '--ctstate', 'ESTABLISHED,RELATED', '-j', 'ACCEPT')
         allow('-s', net, '-d', net, '-j', 'ACCEPT')
     # The workspace reaches the internet; nothing else on the range does.
     #

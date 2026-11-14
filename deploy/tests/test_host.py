@@ -1303,3 +1303,53 @@ class PlatformStampTests(unittest.TestCase):
             with patch.object(admin, 'SOURCE', Path(tmp)):
                 with self.assertRaises(ValueError):
                     admin.check_platform_stamp()
+
+
+class ConsoleFirewallTests(unittest.TestCase):
+    """The browser console is reachable by the edge and by nothing else.
+
+    ttyd serves a cadet's own shell on their workspace address. Two rules are the whole of
+    its protection, and the order between them is the point: the exercise target shares that
+    /24 and would otherwise ride the intra-subnet accept straight into the shell of the cadet
+    attacking it.
+    """
+
+    def rules(self):
+        import firewall
+        clean = subprocess.CompletedProcess([], 0, '', '')
+        written = []
+        with patch.object(firewall, 'ipt', return_value=clean), \
+             patch.object(firewall.subprocess, 'run', return_value=clean) as run:
+            firewall.install()
+            for call in run.call_args_list:
+                if call.kwargs.get('input'):
+                    written = call.kwargs['input'].splitlines()
+        return written, firewall.CONSOLE_PORT
+
+    def test_only_the_edge_may_open_a_console(self):
+        written, port = self.rules()
+        opens = [r for r in written if f'--dport {port}' in r and r.endswith('-j ACCEPT')]
+        self.assertTrue(opens)
+        for rule in opens:
+            self.assertIn('-s 172.21.0.50', rule, rule)
+
+    def test_a_target_cannot_reach_the_shell_of_the_cadet_attacking_it(self):
+        written, port = self.rules()
+        for index in (1, 20, 46):
+            workspace = f'172.24.{index}.10/32'
+            drop = next((i for i, r in enumerate(written)
+                         if f'-s 172.24.{index}.0/24' in r and workspace in r
+                         and f'--dport {port}' in r and r.endswith('-j DROP')), None)
+            allow = next((i for i, r in enumerate(written)
+                          if r == f'-A C3T-FORWARD -s 172.24.{index}.0/24 -d 172.24.{index}.0/24 -j ACCEPT'), None)
+            with self.subTest(index=index):
+                self.assertIsNotNone(drop, 'no console DROP for the target subnet')
+                self.assertIsNotNone(allow)
+                self.assertLess(drop, allow, 'the DROP must precede the intra-subnet ACCEPT')
+
+    def test_the_port_matches_the_one_the_web_app_proxies(self):
+        written, port = self.rules()
+        source = (ROOT / 'deploy/app/web.py').read_text()
+        self.assertIn(f'CONSOLE_PORT = {port}', source,
+                      'firewall.py and web.py must name the same console port')
+        self.assertIn(f'--dport {port}', '\n'.join(written))

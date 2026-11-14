@@ -13,12 +13,15 @@ ENV DEBIAN_FRONTEND=noninteractive
 # strace and ltrace for watching a binary actually run, bsdextrautils for hexdump and column,
 # moreutils for sponge and ts, bc for arithmetic in a pipeline, pv for a progress bar on a long
 # transfer, htop and ncdu for finding what is eating the box. manpages-dev carries the section
-# 2 and 3 pages, which is where a cadet reading an exploit ends up.
+# 2 and 3 pages, which is where a cadet reading an exploit ends up. ttyd serves this same
+# shell over a websocket so the browser console can reach it; it is started by the runner
+# as the cadet, bound to the workspace's own address, and never exposed directly.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     kali-linux-headless python3 python3-pip golang-go tmux vim nano git \
     curl wget jq ca-certificates iputils-ping \
     man-db manpages manpages-dev less bsdextrautils moreutils \
     strace ltrace bc pv htop ncdu tree \
+    ttyd \
     && if dpkg-query -W unattended-upgrades >/dev/null 2>&1; then apt-get purge -y unattended-upgrades; fi \
     && rm -rf /var/lib/apt/lists/*
 # Passwordless sudo inside the workspace. A cyber team that cannot run tcpdump in its own

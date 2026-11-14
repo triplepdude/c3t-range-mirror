@@ -4,12 +4,13 @@ The only call into the writing API exchanges one-time SSH-proven login tokens.
 No task, roster, notes, or asynchronous mutation endpoints exist here.
 """
 from datetime import datetime, timedelta
+from html import escape
 import os
 from pathlib import Path
 import re
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 import httpx
 from jinja2 import Environment, FileSystemLoader, select_autoescape
@@ -17,6 +18,14 @@ import psycopg
 
 from .common import can_view, db, get_cadet, is_admin, is_staff, local_date, now, read_session, secret
 from . import queries
+
+# Kept in step with deploy/host/firewall.py's CONSOLE_PORT by hand: the edge opens this
+# port on a workspace and nothing else may, and the two files cannot import each other.
+CONSOLE_PORT = 7681
+# The runner publishes each workspace's console on the control gateway at CONSOLE_BASE +
+# roster index, because the edge has no route into a cadet network and should not gain one.
+CONSOLE_HOST = '172.21.0.1'
+CONSOLE_BASE = 17000
 
 ROOT = Path(__file__).parent
 app = FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
@@ -48,6 +57,140 @@ def tls_redirect(request):
     if request.url.scheme!='https':
         return RedirectResponse(os.getenv('C3T_PUBLIC_URL','https://172.31.1.2').rstrip('/')+request.url.path+('?' + request.url.query if request.url.query else ''),status_code=307)
     return None
+
+# The browser console. A cadet opens one page and has their own Kali shell at the top and
+# tonight's work underneath it, authenticated by the same single-use link `c3t web` already
+# issues - there is no second password and no client to install.
+#
+# This process cannot reach a workspace and has no business doing so: it authorises, and the
+# edge proxies. /console/auth is the subrequest nginx makes before it opens the websocket,
+# and the only thing that decides whose shell gets served is the signed session cookie. The
+# address is derived here from the roster index; nothing the browser sends is trusted for it.
+CONSOLE_HTML = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Console - C3T</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+ :root {{ --paper:#121314; --ink:#e8e6e1; --dim:#8a8a8a; --gold:#BF9A6A; --edge:#2a2c2e;
+          --panel:#191a1c; --ok:#5FBF7F; --warn:#D9A441; }}
+ * {{ box-sizing:border-box; }}
+ html,body {{ margin:0; height:100%; background:var(--paper); color:var(--ink);
+   font:14px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; }}
+ body {{ display:flex; flex-direction:column; }}
+ header {{ display:flex; align-items:baseline; gap:.8rem; padding:.55rem .9rem;
+   border-bottom:1px solid var(--edge); background:var(--panel); flex:0 0 auto; }}
+ header b {{ color:var(--gold); letter-spacing:.08em; }}
+ header .who {{ margin-left:auto; color:var(--dim); }}
+ #term {{ flex:1 1 58%; min-height:220px; border:0; width:100%; background:#000; display:block; }}
+ .grip {{ flex:0 0 auto; height:6px; background:var(--edge); cursor:row-resize; }}
+ main {{ flex:1 1 42%; overflow:auto; padding:.9rem 1.1rem; }}
+ h2 {{ font-size:.78rem; text-transform:uppercase; letter-spacing:.1em; color:var(--gold);
+   margin:0 0 .5rem; }}
+ .lesson {{ color:var(--dim); margin:0 0 .9rem; }}
+ ol {{ margin:0; padding:0; list-style:none; }}
+ li {{ border:1px solid var(--edge); border-radius:6px; background:var(--panel);
+   padding:.55rem .7rem; margin-bottom:.45rem; display:flex; gap:.7rem; align-items:flex-start; }}
+ .n {{ color:var(--gold); font-variant-numeric:tabular-nums; min-width:1.6rem; }}
+ .state {{ margin-left:auto; font-size:.74rem; text-transform:uppercase; letter-spacing:.07em;
+   color:var(--dim); white-space:nowrap; }}
+ .state.done {{ color:var(--ok); }} .state.wait {{ color:var(--warn); }}
+ code {{ background:#0d0e0f; border:1px solid var(--edge); border-radius:4px; padding:.05rem .3rem;
+   font-family:ui-monospace,SFMono-Regular,Menlo,monospace; color:var(--gold); }}
+ .empty {{ color:var(--dim); }}
+</style></head><body>
+<header><b>C3T</b><span>Console</span><span class="who">{who}</span></header>
+<iframe id="term" src="/console/term/" title="Your Kali shell"></iframe>
+<div class="grip" id="grip" title="Drag to resize"></div>
+<main>
+  <h2>Tonight</h2>
+  <p class="lesson">{lesson}</p>
+  <ol>{tasks}</ol>
+</main>
+<script>
+// Drag the divider. The terminal is an iframe, which swallows mousemove once the pointer
+// crosses into it, so the listeners go on the document and pointer capture stays on the grip.
+(function () {{
+  var grip = document.getElementById('grip'), term = document.getElementById('term'), on = false;
+  grip.addEventListener('pointerdown', function (e) {{
+    on = true; grip.setPointerCapture(e.pointerId); term.style.pointerEvents = 'none'; e.preventDefault();
+  }});
+  document.addEventListener('pointermove', function (e) {{
+    if (!on) return;
+    var top = term.getBoundingClientRect().top;
+    var h = Math.max(160, Math.min(e.clientY - top, window.innerHeight - 140));
+    term.style.flex = '0 0 ' + h + 'px';
+  }});
+  document.addEventListener('pointerup', function () {{ on = false; term.style.pointerEvents = ''; }});
+}})();
+</script>
+</body></html>"""
+
+
+def console_target(cadet):
+    """Where this cadet's shell lives. Derived from the roster index, never from the client."""
+    index = cadet.get('roster_index')
+    if not index:
+        raise HTTPException(409, 'This account has no workspace address yet.')
+    return CONSOLE_HOST, CONSOLE_BASE + int(index)
+
+
+@app.get('/console/auth')
+def console_auth(request: Request):
+    """The subrequest nginx makes before opening the console websocket.
+
+    Returns the workspace address in a header for the edge to proxy to. nginx discards any
+    body here, so the answer is the status and that one header.
+    """
+    with db() as conn:
+        cadet = signed_actor(request, conn)
+    host, port = console_target(cadet)
+    return Response(status_code=204, headers={'X-C3T-Console': f'{host}:{port}',
+                                              'Cache-Control': 'no-store'})
+
+
+@app.get('/console')
+def console(request: Request):
+    redirect = tls_redirect(request)
+    if redirect:
+        return redirect
+    try:
+        with db() as conn:
+            cadet = signed_actor(request, conn)
+            console_target(cadet)
+            rows, lesson = [], 'No practice is deployed tonight.'
+            try:
+                # The night's team practice, not a section board: queries.practice picks the
+                # same row `c3t status` reports, so the pane and the shell agree.
+                practice = queries.practice(conn)
+            except HTTPException:
+                practice = None
+            if practice:
+                lesson = f"{practice['date']}  -  {practice['lesson']}"
+                grid = queries.task_grid(conn, practice, cadet)
+                for task in grid:
+                    state, css = 'open', ''
+                    if task.get('status') == 'complete':
+                        state, css = 'done', ' done'
+                    elif task.get('awaiting'):
+                        state, css = 'awaiting sign-off', ' wait'
+                    rows.append('<li><span class="n">{n}</span><span>{text}</span>'
+                                '<span class="state{css}">{state}</span></li>'.format(
+                                    n=escape(str(task.get('task_id', '-'))),
+                                    text=escape(str(task.get('text', ''))),
+                                    css=css, state=escape(state)))
+    except HTTPException:
+        raise
+    except (OSError, RuntimeError, ValueError, KeyError):
+        rows, lesson = [], 'Tonight could not be read just now; your shell above still works.'
+    body = ''.join(rows) or ('<li class="empty">Nothing to hand in yet. Try '
+                             '<code>c3t tasks</code> in the shell above.</li>')
+    return HTMLResponse(
+        CONSOLE_HTML.format(who=escape(f"{cadet['full_name']}  ({cadet['uid']})"),
+                            lesson=escape(lesson), tasks=body),
+        headers={'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',
+                 'X-Content-Type-Options': 'nosniff',
+                 'Content-Security-Policy':
+                     "default-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'"})
+
 
 @app.get('/health')
 def health():
