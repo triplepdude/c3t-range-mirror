@@ -2903,6 +2903,10 @@ def retire_deck(path):
     shutil.copyfile(path, keep)
     os.chmod(keep, 0o640)
     path.unlink()
+    # The preview is derived from the deck, so it goes with it. A retired deck whose PDF
+    # stayed behind would leave the old slides readable from the directory they were
+    # withdrawn from, which is the thing this function exists to prevent.
+    path.with_suffix('.pdf').unlink(missing_ok=True)
     return keep
 
 
@@ -2993,6 +2997,7 @@ def publish_uploads(dry_run=False):
         shutil.copyfile(source, existing.with_suffix('.new'))
         os.chmod(existing.with_suffix('.new'), 0o644)
         os.replace(existing.with_suffix('.new'), existing)
+        deck_preview(existing)
         for other in DECKS.glob(f'{date}-*.pptx'):
             if other.name != name:
                 retire_deck(other)
@@ -3012,6 +3017,48 @@ def publish_uploads(dry_run=False):
         print(f'{date}: published {name}, uploaded by {who}. '
               f'The deck it replaced is in {DECK_SUPERSEDED}.')
     return published
+
+
+RENDER_IMAGE = 'c3t-render:local'
+
+
+def deck_preview(deck):
+    """Render a published deck to a PDF beside it, so a browser can show it.
+
+    A cadet reviewing Tuesday should not need PowerPoint, and half of them are reading on a
+    phone. The conversion runs in a throwaway container with no network: this host keeps no
+    office suite, and a deck is the one artefact here built from text other people merged.
+
+    Best effort on purpose. A deck that is published and has no preview is a deck you can
+    still download, and that is a far better outcome than a build that fails at 1550 because
+    LibreOffice did.
+    """
+    target = deck.with_suffix('.pdf')
+    scratch = Path(tempfile.mkdtemp(prefix='c3t-render-', dir='/tmp'))
+    try:
+        if run(['docker', 'image', 'inspect', RENDER_IMAGE],
+               capture_output=True, check=False).returncode:
+            print(f'{RENDER_IMAGE} is missing; {deck.name} is downloadable but will not '
+                  'preview. Build it with: docker build -t ' + RENDER_IMAGE
+                  + ' --build-arg BASE_IMAGE=debian:12-slim /opt/c3t/deploy/render')
+            return None
+        os.chmod(scratch, 0o777)
+        result = run(['docker', 'run', '--rm', '--network', 'none',
+                      '--memory', '2g', '--cpus', '2',
+                      '-v', f'{deck.parent}:/in:ro', '-v', f'{scratch}:/out',
+                      RENDER_IMAGE, f'/in/{deck.name}'], capture_output=True, check=False)
+        produced = scratch / (deck.stem + '.pdf')
+        if result.returncode or not produced.is_file():
+            detail = (result.stderr or result.stdout or '').strip().splitlines()
+            print(f'{deck.name}: no preview rendered ({detail[-1] if detail else "no output"}). '
+                  'The deck is published and downloadable.')
+            return None
+        shutil.copyfile(produced, target.with_suffix('.pdf.new'))
+        os.chmod(target.with_suffix('.pdf.new'), 0o644)
+        os.replace(target.with_suffix('.pdf.new'), target)
+        return target
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
 
 
 def deck_index():
@@ -3044,9 +3091,24 @@ def deck_index():
         except ValueError:
             day = date
         topic = topics.get(date) or path.stem[11:].replace('-', ' ').title()
-        row = (f'      <li><a href="{path.name}">{topic}</a>'
-               f'<span>{day} &middot; {path.stat().st_size // 1024} KB '
-               f'&middot; built {stamp:%d %b %H:%M}</span></li>')
+        preview = path.with_suffix('.pdf')
+        # Open tonight's by default and nothing else: the point of a dropdown is that
+        # thirty nights fit on one screen.
+        # The browser's own PDF viewer, not one of ours. /decks/ is served with
+        # default-src 'none', so a script-driven slideshow would be blocked by the policy -
+        # and the native viewer already pages, zooms and goes fullscreen, on a phone too.
+        # #view=Fit opens a whole slide rather than the top of one.
+        viewer = (f'<a class="go" href="{preview.name}#view=Fit">Watch the slideshow</a>'
+                  if preview.is_file() else
+                  '<span class="pending">No preview yet - download it below.</span>')
+        row = (f'      <li><details{" open" if date == today else ""}>\n'
+               f'        <summary><b>{topic}</b><span>{day}</span></summary>\n'
+               f'        <div class="actions">{viewer}'
+               f'<a class="get" href="{path.name}" download>Download .pptx</a></div>\n'
+               f'        <p class="meta">{path.stat().st_size // 1024} KB'
+               + (f' &middot; slideshow {preview.stat().st_size // 1024} KB' if preview.is_file() else '')
+               + f' &middot; built {stamp:%d %b %H:%M}</p>\n'
+               f'      </details></li>')
         (current if date >= today else past).append(row)
     body = '\n'.join(current) or '      <li><span>Nothing tonight or still ahead.</span></li>'
     archive = ''
@@ -3070,9 +3132,18 @@ DECK_PAGE = """<!doctype html>
   h1 { font-size: 1.3rem; margin: 0 0 .25rem; }
   p.note { margin: 0 0 1.5rem; opacity: .7; font-size: .9rem; }
   ul { list-style: none; padding: 0; margin: 0; }
-  li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem;
-       padding: .75rem 0; border-top: 1px solid rgba(128,128,128,.35); }
-  li span { opacity: .65; font-size: .85rem; font-variant-numeric: tabular-nums; }
+  li { border-top: 1px solid rgba(128,128,128,.35); }
+  li summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem;
+       padding: .75rem 0; cursor: pointer; }
+  li summary::marker { color: rgba(128,128,128,.8); }
+  li summary span { opacity: .65; font-size: .85rem; font-variant-numeric: tabular-nums; }
+  .actions { display: flex; flex-wrap: wrap; gap: .5rem; padding: 0 0 .5rem 1.1rem; }
+  .actions a { display: inline-block; padding: .4rem .8rem; border-radius: 6px;
+       border: 1px solid rgba(128,128,128,.45); font-size: .9rem; }
+  .actions a.go { background: rgba(128,128,128,.14); }
+  .meta { margin: 0 0 .75rem 1.1rem; opacity: .6; font-size: .8rem;
+       font-variant-numeric: tabular-nums; }
+  .pending { align-self: center; opacity: .6; font-size: .85rem; }
   a { text-decoration: none; font-weight: 600; }
   a:hover { text-decoration: underline; }
   details.archive { margin-top: 1.75rem; }
@@ -3082,7 +3153,8 @@ DECK_PAGE = """<!doctype html>
 </style></head>
 <body><main>
   <h1>C3T practice decks</h1>
-  <p class="note">Built from the merged section plans. The accepted answers for a graded
+  <p class="note">Pick a night to open it. Watch the slideshow in this browser, or
+  download the .pptx to present it with the animations. The accepted answers for a graded
   drill are not in here - they stay on the range.</p>
   <ul>
 %s
@@ -3171,6 +3243,7 @@ def build_deck(day, force=False):
         shutil.copyfile(produced[0], destination.with_suffix('.new'))
         os.chmod(destination.with_suffix('.new'), 0o644)
         os.replace(destination.with_suffix('.new'), destination)
+        deck_preview(destination)
 
     for other in DECKS.glob(f'{date}-*.pptx'):
         if other.name != name:          # the topic was renamed; do not leave both on the web

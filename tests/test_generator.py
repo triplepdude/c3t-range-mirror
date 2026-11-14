@@ -1,9 +1,11 @@
 """Regression checks for actual generator/data integration failure modes."""
 import contextlib
 import copy
+import importlib.util
 import io
 import json
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -313,3 +315,55 @@ class DiagramFitTests(unittest.TestCase):
     def test_fit_size_never_returns_below_the_floor_or_above_the_cap(self):
         self.assertEqual(deckgen.fit_size("x" * 80, 1.0, 15, 9.5), 9.5)
         self.assertEqual(deckgen.fit_size("hi", 6.0, 15, 9.5), 15)
+
+
+class DeckIndexTests(unittest.TestCase):
+    """The decks page: a dropdown per night, each offering both the slideshow and the file."""
+
+    @classmethod
+    def setUpClass(cls):
+        root = Path(__file__).resolve().parents[1]
+        spec = importlib.util.spec_from_file_location(
+            'deck_index_admin', root / 'deploy/host/admin.py')
+        cls.admin = importlib.util.module_from_spec(spec)
+        sys.path.insert(0, str(root / 'deploy/host'))
+        spec.loader.exec_module(cls.admin)
+
+    def build(self, names, today='2026-11-16'):
+        with tempfile.TemporaryDirectory() as directory:
+            decks = Path(directory)
+            for name in names:
+                (decks / name).write_bytes(b'x' * 2048)
+            with patch.object(self.admin, 'DECKS', decks), \
+                 patch.object(self.admin.dt, 'date', wraps=self.admin.dt.date) as fake:
+                fake.today.return_value = self.admin.dt.date.fromisoformat(today)
+                self.admin.deck_index()
+            return (decks / 'index.html').read_text()
+
+    def test_each_night_is_its_own_dropdown(self):
+        page = self.build(['2026-11-16-rf-basics.pptx', '2026-11-20-password-cracking.pptx'])
+        self.assertEqual(page.count('<li><details'), 2)
+        self.assertIn('<summary><b>RF Basics</b>', page)
+
+    def test_a_night_with_a_preview_offers_the_slideshow_and_the_file(self):
+        page = self.build(['2026-11-16-rf-basics.pptx', '2026-11-16-rf-basics.pdf'])
+        self.assertIn('2026-11-16-rf-basics.pdf#view=Fit', page)
+        self.assertIn('href="2026-11-16-rf-basics.pptx" download', page)
+        self.assertNotIn('class="pending"', page)
+
+    def test_a_night_with_no_preview_still_offers_the_download(self):
+        page = self.build(['2026-11-16-rf-basics.pptx'])
+        self.assertNotIn('#view=Fit', page)
+        self.assertIn('class="pending"', page)
+        self.assertIn('href="2026-11-16-rf-basics.pptx" download', page)
+
+    def test_tonight_opens_and_the_rest_stay_shut(self):
+        page = self.build(['2026-11-16-rf-basics.pptx', '2026-11-20-password-cracking.pptx'],
+                          today='2026-11-16')
+        self.assertEqual(page.count('<details open>'), 1)
+        opened = page.index('<details open>')
+        self.assertIn('RF Basics', page[opened:opened + 200])
+
+    def test_a_pdf_is_never_listed_as_if_it_were_a_deck(self):
+        page = self.build(['2026-11-16-rf-basics.pptx', '2026-11-16-rf-basics.pdf'])
+        self.assertEqual(page.count('<li><details'), 1)
