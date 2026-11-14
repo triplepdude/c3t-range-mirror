@@ -8,35 +8,6 @@ bundles all in place.
 Nothing here is committed to. It is a list to argue with, and things should leave it by being
 built or by being struck out with a reason.
 
-## Unfinished, and ready to pick up
-
-### 0. Video clips for the seven lessons that still have none
-
-Fourteen of twenty-one lessons carry YouTube clips; these seven do not: burp-suite,
-digital-forensics, file-analysis, networking, priv-esc, reverse-engineering, vpn-config.
-Only two of them teach again this semester, digital-forensics on 24 NOV and vpn-config on
-01 DEC, so the other five are archived decks and can wait.
-
-They were left bare on purpose on 14 NOV. YouTube's bot check began refusing this host at
-01:20 that morning: watch pages returned the check page rather than video metadata, so
-`embed=true` could not be confirmed, and caption downloads returned "Sign in to confirm
-you're not a bot". The rule that produced these decks is that no clip is written whose
-captions nobody has read, and a clip that cannot be confirmed playable is worse than none,
-so the work stopped rather than guess. Do not reach for cookies, a proxy, a mirror front end
-or yt-dlp impersonation to get around it; wait for the block to lift and try once.
-
-To finish: follow the Videos section of `content/SCHEMA.md` and copy the shape of the entries
-in `content/rf-basics.py`. Two or three clips a lesson, each at most six minutes, every id
-verified `embed=true` in that same run, every cut read in the captions and starting and
-ending on a sentence. Then `make posters`, commit the cached frames, and rebuild.
-
-Three candidates are already verified as embeddable and need only captions, cuts and the
-write: `8v4moossLXo` (Tib3rius, Base64) and `NU4YXPA41uw` (dist67, CyberChef) for the two
-encoding concepts still bare, and `TWEXCYQKyDc` (Computerphile, steganography) for
-file-analysis. The helpers in the session scratchpad serialise YouTube calls twelve seconds
-apart, which is what kept the first blocking incident from recurring all night; whatever
-replaces them should do the same.
-
 ## The single cheapest big win
 
 ### 1. Machine-verified flags with no target at all
