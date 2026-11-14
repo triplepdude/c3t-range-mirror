@@ -56,6 +56,19 @@ LESSON = {
             ],
             "depth": "Intercept pauses only what the Proxy interception rules match. Responses and images are skipped, so a missed pause is a rule.",
             "callout": "Stuck with a page that will not load? Intercept is probably still ON with a queued request.",
+            "video": {
+                "id": "Nr2fYpStshA",
+                "title": "Intercept, Forward, HTTP History",
+                "channel": "PortSwigger",
+                "start": "0:13",
+                "end": "2:12",
+                "watch_for": [
+                    "The site will not load while the request sits paused in Burp",
+                    "Forward has to be clicked several times before the page renders",
+                    "Intercept off, and HTTP history still holds every request",
+                ],
+                "ask": "Burp's own browser needed no cert import. Why does our Firefox need one first?",
+            },
         },
         {
             "title": "Repeater: the workhorse",
@@ -76,6 +89,34 @@ LESSON = {
             ],
             "depth": "Repeater keeps per-tab history arrows, so you can step back to an earlier version of a request instead of retyping a payload.",
             "callout": "Turn off 'Update Content-Length' only when you are deliberately testing request smuggling.",
+            "video": [
+                {
+                    "id": "_Wifm2g9ugg",
+                    "title": "Send to Repeater and Resend",
+                    "channel": "PortSwigger",
+                    "start": "0:22",
+                    "end": "2:22",
+                    "watch_for": [
+                        "Three places he sends from: Proxy, HTTP history, Target tab",
+                        "Request on the left, the server's response on the right",
+                        "The back and forward arrows walk his earlier requests",
+                    ],
+                    "ask": "He edits and resends the same request. What two things in the response do you compare?",
+                },
+                {
+                    "id": "_Wifm2g9ugg",
+                    "title": "Repeater Hotkeys and Tabs",
+                    "channel": "PortSwigger",
+                    "start": "3:52",
+                    "end": "5:17",
+                    "watch_for": [
+                        "Control-R sends to Repeater, Control-Space issues the request",
+                        "Each request he sends opens its own tab with its own history",
+                        "He renames a tab by clicking the tab header and typing",
+                    ],
+                    "ask": "You find three parameters worth testing on one page. How many Repeater tabs, named how?",
+                },
+            ],
         },
         {
             "title": "Intruder: attack types and payloads",

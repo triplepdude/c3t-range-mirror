@@ -68,6 +68,19 @@ LESSON = {
             ],
             "depth": "ltrace only hooks PLT calls into shared libraries, so a static or inlined strcmp is invisible; break on the compare instead.",
             "callout": "Run unknown binaries in a throwaway VM or container. CTF binaries are usually safe; malware samples are not.",
+            "video": {
+                "id": "3NTXFUxcKPc",
+                "title": "strace and ltrace on a Crackme",
+                "channel": "LiveOverflow",
+                "start": "4:48",
+                "end": "6:26",
+                "watch_for": [
+                    "strace: execve first, then the write syscalls that print",
+                    "printf is a wrapper around the kernel's write syscall",
+                    "ltrace prints both strings that strcmp compared",
+                ],
+                "ask": "ltrace showed the compared strings and strace did not. What layer does each one hook?",
+            },
         },
         {
             "title": "Ghidra Workflow: Import to Readable Code",
@@ -85,6 +98,19 @@ LESSON = {
             ],
             "depth": "The decompiler is a translation, not truth: a wrong function signature silently drops arguments, so check the listing.",
             "callout": "Renaming is the work. A crackme goes from unreadable to obvious after ten renames; do not hold names in your head.",
+            "video": {
+                "id": "fTGTnrgjuGA",
+                "title": "Renaming Until Ghidra Reads Like C",
+                "channel": "stacksmashing",
+                "start": "8:59",
+                "end": "11:24",
+                "watch_for": [
+                    "The L key renames sVar1 to argument 1 length",
+                    "The semicolon key adds a comment to the line he read",
+                    "Three if clauses become three plain rules for the input",
+                ],
+                "ask": "He cracked it without reading one line of assembly. What made the pseudo-C readable?",
+            },
         },
         {
             "title": "x86-64 Assembly You Actually Need",
@@ -103,6 +129,19 @@ LESSON = {
             ],
             "depth": "test eax,eax is a zero check, chosen because it encodes shorter than cmp eax,0; likewise xor eax,eax just means 'set to 0'.",
             "callout": "Set Ghidra and objdump to Intel syntax. Mixing Intel and AT&T operand order is the single most common reading error.",
+            "video": {
+                "id": "VroEiMOJPm8",
+                "title": "Reading main in gdb, Intel Syntax",
+                "channel": "LiveOverflow",
+                "start": "0:57",
+                "end": "3:30",
+                "watch_for": [
+                    "AT&T output first, then set disassembly-flavor intel",
+                    "cmp with 2 then jne: something must equal 2 to continue",
+                    "strcmp returns 0, so the next jne decides pass or fail",
+                ],
+                "ask": "He reads only the compares and jumps. What must be true at each one to reach success?",
+            },
         },
         {
             "title": "gdb and pwndbg: Break, Look, Bypass",

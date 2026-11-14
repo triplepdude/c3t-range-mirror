@@ -34,6 +34,19 @@ LESSON = {
             ],
             "depth": "tun0 reads state UNKNOWN, not UP: tunnel drivers have no carrier to report. Trust the UP flag in ip l and the routes in ip r.",
             "callout": "HTB and CCDC VPNs add tun0 and leave eth0 up. Check which interface a target routes over before blaming the box.",
+            "video": {
+                "id": "p5NJ5Jt6oJo",
+                "title": "Counting the Ones in a /24",
+                "channel": "Professor Messer",
+                "start": "2:00",
+                "end": "3:07",
+                "watch_for": [
+                    "The mask is a run of ones on the left, then zeros on the right",
+                    "He counts 24 ones, so the mask is 255.255.255.0 and /24",
+                    "The ones are the network part; the 8 zeros are the host part",
+                ],
+                "ask": "Your own address is 10.10.10.5/24. Which addresses can you reach without the gateway?",
+            },
         },
         {
             "title": "Routing: Can the Packet Get There",
@@ -90,6 +103,19 @@ LESSON = {
             ],
             "depth": "Linux answers one ICMP unreachable per second (icmp_ratelimit), so a fast UDP sweep mislabels closed ports as open|filtered.",
             "callout": "One empty UDP probe proves nothing. Send a protocol-correct payload with nmap -sUV before calling a UDP port open.",
+            "video": {
+                "id": "HCHFX5O1IaQ",
+                "title": "A TCP Handshake in Wireshark",
+                "channel": "Chris Greer",
+                "start": "0:45",
+                "end": "4:37",
+                "watch_for": [
+                    "A conversation filter leaves one TCP connection on screen",
+                    "The first three packets of that connection are the handshake",
+                    "In the flags only the SYN bit is set; the sequence number is 0",
+                ],
+                "ask": "If that SYN had drawn a RST instead of a SYN-ACK, what would you know about the host?",
+            },
         },
         {
             "title": "DNS: From a Name to an Address",
@@ -109,6 +135,19 @@ LESSON = {
             ],
             "depth": "With systemd-resolved, resolv.conf only points at a 127.0.0.53 stub. resolvectl status names the per-link servers dig @ bypasses.",
             "callout": "Add the target name to /etc/hosts. Many lab web apps serve a default page until the Host header matches a real vhost.",
+            "video": {
+                "id": "uOfonONtIuk",
+                "title": "One Name, Four Servers",
+                "channel": "Computerphile",
+                "start": "2:26",
+                "end": "5:47",
+                "watch_for": [
+                    "His first query goes to the ISP resolver, not to google.com",
+                    "Root server, then .com, then ns1.google.com: each one refers on",
+                    "Only the last server answers with an address; then HTTP can start",
+                ],
+                "ask": "Your resolver is down but you know the IP. Which commands still work, and which do not?",
+            },
         },
         {
             "title": "Talking to a Service by Hand",

@@ -51,6 +51,34 @@ LESSON = {
             ],
             "depth": "VPN clients rarely replace the default route; two /1 routes beat it while the old default still carries the tunnel's own packets.",
             "callout": "ip route get <target> is the fastest answer to 'is my VPN even being used for this?'",
+            "video": [
+                {
+                    "id": "32KKwgF67Ho",
+                    "title": "What a Tunnel Actually Is",
+                    "channel": "LiveOverflow",
+                    "start": "6:51",
+                    "end": "9:53",
+                    "watch_for": [
+                        "A VPN does not forward requests; it packages the whole packet",
+                        "An OpenVPN header goes on top, then TCP and IP again",
+                        "The server unpacks it and releases it into its own network",
+                    ],
+                    "ask": "A proxy forwards one connection. What does wrapping the whole packet buy you instead?",
+                },
+                {
+                    "id": "32KKwgF67Ho",
+                    "title": "Where tun0 Comes From",
+                    "channel": "LiveOverflow",
+                    "start": "10:16",
+                    "end": "11:31",
+                    "watch_for": [
+                        "TUN and TAP are network cards that do not exist",
+                        "The OS picks an interface from IP, subnet mask and gateway",
+                        "The program behind it is handed the whole TCP/IP packet",
+                    ],
+                    "ask": "A route sends your packet to tun0. Which program is waiting behind that fake card?",
+                },
+            ],
         },
         {
             "title": "OpenVPN: anatomy and running a .ovpn",
@@ -89,6 +117,19 @@ LESSON = {
             ],
             "depth": "WireGuard is silent by design: no handshake until you send traffic, so a fresh peer looks dead until you ping through it.",
             "callout": "AllowedIPs = 0.0.0.0/0 makes it a full tunnel. In a lab you almost always want just the lab subnets.",
+            "video": {
+                "id": "O2mxQSqvsaM",
+                "title": "Peers and allowed-ips on Screen",
+                "channel": "David Bombal",
+                "start": "13:08",
+                "end": "14:53",
+                "watch_for": [
+                    "wg set wg0 peer, then the peer key and allowed-ips 10.0.0.2",
+                    "Each side ends up holding only the other side's public key",
+                    "wg output: both public keys and the IP allowed through",
+                ],
+                "ask": "He allows one address for this peer. What changes on the server if he types 0.0.0.0/0?",
+            },
         },
         {
             "title": "Split vs full tunnel and route conflicts",
@@ -127,6 +168,19 @@ LESSON = {
             ],
             "depth": "ping -M do -s N finds the real path MTU: the largest N that succeeds plus 28 bytes of IP and ICMP header is your working link MTU.",
             "callout": "If the target only answers on some ports, that is a firewall, not your VPN. Prove routing first, then move on.",
+            "video": {
+                "id": "XMcYwr-yJGA",
+                "title": "Tunnel Headers Eat the Payload",
+                "channel": "Chris Greer",
+                "start": "2:05",
+                "end": "4:54",
+                "watch_for": [
+                    "A GRE tunnel appends headers, so the IP MTU is set lower",
+                    "MSS 1460 is 1500 minus a 20 byte TCP and 20 byte IP header",
+                    "A device rewrites MSS 1460 down to 1432 to leave tunnel room",
+                ],
+                "ask": "He lowers MTU for a GRE tunnel. Which of ours needs the bigger drop, WireGuard or OpenVPN?",
+            },
         },
     ],
     "diagrams": [

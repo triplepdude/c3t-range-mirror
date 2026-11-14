@@ -71,6 +71,19 @@ LESSON = {
             ],
             "depth": "Prefetch stores the last eight run times, not one, and Win10+ compresses .pf with MAM, so plain strings on it returns nothing.",
             "callout": "Amcache and ShimCache list programs that existed, not programs that ran. Prefetch is the execution proof.",
+            "video": {
+                "id": "7byz1dR_CLg",
+                "title": "ShimCache Is Not Proof of Execution",
+                "channel": "13Cubed",
+                "start": "17:45",
+                "end": "19:45",
+                "watch_for": [
+                    "He never runs any of the 137 .exe files in that folder",
+                    "Viewing them in Explorer is enough to add them to the cache",
+                    "After the reboot the parser reports 1023 cache entries",
+                ],
+                "ask": "He never ran any of them, yet all 137 are listed. What does a ShimCache entry prove then?",
+            },
         },
         {
             "title": "Linux artifacts and timestamps",
@@ -110,6 +123,19 @@ LESSON = {
             ],
             "depth": "Diffing pslist against psscan is the DKOM check: a PID present only in psscan has either exited or been unlinked to hide it.",
             "callout": "Linux memory needs a matching symbol table (ISF/banner). Grab it before the machine is gone.",
+            "video": {
+                "id": "gHbejxlPbRQ",
+                "title": "pslist vs psscan, Then malfind",
+                "channel": "13Cubed",
+                "start": "7:30",
+                "end": "11:25",
+                "watch_for": [
+                    "pslist walks a doubly linked list, like task list on a live box",
+                    "psscan scours memory for EPROCESS blocks instead of that list",
+                    "malfind: executable memory with no mapped file on disk",
+                ],
+                "ask": "malfind returns nothing for PID 680 but flags 1928. What made those regions suspect?",
+            },
         },
         {
             "title": "Timelines, carving, and steganography",
@@ -129,6 +155,34 @@ LESSON = {
             ],
             "depth": "Carved files carry no metadata, so no timeline can hold them; anchor one by matching its cluster run against the $MFT instead.",
             "callout": "Filter your timeline to the incident window first. An unfiltered timeline is a million useless rows.",
+            "video": [
+                {
+                    "id": "2SSZs7coCKQ",
+                    "title": "Building a Bodyfile With fls",
+                    "channel": "LiveOverflow (ft. 13Cubed)",
+                    "start": "2:35",
+                    "end": "4:34",
+                    "watch_for": [
+                        "-r recurses, -m writes the output in mactime input format",
+                        "The -m string is an arbitrary mount point label, here C:",
+                        "The finished bodyfile is pipe delimited, one line per entry",
+                    ],
+                    "ask": "His bodyfile is pipe delimited text, not a report. What has to happen before you can read it?",
+                },
+                {
+                    "id": "2SSZs7coCKQ",
+                    "title": "mactime Turns It Into a Timeline",
+                    "channel": "LiveOverflow (ft. 13Cubed)",
+                    "start": "6:45",
+                    "end": "8:09",
+                    "watch_for": [
+                        "-z sets the time zone the data came from, here UTC",
+                        "-d asks for comma delimited output, -b reads a bodyfile",
+                        "The CSV opens with far more rows than anyone can read",
+                    ],
+                    "ask": "That CSV has more rows than anyone can read. What do you filter it down to first?",
+                },
+            ],
         },
     ],
     "diagrams": [

@@ -53,6 +53,19 @@ LESSON = {
             ],
             "depth": "bash drops the effective UID unless given -p; that one flag is why correct SUID abuse still lands people in a plain user shell.",
             "callout": "A SUID binary that calls another program by bare name is a PATH hijack, not a GTFOBins entry. Check with strings first.",
+            "video": {
+                "id": "hvYWCegfEZs",
+                "title": "SUID, find -perm 4000, and GTFOBins",
+                "channel": "John Hammond",
+                "start": "21:26",
+                "end": "24:30",
+                "watch_for": [
+                    "ls -l on passwd: rws, and that s is the SUID bit",
+                    "find / -perm 4000 with stderr sent to /dev/null",
+                    "He runs the same find on his own box; systemctl is odd",
+                ],
+                "ask": "passwd is SUID root on purpose. What makes a SUID systemctl different?",
+            },
         },
         {
             "title": "Linux: sudo, Cron, PATH, Capabilities",
@@ -106,6 +119,19 @@ LESSON = {
             ],
             "depth": "SeBackupPrivilege escalates too: reg save the SAM and SYSTEM hives, then crack or pass the hash offline. No exploit binary needed.",
             "callout": "Privileges shown as Disabled still count. Most can be enabled programmatically; only their absence rules the path out.",
+            "video": {
+                "id": "j0bh6aG1VC4",
+                "title": "PrintSpoofer: Service Account to SYSTEM",
+                "channel": "HackerSploit",
+                "start": "25:12",
+                "end": "27:58",
+                "watch_for": [
+                    "The repo's own line: from local or network service to SYSTEM",
+                    "It leverages the print spooler to get a SYSTEM token",
+                    "Tool output: found the privilege, named pipe listening",
+                ],
+                "ask": "PrintSpoofer needs one privilege in the token. Which one, and why do services hold it?",
+            },
         },
         {
             "title": "Windows: Services, Installers, Stored Creds",

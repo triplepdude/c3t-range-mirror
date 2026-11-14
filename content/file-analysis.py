@@ -108,6 +108,19 @@ LESSON = {
             ],
             "depth": "binwalk false-positives constantly on compressed data. Always confirm a reported offset with xxd before you carve it out.",
             "callout": "Also try steghide extract -sf f.jpg and zsteg f.png. Appended data is only one of several hiding places.",
+            "video": {
+                "id": "TWEXCYQKyDc",
+                "title": "Hiding a File Inside the Pixels",
+                "channel": "Computerphile",
+                "start": "0:55",
+                "end": "4:50",
+                "watch_for": [
+                    "Six bits of each byte stay image, the last two carry the message",
+                    "The works of Shakespeare, about 1.5 MB, inside one tree photo",
+                    "Only the last two bits shown: the altered image turns to noise",
+                ],
+                "ask": "Nothing was appended after IEND here. Why would binwalk and strings both miss it?",
+            },
         },
         {
             "title": "Repairing a broken header",
@@ -127,6 +140,34 @@ LESSON = {
             ],
             "depth": "conv=notrunc is mandatory: without it dd truncates the file to the bytes you wrote and you lose everything after the header.",
             "callout": "Wrong image height in IHDR hides the bottom of the picture. Bump the height and fix the CRC to reveal it.",
+            "video": [
+                {
+                    "id": "9qeGla7EtHU",
+                    "title": "No Extension, So Read the Bytes",
+                    "channel": "John Hammond",
+                    "start": "0:25",
+                    "end": "1:30",
+                    "watch_for": [
+                        "Strings in the hex dump: author, iccprofile, Adobe Systems",
+                        "He copies the file to .jpeg, then looks up the JPEG magic bytes",
+                        "What the first bytes should be, looked up on Wikipedia",
+                    ],
+                    "ask": "He had no extension to trust. Which two strings in the dump told him it was an image?",
+                },
+                {
+                    "id": "9qeGla7EtHU",
+                    "title": "Four Bytes Back, and It Opens",
+                    "channel": "John Hammond",
+                    "start": "2:18",
+                    "end": "2:56",
+                    "watch_for": [
+                        "He types the correct bytes over the old ones in hexedit",
+                        "After the edit, file calls it a JPEG image",
+                        "The repaired file opens and the picture loads",
+                    ],
+                    "ask": "He fixed it in place with hexedit. Which dd flag does the same job without truncating?",
+                },
+            ],
         },
     ],
     "diagrams": [
