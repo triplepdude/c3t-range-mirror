@@ -36,6 +36,19 @@ LESSON = {
             ],
             "depth": "HTTP/2 and /3 are binary with lowercase pseudo-headers like :path. curl --http1.1 keeps traffic readable when a proxy misparses.",
             "callout": "Host is mandatory in HTTP/1.1. One IP can serve many vhosts, and the wrong Host gets you the default site.",
+            "video": {
+                "id": "C_gZb-rNcVQ",
+                "title": "An HTTP Request Typed by Hand",
+                "channel": "LiveOverflow",
+                "start": "5:01",
+                "end": "8:57",
+                "watch_for": [
+                    "The request: GET, a space, the path, then one empty line",
+                    "The reply: 200, key-value headers, an empty line, then the file",
+                    "The extra headers Chrome sends: User-Agent, Accept, language",
+                ],
+                "ask": "He typed only GET and a path. Which header does a strict HTTP/1.1 server demand?",
+            },
         },
         {
             "title": "Methods and What They Imply",
@@ -125,6 +138,34 @@ LESSON = {
             ],
             "depth": "Send curl through Burp with -x to keep the whole run in one history you can grep, diff and replay after the browser session dies.",
             "callout": "Devtools hides requests made before the tab opened. Enable Preserve log or you lose the login redirect chain.",
+            "video": [
+                {
+                    "id": "C_gZb-rNcVQ",
+                    "title": "The Network Tab in Browser DevTools",
+                    "channel": "LiveOverflow",
+                    "start": "3:56",
+                    "end": "5:01",
+                    "watch_for": [
+                        "Each request the page made gets its own row, even the image",
+                        "The test.html row: method GET, status 200",
+                        "The Response tab holds exactly the file the server sent",
+                    ],
+                    "ask": "Reddit fired off dozens of requests. How do you replay just one of them in a terminal?",
+                },
+                {
+                    "id": "Nr2fYpStshA",
+                    "title": "Intercepting a Request with Burp Proxy",
+                    "channel": "PortSwigger",
+                    "start": "0:04",
+                    "end": "2:12",
+                    "watch_for": [
+                        "With Intercept on, the page stops loading: Burp is holding it",
+                        "Forward sends the held request on to the server",
+                        "HTTP history keeps every request, even with intercept off",
+                    ],
+                    "ask": "Burp held the request before the server saw it. Name two things you could change first.",
+                },
+            ],
         },
     ],
     "diagrams": [

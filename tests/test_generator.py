@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import yaml
 
+import build
 import deckgen
 import export_lessons
 import lessondata
@@ -222,8 +223,11 @@ class AnimationTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        import build
         from pptx import Presentation
+        # Bound at import, before anything else can put /opt/c3t on sys.path: admin.py does,
+        # and the installed tree lags the repo, so this once built its deck from the old
+        # slide code and failed only when the whole suite ran together.
+        assert Path(build.__file__).parent == Path(__file__).resolve().parents[1], build.__file__
         cls.tmp = tempfile.TemporaryDirectory()
         with contextlib.redirect_stdout(io.StringIO()):
             build.main(["2026-11-16", "--out", cls.tmp.name])

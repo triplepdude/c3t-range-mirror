@@ -34,6 +34,19 @@ LESSON = {
             ],
             "depth": "sh is not bash. #!/bin/sh on Kali is dash: no [[ ]], no arrays, no $'...'. Scripts silently break when copied to a target.",
             "callout": "set -euo pipefail at the top makes the script stop on the first error instead of charging on with bad data.",
+            "video": {
+                "id": "I4EWvMFj37g",
+                "title": "Bash in 100 Seconds",
+                "channel": "Fireship",
+                "start": "0:00",
+                "end": "1:51",
+                "watch_for": [
+                    "which $SHELL, to check the shell he is typing into is bash",
+                    "A .sh file, a shebang on line 1, then echo and a variable",
+                    "Positional arguments arriving in the script as 1, 2, 3",
+                ],
+                "ask": "He runs the script by typing its file name. What must be true first for that to work?",
+            },
         },
         {
             "title": "Variables and the quoting rules",
@@ -53,6 +66,19 @@ LESSON = {
             ],
             "depth": "\"$@\" preserves each argument intact; $* joins them into one string. Arrays need \"${arr[@]}\" for the same reason.",
             "callout": "shellcheck script.sh catches unquoted variables and 90 percent of the bugs before you run anything.",
+            "video": {
+                "id": "HK1wAV9x4-A",
+                "title": "One Space, Two Arguments",
+                "channel": "TomNomNom",
+                "start": "1:34",
+                "end": "2:49",
+                "watch_for": [
+                    "He copies a file to a new name that has a space in it",
+                    "The error lists two missing files where there is really one",
+                    "find -print0 and xargs -0 switch to a null byte separator",
+                ],
+                "ask": "One space became two arguments. What does that same space do to rm $f in a script?",
+            },
         },
         {
             "title": "Tests, conditionals, and exit codes",
@@ -110,6 +136,19 @@ LESSON = {
             ],
             "depth": "xargs -0 with find -print0 is the only whitespace-safe pairing. -P with -I{} keeps ordering nondeterministic, so sort after.",
             "callout": "Functions return exit codes, not values. Echo the value and capture it with v=$(myfunc).",
+            "video": {
+                "id": "HK1wAV9x4-A",
+                "title": "xargs: -n1, -I{} and -P4",
+                "channel": "TomNomNom",
+                "start": "3:03",
+                "end": "6:04",
+                "watch_for": [
+                    "Every domain lands on one host command at once, and it errors",
+                    "-n1 feeds one line at a time; -I{} puts it where he wants it",
+                    "-P4 runs four host lookups at once and the run speeds up",
+                ],
+                "ask": "He drops -n1 once he uses -I{}. Why does the placeholder make -n1 unnecessary?",
+            },
         },
         {
             "title": "The classic recon and CTF one-liners",

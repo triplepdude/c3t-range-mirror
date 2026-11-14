@@ -52,6 +52,19 @@ LESSON = {
             ],
             "depth": "-sS is stealthy only against the application, not an IDS: anything watching the wire sees a flood of unmatched SYNs.",
             "callout": "Through proxychains only -sT works. Raw-socket scans cannot traverse a SOCKS proxy at all.",
+            "video": {
+                "id": "RxoQTV74s1c",
+                "title": "Stealth Scan vs Connect Scan on the Wire",
+                "channel": "Chris Greer",
+                "start": "1:05",
+                "end": "7:02",
+                "watch_for": [
+                    "sudo nmap -sS against port 80, captured live in Wireshark",
+                    "The SYN scan sends a RST back instead of the final ACK",
+                    "The -sS SYN carries only MSS 1460 and a 1024-byte window",
+                ],
+                "ask": "He says a full connect scan can be logged. Which scan would you run on a scored box, and why?",
+            },
         },
         {
             "title": "Port states: read them precisely",
@@ -70,6 +83,19 @@ LESSON = {
             ],
             "depth": "--reason prints the packet behind each state. An ACK scan (-sA) tells you if a firewall is stateful, not if a port is open.",
             "callout": "closed and filtered mean very different things. Confusing them wastes hours on a host that is not filtering at all.",
+            "video": {
+                "id": "F2PXe_o7KqM",
+                "title": "Open vs Closed, Packet by Packet",
+                "channel": "David Bombal",
+                "start": "8:55",
+                "end": "9:38",
+                "watch_for": [
+                    "An open port answers the SYN with a SYN/ACK",
+                    "Port 80 is closed, so the answer is a reset, not silence",
+                    "Talk to the hand: a closed port resets you straight away",
+                ],
+                "ask": "A third port sends back nothing at all. Why does nmap call that filtered and not closed?",
+            },
         },
         {
             "title": "Service, version, and OS detection",

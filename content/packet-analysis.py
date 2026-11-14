@@ -107,6 +107,19 @@ LESSON = {
             ],
             "depth": "A file spanning a segment the capture missed is truncated silently by Export Objects, so check tcp.analysis.lost_segment first.",
             "callout": "A carved file with the wrong size is a lost-segment artifact, not a corrupt sample.",
+            "video": {
+                "id": "rmFX1V49K8U",
+                "title": "What a SYN-ACK Actually Proves",
+                "channel": "David Bombal",
+                "start": "10:38",
+                "end": "12:25",
+                "watch_for": [
+                    "The SYN carries the client's own starting sequence number",
+                    "The server answers back with that number plus one",
+                    "What the SYN-ACK proves: host reachable, port 80 has room",
+                ],
+                "ask": "Your capture has SYN and SYN-ACK but no third ACK. What does the client already know?",
+            },
         },
         {
             "title": "tshark scripting and TLS decryption",

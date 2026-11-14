@@ -53,6 +53,19 @@ LESSON = {
             ],
             "depth": "decode(errors='replace') keeps a banner grab alive on invalid UTF-8 instead of throwing, which matters on binary protocols.",
             "callout": "f-strings do not work on bytes. Build the str first, then call encode once at the send.",
+            "video": {
+                "id": "2Fp1N6dof0Y",
+                "title": "Bytes Out of subprocess",
+                "channel": "Corey Schafer",
+                "start": "5:24",
+                "end": "7:23",
+                "watch_for": [
+                    "capture_output=True, and stdout now prints with a b in front",
+                    "One fix: call .decode() on the captured bytes",
+                    "Other fix: delete decode and pass text=True to run",
+                ],
+                "ask": "A socket hands you bytes too. Which of his two fixes works there, and which does not?",
+            },
         },
         {
             "title": "Raw Sockets",
@@ -72,6 +85,19 @@ LESSON = {
             ],
             "depth": "recv returns whatever arrived, not the whole message. Loop until b'' or your delimiter, or you will parse half a banner.",
             "callout": "No settimeout means a filtered port blocks your loop indefinitely. Set 2 or 3 seconds on every socket.",
+            "video": {
+                "id": "bwTAVGg_kVs",
+                "title": "Connect, Send, Recv, Decode",
+                "channel": "NeuralNine",
+                "start": "4:11",
+                "end": "5:36",
+                "watch_for": [
+                    "AF_INET and SOCK_STREAM, then connect to localhost on 9999",
+                    "send takes an encoded message; recv(1024) returns the reply",
+                    "He forgot to decode, so the reply prints with a b in front",
+                ],
+                "ask": "He never sets a timeout. What happens to this client if the server never answers?",
+            },
         },
         {
             "title": "argparse, Files and Loops",

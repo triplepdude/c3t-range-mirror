@@ -35,6 +35,19 @@ LESSON = {
             ],
             "depth": "/proc/PID/environ and /proc/PID/cmdline leak secrets passed as args or env; readable for any process you own.",
             "callout": "On a target, /var/backups, /opt and /srv are underenumerated. Look there before /home.",
+            "video": {
+                "id": "A3G-3hp88mo",
+                "title": "A Tour of / From the Terminal",
+                "channel": "NetworkChuck",
+                "start": "12:45",
+                "end": "16:51",
+                "watch_for": [
+                    "/var: log files and web application files",
+                    "The root user has no /home; his home is /root",
+                    "Network settings live in a file under /etc/network",
+                ],
+                "ask": "He toured / with ls. Which of these directories would you read first on a box you just landed on?",
+            },
         },
         {
             "title": "Permissions, SUID and Sticky",
@@ -73,6 +86,19 @@ LESSON = {
             ],
             "depth": "Only the last stage sets $?. set -o pipefail fails the chain on any stage; bash has ${PIPESTATUS[@]}, zsh has $pipestatus.",
             "callout": "grep -r pass . dumps binaries too. Add -I to skip binary files and -n for line numbers.",
+            "video": {
+                "id": "bKzonnwoR2I",
+                "title": "Kernighan on the Unix Pipeline",
+                "channel": "Computerphile",
+                "start": "0:00",
+                "end": "3:24",
+                "watch_for": [
+                    "A vertical bar starts both programs and feeds one into the other",
+                    "McIlroy 1964: screw programs together like garden hose",
+                    "Why a pipeline never stores the whole intermediate output",
+                ],
+                "ask": "Our log pipeline has five stages. Which one would you have to write yourself without pipes?",
+            },
         },
         {
             "title": "Quoting: Why One-Liners Break",

@@ -50,6 +50,34 @@ LESSON = {
             ],
             "depth": "Unicode normalization collapses distinct chars, so a filter blocking < can still let U+FF1C reach a later NFKC step.",
             "callout": "A file that looks like garbage may just be UTF-16. Look for interleaved 0x00 bytes in the hex dump.",
+            "video": [
+                {
+                    "id": "MijmeoH9LT4",
+                    "title": "Why ASCII Made A Equal 65",
+                    "channel": "Computerphile",
+                    "start": "0:23",
+                    "end": "2:06",
+                    "watch_for": [
+                        "ASCII is 7 bits, so its numbers only run from 0 to 127",
+                        "A is 65, so knock off two digits to get its place in the alphabet",
+                        "Lowercase starts 32 later, so lowercase a is 97",
+                    ],
+                    "ask": "Lowercase is 32 above uppercase. Which single bit is that, and why do case tricks work?",
+                },
+                {
+                    "id": "MijmeoH9LT4",
+                    "title": "How UTF-8 Hides the Extra Bytes",
+                    "channel": "Computerphile",
+                    "start": "6:06",
+                    "end": "8:38",
+                    "watch_for": [
+                        "Under 128 it writes a 0 then plain ASCII: A is still 65",
+                        "110 means a two-byte character; 10 means a continuation byte",
+                        "UTF-8 never sends eight zeroes in a row",
+                    ],
+                    "ask": "A byte starts with 10. Is it a new character or the middle of one, and how can you tell?",
+                },
+            ],
         },
         {
             "title": "Base64, Base32, Hex and URL Encoding",

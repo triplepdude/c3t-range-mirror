@@ -56,6 +56,34 @@ LESSON = {
             ],
             "depth": "git merge --no-ff keeps a merge commit even on a fast-forward, preserving who did what and when. That trail matters when scored.",
             "callout": "Under time pressure, one branch per cadet with short lifetimes beats a clever branching model.",
+            "video": [
+                {
+                    "id": "DloR0BOGNU0",
+                    "title": "Reading Conflict Markers",
+                    "channel": "Philomatics",
+                    "start": "0:26",
+                    "end": "3:12",
+                    "watch_for": [
+                        "The <<<, === and >>> markers are written into the file itself",
+                        "HEAD marks your side; the other half is the branch merging in",
+                        "Why none of the editor's three buttons gives the right merge",
+                    ],
+                    "ask": "Which half of a conflict is your branch's version, and which label tells you?",
+                },
+                {
+                    "id": "DloR0BOGNU0",
+                    "title": "Finishing the Merge: add, then commit",
+                    "channel": "Philomatics",
+                    "start": "4:09",
+                    "end": "4:59",
+                    "watch_for": [
+                        "With the files fixed, git status still shows an unfinished merge",
+                        "git add tells git each fixed file is now how it should be",
+                        "git commit is the step that actually ends the merge",
+                    ],
+                    "ask": "You removed every marker but skipped git add. What does git status still say?",
+                },
+            ],
         },
         {
             "title": "Secrets hygiene in competition repos",
@@ -97,6 +125,19 @@ LESSON = {
             ],
             "depth": "With listing off, /.git/objects/ is still fetchable by hash read from refs and packed-refs. That is how git-dumper rebuilds it.",
             "callout": "Also probe /.svn/, /.hg/, /.DS_Store, and a stray .git.zip backup in the web root.",
+            "video": {
+                "id": "Z24FN8qqngY",
+                "title": "Dumping an Exposed .git on HTB Dog",
+                "channel": "IppSec",
+                "start": "4:08",
+                "end": "6:09",
+                "watch_for": [
+                    "git-dumper gets the /.git/ URL and a folder to rebuild into",
+                    "A database password in settings.php from the rebuilt source",
+                    "His next idea: git log, to check older commits for passwords",
+                ],
+                "ask": "That password was in the current files. What would you run to search every older commit?",
+            },
         },
         {
             "title": "History forensics: log, show, reflog",

@@ -33,6 +33,34 @@ LESSON = {
             ],
             "depth": "Cost is the whole game: MD5 does billions of guesses per second on a GPU; bcrypt cost 12 does thousands. That gap is the defense.",
             "callout": "If it decodes instantly with base64 -d, it was never a hash. Check encoding before you burn GPU time.",
+            "video": [
+                {
+                    "id": "8ZtInClXe1Q",
+                    "title": "Why Encrypting Passwords Still Fails",
+                    "channel": "Computerphile",
+                    "start": "2:42",
+                    "end": "4:15",
+                    "watch_for": [
+                        "Encryption is two-way: a key locks it and unlocks it again",
+                        "Once the key is available the passwords are readable again",
+                        "Everyone with the same password gets the same stored value",
+                    ],
+                    "ask": "Why can an insider holding the key undo encryption but not a hash?",
+                },
+                {
+                    "id": "8ZtInClXe1Q",
+                    "title": "Why Plain Hashes Fall in Seconds",
+                    "channel": "Computerphile",
+                    "start": "5:23",
+                    "end": "7:00",
+                    "watch_for": [
+                        "A hash is a one-way summary of the data you put in",
+                        "A common md5 or sha1 hash typed into Google returns the password",
+                        "Rainbow tables trade computation time for hard drive space",
+                    ],
+                    "ask": "Plain md5 falls in seconds here. What exactly does a salt cost the attacker?",
+                },
+            ],
         },
         {
             "title": "Identify the Hash Before You Attack",
@@ -87,6 +115,19 @@ LESSON = {
             ],
             "depth": "Rules expand keyspace on the GPU itself, so rockyou plus OneRuleToRuleThemAll beats a raw billion-line list on time and on hits.",
             "callout": "hashcat stores cracks in ~/.local/share/hashcat/hashcat.potfile. Use --show to reprint; delete it to re-test honestly.",
+            "video": {
+                "id": "EfqJCKWtGiU",
+                "title": "Mask Attacks in hashcat",
+                "channel": "13Cubed",
+                "start": "10:48",
+                "end": "14:02",
+                "watch_for": [
+                    "-a 3 needs a mask, not a wordlist",
+                    "?d a digit, ?l lower, ?u upper, ?s special, ?a all sets",
+                    "-i increments length; seven characters is the practical wall",
+                ],
+                "ask": "He recovers five characters in seconds but nine would take years. Why the cliff?",
+            },
         },
         {
             "title": "Wordlists, Rules, and Targeting",
@@ -104,6 +145,19 @@ LESSON = {
             ],
             "depth": "hashcat --stdout prints what a rule set expands to, so you can pipe those candidates into a spray tool when the target is a login.",
             "callout": "In competition, a wordlist made from the target's own website often beats rockyou on the accounts that matter.",
+            "video": {
+                "id": "EfqJCKWtGiU",
+                "title": "best64 Rules Against rockyou",
+                "channel": "13Cubed",
+                "start": "6:29",
+                "end": "9:14",
+                "watch_for": [
+                    "-r best64.rule applies permutations to every wordlist line",
+                    "Two more hashes fall that the plain rockyou run missed",
+                    "grep shows the list had the word but not the capital or the 4",
+                ],
+                "ask": "Which human habits does best64 encode, and which rule would you add here?",
+            },
         },
         {
             "title": "Capturing Hashes and 2john Tools",

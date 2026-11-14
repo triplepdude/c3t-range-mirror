@@ -54,6 +54,34 @@ LESSON = {
             ],
             "depth": "SameSite=Lax still allows top-level GET navigations, so a state-changing GET endpoint remains CSRF-reachable even with Lax set.",
             "callout": "A missing flag is a finding, but it is only a real one if you can show what it enables.",
+            "video": [
+                {
+                    "id": "UBUNrFtufWo",
+                    "title": "Sessions vs Tokens in 100 Seconds",
+                    "channel": "Fireship",
+                    "start": "0:00",
+                    "end": "1:41",
+                    "watch_for": [
+                        "The session ID sits in the cookie jar and goes back on every request",
+                        "The JWT rides in the Authorization header after the word Bearer",
+                        "Validating a JWT needs only the signature, no database lookup",
+                    ],
+                    "ask": "Tokens are hard to invalidate. Why is a stolen JWT worse than a stolen session ID?",
+                },
+                {
+                    "id": "eWEgUcHPle0",
+                    "title": "CSRF: Your Cookies Go Along for the Ride",
+                    "channel": "PwnFunction",
+                    "start": "2:24",
+                    "end": "5:44",
+                    "watch_for": [
+                        "Just visiting a second site deletes the account on the first",
+                        "The forged request comes from the other site, cookies and all",
+                        "The attacker page is just a form that JavaScript auto-submits",
+                    ],
+                    "ask": "He names anti-CSRF tokens as the fix. Which cookie flag on the slide also stops it?",
+                },
+            ],
         },
         {
             "title": "JWT structure and common flaws",

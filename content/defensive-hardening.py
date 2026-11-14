@@ -71,6 +71,19 @@ LESSON = {
             ],
             "depth": "Filter egress too: most C2 dies without outbound 443 to any host, so an egress rule is the cheapest way to kill a live beacon.",
             "callout": "Add your allow rule for SSH before you enable ufw. Locking yourself out of a scored box is a self-inflicted outage.",
+            "video": {
+                "id": "ZhMw53Ud2tY",
+                "title": "ufw: Allow SSH, Then Enable",
+                "channel": "NetworkChuck",
+                "start": "16:52",
+                "end": "18:43",
+                "watch_for": [
+                    "He allows his SSH port before he ever runs sudo ufw enable",
+                    "ufw status reads inactive until enable, then lists that one port",
+                    "He logs in from a second terminal to prove he is not locked out",
+                ],
+                "ask": "He allowed SSH first, then enabled ufw. What breaks if you run those two in the other order?",
+            },
         },
         {
             "title": "Accounts, Passwords, and SSH",
@@ -89,6 +102,34 @@ LESSON = {
             ],
             "depth": "Rotation without clearing sessions and keys is theater: also pkill -KILL -u user, purge authorized_keys, and read /etc/sudoers.d.",
             "callout": "A second UID 0 account is a backdoor, not a config error. Anything but root with UID 0 is an incident.",
+            "video": [
+                {
+                    "id": "ZhMw53Ud2tY",
+                    "title": "Your Key Lands in authorized_keys",
+                    "channel": "NetworkChuck",
+                    "start": "10:06",
+                    "end": "11:41",
+                    "watch_for": [
+                        "scp copies id_rsa.pub to ~/.ssh/authorized_keys on the server",
+                        "He calls it the last time he will ever type that password",
+                        "The next ssh login never prompts for a password at all",
+                    ],
+                    "ask": "Who owns authorized_keys, and why does resetting that account's password not touch it?",
+                },
+                {
+                    "id": "ZhMw53Ud2tY",
+                    "title": "Root Login Off, Passwords Off",
+                    "channel": "NetworkChuck",
+                    "start": "13:42",
+                    "end": "14:49",
+                    "watch_for": [
+                        "PermitRootLogin yes becomes no in sshd_config",
+                        "PasswordAuthentication yes becomes no, so a key is required",
+                        "He warns you may have locked yourself out before you test",
+                    ],
+                    "ask": "What do you check before restarting sshd so this change cannot lock you off a scored box?",
+                },
+            ],
         },
         {
             "title": "Logging: See the Attack Happen",
@@ -126,6 +167,19 @@ LESSON = {
             ],
             "depth": "Persistence chains: a cron job recreates a systemd unit that re-adds an SSH key. Cut all three at once, then watch ten minutes.",
             "callout": "Report headings: what happened, when, how you know, what you did, what is still at risk. Five headings, no narrative.",
+            "video": {
+                "id": "tNJs8CFj_B8",
+                "title": "Cron Persistence: Root Every Minute",
+                "channel": "HackerSploit",
+                "start": "46:36",
+                "end": "49:19",
+                "watch_for": [
+                    "Five asterisks in the crontab line: every minute of every hour",
+                    "He notes an admin reading the crontab sees where it calls home",
+                    "The shell comes back as root about a minute after he saves",
+                ],
+                "ask": "You rotated every password. Why does this one cron line still hand them root a minute later?",
+            },
         },
     ],
     "diagrams": [

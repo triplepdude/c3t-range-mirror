@@ -35,6 +35,34 @@ LESSON = {
             ],
             "depth": "The writable layer is overlayfs on the host: read a live container's files under /var/lib/docker/overlay2 with no docker exec.",
             "callout": "Containers are disposable. If you install tools inside one without a Dockerfile, it is gone on the next run.",
+            "video": [
+                {
+                    "id": "Gjnup-PuquQ",
+                    "title": "Docker in 100 Seconds",
+                    "channel": "Fireship",
+                    "start": "0:00",
+                    "end": "1:51",
+                    "watch_for": [
+                        "VMs virtualize hardware; containers only virtualize the OS",
+                        "Every container runs on one single shared kernel",
+                        "Dockerfile builds an image; one image spins up many containers",
+                    ],
+                    "ask": "Containers share one kernel; VMs each run an OS. What does sharing buy you, and what does it risk?",
+                },
+                {
+                    "id": "8fi7uSYlOdc",
+                    "title": "Liz Rice: What a Container Can See",
+                    "channel": "GOTO Conferences",
+                    "start": "1:51",
+                    "end": "4:11",
+                    "watch_for": [
+                        "The hostname inside is a random ID Docker assigned",
+                        "Processes inside number from 1; the host shows much higher numbers",
+                        "Her one-line definition: a namespace limits what a process can see",
+                    ],
+                    "ask": "Inside, the shell has a low PID; on the host, a high one. One process or two? Why?",
+                },
+            ],
         },
         {
             "title": "Running containers day to day",
@@ -132,6 +160,19 @@ LESSON = {
             ],
             "depth": "Unprivileged is not contained: CAP_DAC_READ_SEARCH or a mounted host /proc is enough. Run capsh --print inside before assuming.",
             "callout": "Only run that -v /:/mnt escape on a box you are authorized to own. It is a full host compromise, not a demo trick.",
+            "video": {
+                "id": "MnUtHSpcdLQ",
+                "title": "Docker Group to Host Root",
+                "channel": "John Hammond",
+                "start": "7:16",
+                "end": "10:50",
+                "watch_for": [
+                    "docker run -v mounts the host's whole / into the container",
+                    "Inside, he reads the host's real /etc/sudoers as root",
+                    "He appends a NOPASSWD line, exits, and runs sudo bash",
+                ],
+                "ask": "No sudo rights, no password, only the docker group. Which lesson command spots that on a target?",
+            },
         },
     ],
     "diagrams": [

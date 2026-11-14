@@ -57,6 +57,19 @@ LESSON = {
             ],
             "depth": "MySQL needs a space after the double dash, so write '-- -'. A bare '--' is not a comment and the payload fails silently.",
             "callout": "Run sqlmap only after you have confirmed injection by hand, and only where the rules allow it.",
+            "video": {
+                "id": "ciNHn38EyRc",
+                "title": "UNION SELECT on a Live Shop Page",
+                "channel": "Computerphile",
+                "start": "8:18",
+                "end": "12:26",
+                "watch_for": [
+                    "Why it is not blind: the search results render as a table",
+                    "His 1 2 3 test row appears under the hammers",
+                    "information_schema.tables lists a table called users",
+                ],
+                "ask": "His UNION used three values. What happens if the original query returns four columns?",
+            },
         },
         {
             "title": "Command injection and traversal/LFI",
@@ -99,6 +112,19 @@ LESSON = {
             ],
             "depth": "For DOM XSS trace the JS source-to-sink path, like location.hash into innerHTML. The server never sees it, so WAF rules miss it.",
             "callout": "alert(1) proves execution for a CTF. For a report, show impact: cookie theft or an action taken as the victim.",
+            "video": {
+                "id": "L5l9lSnNMxg",
+                "title": "Why the Browser Runs Your Script",
+                "channel": "Computerphile",
+                "start": "3:12",
+                "end": "5:38",
+                "watch_for": [
+                    "The MySpace worm: code saved on a profile ran for every visitor",
+                    "Why Google's page does not go italic when he types an italic tag",
+                    "The step a developer forgets that lets a script tag run",
+                ],
+                "ask": "Was the MySpace worm reflected or stored XSS? What in the clip tells you?",
+            },
         },
         {
             "title": "SSTI and file upload bypass",
