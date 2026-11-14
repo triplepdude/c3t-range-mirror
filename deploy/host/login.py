@@ -67,7 +67,13 @@ def main():
     args = ['docker', 'exec', '-it', '--user', f'{record["unix_uid"]}:{record["unix_gid"]}',
             '-e', 'C3T_API_URL=http://172.21.0.10:8000',
             '-e', 'TERM=' + term, '-e', 'HOME=/home/cadet', '-w', '/home/cadet', container,
-            '/bin/bash', '-lc', 'c3t status; exec /bin/bash -i']
+            # No `c3t status` here. The login card that profile.d prints already says what
+            # tonight is and how much of it is done, and it ends with START HERE and the
+            # three commands. Running status after it repeated all of that and pushed the
+            # one actionable block off the bottom of the screen, so the last thing above a
+            # cadet's cursor was a summary with nothing to type. Seven of fifteen cadets
+            # typed nothing on 16 SEP; the card exists for them and should be what they see.
+            '/bin/bash', '-lc', 'exec /bin/bash -i']
     os.execvp(args[0], args)
 
 
