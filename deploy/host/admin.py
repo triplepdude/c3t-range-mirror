@@ -3023,6 +3023,10 @@ def publish_uploads(dry_run=False):
 
 RENDER_IMAGE = 'c3t-render:local'
 VIEWER = SOURCE / 'deploy/render/viewer.html'
+# Its own file, not an inline block: /decks/ is served under script-src 'self', which
+# permits a script from this origin and silently refuses an inline one. It was inline, and
+# every slideshow stalled on "Loading" with nothing in the log to say why.
+VIEWER_JS = SOURCE / 'deploy/render/viewer.js'
 FRAMES = SOURCE / 'deploy/render/frames.py'
 
 
@@ -3053,8 +3057,9 @@ def deck_frames(deck):
         # Replaced whole. A half-copied frame set is a slideshow that stops mid-lesson.
         shutil.rmtree(target, ignore_errors=True)
         os.replace(staged, target)
-        if VIEWER.is_file():
-            atomic_write(DECKS / 'viewer.html', VIEWER.read_text(), mode=0o644)
+        for part in (VIEWER, VIEWER_JS):
+            if part.is_file():
+                atomic_write(DECKS / part.name, part.read_text(), mode=0o644)
         return target
     finally:
         shutil.rmtree(scratch, ignore_errors=True)

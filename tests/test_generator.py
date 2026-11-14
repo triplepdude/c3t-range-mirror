@@ -435,3 +435,49 @@ class SlideshowFrameTests(unittest.TestCase):
             self.assertIn('youtube.com/embed/', clip['url'])
             for key in ('x', 'y', 'cx', 'cy'):
                 self.assertGreater(clip[key], 0, key)
+
+
+class ViewerPolicyTests(unittest.TestCase):
+    """The viewer has to survive the policy /decks/ is served under.
+
+    It did not. The script was an inline <script> block while nginx sent
+    script-src 'self', so every browser refused to run it and the slideshow sat on
+    "Loading the slideshow..." for good. Nothing in a log said so: a CSP violation is
+    reported to the console and nowhere else.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        root = Path(__file__).resolve().parents[1]
+        cls.html = (root / 'deploy/render/viewer.html').read_text()
+        cls.js = (root / 'deploy/render/viewer.js').read_text()
+        cls.nginx = (root / 'deploy/nginx.conf').read_text()
+
+    def decks_policy(self):
+        block = self.nginx.split('location /decks/ {', 1)[1]
+        line = next(l for l in block.splitlines() if 'Content-Security-Policy' in l)
+        return line
+
+    def test_the_viewer_carries_no_inline_script(self):
+        self.assertNotIn('<script>', self.html,
+                         "script-src 'self' refuses an inline block; keep it in viewer.js")
+        self.assertIn('<script src="viewer.js"></script>', self.html)
+
+    def test_the_policy_allows_the_viewer_its_own_script_and_a_clip(self):
+        policy = self.decks_policy()
+        self.assertIn("script-src 'self'", policy)
+        self.assertIn("connect-src 'self'", policy)
+        self.assertIn('frame-src https://www.youtube.com', policy)
+        self.assertNotIn("script-src 'unsafe-inline'", policy)
+
+    def test_the_viewer_uses_nothing_the_policy_forbids(self):
+        for forbidden in ('eval(', 'new Function(', 'document.write'):
+            self.assertNotIn(forbidden, self.js)
+        # Styles are inline in the page, which style-src 'unsafe-inline' permits; scripts
+        # are not, which is the whole point of the file being separate.
+        self.assertIn("style-src 'unsafe-inline'", self.decks_policy())
+
+    def test_the_success_path_clears_the_loading_notice(self):
+        success = self.js.split('if (!order.length)', 1)[1].split('.catch(', 1)[0]
+        self.assertIn('loading.remove()', success)
+        self.assertIn('show(0)', success)
