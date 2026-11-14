@@ -838,3 +838,44 @@ class ScreensShowLocalTimeAndEveryMarkAwarded(unittest.TestCase):
         printed = out.getvalue()
         self.assertIn('5/20', printed, 'the mark that counted was not on the task line')
         self.assertIn('5/20 points', printed, 'and the summary should agree with it')
+
+
+class CommandMapTests(unittest.TestCase):
+    """`c3t help` is what the login card calls "every command".
+
+    argparse listed thirty names in one unreadable line, twice, and then described only the
+    four that happened to carry a help string. A cadet sent there to find out what exists
+    found a wall, which is the same failure as the night seven of fifteen typed nothing.
+    """
+
+    def actions(self):
+        p = cli.parser()
+        return p._subparsers._group_actions[0]._choices_actions
+
+    def test_every_command_says_what_it_is_for(self):
+        undocumented = [a.dest for a in self.actions() if not (a.help or '').strip()]
+        self.assertEqual(undocumented, [],
+                         'these commands would be invisible in c3t help')
+
+    def test_every_command_is_in_a_group(self):
+        grouped = {name for _, names in cli.COMMAND_GROUPS for name in names}
+        missing = sorted({a.dest for a in self.actions()} - grouped)
+        self.assertEqual(missing, [], 'add these to COMMAND_GROUPS so they are not orphaned')
+
+    def test_the_groups_name_no_command_that_does_not_exist(self):
+        real = {a.dest for a in self.actions()}
+        for title, names in cli.COMMAND_GROUPS:
+            for name in names:
+                with self.subTest(group=title, command=name):
+                    self.assertIn(name, real)
+
+    def test_help_prints_the_map_rather_than_the_argparse_dump(self):
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            cli.command_map(cli.parser(), 'never')
+        printed = buffer.getvalue()
+        self.assertIn('C3T COMMANDS', printed)
+        for probe in ('c3t status', 'c3t submit', 'c3t drills', 'c3t roster'):
+            self.assertIn(probe, printed)
+        # The blob argparse prints is one line naming every command at once.
+        self.assertNotIn('status,start,tasks', printed)

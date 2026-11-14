@@ -86,6 +86,62 @@ def file_data(filename):
         raise RuntimeError('Artifacts are limited to 10 MiB. Large training images belong in the managed artifact library.')
     return {'filename':path.name,'data':base64.b64encode(path.read_bytes()).decode()}
 
+# The commands with no options of their own. Each still needs its one line: `c3t help`
+# is what the login card calls "every command", and a command with no description
+# there is a command nobody finds.
+SIMPLE_COMMANDS = {'status': 'where you stand tonight, in five lines',
+                   'start': "start tonight's target machine", 'tasks': "tonight's task list, and how to hand each one in", 'reset': 'rebuild your workspace; your home directory is kept',
+                   'extend': 'give your target machine more time',
+                   'history': 'every night you have worked, and what you scored',
+                   'web': 'a single-use link to the dashboard and browser console',
+                   'async': 'everything asynchronous: Hack The Box, TryHackMe, what is due',
+                   'evidence': 'a link for uploading a screenshot from your laptop'}
+
+# What `c3t help` prints. argparse's own output lists thirty names in one unreadable line,
+# twice, and then describes whichever of them happened to carry a help string - which for a
+# long time was four. A cadet told to run this to find "every command" found a wall. The
+# groups below are the order somebody actually needs them in on a practice night.
+COMMAND_GROUPS = (
+    ("Tonight", ('status', 'tasks', 'start', 'submit', 'upload', 'check', 'hint', 'notes',
+                 'attest', 'reset', 'extend')),
+    ("Your section's block", ('drills', 'boards')),
+    ("Your record", ('history', 'async', 'htb', 'thm', 'progress')),
+    ("Reading and settings", ('welcome', 'howto', 'decks', 'exercises', 'profile', 'help')),
+    ("From a browser", ('web', 'evidence')),
+    ("Section Leader and up", ('roster', 'review', 'plan', 'report')),
+)
+
+
+def command_map(p, mode):
+    """Every command, grouped, with the one line that says what it is for."""
+    blurbs = {}
+    for action in p._subparsers._group_actions[0]._choices_actions:
+        blurbs[action.dest] = action.help or ''
+    print()
+    print('  ' + colour('C3T COMMANDS', 'accent', mode)
+          + colour('   c3t help COMMAND for one of them in detail', 'muted', mode))
+    for title, names in COMMAND_GROUPS:
+        shown = [n for n in names if n in blurbs]
+        if not shown:
+            continue
+        print()
+        print('  ' + colour(title, 'heading', mode))
+        for name in shown:
+            print('    ' + colour(f'c3t {name:<10}', 'accent', mode)
+                  + colour(blurbs[name], 'muted', mode))
+    missing = [n for n in blurbs if not any(n in names for _, names in COMMAND_GROUPS)]
+    if missing:
+        print()
+        print('  ' + colour('Also', 'heading', mode))
+        for name in sorted(missing):
+            print('    ' + colour(f'c3t {name:<10}', 'accent', mode)
+                  + colour(blurbs[name], 'muted', mode))
+    print()
+    print('  ' + colour('Nothing to memorise: ', 'muted', mode) + colour('c3t', 'accent', mode)
+          + colour(' on its own opens the menu.', 'muted', mode))
+    print()
+
+
 def parser():
     p = argparse.ArgumentParser(prog='c3t',description='C3T BFE-Server terminal training log')
     p.add_argument('--color',choices=('auto','always','never'),default='auto')
@@ -95,7 +151,7 @@ def parser():
     p.add_argument('--json',action='store_true',help='Machine-readable output')
     p.add_argument('--plain',action='store_true',
                    help='Never draw a screen; print and exit, the way flags always did')
-    sub = p.add_subparsers(dest='command')
+    sub = p.add_subparsers(dest='command', metavar='COMMAND')
     # Two shorthands for the two things a cadet reads most. `c3t --exercise board tasks` is a
     # lot of typing for "what am I meant to be doing", and the section block is thirty-five
     # minutes long. Both default to today.
@@ -105,45 +161,45 @@ def parser():
                            help='include the nights that have already gone by')
     sub.add_parser('drills', help="tonight's drills on your own section board")
     sub.add_parser('boards', help="every section's Drill Board tonight")
-    for name in ('status','start','tasks','reset','extend','history','web','async','evidence'):
-        sub.add_parser(name)
-    ex = sub.add_parser('exercises')
+    for name, blurb in SIMPLE_COMMANDS.items():
+        sub.add_parser(name, help=blurb)
+    ex = sub.add_parser('exercises', help='every practice you can work on, with its number')
     ex.add_argument('--all', action='store_true',
                     help='include the nights that have already gone by')
-    guide = sub.add_parser('howto')
+    guide = sub.add_parser('howto', help='the cadet handbook: a practice night, start to finish')
     guide.add_argument('role', nargs='?', choices=('cadet', 'sl', 'xo', 'cic'),
                        help='read another role\'s manual; yours is the default')
-    prof = sub.add_parser('profile')
+    prof = sub.add_parser('profile', help='your settings: colour, and whether screens are drawn')
     prof.add_argument('--edit',action='store_true',help='open it in your editor, creating it first')
-    help_cmd = sub.add_parser('help')
+    help_cmd = sub.add_parser('help', help='this map, or `c3t help COMMAND` for one command')
     help_cmd.add_argument('topic',nargs='?')
-    flag = sub.add_parser('submit'); flag.add_argument('task_id',type=int)
+    flag = sub.add_parser('submit', help='hand in a flag for a task'); flag.add_argument('task_id',type=int)
     # nargs='+', because plenty of accepted answers are phrases - "svc backup", "the intake
     # log", "500 unknown verb" - and a single positional turned those into an argparse error
     # about unrecognized arguments. Joined with single spaces, which is exactly what
     # grade_answer normalises to anyway, so quoting still works and not quoting now does too.
     flag.add_argument('flag', nargs='+', metavar='ANSWER')
-    check = sub.add_parser('check'); check.add_argument('task_id',type=int)
-    upload = sub.add_parser('upload'); upload.add_argument('task_id',type=int); upload.add_argument('file')
-    notes = sub.add_parser('notes'); notes.add_argument('--file')
-    hint = sub.add_parser('hint'); hint.add_argument('hint_id',type=int)
-    attest = sub.add_parser('attest'); attest.add_argument('--agree',action='store_true')
-    roster = sub.add_parser('roster'); roster.add_argument('action',nargs='?',choices=('confirm',)); roster.add_argument('--section')
+    check = sub.add_parser('check', help='re-run the checker on a task you have handed in'); check.add_argument('task_id',type=int)
+    upload = sub.add_parser('upload', help='hand in a file: a screenshot, a capture, a writeup'); upload.add_argument('task_id',type=int); upload.add_argument('file')
+    notes = sub.add_parser('notes', help='your notes for tonight, kept with your record'); notes.add_argument('--file')
+    hint = sub.add_parser('hint', help='spend a hint on a task; your Section Leader sees it'); hint.add_argument('hint_id',type=int)
+    attest = sub.add_parser('attest', help='sign the honour statement for tonight'); attest.add_argument('--agree',action='store_true')
+    roster = sub.add_parser('roster', help='take attendance for your section  (Section Leader)'); roster.add_argument('action',nargs='?',choices=('confirm',)); roster.add_argument('--section')
     roster.add_argument('--absent',action='append',default=[]); roster.add_argument('--present',action='append',default=[])
     roster.add_argument('--late',action='append',default=[])
     roster.add_argument('--excused',action='append',nargs=2,metavar=('USER','REASON'),default=[])
-    progress = sub.add_parser('progress'); progress.add_argument('--section')
-    report = sub.add_parser('report'); report.add_argument('--week',action='store_true'); report.add_argument('--date')
-    plan = sub.add_parser('plan'); plan.add_argument('--date'); plan.add_argument('--file')
+    progress = sub.add_parser('progress', help='your section, task by task  (Section Leader)'); progress.add_argument('--section')
+    report = sub.add_parser('report', help='the night or the week, for an AAR  (Section Leader)'); report.add_argument('--week',action='store_true'); report.add_argument('--date')
+    plan = sub.add_parser('plan', help="write your section's drills for a date  (Section Leader)"); plan.add_argument('--date'); plan.add_argument('--file')
     plan.add_argument('--show',action='store_true',help='just print what you have written so far')
-    review = sub.add_parser('review'); review.add_argument('uid',nargs='?'); review.add_argument('--task',type=int)
+    review = sub.add_parser('review', help="sign off a cadet's task  (Section Leader)"); review.add_argument('uid',nargs='?'); review.add_argument('--task',type=int)
     review.add_argument('--download',metavar='SHA256'); review.add_argument('--output',metavar='FILE')
     decision = review.add_mutually_exclusive_group(); decision.add_argument('--accept',action='store_true'); decision.add_argument('--reject',action='store_true')
     review.add_argument('--reason')
     review.add_argument('--score', type=int, metavar='N',
                         help='award N of the task points instead of all or none')
-    thm = sub.add_parser('thm'); thm.add_argument('values',nargs='*'); thm.add_argument('--path'); thm.add_argument('--note')
-    htb = sub.add_parser('htb'); htb.add_argument('action',nargs='?',choices=('start','user','root','evidence','review'))
+    thm = sub.add_parser('thm', help='record TryHackMe progress'); thm.add_argument('values',nargs='*'); thm.add_argument('--path'); thm.add_argument('--note')
+    htb = sub.add_parser('htb', help='your Hack The Box box: start, user, root, evidence'); htb.add_argument('action',nargs='?',choices=('start','user','root','evidence','review'))
     htb.add_argument('value',nargs='?'); htb.add_argument('--notes',action='store_true'); htb.add_argument('--file'); htb.add_argument('--window')
     decision = htb.add_mutually_exclusive_group(); decision.add_argument('--confirm',action='store_true'); decision.add_argument('--reject',action='store_true')
     htb.add_argument('--reason')
@@ -1985,7 +2041,7 @@ names a target is also something your cadets can `c3t start`.
         elif args.topic:
             p.parse_args([args.topic,'--help'])
         else:
-            p.print_help()
+            command_map(p, args.color)
         return 0
     if command == 'welcome':
         # Outside the try below on purpose: welcome() owns every one of its own failures,
