@@ -55,8 +55,8 @@ LESSON = {
                     "id": "MijmeoH9LT4",
                     "title": "Why ASCII Made A Equal 65",
                     "channel": "Computerphile",
-                    "start": "0:23",
-                    "end": "2:06",
+                    "start": "0:21",
+                    "end": "2:03",
                     "watch_for": [
                         "ASCII is 7 bits, so its numbers only run from 0 to 127",
                         "A is 65, so knock off two digits to get its place in the alphabet",
