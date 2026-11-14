@@ -197,6 +197,17 @@ malformed one falls back to the defaults, creates no board, and never breaks the
 **A new lesson** — add the file to `content/`, add a `DAYS` entry in `schedule.py` with its
 `slug`, rebuild.
 
+**A lesson's video clips** — add a `video` key to a concept in `content/<slug>.py`; see the
+"Videos" section of `SCHEMA.md`. Each clip becomes its own slide after that concept and plays
+inside PowerPoint from its start to its end. Verify the id, read the captions for the exact
+segment you cut, then `make posters` to cache its poster frame and commit the result: the range
+builds decks from its installed tree and never reaches the network.
+
+**How a slide builds on click** — `slides.py` calls `d.reveal(...)`, and `deckgen.py` turns those
+into PowerPoint entrance animations at save time. `d.reveal(s, shape)` holds a shape back for one
+click; `by_paragraph=True` gives each line of a text box its own click. Admin slides deliberately
+have none: nobody wants to click through accountability.
+
 **Slide layout** — `slides.py`. After any layout change, render and look at the result:
 
 ```bash

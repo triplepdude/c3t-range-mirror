@@ -191,8 +191,10 @@ def recap_slide(d, day, L):
     step = (BOT - y) / max(len(terms), 1)
     ch = step - 0.08
     for term, definition in terms:
-        d.card(s, ML, y, CW, ch, fill=WHITE)
+        card = d.card(s, ML, y, CW, ch, fill=WHITE)
         b, tf = d.text(s, ML + 0.12, y + 0.05, CW - 0.24, ch - 0.10)
+        # One term per click: the room says what it means before the card says it for them.
+        d.reveal(s, card, b)
         from deckgen import MSO_ANCHOR
         tf.vertical_anchor = MSO_ANCHOR.MIDDLE
         para = tf.paragraphs[0]

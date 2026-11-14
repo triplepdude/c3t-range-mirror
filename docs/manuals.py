@@ -315,6 +315,11 @@ on the night and where a cadet who missed it goes afterwards. Your drills and yo
 on your section's slide; the accepted answers for a graded drill are never rendered into a
 deck. If you merge later than 1705, ask the XO for `sudo c3tctl deck --date today`.
 
+When you teach the main lesson, present from PowerPoint: the lesson slides build one bullet per
+click, and the video slides play their clip in the slide (the laptop needs the internet; the
+link under each clip opens it in a browser if not). The speaker notes say how many clicks each
+slide takes.
+
 That is the whole interface. It asks you questions - the date, your three drills, what each
 one is checked by, whether you want a box - and writes the answer. It validates before it
 stores, so you find out about a mistake while you are sitting there, not the night it runs.
@@ -525,6 +530,17 @@ them, because they disagree and the disagreement is the thing worth seeing. Anyt
 is printed as the command that would fix it. It reads and never writes.
 
 It is in the menu too, first under **Tonight's range**.
+
+## Presenting the deck
+
+The lesson slides build as you click: each bullet on its own, then the terminal, then the notes
+at the bottom. Diagrams arrive one step at a time, and check questions one at a time. Ask the
+room before you click; the speaker notes on every such slide say how many clicks it takes.
+
+A video slide plays its clip inside PowerPoint when you click the frame, and stops on its own at
+the end of the clip. The presenting laptop needs the internet for that. If a clip will not play,
+the link under it opens the same clip in a browser. Present from PowerPoint: other viewers may
+show every build at once and the video as a still picture.
 
 ## Replacing tonight's deck
 

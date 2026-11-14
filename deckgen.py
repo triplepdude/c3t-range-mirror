@@ -6,10 +6,11 @@ from pptx.enum.text import PP_ALIGN, MSO_ANCHOR, MSO_AUTO_SIZE
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 from pptx.oxml import parse_xml
-from pptx.oxml.ns import nsdecls
+from pptx.oxml.ns import nsdecls, qn
 from xml.sax.saxutils import quoteattr
 import copy
 import io
+import itertools
 import os
 import urllib.request
 
@@ -210,6 +211,106 @@ VIDEO_PIC = (
     "</p:pic>" % nsdecls("a", "p", "r"))
 
 
+# ---------------------------------------------------------------- animation
+# Click-by-click builds and a fade between slides, written the way PowerPoint writes them
+# itself: each step is the built-in Fade entrance (preset 10) in the slide's main sequence,
+# and every text shape that builds gets a p:bldP so PowerPoint knows how it builds. A slide
+# that builds starts with only its frame showing; the presenter's click is the next idea.
+FADE_MS = 400
+
+
+def _target(spid, para):
+    if para is None:
+        return f'<p:spTgt spid="{spid}"/>'
+    return (f'<p:spTgt spid="{spid}"><p:txEl><p:pRg st="{para}" end="{para}"/></p:txEl>'
+            '</p:spTgt>')
+
+
+def _fade_in(ids, spid, para, node):
+    """One Fade entrance on a shape, or on one paragraph of it."""
+    tgt = _target(spid, para)
+    effect, show, fade = next(ids), next(ids), next(ids)
+    return (f'<p:par><p:cTn id="{effect}" presetID="10" presetClass="entr" presetSubtype="0" '
+            f'fill="hold" grpId="0" nodeType="{node}">'
+            '<p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>'
+            f'<p:set><p:cBhvr><p:cTn id="{show}" dur="1" fill="hold"><p:stCondLst>'
+            '<p:cond delay="0"/></p:stCondLst></p:cTn>'
+            f'<p:tgtEl>{tgt}</p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName>'
+            '</p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set>'
+            f'<p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="{fade}" '
+            f'dur="{FADE_MS}"/><p:tgtEl>{tgt}</p:tgtEl></p:cBhvr></p:animEffect>'
+            '</p:childTnLst></p:cTn></p:par>')
+
+
+def _click(ids, targets):
+    """One click: the first target on the click, the rest with it."""
+    outer, inner = next(ids), next(ids)
+    effects = "".join(_fade_in(ids, spid, para, "clickEffect" if k == 0 else "withEffect")
+                      for k, (spid, para) in enumerate(targets))
+    return (f'<p:par><p:cTn id="{outer}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/>'
+            f'</p:stCondLst><p:childTnLst><p:par><p:cTn id="{inner}" fill="hold"><p:stCondLst>'
+            f'<p:cond delay="0"/></p:stCondLst><p:childTnLst>{effects}</p:childTnLst></p:cTn>'
+            '</p:par></p:childTnLst></p:cTn></p:par>')
+
+
+def _write_builds(slide, clicks):
+    """Put `clicks` - lists of (shape, paragraph or None) - into the slide's main sequence.
+
+    A slide may already carry a timing tree: an online video adds its media node there. The
+    main sequence goes beside it, numbered after whatever ids are already taken.
+    """
+    sld = slide._element
+    timing = sld.find(qn("p:timing"))
+    if timing is None:
+        timing = parse_xml(
+            f'<p:timing {nsdecls("p")}><p:tnLst><p:par><p:cTn id="1" dur="indefinite" '
+            'restart="never" nodeType="tmRoot"><p:childTnLst/></p:cTn></p:par></p:tnLst>'
+            '</p:timing>')
+        ext = sld.find(qn("p:extLst"))
+        if ext is not None:
+            ext.addprevious(timing)
+        else:
+            sld.append(timing)
+    taken = [int(v) for v in timing.xpath(".//p:cTn/@id")]
+    ids = itertools.count(max(taken) + 1)
+    seq_id = next(ids)
+    body = "".join(_click(ids, [(shape.shape_id, para) for shape, para in group])
+                   for group in clicks)
+    seq = parse_xml(
+        f'<p:seq {nsdecls("p")} concurrent="1" nextAc="seek"><p:cTn id="{seq_id}" '
+        f'dur="indefinite" nodeType="mainSeq"><p:childTnLst>{body}</p:childTnLst></p:cTn>'
+        '<p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl>'
+        '</p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl>'
+        '<p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq>')
+    timing.xpath("./p:tnLst/p:par/p:cTn/p:childTnLst")[0].insert(0, seq)
+
+    builds = {}
+    for group in clicks:
+        for shape, para in group:
+            if shape._element.tag == qn("p:sp"):
+                builds[shape.shape_id] = "p" if para is not None else "whole"
+    if builds:
+        entries = "".join(
+            f'<p:bldP spid="{spid}" grpId="0" build="p"/>' if how == "p"
+            else f'<p:bldP spid="{spid}" grpId="0" animBg="1"/>'
+            for spid, how in builds.items())
+        timing.xpath("./p:tnLst")[0].addnext(parse_xml(f'<p:bldLst {nsdecls("p")}>{entries}</p:bldLst>'))
+
+
+def _fade_between(slide):
+    sld = slide._element
+    if sld.find(qn("p:transition")) is not None:
+        return
+    transition = parse_xml(f'<p:transition {nsdecls("p")} spd="med"><p:fade/></p:transition>')
+    after = sld.find(qn("p:timing"))
+    if after is None:
+        after = sld.find(qn("p:extLst"))
+    if after is not None:
+        after.addprevious(transition)
+    else:
+        sld.append(transition)
+
+
 class Deck:
     def __init__(self, template, footer_left):
         self.prs = Presentation(template)
@@ -217,6 +318,20 @@ class Deck:
         self.L = {l.name: l for l in self.master.slide_layouts}
         self.footer_left = footer_left
         self.n = 0
+        self._builds = {}
+
+    def reveal(self, s, *shapes, by_paragraph=False):
+        """Hold `shapes` back until the presenter's next click.
+
+        Several shapes appear together on one click. by_paragraph gives each paragraph of
+        each text shape its own click instead: a bullet list read one point at a time.
+        """
+        clicks = self._builds.setdefault(id(s._element), (s, []))[1]
+        if by_paragraph:
+            for shape in shapes:
+                clicks.extend([(shape, i)] for i in range(len(shape.text_frame.paragraphs)))
+        elif shapes:
+            clicks.append([(shape, None) for shape in shapes])
 
     # -- slide scaffolding -------------------------------------------------
     def _new(self, layout_name="Title Only", title=None, numbered=True):
@@ -400,6 +515,16 @@ class Deck:
         s.notes_slide.notes_text_frame.text = text
 
     def save(self, path):
+        for slide in self.prs.slides:
+            _fade_between(slide)
+        for slide, clicks in self._builds.values():
+            if not clicks:
+                continue
+            _write_builds(slide, clicks)
+            hint = (f"BUILDS: this slide reveals in {len(clicks)} click"
+                    f"{'' if len(clicks) == 1 else 's'}. Ask before you click.")
+            frame = slide.notes_slide.notes_text_frame
+            frame.text = (frame.text + "\n\n" + hint) if frame.text else hint
         self.prs.save(path)
 
 

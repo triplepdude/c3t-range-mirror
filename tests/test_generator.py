@@ -215,3 +215,59 @@ class VideoTests(unittest.TestCase):
         self.assertIn('title="AM &amp; FM"', xml)
         self.assertIn(f'<p:spTgt spid="{pic.xpath("./p:nvPicPr/p:cNvPr/@id")[0]}"/>', xml)
         self.assertNotIn("p14:media", xml)
+
+
+class AnimationTests(unittest.TestCase):
+    """Click builds and slide fades, checked on a real built deck."""
+
+    @classmethod
+    def setUpClass(cls):
+        import build
+        from pptx import Presentation
+        cls.tmp = tempfile.TemporaryDirectory()
+        with contextlib.redirect_stdout(io.StringIO()):
+            build.main(["2026-11-16", "--out", cls.tmp.name])
+        cls.prs = Presentation(str(next(Path(cls.tmp.name).glob("*.pptx"))))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def clicks(self, slide):
+        return slide._element.xpath(
+            './p:timing//p:seq/p:cTn[@nodeType="mainSeq"]/p:childTnLst/p:par')
+
+    def test_every_slide_fades_in(self):
+        for n, slide in enumerate(self.prs.slides, 1):
+            with self.subTest(slide=n):
+                self.assertTrue(slide._element.xpath("./p:transition/p:fade"))
+
+    def test_a_concept_builds_bullet_by_bullet_then_terminal_then_notes(self):
+        concept = lessondata.load_lesson("rf-basics")["concepts"][0]
+        slide = next(s for s in self.prs.slides
+                     if s.shapes.title is not None and s.shapes.title.text == concept["title"])
+        self.assertEqual(len(self.clicks(slide)), len(concept["bullets"]) + 2)
+
+    def test_every_timing_tree_is_internally_consistent(self):
+        for n, slide in enumerate(self.prs.slides, 1):
+            x = slide._element.xpath
+            ids = [int(v) for v in x("./p:timing//p:cTn/@id")]
+            shapes = {int(v) for v in x(".//p:cNvPr/@id")}
+            targets = {int(v) for v in x("./p:timing//p:spTgt/@spid")}
+            built = {int(v) for v in x("./p:timing/p:bldLst/p:bldP/@spid")}
+            with self.subTest(slide=n):
+                self.assertEqual(len(ids), len(set(ids)))
+                self.assertLessEqual(targets, shapes)
+                self.assertLessEqual(built, targets)
+
+    def test_a_video_slide_keeps_its_player_and_holds_the_question_back(self):
+        videos = [s for s in self.prs.slides if s._element.xpath("./p:timing//p:video")]
+        self.assertEqual(len(videos), 7)
+        for slide in videos:
+            self.assertEqual(len(self.clicks(slide)), 1)
+
+    def test_admin_slides_do_not_make_the_presenter_click(self):
+        for slide in self.prs.slides:
+            title = slide.shapes.title.text if slide.shapes.title is not None else ""
+            if title.startswith(("Section Training", "Practical Exercise", "Closeout")):
+                self.assertEqual(self.clicks(slide), [], title)

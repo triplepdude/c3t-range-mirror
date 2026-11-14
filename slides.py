@@ -188,8 +188,9 @@ def objectives_slide(d, topic, tagline, objectives, key_terms):
 
     y = TOP + 0.98
     d.eyebrow(s, ML, y, 6.0, "By the end of today you can")
-    d.bullets(s, ML, y + 0.32, 6.05, BOT - y - 0.32, objectives, size=15.5, gap=16,
-              marker=False, numbered=True, middle=True)
+    goals = d.bullets(s, ML, y + 0.32, 6.05, BOT - y - 0.32, objectives, size=15.5, gap=16,
+                      marker=False, numbered=True, middle=True)
+    d.reveal(s, goals, by_paragraph=True)
 
     d.eyebrow(s, ML + 6.40, y, 5.9, "Key terms")
     yy = y + 0.34
@@ -223,27 +224,33 @@ def concept_slide(d, c, idx, total, label="Main lesson"):
     body_h = BOT - bottom_h - 0.16 - body_top
 
     if code:
-        d.bullets(s, ML, body_top, 7.05, body_h, c["bullets"], size=16, gap=15,
-                  middle=True)
+        points = d.bullets(s, ML, body_top, 7.05, body_h, c["bullets"], size=16, gap=15,
+                           middle=True)
+        d.reveal(s, points, by_paragraph=True)
         _, ch = code_fit(4.88, code, 12.5, "Terminal", body_h)
         cy = body_top + max(0.0, (body_h - ch) / 2)
-        d.codeblock(s, ML + 7.35, cy, 4.88, code, size=12.5, title="Terminal",
-                    max_h=body_h)
+        terminal, _ = d.codeblock(s, ML + 7.35, cy, 4.88, code, size=12.5, title="Terminal",
+                                  max_h=body_h)
+        d.reveal(s, terminal)
     else:
-        d.bullets(s, ML, body_top, CW, body_h, c["bullets"], size=18, gap=20,
-                  middle=True)
+        points = d.bullets(s, ML, body_top, CW, body_h, c["bullets"], size=18, gap=20,
+                           middle=True)
+        d.reveal(s, points, by_paragraph=True)
 
     ytop = BOT - bottom_h
     if has_callout:
         w = (CW - 0.22) / 2
-        d.note_card(s, ML, ytop, w, bottom_h, "Going deeper", c["depth"], size=11.5)
-        d.note_card(s, ML + w + 0.22, ytop, w, bottom_h, "Watch out", c["callout"],
-                    accent=RGBColor(0x9B, 0x1B, 0x1B),
-                    fill=RGBColor(0xFA, 0xF0, 0xEF),
-                    size=11.5)
+        deeper = d.note_card(s, ML, ytop, w, bottom_h, "Going deeper", c["depth"], size=11.5)
+        caution = d.note_card(s, ML + w + 0.22, ytop, w, bottom_h, "Watch out", c["callout"],
+                              accent=RGBColor(0x9B, 0x1B, 0x1B),
+                              fill=RGBColor(0xFA, 0xF0, 0xEF),
+                              size=11.5)
+        d.reveal(s, deeper, caution)
     else:
-        d.note_card(s, ML, ytop, CW, bottom_h, "Going deeper - for the experienced end of the room",
-                    c["depth"], size=12.5)
+        deeper = d.note_card(s, ML, ytop, CW, bottom_h,
+                             "Going deeper - for the experienced end of the room",
+                             c["depth"], size=12.5)
+        d.reveal(s, deeper)
     d.notes(s, "Floor: make sure the newest cadets can restate the bullets. "
                "Ceiling: the 'going deeper' line is the payoff for cadets who already knew this.")
     return s
@@ -280,8 +287,9 @@ def video_slide(d, clip, idx, total, run_total):
     d.eyebrow(s, px + 0.18, vy + 0.14, pw - 0.36, "Watch for")
     d.bullets(s, px + 0.18, vy + 0.46, pw - 0.36, watch_h - 0.56, clip["watch_for"],
               size=14, gap=10)
-    d.note_card(s, px, vy + watch_h + 0.18, pw, ask_h, "Ask the room after", clip["ask"],
-                size=13)
+    after = d.note_card(s, px, vy + watch_h + 0.18, pw, ask_h, "Ask the room after",
+                        clip["ask"], size=13)
+    d.reveal(s, after)
     d.notes(s, f"Clip runs {span // 60}:{span % 60:02d}, from {clip['start']} to {clip['end']}, "
                "and stops on its own. Click the frame to play it; it streams, so the "
                "presenting machine needs the internet. If it will not play, the link under it "
@@ -298,10 +306,11 @@ def demo_slide(d, demo):
 
     y = TOP + 1.10
     ns = len(demo["steps"])
-    d.bullets(s, ML, y, 6.55, BOT - y, demo["steps"],
-              size=15 if ns <= 5 else (14 if ns == 6 else 13),
-              gap=16 if ns <= 5 else (11 if ns == 6 else 8),
-              marker=False, numbered=True, middle=True)
+    steps = d.bullets(s, ML, y, 6.55, BOT - y, demo["steps"],
+                      size=15 if ns <= 5 else (14 if ns == 6 else 13),
+                      gap=16 if ns <= 5 else (11 if ns == 6 else 8),
+                      marker=False, numbered=True, middle=True)
+    d.reveal(s, steps, by_paragraph=True)
     _, ch = code_fit(5.33, demo["code"], 12.5, "Follow along", BOT - y)
     d.codeblock(s, ML + 6.90, y + max(0.0, (BOT - y - ch) / 2), 5.33, demo["code"],
                 size=12.5, title="Follow along", max_h=BOT - y)
@@ -337,8 +346,9 @@ def cheatsheet_slide(d, rows, pitfalls):
 
     yb = TOP + 0.32 + half * step + 0.16
     d.eyebrow(s, ML, yb, 6.0, "Where cadets lose points", color=RGBColor(0x9B, 0x1B, 0x1B))
-    d.bullets(s, ML, yb + 0.30, CW, BOT - yb - 0.30, pitfalls, size=14, gap=10,
-              mcolor=RGBColor(0x9B, 0x1B, 0x1B), middle=True)
+    traps = d.bullets(s, ML, yb + 0.30, CW, BOT - yb - 0.30, pitfalls, size=14, gap=10,
+                      mcolor=RGBColor(0x9B, 0x1B, 0x1B), middle=True)
+    d.reveal(s, traps, by_paragraph=True)
     return s
 
 
@@ -349,11 +359,12 @@ def check_slide(d, checks, resources):
     y = TOP + 0.32
     qstep = (BOT - y) / max(len(checks), 1)
     for i, (q, a) in enumerate(checks):
-        d.card(s, ML, y, 7.35, qstep - 0.16, fill=WHITE)
+        card = d.card(s, ML, y, 7.35, qstep - 0.16, fill=WHITE)
         b, tf = d.text(s, ML + 0.05, y + 0.10, 7.25, qstep - 0.30)
         tf.vertical_anchor = MSO_ANCHOR.MIDDLE
         _para(tf, f"Q{i+1}", 10, DKGOLD, bold=True, first=True, space_after=4)
         _para(tf, q, 15, INK, space_after=0, line_spacing=0.95)
+        d.reveal(s, card, b)
         y += qstep
 
     d.eyebrow(s, ML + 7.70, TOP, 4.6, "Take it further")
@@ -717,12 +728,15 @@ def diagram_slide(d, dg):
         w = 7.4
         x = ML + (CW - w) / 2
         y = art_top + max(0.0, (art_h - (bh * n + 0.14 * (n - 1))) / 2)
+        layers = []
         for i, label in enumerate(reversed(nodes)):
             shade = [NAVY, RGBColor(0x1F, 0x3E, 0x63), RGBColor(0x35, 0x55, 0x7A),
                      RGBColor(0x4C, 0x6C, 0x91), RGBColor(0x63, 0x83, 0xA8),
                      RGBColor(0x7A, 0x9A, 0xBF)][min(i, 5)]
-            d.band(s, x, y, w, bh, label, fill=shade, size=15)
+            layers.append(d.band(s, x, y, w, bh, label, fill=shade, size=15))
             y += bh + 0.14
+        for layer in reversed(layers):
+            d.reveal(s, layer)
     else:
         n = len(nodes)
         gap = 0.70
@@ -730,11 +744,17 @@ def diagram_slide(d, dg):
         bh = min(1.30, art_h * 0.62)
         y = art_top + (art_h - bh) / 2
         x = ML
+        hop = []
         for i, label in enumerate(nodes):
             fill = NAVY if i in (0, n - 1) else WHITE
             txt = WHITE if i in (0, n - 1) else INK
             shp = d.card(s, x, y, bw, bh, fill=fill,
                          line=None if i in (0, n - 1) else LINE)
+            # The first box is the starting point and stays up; every later one arrives with
+            # the arrow and label that lead to it, so the chain builds one hop per click.
+            if i:
+                d.reveal(s, *hop, shp)
+            hop = []
             tf = shp.text_frame
             tf.vertical_anchor = MSO_ANCHOR.MIDDLE
             tf.margin_left = tf.margin_right = Inches(0.08)
@@ -743,19 +763,21 @@ def diagram_slide(d, dg):
                   line_spacing=0.95)
             if i < n - 1:
                 ax = x + bw
-                d.card(s, ax + 0.10, y + bh / 2 - 0.02, gap - 0.20, 0.045,
-                       fill=DKGOLD, line=None, radius=False)
+                shaft = d.card(s, ax + 0.10, y + bh / 2 - 0.02, gap - 0.20, 0.045,
+                               fill=DKGOLD, line=None, radius=False)
                 head = s.shapes.add_shape(MSO_SHAPE.ISOSCELES_TRIANGLE,
                                           Inches(ax + gap - 0.22), Inches(y + bh / 2 - 0.10),
                                           Inches(0.16), Inches(0.20))
                 head.rotation = 90
                 head.fill.solid(); head.fill.fore_color.rgb = DKGOLD
                 head.line.fill.background(); head.shadow.inherit = False
+                hop = [shaft, head]
                 if i < len(edges):
                     b, tf2 = d.text(s, ax, y - 0.44, gap, 0.38)
                     tf2.margin_left = tf2.margin_right = 0
                     _para(tf2, edges[i], 11, DKGOLD, bold=True, first=True,
                           space_after=0, align=PP_ALIGN.CENTER, font=MONO)
+                    hop.append(b)
             x += bw + gap
 
     if dg.get("caption"):
@@ -763,7 +785,9 @@ def diagram_slide(d, dg):
         tf.margin_left = 0
         _para(tf, dg["caption"], 12.5, MUTED, italic=True, first=True,
               space_after=0, align=PP_ALIGN.CENTER)
+        d.reveal(s, b)
 
     if notes:
-        d.bullets(s, ML, BOT - notes_h, CW, notes_h, notes, size=13.5, gap=8)
+        points = d.bullets(s, ML, BOT - notes_h, CW, notes_h, notes, size=13.5, gap=8)
+        d.reveal(s, points, by_paragraph=True)
     return s
