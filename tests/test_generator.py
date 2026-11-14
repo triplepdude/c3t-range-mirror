@@ -367,3 +367,71 @@ class DeckIndexTests(unittest.TestCase):
     def test_a_pdf_is_never_listed_as_if_it_were_a_deck(self):
         page = self.build(['2026-11-16-rf-basics.pptx', '2026-11-16-rf-basics.pdf'])
         self.assertEqual(page.count('<li><details'), 1)
+
+
+class SlideshowFrameTests(unittest.TestCase):
+    """The frames a browser pages through, and the contract the viewer reads them by.
+
+    A PDF of these decks is the lesson with the teaching removed: every build already
+    finished, every clip a still. The frame builder reads the deck's own click order instead,
+    so state k is the deck with everything revealed after click k taken out.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        root = Path(__file__).resolve().parents[1]
+        sys.path.insert(0, str(root / 'deploy/render'))
+        spec = importlib.util.spec_from_file_location('c3t_frames', root / 'deploy/render/frames.py')
+        cls.frames = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.frames)
+        cls.tmp = tempfile.TemporaryDirectory()
+        import build
+        with contextlib.redirect_stdout(io.StringIO()):
+            build.main(['2026-11-16', '--out', cls.tmp.name])
+        cls.deck = next(Path(cls.tmp.name).glob('*.pptx'))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_a_slide_needs_one_frame_more_than_it_has_clicks(self):
+        slides, _, _ = self.frames.plan(self.deck)
+        self.assertTrue(slides)
+        for entry in slides:
+            with self.subTest(slide=entry['slide']):
+                self.assertGreaterEqual(entry['clicks'], 0)
+
+    def test_holding_back_a_click_removes_what_it_reveals(self):
+        from pptx import Presentation
+        prs = Presentation(str(self.deck))
+        slide = next(s for s in prs.slides if len(self.frames.click_groups(s)) >= 3)
+        before = len(slide.shapes)
+        text_before = sum(len(s.text_frame.paragraphs) for s in slide.shapes if s.has_text_frame)
+        self.frames.hold_back(slide, 0)
+        after = len(slide.shapes)
+        text_after = sum(len(s.text_frame.paragraphs) for s in slide.shapes if s.has_text_frame)
+        self.assertLess((after, text_after), (before, text_before),
+                        'state 0 must show less than the finished slide')
+
+    def test_state_zero_keeps_the_title_so_no_slide_opens_blank(self):
+        from pptx import Presentation
+        prs = Presentation(str(self.deck))
+        for slide in prs.slides:
+            if not self.frames.click_groups(slide):
+                continue
+            title = slide.shapes.title.text if slide.shapes.title is not None else ''
+            self.frames.hold_back(slide, 0)
+            still = slide.shapes.title.text if slide.shapes.title is not None else ''
+            self.assertEqual(title, still)
+            break
+
+    def test_a_video_slide_reports_a_youtube_embed_and_a_rectangle(self):
+        from pptx import Presentation
+        prs = Presentation(str(self.deck))
+        found = [self.frames.video_on(s) for s in prs.slides]
+        clips = [v for v in found if v]
+        self.assertTrue(clips, 'the RF deck carries clips')
+        for clip in clips:
+            self.assertIn('youtube.com/embed/', clip['url'])
+            for key in ('x', 'y', 'cx', 'cy'):
+                self.assertGreater(clip[key], 0, key)

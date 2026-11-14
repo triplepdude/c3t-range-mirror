@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>C3T slideshow</title>
+<style>
+  /* 16:9 until the deck says otherwise. Without a default the aspect-ratio below is
+     invalid while the manifest is still in flight, and the slide collapses to a line. */
+  :root { color-scheme: dark; --edge: rgba(255,255,255,.22); --aspect: 1.7778; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b0c0d; color: #e8e6e1;
+    font: 15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; overflow: hidden; }
+  body { display: flex; flex-direction: column; }
+  #stage { flex: 1 1 auto; display: grid; place-items: center; padding: .6rem; min-height: 0; }
+  /* The slide keeps the deck's own aspect, so a build never shifts under the pointer. */
+  #slide { position: relative; width: 100%; max-width: calc((100vh - 5.2rem) * var(--aspect));
+    aspect-ratio: var(--aspect); background: #000; box-shadow: 0 0 0 1px var(--edge);
+    overflow: hidden; }
+  #slide img { position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+    opacity: 0; transition: opacity .18s linear; }
+  #slide img.on { opacity: 1; }
+  #clip { position: absolute; border: 0; display: none; }
+  #loading { position: absolute; inset: 0; display: grid; place-items: center;
+    margin: 0; opacity: .6; font-size: .9rem; }
+  #clip.on { display: block; }
+  footer { flex: 0 0 auto; display: flex; align-items: center; gap: .9rem;
+    padding: .45rem .9rem; border-top: 1px solid var(--edge); background: #121314; }
+  footer b { color: #BF9A6A; font-weight: 600; }
+  footer .spacer { margin-left: auto; }
+  button { font: inherit; color: inherit; background: transparent; cursor: pointer;
+    border: 1px solid var(--edge); border-radius: 6px; padding: .25rem .7rem; }
+  button:hover { background: rgba(255,255,255,.08); }
+  .count { font-variant-numeric: tabular-nums; opacity: .75; }
+  .hint { opacity: .55; font-size: .82rem; }
+  #bar { position: absolute; left: 0; bottom: 0; height: 3px; background: #BF9A6A;
+    width: 0; transition: width .18s linear; }
+  @media (max-width: 620px) { .hint { display: none; } }
+  noscript { padding: 1.5rem; display: block; }
+</style>
+</head>
+<body>
+<div id="stage"><div id="slide"><p id="loading">Loading the slideshow&hellip;</p><div id="bar"></div></div></div>
+<footer>
+  <button id="prev" title="Previous (left arrow)">&larr;</button>
+  <button id="next" title="Next (right arrow, space, or click the slide)">&rarr;</button>
+  <span class="count"><b id="sno">-</b> / <span id="stotal">-</span></span>
+  <span class="hint" id="hint">Click or press space to advance. F for fullscreen.</span>
+  <span class="spacer"></span>
+  <button id="full" title="Fullscreen (f)">Fullscreen</button>
+  <a id="dl" class="hint" href="#">Download .pptx</a>
+</footer>
+<noscript>This slideshow needs JavaScript. The .pptx and a PDF of the same deck are both
+linked from the decks page.</noscript>
+<script>
+(function () {
+  'use strict';
+  var params = new URLSearchParams(location.search);
+  var deck = (params.get('deck') || '').replace(/[^A-Za-z0-9._-]/g, '');
+  var slideEl = document.getElementById('slide');
+  var clip = document.createElement('iframe');
+  clip.id = 'clip';
+  clip.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+  clip.referrerPolicy = 'no-referrer';
+  slideEl.appendChild(clip);
+  var bar = document.getElementById('bar');
+
+  if (!deck) { document.getElementById('hint').textContent = 'No deck named.'; return; }
+  document.getElementById('dl').href = deck + '.pptx';
+
+  var order = [];      // every frame, flattened: {slide, click, src, video}
+  var at = 0;
+  var images = {};
+
+  function show(index) {
+    index = Math.max(0, Math.min(index, order.length - 1));
+    at = index;
+    var frame = order[at];
+    Object.keys(images).forEach(function (key) { images[key].classList.remove('on'); });
+    var img = images[frame.src];
+    if (img) { img.classList.add('on'); }
+    // The clip belongs to the slide, not the frame, so it stays put across that slide's
+    // builds and is torn down the moment the slide changes - otherwise it keeps playing
+    // underneath the next one.
+    var video = frame.video;
+    if (video) {
+      var want = video.url;
+      if (clip.dataset.url !== want) {
+        clip.src = want;
+        clip.dataset.url = want;
+      }
+      clip.style.left = video.left + '%';
+      clip.style.top = video.top + '%';
+      clip.style.width = video.width + '%';
+      clip.style.height = video.height + '%';
+      clip.classList.add('on');
+    } else if (clip.dataset.url) {
+      clip.classList.remove('on');
+      clip.removeAttribute('src');
+      delete clip.dataset.url;
+    }
+    document.getElementById('sno').textContent = frame.slide;
+    bar.style.width = (100 * (at + 1) / order.length) + '%';
+    [1, 2, 3].forEach(function (ahead) {
+      var next = order[at + ahead];
+      if (next && images[next.src]) { images[next.src].loading = 'eager'; }
+    });
+  }
+
+  function step(by) { show(at + by); }
+
+  fetch(deck + '.frames/frames.json', { cache: 'no-store' })
+    .then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.json(); })
+    .then(function (data) {
+      document.documentElement.style.setProperty('--aspect', data.aspect || 1.7778);
+      data.slides.forEach(function (s) {
+        s.frames.forEach(function (name, k) {
+          order.push({ slide: s.slide, click: k, src: deck + '.frames/' + name, video: s.video });
+        });
+      });
+      if (!order.length) { throw new Error('no frames'); }
+      order.forEach(function (frame, i) {
+        if (images[frame.src]) { return; }
+        var img = new Image();
+        img.src = frame.src;
+        img.alt = 'Slide ' + frame.slide;
+        img.loading = i < 4 ? 'eager' : 'lazy';
+        images[frame.src] = img;
+        slideEl.insertBefore(img, bar);
+      });
+      document.getElementById('stotal').textContent = data.slides.length;
+      var loading = document.getElementById('loading');
+      if (loading) { loading.remove(); }
+      show(0);
+    })
+    .catch(function () {
+      var loading = document.getElementById('loading');
+      if (loading) {
+        loading.innerHTML = 'This deck has no slideshow yet. '
+          + '<a href="' + deck + '.pdf">Open the PDF</a> or download the .pptx below.';
+      }
+      document.getElementById('hint').textContent = 'No slideshow for this deck.';
+    });
+
+  document.getElementById('next').addEventListener('click', function () { step(1); });
+  document.getElementById('prev').addEventListener('click', function () { step(-1); });
+  document.getElementById('full').addEventListener('click', function () {
+    if (document.fullscreenElement) { document.exitFullscreen(); }
+    else { document.documentElement.requestFullscreen(); }
+  });
+  // Clicking the slide advances, except on the clip: that click belongs to the video.
+  slideEl.addEventListener('click', function (event) {
+    if (event.target === clip) { return; }
+    step(1);
+  });
+  document.addEventListener('keydown', function (event) {
+    var key = event.key;
+    if (key === 'ArrowRight' || key === ' ' || key === 'PageDown' || key === 'Enter') {
+      step(1); event.preventDefault();
+    } else if (key === 'ArrowLeft' || key === 'PageUp' || key === 'Backspace') {
+      step(-1); event.preventDefault();
+    } else if (key === 'Home') { show(0); }
+    else if (key === 'End') { show(order.length - 1); }
+    else if (key === 'f' || key === 'F') { document.getElementById('full').click(); }
+  });
+})();
+</script>
+</body>
+</html>

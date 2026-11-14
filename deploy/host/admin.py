@@ -2907,6 +2907,7 @@ def retire_deck(path):
     # stayed behind would leave the old slides readable from the directory they were
     # withdrawn from, which is the thing this function exists to prevent.
     path.with_suffix('.pdf').unlink(missing_ok=True)
+    shutil.rmtree(path.parent / (path.stem + '.frames'), ignore_errors=True)
     return keep
 
 
@@ -2998,6 +2999,7 @@ def publish_uploads(dry_run=False):
         os.chmod(existing.with_suffix('.new'), 0o644)
         os.replace(existing.with_suffix('.new'), existing)
         deck_preview(existing)
+        deck_frames(existing)
         for other in DECKS.glob(f'{date}-*.pptx'):
             if other.name != name:
                 retire_deck(other)
@@ -3020,6 +3022,44 @@ def publish_uploads(dry_run=False):
 
 
 RENDER_IMAGE = 'c3t-render:local'
+VIEWER = SOURCE / 'deploy/render/viewer.html'
+FRAMES = SOURCE / 'deploy/render/frames.py'
+
+
+def deck_frames(deck):
+    """Build the frames that let a browser play this deck the way PowerPoint does.
+
+    A PDF shows every build already finished, which on these decks is most of the lesson
+    given away. deploy/render/frames.py reads the deck's own click order and renders one
+    frame per state, so the browser advances exactly as the projector does and a clip plays
+    in place. Best effort, like the PDF: a deck with no frames still has both other routes.
+    """
+    target = DECKS / (deck.stem + '.frames')
+    scratch = Path(tempfile.mkdtemp(prefix='c3t-frames-out-', dir='/tmp'))
+    try:
+        result = run([SOURCE / '.venv/bin/python', FRAMES, deck, '--out', scratch],
+                     capture_output=True, check=False)
+        if result.returncode or not (scratch / 'frames.json').is_file():
+            detail = (result.stderr or result.stdout or '').strip().splitlines()
+            print(f'{deck.name}: no slideshow rendered '
+                  f'({detail[-1] if detail else "no output"}). The deck is still published.')
+            return None
+        staged = DECKS / (deck.stem + '.frames.new')
+        shutil.rmtree(staged, ignore_errors=True)
+        shutil.copytree(scratch, staged)
+        for item in staged.rglob('*'):
+            os.chmod(item, 0o644)
+        os.chmod(staged, 0o755)
+        # Replaced whole. A half-copied frame set is a slideshow that stops mid-lesson.
+        shutil.rmtree(target, ignore_errors=True)
+        os.replace(staged, target)
+        if VIEWER.is_file():
+            atomic_write(DECKS / 'viewer.html', VIEWER.read_text(), mode=0o644)
+        return target
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
 
 
 def deck_preview(deck):
@@ -3098,15 +3138,21 @@ def deck_index():
         # default-src 'none', so a script-driven slideshow would be blocked by the policy -
         # and the native viewer already pages, zooms and goes fullscreen, on a phone too.
         # #view=Fit opens a whole slide rather than the top of one.
-        viewer = (f'<a class="go" href="{preview.name}#view=Fit">Watch the slideshow</a>'
-                  if preview.is_file() else
-                  '<span class="pending">No preview yet - download it below.</span>')
+        frames = DECKS / (path.stem + '.frames')
+        links = []
+        if (frames / 'frames.json').is_file():
+            # The one that behaves like the deck: builds advance on a click and a clip
+            # plays where it sits.
+            links.append(f'<a class="go" href="viewer.html?deck={path.stem}">Watch the slideshow</a>')
+        if preview.is_file():
+            links.append(f'<a href="{preview.name}#view=Fit">PDF, all at once</a>')
+        viewer = ''.join(links) or '<span class="pending">No preview yet - download it below.</span>'
         row = (f'      <li><details{" open" if date == today else ""}>\n'
                f'        <summary><b>{topic}</b><span>{day}</span></summary>\n'
                f'        <div class="actions">{viewer}'
                f'<a class="get" href="{path.name}" download>Download .pptx</a></div>\n'
                f'        <p class="meta">{path.stat().st_size // 1024} KB'
-               + (f' &middot; slideshow {preview.stat().st_size // 1024} KB' if preview.is_file() else '')
+               + (f' &middot; PDF {preview.stat().st_size // 1024} KB' if preview.is_file() else '')
                + f' &middot; built {stamp:%d %b %H:%M}</p>\n'
                f'      </details></li>')
         (current if date >= today else past).append(row)
@@ -3153,9 +3199,10 @@ DECK_PAGE = """<!doctype html>
 </style></head>
 <body><main>
   <h1>C3T practice decks</h1>
-  <p class="note">Pick a night to open it. Watch the slideshow in this browser, or
-  download the .pptx to present it with the animations. The accepted answers for a graded
-  drill are not in here - they stay on the range.</p>
+  <p class="note">Pick a night to open it. The slideshow plays in this browser exactly as
+  it does on the projector - the slides build on a click and the clips play - or download
+  the .pptx. The accepted answers for a graded drill are not in here: they stay on the
+  range.</p>
   <ul>
 %s
   </ul>%s
@@ -3244,6 +3291,7 @@ def build_deck(day, force=False):
         os.chmod(destination.with_suffix('.new'), 0o644)
         os.replace(destination.with_suffix('.new'), destination)
         deck_preview(destination)
+        deck_frames(destination)
 
     for other in DECKS.glob(f'{date}-*.pptx'):
         if other.name != name:          # the topic was renamed; do not leave both on the web
