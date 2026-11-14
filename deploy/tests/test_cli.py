@@ -879,3 +879,27 @@ class CommandMapTests(unittest.TestCase):
             self.assertIn(probe, printed)
         # The blob argparse prints is one line naming every command at once.
         self.assertNotIn('status,start,tasks', printed)
+
+    def test_the_menu_does_not_print_a_list_over_the_screen(self):
+        """Typing c3t used to print twenty-five lines of commands and then draw the
+        arrow-key menu on top of them: two interfaces answering the same question."""
+        state = {'account': {'roles': []}, 'text': 'tonight', 'nights': []}
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            cli.menu(state, 'never', screens=True)
+        printed = buffer.getvalue()
+        self.assertNotIn('c3t submit', printed)
+        self.assertIn('q', printed)
+        self.assertIn('c3t help', printed)
+
+    def test_without_a_screen_the_menu_prints_the_one_shared_list(self):
+        state = {'account': {'roles': []}, 'text': 'tonight', 'nights': []}
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            cli.menu(state, 'never', screens=False)
+        printed = buffer.getvalue()
+        self.assertIn('C3T COMMANDS', printed)
+        # The old hand-kept copy never mentioned these, though the login card calls drills
+        # one of the three places to start.
+        self.assertIn('c3t drills', printed)
+        self.assertIn('c3t boards', printed)

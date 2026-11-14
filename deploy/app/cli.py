@@ -788,16 +788,27 @@ def display(value, mode='auto', exercise=None):
         return
     print(json.dumps(value,indent=2,ensure_ascii=False))
 
-def menu(state, mode):
-    display(state,mode)
-    print('\n'+colour('START HERE','heading',mode))
-    print('  c3t start                 start your exercise\n  c3t tasks                 task list and completion\n  c3t submit N FLAG         hand in a flag\n  c3t check N               verify your work\n  c3t upload N FILE         hand in an artifact\n  c3t evidence              a link to upload a screenshot from your laptop\n  c3t notes                 write the required deliverable\n  c3t howto                 the manual for your role')
-    print('\n'+colour('ASYNCHRONOUS','heading',mode))
-    print('  c3t htb                   current box and claim\n  c3t htb root --notes      submit writeup and mark complete\n  c3t thm PERCENT           report path progress\n  c3t async                 visible asynchronous progress')
-    print('\n'+colour('ANY TIME','heading',mode))
-    print('  c3t status / history      your record\n  c3t reset / extend        manage instance lifetime\n  c3t web                   single-use dashboard link\n  c3t exercises             deployed exercises\n  c3t help COMMAND          detailed usage')
+def menu(state, mode, screens=False):
+    """Tonight, and then either a pointer at the screen or the command list itself.
+
+    This used to print twenty-five lines of commands and then draw the arrow-key menu on
+    top of them, which is two interfaces answering the same question at once. It also kept
+    its own copy of the list, in its own groups, with its own wording - and that copy had
+    drifted: it never mentioned `c3t drills` or `c3t boards`, though the login card calls
+    drills one of the three things to start with. There is one list now, the one `c3t help`
+    prints, and a cadet who is getting a screen is not read it first.
+    """
+    display(state, mode)
+    if screens:
+        print('\n  ' + colour('Arrow keys or h j k l, or press the number. ', 'muted', mode)
+              + colour('q', 'accent', mode) + colour(' quits, ', 'muted', mode)
+              + colour('c3t help', 'accent', mode) + colour(' lists every command.', 'muted', mode))
+        return
+    command_map(parser(), mode)
     if set(state['account']['roles']).intersection(('section_leader','xo','cic','platform_owner')):
-        print('\nSection Leader commands: c3t help sl')
+        print('  ' + colour('Section Leader commands: ', 'muted', mode)
+              + colour('c3t help sl', 'accent', mode))
+        print()
 
 def ask_for_a_box(args, state, date):
     """Nothing in the catalogue fits. Say what would, and it reaches the CIC at their login.
@@ -2052,8 +2063,9 @@ names a target is also something your cadets can `c3t start`.
     try:
         if not command:
             state = request('status',query=query)
-            menu(state,args.color)
-            return run_menu(state,args) if screens_on(args) else 0
+            screens = screens_on(args)
+            menu(state,args.color,screens)
+            return run_menu(state,args) if screens else 0
         if command in ('status','tasks','history','async','exercises','progress','report','decks'):
             for key in ('section','date','week'):
                 if hasattr(args,key):
