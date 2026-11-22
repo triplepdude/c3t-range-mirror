@@ -1,9 +1,9 @@
 {
-  "date": "2026-11-12",
-  "commit": "8530170cf503019f8c549649479254b4ea6edc5a",
-  "ci_url": "https://172.31.1.2/git/c3t/c3t-exercises/commit/8530170cf503019f8c549649479254b4ea6edc5a",
+  "date": "2026-11-21",
+  "commit": "8a45c72f235cd22b07f642204b98343d451fe071",
+  "ci_url": "https://172.31.1.2/git/c3t/c3t-exercises/commit/8a45c72f235cd22b07f642204b98343d451fe071",
   "exercises": [
-    "2026-11-12-priv-esc"
+    "2026-11-21-review-team-ctf"
   ],
-  "deployed_at": "2026-11-11T08:00:17.180166+00:00"
+  "deployed_at": "2026-11-20T08:00:15.136891+00:00"
 }
