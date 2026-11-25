@@ -481,3 +481,10 @@ class ViewerPolicyTests(unittest.TestCase):
         success = self.js.split('if (!order.length)', 1)[1].split('.catch(', 1)[0]
         self.assertIn('loading.remove()', success)
         self.assertIn('show(0)', success)
+
+    def test_decks_without_the_slash_redirects_rather_than_404s(self):
+        """/decks fell through to the web app and answered 404. Redirect, not alias: the
+        index links relatively, and served at /decks every link would resolve against /."""
+        self.assertIn('location = /decks {', self.nginx)
+        block = self.nginx.split('location = /decks {', 1)[1].split('}', 1)[0]
+        self.assertIn('return 301 /decks/', block)
