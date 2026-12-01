@@ -1,0 +1,10 @@
+{
+    "autoconnect": true,
+    "reconnect": true,
+    "reconnect_delay": 2000,
+    "resize": "remote",
+    "shared": true,
+    "show_dot": true,
+    "quality": 6,
+    "compression": 2
+}

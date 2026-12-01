@@ -903,3 +903,47 @@ class CommandMapTests(unittest.TestCase):
         # one of the three places to start.
         self.assertIn('c3t drills', printed)
         self.assertIn('c3t boards', printed)
+
+
+class BrowserLinksLandWhereTheyAreAskedTo(unittest.TestCase):
+    """`c3t console` and `c3t desktop` are `c3t web` with a destination.
+
+    The console existed for two weeks with no command that led to it and no link on any
+    page. A feature a cadet has to be told the URL of is a feature the range does not have.
+    """
+
+    def link(self, command):
+        sent = []
+
+        def fake(path, data=None, query=None):
+            sent.append(path)
+            return {'url': 'https://172.31.1.2/auth/' + 'a' * 43, 'message': 'ignored'}
+        out = io.StringIO()
+        with patch.object(cli, 'request', side_effect=fake), redirect_stdout(out):
+            code = cli.main(['--color', 'never', command])
+        return code, sent, out.getvalue()
+
+    def test_each_mints_one_sign_in_link_and_says_where_it_goes(self):
+        for command in ('console', 'desktop'):
+            code, sent, printed = self.link(command)
+            with self.subTest(command=command):
+                self.assertEqual(code, 0)
+                self.assertEqual(sent, ['web'], 'the same single-use token the dashboard uses')
+                self.assertIn('https://172.31.1.2/auth/' + 'a' * 43 + '?next=' + command, printed)
+                self.assertIn('single use', printed)
+
+    def test_the_destinations_are_ones_the_web_app_will_honour(self):
+        web_source = (ROOT / 'deploy/app/web.py').read_text()
+        landings = web_source.split('LANDINGS = {', 1)[1].split('}', 1)[0]
+        for command in ('console', 'desktop'):
+            self.assertIn(f"'{command}': '/{command}'", landings)
+
+    def test_help_lists_both_under_from_a_browser(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            cli.main(['--color', 'never', 'help'])
+        printed = out.getvalue()
+        section = printed.split('From a browser', 1)[1]
+        self.assertIn('c3t desktop', section)
+        self.assertIn('c3t console', section)
+        self.assertIn('Burp', section)

@@ -159,6 +159,22 @@ engagement lever available, and it costs one page on the existing dashboard.
 
 ## 7. A desktop for every cadet — measured, not estimated
 
+> **Built and live, 1 DEC 2026.** `c3t desktop` prints a link and the desktop opens in a
+> browser tab; `c3t console` does the same for the shell. Both were driven end to end in a
+> real browser on this host before being called done. What the finished thing measures,
+> against the estimates below:
+>
+> | | Estimated here | Measured live |
+> |---|---|---|
+> | Image | 10.9 GB | 13.8 GB, with Burp, Wireshark and Ghidra in it |
+> | One desktop, nothing open | 114 MB | 309 MB |
+> | With Firefox and a terminal | 458 MB | 762 MB |
+> | With Burp, Wireshark and a terminal | - | 720 MB |
+> | Ceiling per workspace | 2 GB proposed | 3 GB, 2 CPUs, 2048 processes |
+>
+> Twenty idle desktops are therefore about 6 GB, and twenty with a browser about 15 GB, on a
+> host with 125. The rest of this section is the plan as written on 14 NOV.
+
 The goal asked whether this host has the RAM. It does, with room to spare. Measured on
 bitsforeveryone on 14 NOV:
 
@@ -204,7 +220,8 @@ AI-watch rules need thought before it ships; and a desktop invites heavier tools
 1. **Clear the review queue.** Six submissions, eight weeks cold. Tonight.
 2. **Put engagement on the front of the brief**: submissions this practice, cadets who logged
    in and typed nothing, days since the last hand-in.
-3. **Build the desktop** behind the existing authenticated link, and launch it on 07 JAN.
+3. ~~**Build the desktop** behind the existing authenticated link~~ - built 1 DEC; it is
+   ready for 07 JAN and needs only to be shown to the room.
 4. **Add the solver stage to CI**, so no spring lab ships unproven.
 5. **Write the generator for dynamic labs**, seeded per cadet and per team.
 6. **Build the scoreboard page** before the first skirmish on 21 JAN.

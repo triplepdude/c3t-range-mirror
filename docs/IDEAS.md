@@ -177,7 +177,10 @@ is a drift that only shows up on the projector, in front of everybody.
 
 ## Things deliberately not on this list
 
-- **A web UI for cadets.** They should live in a terminal; that is the training.
+- ~~**A web UI for cadets.** They should live in a terminal; that is the training.~~ Decided
+  otherwise by the CIC, and built: a browser shell on 14 NOV and a browser desktop on 1 DEC.
+  The terminal is still where the work is handed in. Both are views of the same workspace,
+  and the desktop exists for the nights the lesson is a GUI.
 - **Two-way chat integration.** The range should not take instructions from a chat client.
 - **Automatic grading of writeups.** A Section Leader reading a writeup is the point, not a
   cost to optimise away.

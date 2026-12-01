@@ -83,6 +83,25 @@ TUN_DEVICE = ("--device", "/dev/net/tun")
 CONSOLE_PORT = 7681
 CONSOLE_BASE = 17000
 
+# The desktop: websockify inside each workspace, published the same way as DESKTOP_BASE +
+# index and restated by hand in the same two files, for the same reason.
+DESKTOP_PORT = 6080
+DESKTOP_BASE = 18000
+
+# What one workspace may take. These were 768 MB, one CPU and 256 processes, which is a
+# shell. A workspace is a desktop as well now, and the tools it exists for are a browser
+# and two JVMs: Firefox with Burp beside it is past 1 GB before either does any work, and
+# both count threads against the process limit. An empty desktop with one Firefox window
+# measured 407 of them, so the limit is 2048: room for Burp and Ghidra beside it, and
+# still a ceiling on a fork bomb. 512 MB of /dev/shm because a browser's processes talk
+# through it and Docker's 64 MB default is where tabs go to crash.
+#
+# These are ceilings and not reservations. Twenty idle desktops measured 2.1 GB between
+# them on this host, against 125 GB. If every account on the roster filled its ceiling at
+# once the host would be short, and what would happen is that the largest process in the
+# greediest workspace would be killed, inside that workspace.
+WORKSPACE_LIMITS = ("--memory", "3g", "--cpus", "2", "--pids-limit", "2048", "--shm-size", "512m")
+
 
 class RunnerError(Exception):
     """An actionable infrastructure error, never a cadet task failure."""
@@ -567,7 +586,9 @@ class Runner:
                     # only the edge may open it. It is bound to 172.21.0.1 and not 0.0.0.0:
                     # nothing on the cadet networks and nothing off this host can see it.
                     "--publish", f"172.21.0.1:{CONSOLE_BASE + index}:{CONSOLE_PORT}",
-                    "--memory", "768m", "--cpus", "1", "--pids-limit", "256",
+                    # The desktop, by the same route and under the same rule.
+                    "--publish", f"172.21.0.1:{DESKTOP_BASE + index}:{DESKTOP_PORT}",
+                    *WORKSPACE_LIMITS,
                     # Writable, because a machine you have root on and cannot install a
                     # package on is not a machine anybody recognises. The container is the
                     # ephemeral half of this pair: it is rebuilt by `c3t reset` and by any
@@ -582,6 +603,10 @@ class Runner:
                     # new instances, the monitor timer, and reset.
                     "--tmpfs", "/tmp:rw,nosuid,nodev,size=256m",
                     "--env", "HOME=/home/cadet", "--env", f"USER={user}",
+                    # The range's clock, not UTC. Every time a cadet is given is local -
+                    # 1630, 1715, "closes at 1820" - and the desktop's clock and `date` in
+                    # their shell said five hours later than the wall did.
+                    "--env", f"TZ={os.environ.get('C3T_TIMEZONE', 'America/New_York')}",
                     "--env", f"C3T_API_URL={os.environ.get('C3T_API_URL', 'http://172.21.0.10:8000')}",
                     "--env", "C3T_TOKEN_FILE=/run/c3t/token",
                     "--volume", f"{home}:/home/cadet:rw", "--volume", f"{token_path}:/run/c3t/token:ro",
@@ -605,6 +630,7 @@ class Runner:
             else:
                 self.docker("start", name)
             self.console(name, info, index)
+            self.desktop(name, info, index)
             return {"workspace": name, "container": name, "user": user, "ip": f"172.24.{index}.10"}
 
     def console(self, name, info, index):
@@ -624,12 +650,44 @@ class Runner:
             "exec", "-d", "--user", f"{info['unix_uid']}:{info['unix_gid']}",
             "--env", "HOME=/home/cadet", "--workdir", "/home/cadet", name,
             "ttyd", "--port", str(CONSOLE_PORT), "--interface", f"172.24.{index}.10",
-            "--writable", "--max-clients", "4", "bash", "--login",
+            "--writable", "--max-clients", "4",
+            # A websocket from any page other than the range's own is refused. The session
+            # cookie is SameSite=Strict, which already keeps it off such a request; this is
+            # the same door locked from the inside.
+            "--check-origin",
+            # The page it is framed in, not ttyd's own grey: one surface, not a box in a box.
+            # No "leave site?" prompt either. The shell is a view of a workspace that keeps
+            # running, so closing the tab loses nothing and should not ask.
+            "-t", "fontSize=14", "-t", "disableLeaveAlert=true",
+            "-t", 'theme={"background":"#0d0e0f","foreground":"#e8e6e1","cursor":"#BF9A6A",'
+                  '"selectionBackground":"#3a4046"}',
+            "bash", "--login",
             check=False)
         if code:
             # A workspace without a console is still a workspace: SSH is unaffected, so this
             # must never be the reason a login fails.
             LOG.warning("%s: browser console unavailable: %s", name, (output or "").strip()[:200])
+
+    def desktop(self, name, info, index):
+        """Start this cadet's desktop and the websocket the browser reaches it through.
+
+        As the cadet and never as root, like the console, so the desktop is a second view
+        of the account they already have. The image's c3t-desktop keeps the X server, the
+        session and the bridge running and holds a lock while it does, so calling this on
+        every login starts one desktop and then does nothing.
+
+        A workspace built from an image that predates the desktop has no c3t-desktop. That
+        workspace still has its shell, so it is logged and is never the reason a login
+        fails.
+        """
+        code, output = self.docker(
+            "exec", "-d", "--user", f"{info['unix_uid']}:{info['unix_gid']}",
+            "--env", "HOME=/home/cadet", "--env", f"USER={info['user']}",
+            "--workdir", "/home/cadet", name,
+            "c3t-desktop", f"172.24.{index}.10", str(DESKTOP_PORT),
+            check=False)
+        if code:
+            LOG.warning("%s: desktop unavailable: %s", name, (output or "").strip()[:200])
 
     def services(self, exercise, folder):
         target = exercise["target"]

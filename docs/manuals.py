@@ -81,7 +81,9 @@ few weeks you will be typing them directly, which is the point.
 | `c3t hint 2` | Take a hint on a task, recorded against your work |
 | `c3t attest` | The no-AI affirmation, before an assessment night |
 | `c3t async` | Everything asynchronous: HTB, TryHackMe, what is due |
-| `c3t web` | A single-use link to the dashboard, good for five minutes |
+| `c3t web` | A single-use link to your record in a browser, good for five minutes |
+| `c3t desktop` | The same link, landing on your own Kali desktop in a browser tab |
+| `c3t console` | The same link, landing on your shell in a browser tab, tonight's tasks under it |
 | `c3t htb` | Where you are on your Hack The Box box |
 | `c3t howto` | This handbook, in your terminal. `c3t howto sl` reads another role's |
 | `c3t help` | The whole list |
@@ -121,6 +123,39 @@ Kali tools, `sudo` without a password, and a home directory that is yours.
   in the firewall, not by politeness.
 - **scp and sftp are closed.** Use `c3t evidence` to get a file in, and
   `c3t review --download <hash> --output name` to get one back out.
+
+### A desktop, when the night needs one
+
+Most nights are the shell. Some are not: Burp on the web nights, Wireshark for packet
+analysis, Ghidra for reversing, and a browser to drive them. For those your workspace has a
+desktop, and you reach it from the browser you already have.
+
+```
+c3t desktop
+```
+
+prints a link. Open it on your laptop within five minutes and your Kali desktop is in the
+tab: the same machine as your shell, the same files, the same account. There is nothing to
+install and no second password. The link works once; the tab stays signed in for twelve
+hours.
+
+- **It fits the window.** Resize the browser and the desktop follows. **Fullscreen** also
+  hands it the keys a browser normally keeps, such as Ctrl+W, in Chrome and Edge.
+- **The tools are on the panel.** Terminal, Firefox, Burp, Wireshark and Ghidra are one
+  click each across the top, and everything else is under the Kali menu at the left end.
+- **Tonight's tasks** opens the task list beside the desktop, and it keeps itself current.
+- **Copy and paste** between your laptop and the desktop goes through the clipboard panel
+  in the handle on the left edge of the screen.
+- **Its browser reaches the internet, not the range.** Hack The Box and documentation
+  open in the desktop's Firefox. The dashboard and the slide decks do not, on purpose: keep
+  those in your laptop's browser, beside this tab.
+- **There is no screen lock**, because your account has no password to unlock one with.
+  Close the tab when you are done. The desktop keeps running until the nightly rebuild.
+- **Shell, Desktop and My record** are tabs across the top. `c3t console` lands on Shell:
+  your terminal on top and tonight underneath, for a laptop with no SSH client.
+- If the page says your workspace is not running, log in over SSH once and reload.
+- If the desktop looks wrong or stops answering, `c3t reset` rebuilds the workspace under
+  it. Your files are kept.
 
 ## Flags are yours alone
 

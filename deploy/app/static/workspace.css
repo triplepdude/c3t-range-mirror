@@ -1,0 +1,68 @@
+/* The browser console and the browser desktop. One sheet, because they are two views of the
+   same box and should not look like two products.
+
+   A file and not a <style> block. Both pages are served with a Content-Security-Policy that
+   has no 'unsafe-inline', and the first version of the console put its styles and its
+   script in the page: a browser dropped every line of both, and nobody saw, because the
+   page was only ever checked with curl. */
+:root { --paper:#121314; --ink:#e8e6e1; --dim:#8a8a8a; --gold:#BF9A6A; --edge:#2a2c2e;
+        --panel:#191a1c; --ok:#5FBF7F; --warn:#D9A441; color-scheme:dark; }
+* { box-sizing:border-box; }
+html, body { margin:0; height:100%; background:var(--paper); color:var(--ink);
+  font:14px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; }
+body { display:flex; flex-direction:column; overflow:hidden; }
+
+header { display:flex; align-items:center; gap:.4rem; padding:.4rem .9rem; flex:0 0 auto;
+  border-bottom:1px solid var(--edge); background:var(--panel); }
+header b { color:var(--gold); letter-spacing:.08em; margin-right:.6rem; }
+header a, header button { font:inherit; color:var(--dim); text-decoration:none; background:none;
+  border:1px solid transparent; border-radius:6px; padding:.2rem .65rem; cursor:pointer; }
+header a:hover, header button:hover { color:var(--ink); background:rgba(255,255,255,.06); }
+header a.here { color:var(--ink); border-color:var(--edge); background:var(--paper); }
+header a:focus-visible, header button:focus-visible { outline:2px solid var(--gold); outline-offset:1px; }
+header .who { margin-left:auto; color:var(--dim); white-space:nowrap; overflow:hidden;
+  text-overflow:ellipsis; min-width:0; }
+header button { border-color:var(--edge); color:var(--ink); }
+header button[aria-pressed="true"] { border-color:var(--gold); color:var(--gold); }
+
+/* Console: the shell above, tonight underneath, and a bar between them to drag. */
+#term { flex:1 1 58%; min-height:220px; border:0; width:100%; background:#000; display:block; }
+.grip { flex:0 0 auto; height:6px; background:var(--edge); cursor:row-resize; touch-action:none; }
+.grip:hover { background:var(--gold); }
+main { flex:1 1 42%; overflow:auto; padding:.9rem 1.1rem; min-height:0; }
+
+/* Desktop: the screen takes everything, and tonight is a drawer beside it. */
+.stage { flex:1 1 auto; display:flex; min-height:0; }
+#screen { flex:1 1 auto; border:0; min-width:0; background:#000; display:block; }
+aside { flex:0 0 340px; overflow:auto; padding:.9rem 1.1rem; border-left:1px solid var(--edge);
+  background:var(--paper); }
+aside[hidden] { display:none; }
+
+h2 { font-size:.78rem; text-transform:uppercase; letter-spacing:.1em; color:var(--gold);
+  margin:0 0 .5rem; }
+.lesson { color:var(--dim); margin:0 0 .9rem; }
+ol { margin:0; padding:0; list-style:none; }
+li { border:1px solid var(--edge); border-radius:6px; background:var(--panel);
+  padding:.55rem .7rem; margin-bottom:.45rem; display:flex; gap:.7rem; align-items:flex-start; }
+.n { color:var(--gold); font-variant-numeric:tabular-nums; min-width:1.6rem; }
+.state { margin-left:auto; font-size:.74rem; text-transform:uppercase; letter-spacing:.07em;
+  color:var(--dim); white-space:nowrap; }
+.state.done { color:var(--ok); }
+.state.wait { color:var(--warn); }
+code { background:#0d0e0f; border:1px solid var(--edge); border-radius:4px; padding:.05rem .3rem;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace; color:var(--gold); }
+.empty { color:var(--dim); }
+.asof { color:var(--dim); font-size:.78rem; margin:.6rem 0 0; }
+
+/* What the frame shows when the workspace behind it is not running. */
+body.down { display:grid; place-items:center; padding:1.5rem; overflow:auto; }
+.down section { max-width:34rem; }
+.down h1 { font-size:1.15rem; margin:0 0 .6rem; color:var(--gold); }
+.down p { margin:.5rem 0; color:var(--ink); }
+.down .dim { color:var(--dim); }
+
+@media (max-width:760px) {
+  header .who { display:none; }
+  .stage { flex-direction:column; }
+  aside { flex:0 0 40%; border-left:0; border-top:1px solid var(--edge); }
+}

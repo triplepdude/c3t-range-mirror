@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A terminal on the desktop is a login shell, like the one over SSH and the one in the
+     browser: all three open on the same card, which says what tonight is and what to type. -->
+<channel name="xfce4-terminal" version="1.0">
+  <property name="command-login-shell" type="bool" value="true"/>
+  <property name="scrolling-lines" type="uint" value="20000"/>
+  <property name="misc-confirm-close" type="bool" value="false"/>
+</channel>

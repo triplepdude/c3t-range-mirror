@@ -688,8 +688,118 @@ def test_the_projector_page_gets_a_count_of_platform_problems_and_never_an_item(
     data['platform_problems'] = 0
     assert 'Platform:' not in web.render('Tonight', data).body.decode()
 
-def test_the_browser_console_is_linked_from_the_page_a_sign_in_lands_on():
-    # It was built, tested and proxied, and nothing anywhere linked to it.
+def test_the_shell_and_the_desktop_are_linked_from_the_page_a_sign_in_lands_on():
+    # The console was built, tested and proxied, and nothing anywhere linked to it.
     html = web.render('Cadet', {}, actor=cadet()).body.decode()
-    assert '<a href="/console">Console</a>' in html
-    assert web.LANDINGS['console'] == '/console'
+    assert '<a href="/console">Shell</a>' in html
+    assert '<a href="/desktop">Desktop</a>' in html
+    assert web.LANDINGS['console'] == '/console' and web.LANDINGS['desktop'] == '/desktop'
+
+
+# The browser console and desktop. The first console was only ever fetched with curl. It
+# carried its styles and its script inline under a policy that forbids both, so a browser
+# dropped every line and drew the shell in a frame 150 pixels high.
+import re as _re
+
+STATIC = Path(web.__file__).parent / 'static'
+
+def member(index=7, uid='a.cadet'):
+    return {'uid': uid, 'full_name': 'CADET, A.', 'section': 'red', 'roles': [], 'roster_index': index,
+            'active': True, 'auth_version': 1}
+
+class _Connection:
+    def __enter__(self): return self
+    def __exit__(self, *args): return False
+
+def signed_in(monkeypatch, who=None, tonight=('2026-12-01  -  WireGuard', '<li>one</li>')):
+    monkeypatch.setattr(web, 'db', _Connection)
+    monkeypatch.setattr(web, 'signed_actor', lambda request, conn: who or member())
+    monkeypatch.setattr(web, 'tonight_for', lambda conn, cadet: tonight)
+    return TestClient(web.app, base_url='https://172.31.1.2', follow_redirects=False)
+
+def test_neither_page_carries_a_line_of_inline_style_or_script():
+    for template in (web.CONSOLE_HTML, web.DESKTOP_HTML):
+        assert '<style' not in template
+        assert not _re.search(r'<script(?![^>]*\bsrc=)[^>]*>', template), 'an inline script the policy would drop'
+        assert not _re.search(r'\sstyle\s*=', template) and not _re.search(r'\son[a-z]+\s*=', template)
+        assert '<link rel="stylesheet" href="/static/workspace.css">' in template
+        assert 'href="/static/favicon.svg"' in template, 'or every page costs a 404 for /favicon.ico'
+        assert '<script src="/static/workspace.js"></script>' in template
+    assert (STATIC / 'workspace.css').is_file() and (STATIC / 'workspace.js').is_file()
+
+def test_the_policy_those_pages_are_served_with_allows_nothing_inline():
+    assert "'unsafe-inline'" not in web.WORKSPACE_POLICY and "'unsafe-eval'" not in web.WORKSPACE_POLICY
+    assert "frame-src 'self'" in web.WORKSPACE_POLICY, 'the shell and the desktop are frames from this origin'
+    assert "frame-ancestors 'none'" in web.WORKSPACE_POLICY
+
+def test_the_page_shown_when_a_workspace_is_down_lives_inside_the_same_rules():
+    page = (STATIC / 'workspace-down.html').read_text()
+    assert '<style' not in page and '<script' not in page
+    assert 'ssh ' in page, 'it has to say how to start the workspace'
+
+def test_the_console_page_frames_the_shell_and_lists_tonight(monkeypatch):
+    response = signed_in(monkeypatch).get('/console')
+    assert response.status_code == 200
+    assert 'src="/console/term/"' in response.text
+    assert '<ol id="tasks"><li>one</li></ol>' in response.text and 'WireGuard' in response.text
+    assert response.headers['content-security-policy'] == web.WORKSPACE_POLICY
+    assert 'class="here" aria-current="page">Shell' in response.text
+
+def test_the_desktop_page_frames_the_desktop_with_tonight_in_a_drawer(monkeypatch):
+    response = signed_in(monkeypatch).get('/desktop')
+    assert response.status_code == 200
+    assert 'src="/desktop/vnc/c3t.html"' in response.text
+    assert 'id="toggle-tonight"' in response.text and 'id="fullscreen"' in response.text
+    assert '<aside id="tonight" hidden>' in response.text
+    assert 'class="here" aria-current="page">Desktop' in response.text
+    assert response.headers['content-security-policy'] == web.WORKSPACE_POLICY
+
+def test_the_edge_is_told_which_workspace_from_the_roster_index_alone(monkeypatch):
+    client = signed_in(monkeypatch, member(index=7))
+    shell = client.get('/console/auth', headers={'X-C3T-Console': '172.21.0.1:17001'})
+    desk = client.get('/desktop/auth?index=1')
+    assert shell.status_code == 204 and shell.headers['x-c3t-console'] == '172.21.0.1:17007'
+    assert desk.status_code == 204 and desk.headers['x-c3t-desktop'] == '172.21.0.1:18007'
+
+def test_nobody_reaches_a_workspace_without_a_session(keys, monkeypatch):
+    monkeypatch.setattr(web, 'db', _Connection)
+    client = TestClient(web.app, base_url='https://172.31.1.2', follow_redirects=False)
+    assert client.get('/console/auth').status_code == 401
+    assert client.get('/desktop/auth').status_code == 401
+    assert client.get('/console/tasks').status_code == 401
+
+def test_an_expired_link_gets_a_page_that_says_what_to_type(keys, monkeypatch):
+    monkeypatch.setattr(web, 'db', _Connection)
+    client = TestClient(web.app, base_url='https://172.31.1.2', follow_redirects=False)
+    for path in ('/console', '/desktop'):
+        response = client.get(path)
+        assert response.status_code == 401
+        assert response.headers['content-type'].startswith('text/html')
+        assert 'Run c3t web' in response.text
+
+def test_an_account_with_no_workspace_address_is_told_so(monkeypatch):
+    response = signed_in(monkeypatch, member(index=None)).get('/desktop')
+    assert response.status_code == 409 and 'no workspace address' in response.text
+
+def test_the_task_list_can_be_asked_for_again_and_is_escaped(monkeypatch):
+    client = signed_in(monkeypatch)
+    monkeypatch.undo()
+    monkeypatch.setattr(web, 'db', _Connection)
+    monkeypatch.setattr(web, 'signed_actor', lambda request, conn: member())
+    monkeypatch.setattr(web.queries, 'practice', lambda conn: {'id': 'p', 'date': '2026-12-01', 'lesson': 'VPN <b>'})
+    monkeypatch.setattr(web.queries, 'task_grid', lambda conn, p, c: [
+        {'task_id': 1, 'text': 'Find <script>alert(1)</script>', 'status': 'complete'},
+        {'task_id': 2, 'text': 'Hand in the config', 'awaiting': True},
+        {'task_id': 3, 'text': 'Stretch'}])
+    data = client.get('/console/tasks').json()
+    assert data['lesson'] == '2026-12-01  -  VPN <b>', 'plain text; the page sets it with textContent'
+    assert '<script>' not in data['tasks'] and '&lt;script&gt;' in data['tasks']
+    assert data['tasks'].count('<li>') == 3
+    assert 'state done">done' in data['tasks'] and 'state wait">awaiting sign-off' in data['tasks']
+
+def test_a_night_that_cannot_be_read_does_not_take_the_shell_page_down(monkeypatch):
+    def broken(conn):
+        raise RuntimeError('database went away')
+    monkeypatch.setattr(web.queries, 'practice', broken)
+    lesson, tasks = web.tonight_for(None, member())
+    assert 'could not be read' in lesson and 'c3t tasks' in tasks

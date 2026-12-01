@@ -2177,6 +2177,141 @@ class TheBriefNoticesABackupThatIsNotHappening(unittest.TestCase):
         self.assertEqual(self.platform([]), ['There is no backup of this range'])
 
 
+class TheEdgeServesAWorkspaceTheWayABrowserNeeds(unittest.TestCase):
+    """curl was happy with all of this. A browser refused every part of it.
+
+    The first console block passed "/" upstream for every request, so the websocket arrived
+    at ttyd as a request for its front page; it inherited frame-ancestors 'none', which
+    forbids putting it in the frame /console puts it in; and it inherited a policy with no
+    inline script, for a page that is one file of inline script.
+    """
+
+    NGINX = (ROOT / 'deploy/nginx.conf').read_text()
+
+    def block(self, location):
+        return self.NGINX.split(f'location {location} {{', 1)[1].split('\n    }', 1)[0]
+
+    def policy(self, location):
+        return re.search(r'add_header Content-Security-Policy "([^"]+)"', self.block(location)).group(1)
+
+    def test_the_path_after_the_prefix_reaches_the_workspace(self):
+        for prefix, variable in (('/console/term/', '$console_upstream'), ('/desktop/vnc/', '$desktop_upstream')):
+            block = self.block(prefix)
+            with self.subTest(prefix=prefix):
+                self.assertIn(f'rewrite ^{prefix}(.*)$ /$1 break;', block)
+                # No URI on proxy_pass: with a variable, one given here replaces the request's.
+                self.assertIn(f'proxy_pass http://{variable};', block)
+                self.assertNotIn(f'proxy_pass http://{variable}/;', block)
+
+    def test_both_may_be_framed_by_this_origin_and_by_nothing_else(self):
+        for prefix in ('/console/term/', '/desktop/vnc/', '= /workspace-down.html'):
+            with self.subTest(prefix=prefix):
+                self.assertIn("frame-ancestors 'self'", self.policy(prefix))
+                self.assertNotIn("frame-ancestors 'none'", self.policy(prefix))
+
+    def test_neither_may_talk_to_anything_but_this_origin(self):
+        for prefix in ('/console/term/', '/desktop/vnc/'):
+            policy = self.policy(prefix)
+            with self.subTest(prefix=prefix):
+                self.assertIn("default-src 'self'", policy)
+                self.assertIn("connect-src 'self'", policy)
+                self.assertNotIn('http', policy)
+                self.assertNotIn('*', policy)
+                self.assertNotIn("'unsafe-eval'", policy)
+
+    def test_the_desktop_runs_no_inline_script_and_the_shell_is_allowed_its_own(self):
+        self.assertIn("script-src 'self';", self.policy('/desktop/vnc/'))
+        self.assertIn("script-src 'self' 'unsafe-inline'", self.policy('/console/term/'))
+
+    def test_a_policy_from_inside_the_workspace_cannot_replace_the_edges(self):
+        for prefix in ('/console/term/', '/desktop/vnc/'):
+            with self.subTest(prefix=prefix):
+                self.assertIn('proxy_hide_header Content-Security-Policy;', self.block(prefix))
+                self.assertIn('proxy_hide_header X-Frame-Options;', self.block(prefix))
+
+    def test_each_is_authorised_by_its_own_subrequest_which_the_outside_cannot_call(self):
+        for prefix, check, endpoint in (('/console/term/', '/console-authorize', '/console/auth'),
+                                        ('/desktop/vnc/', '/desktop-authorize', '/desktop/auth')):
+            with self.subTest(prefix=prefix):
+                self.assertIn(f'auth_request {check};', self.block(prefix))
+                inner = self.block(f'= {check}')
+                self.assertIn('internal;', inner)
+                self.assertIn(f'proxy_pass http://c3t-web:8000{endpoint};', inner)
+
+    def test_a_workspace_that_is_not_running_gets_an_explanation_not_a_502(self):
+        for prefix in ('/console/term/', '/desktop/vnc/'):
+            self.assertIn('error_page 502 503 504 /workspace-down.html;', self.block(prefix))
+        self.assertIn('internal;', self.block('= /workspace-down.html'))
+
+    def test_the_desktop_frame_asks_for_the_entry_page_the_image_builds(self):
+        web_source = (ROOT / 'deploy/app/web.py').read_text()
+        self.assertIn('src="/desktop/vnc/c3t.html"', web_source)
+        dockerfile = (ROOT / 'deploy/workspace/Dockerfile').read_text()
+        self.assertIn('c3t-novnc-entry.py /usr/share/novnc', dockerfile)
+
+
+class NoVncGetsAnEntryPageWithNoInlineScript(unittest.TestCase):
+    PAGE = ('<html><head><link rel="stylesheet" href="app/styles/base.css">\n'
+            '<script type="module" crossorigin="anonymous" src="app/error-handler.js"></script>\n'
+            '<script type="module">\n  import UI from "./app/ui.js";\n  UI.start();\n</script>\n'
+            '</head><body></body></html>')
+
+    def build(self, page):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, True)
+        (root / 'vnc.html').write_text(page)
+        result = subprocess.run([sys.executable, str(ROOT / 'deploy/workspace/novnc-entry.py'), str(root)],
+                                capture_output=True, text=True)
+        return root, result
+
+    def test_the_inline_module_moves_to_a_file_and_the_page_points_at_it(self):
+        root, result = self.build(self.PAGE)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        entry = (root / 'c3t.html').read_text()
+        self.assertIn('<script type="module" crossorigin="anonymous" src="c3t-start.js"></script>', entry)
+        self.assertNotIn('UI.start()', entry)
+        self.assertIn('import UI from "./app/ui.js";', (root / 'c3t-start.js').read_text())
+        self.assertEqual((root / 'vnc.html').read_text(), self.PAGE, 'the packaged page is left alone')
+
+    def test_a_page_that_changed_shape_fails_the_build_rather_than_shipping(self):
+        for page in (self.PAGE.replace('<script type="module">', '<script type="module" src="x.js">'),
+                     self.PAGE + '<script type="module">second()</script>'):
+            _, result = self.build(page)
+            self.assertNotEqual(result.returncode, 0)
+
+    def test_noVNC_is_left_to_find_its_own_socket(self):
+        # It resolves the path against its own page, which is already under /desktop/vnc/.
+        # A path here would be joined onto that and miss.
+        defaults = json.loads((ROOT / 'deploy/workspace/novnc-defaults.json').read_text())
+        self.assertNotIn('path', defaults)
+        self.assertTrue(defaults['autoconnect'])
+        self.assertEqual(defaults['resize'], 'remote')
+
+
+class DesktopFirewallTests(ConsoleFirewallTests):
+    """The same two rules for the desktop, where more is at stake: a target that could open
+    6080 would be looking at the screen of the cadet attacking it, and typing on it."""
+
+    def rules(self):
+        import firewall
+        written, _ = super().rules()
+        return written, firewall.DESKTOP_PORT
+
+    def test_the_port_matches_the_one_the_web_app_proxies(self):
+        written, port = self.rules()
+        self.assertIn(f'--dport {port}', '\n'.join(written))
+        for path in ('deploy/app/web.py', 'deploy/runner/service.py'):
+            source = (ROOT / path).read_text()
+            self.assertIn(f'DESKTOP_PORT = {port}', source, f'{path} must name the same desktop port')
+            self.assertIn('DESKTOP_BASE = 18000', source)
+
+    def test_the_console_and_the_desktop_do_not_share_a_published_range(self):
+        runner_source = (ROOT / 'deploy/runner/service.py').read_text()
+        self.assertIn('CONSOLE_BASE = 17000', runner_source)
+        # 46 indices each. The two ranges must not meet.
+        self.assertGreater(18000, 17000 + 46)
+
+
 class CadetHomesAreInTheBackup(unittest.TestCase):
     """The handbook told every cadet "your home is backed up weekly". No snapshot held one.
 
@@ -2330,3 +2465,93 @@ class CadetHomesAreInTheBackup(unittest.TestCase):
         self.assertNotIn('Your home is backed up weekly, not continuously.', manuals)
         self.assertIn('files over 50 MB', manuals)
         self.assertEqual(admin.HOME_FILE_LIMIT_KB, 50 * 1024)
+
+
+class TheDesktopDoesNotGreetACadetWithADialog(unittest.TestCase):
+    """The first real desktop opened on "Plugin cpugraph could not be loaded", over black.
+
+    Kali's own panel names five plugins the lean image does not carry, and its wallpaper
+    settings are for an older xfdesktop. Neither shows until somebody looks at a desktop,
+    so the image build looks: it runs desktop-defaults.py and stops if anything is missing.
+    """
+
+    SCRIPT = ROOT / 'deploy/workspace/desktop-defaults.py'
+    PANEL = (ROOT / 'deploy/workspace/panel.xml').read_text()
+    DOCKERFILE = (ROOT / 'deploy/workspace/Dockerfile').read_text()
+
+    def kinds(self):
+        return set(re.findall(r'<property name="plugin-\d+" type="string" value="([a-z0-9-]+)"', self.PANEL))
+
+    def launchers(self):
+        return set(re.findall(r'<value type="string" value="([^"]+\.desktop)"', self.PANEL))
+
+    def check(self, without_plugin=None, without_application=None, backdrop=True):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, True)
+        (root / 'xdg/panel').mkdir(parents=True)
+        (root / 'xdg/panel/default.xml').write_text(self.PANEL)
+        for folder, names, skip in (('plugins', self.kinds(), without_plugin),
+                                    ('applications', {n[:-8] for n in self.launchers()}, without_application)):
+            (root / folder).mkdir()
+            for name in names - {skip}:
+                (root / folder / f'{name}.desktop').write_text('[Desktop Entry]\n')
+        if backdrop:
+            (root / 'default').write_bytes(b'\xff\xd8' + b'j' * 20000)
+        return subprocess.run([sys.executable, str(self.SCRIPT), str(root / 'xdg'), str(root / 'plugins'),
+                               str(root / 'applications'), str(root / 'default')],
+                              capture_output=True, text=True)
+
+    def test_a_complete_image_passes(self):
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('all present', result.stdout)
+
+    def test_a_plugin_that_is_not_installed_stops_the_build_and_is_named(self):
+        result = self.check(without_plugin='cpugraph')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('cpugraph', result.stderr)
+
+    def test_a_launcher_for_something_not_installed_stops_the_build(self):
+        result = self.check(without_application='kali-ghidra')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('kali-ghidra.desktop', result.stderr)
+
+    def test_no_wallpaper_stops_the_build(self):
+        result = self.check(backdrop=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('black', result.stderr)
+
+    def test_the_panel_offers_nothing_that_cannot_work_in_a_workspace(self):
+        # No power manager to manage, no sound, and no lock button: these accounts have no
+        # password, so a locked screen stays locked.
+        self.assertFalse(self.kinds() & {'power-manager-plugin', 'pulseaudio', 'actions'})
+        self.assertNotIn('+lock-screen', self.PANEL)
+
+    def test_what_the_lessons_use_is_one_click_away(self):
+        for launcher in ('xfce4-terminal-emulator.desktop', 'firefox-esr.desktop', 'kali-burpsuite.desktop',
+                         'org.wireshark.Wireshark.desktop', 'kali-ghidra.desktop'):
+            self.assertIn(launcher, self.launchers())
+
+    def test_the_image_installs_what_the_panel_names_and_then_checks(self):
+        for package in ('xfce4-cpugraph-plugin', 'xfce4-genmon-plugin', 'xfce4-notifyd', 'kali-desktop-base'):
+            self.assertIn(package, self.DOCKERFILE)
+        self.assertIn('ln -sf desktop-background /usr/share/images/desktop-base/default', self.DOCKERFILE)
+        self.assertIn('COPY deploy/workspace/panel.xml /etc/xdg/xfce4/panel/default.xml', self.DOCKERFILE)
+        self.assertLess(self.DOCKERFILE.index('COPY deploy/workspace/panel.xml'),
+                        self.DOCKERFILE.index('RUN python3 /usr/local/lib/c3t-desktop-defaults.py'))
+
+    def test_a_terminal_on_the_desktop_opens_on_the_same_card_as_ssh(self):
+        import xml.etree.ElementTree as ET
+        settings = {p.get('name'): p.get('value') for p in
+                    ET.parse(ROOT / 'deploy/workspace/terminal.xml').getroot().iter('property')}
+        self.assertEqual(settings['command-login-shell'], 'true')
+        self.assertIn('COPY deploy/workspace/terminal.xml '
+                      '/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-terminal.xml', self.DOCKERFILE)
+
+    def test_the_panel_is_well_formed(self):
+        import xml.etree.ElementTree as ET
+        root = ET.parse(ROOT / 'deploy/workspace/panel.xml').getroot()
+        ids = [v.get('value') for v in root.iter('value') if v.get('type') == 'int'][1:]
+        defined = [p.get('name')[7:] for p in root.iter('property') if (p.get('name') or '').startswith('plugin-')
+                   and p.get('name') != 'plugin-ids']
+        self.assertEqual(sorted(ids, key=int), sorted(defined, key=int), 'every id on the panel is defined, and only those')

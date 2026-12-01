@@ -34,6 +34,54 @@ RUN install -d -m 0755 /run/sudo \
        > /etc/sudoers.d/c3t-cadet \
     && chmod 0440 /etc/sudoers.d/c3t-cadet \
     && visudo -cf /etc/sudoers.d/c3t-cadet
+# The desktop a cadet opens in a browser tab.
+#
+# The shell is still the range. This is for the nights the lesson is a GUI: Burp for the web
+# block, Wireshark for packet analysis, Ghidra for reversing, and a browser to drive them.
+# Those tools are named in six of the fall decks and nothing here could run them.
+#
+# XFCE piece by piece rather than kali-desktop-xfce. The metapackage brings a display
+# manager, a power manager and xfce4-screensaver, and a screen locker is the one thing that
+# must not be here: these accounts have no password, so a locked screen cannot be unlocked.
+# The build fails if one ever arrives as somebody's dependency.
+#
+# TigerVNC serves the session to the loopback only, and noVNC with websockify puts it on a
+# websocket, so the only client a cadet needs is the browser they already have open.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    xfce4-session xfwm4 xfdesktop4 xfce4-panel xfce4-settings xfce4-terminal thunar \
+    xfce4-appfinder xfce4-whiskermenu-plugin mousepad ristretto \
+    kali-themes kali-menu adwaita-icon-theme \
+    dbus-x11 xdg-utils at-spi2-core xclip x11-xserver-utils x11-utils \
+    tigervnc-standalone-server tigervnc-common novnc \
+    firefox-esr wireshark burpsuite ghidra \
+    && rm -rf /var/lib/apt/lists/* \
+    && if dpkg-query -W -f='${Package}\n' | grep -Ex 'xfce4-screensaver|light-locker|xscreensaver'; then \
+         echo 'a screen locker was installed; these accounts cannot unlock one' >&2; exit 1; fi \
+    # Live capture from the Wireshark window without sudo. The workspace already holds both
+    # capabilities and passwordless sudo, so this grants nothing; it removes a dead end.
+    && setcap cap_net_raw,cap_net_admin=eip /usr/bin/dumpcap && chmod 755 /usr/bin/dumpcap
+COPY deploy/workspace/desktop.sh /usr/local/bin/c3t-desktop
+COPY deploy/workspace/novnc-defaults.json /usr/share/novnc/defaults.json
+COPY deploy/workspace/novnc-entry.py /usr/local/lib/c3t-novnc-entry.py
+RUN python3 /usr/local/lib/c3t-novnc-entry.py /usr/share/novnc
+COPY deploy/workspace/firefox-policies.json /usr/lib/firefox-esr/distribution/policies.json
+# What the panel names, the panel, and the wallpaper. Kept apart from the tools above so
+# that changing a launcher does not mean fetching Ghidra again.
+#
+# The wallpaper takes two steps. With no choice recorded, xfdesktop draws
+# /usr/share/images/desktop-base/default, and without that file the desktop is black.
+# kali-desktop-base points desktop-background in that directory at Kali's picture, but the
+# name xfdesktop asks for is Debian's and Kali does not make it, so the link is made here.
+#
+# The last line checks the result, and the build stops there if anything is missing.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    xfce4-cpugraph-plugin xfce4-genmon-plugin xfce4-notifyd kali-desktop-base \
+    && rm -rf /var/lib/apt/lists/* \
+    && ln -sf desktop-background /usr/share/images/desktop-base/default
+COPY deploy/workspace/panel.xml /etc/xdg/xfce4/panel/default.xml
+COPY deploy/workspace/terminal.xml /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-terminal.xml
+COPY deploy/workspace/desktop-defaults.py /usr/local/lib/c3t-desktop-defaults.py
+RUN python3 /usr/local/lib/c3t-desktop-defaults.py
 COPY deploy/app/cli.py deploy/app/colours.py deploy/app/tui.py deploy/app/preferences.py /opt/c3t/app/
 COPY deploy/app/c3t /usr/local/bin/c3t
 RUN chmod 755 /usr/local/bin/c3t && touch /opt/c3t/app/__init__.py

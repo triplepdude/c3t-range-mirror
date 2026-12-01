@@ -24,6 +24,9 @@ def hook(parent, child):
 # ttyd inside each workspace, reachable only by the edge. Kept here beside the rules that
 # are the whole of its protection.
 CONSOLE_PORT = 7681
+# websockify inside each workspace, in front of that cadet's desktop. Same exposure, same
+# two rules, and the same reason the DROP comes first.
+DESKTOP_PORT = 6080
 
 
 def install():
@@ -54,9 +57,13 @@ def install():
         # target on this same /24 may not. The DROP comes first because the intra-subnet
         # ACCEPT underneath is what a target would otherwise ride back into the shell of the
         # cadet attacking it.
-        allow('-s', f'172.24.{n}.0/24', '-d', ws, '-p', 'tcp', '--dport', str(CONSOLE_PORT),
-              '-m', 'conntrack', '--ctstate', 'NEW', '-j', 'DROP')
-        allow('-s', '172.21.0.50', '-d', ws, '-p', 'tcp', '--dport', str(CONSOLE_PORT), '-j', 'ACCEPT')
+        #
+        # The desktop is the same case with more at stake: a target that could open 6080
+        # would be looking at the screen of the cadet attacking it, and typing on it.
+        for port in (CONSOLE_PORT, DESKTOP_PORT):
+            allow('-s', f'172.24.{n}.0/24', '-d', ws, '-p', 'tcp', '--dport', str(port),
+                  '-m', 'conntrack', '--ctstate', 'NEW', '-j', 'DROP')
+            allow('-s', '172.21.0.50', '-d', ws, '-p', 'tcp', '--dport', str(port), '-j', 'ACCEPT')
         allow('-s', ws, '-d', '172.21.0.50', '-m', 'conntrack', '--ctstate', 'ESTABLISHED,RELATED', '-j', 'ACCEPT')
         allow('-s', net, '-d', net, '-j', 'ACCEPT')
     # The workspace reaches the internet; nothing else on the range does.

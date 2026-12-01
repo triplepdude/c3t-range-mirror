@@ -386,3 +386,165 @@ class CommandTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WorkspacesServeADesktop(unittest.TestCase):
+    """A desktop per cadet, reached from a browser, by the same route as the console."""
+
+    request = {"uid": "a.cadet", "index": 7, "unix_uid": 2007, "unix_gid": 2007,
+               "section": "red", "token": "t"}
+
+    def make(self, runtime):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        chown = patch("runner.service.os.chown", create=True)
+        chown.start()
+        self.addCleanup(chown.stop)
+        runner = Runner(Path(temp.name), runtime)
+        runner.secret_file = Path(temp.name) / "secret"
+        runner.secret_file.write_bytes(b"a" * 64)
+        return runner
+
+    def created(self, runtime):
+        return next(args for args, _ in runtime.calls
+                    if args[:2] == ["docker", "run"] and "--name" in args)
+
+    def started(self, runtime):
+        return [args for args, _ in runtime.calls
+                if args[:2] == ["docker", "exec"] and "c3t-desktop" in args]
+
+    def test_it_is_published_on_the_control_gateway_and_nowhere_else(self):
+        runtime = FakeRuntime()
+        self.make(runtime).workspace(dict(self.request))
+        args = self.created(runtime)
+        published = [args[i + 1] for i, word in enumerate(args) if word == "--publish"]
+        self.assertIn("172.21.0.1:18007:6080", published)
+        self.assertIn("172.21.0.1:17007:7681", published, "the console keeps its own port")
+        for mapping in published:
+            self.assertTrue(mapping.startswith("172.21.0.1:"), "never on 0.0.0.0 or a cadet network")
+
+    def test_it_runs_as_the_cadet_on_the_workspaces_own_address(self):
+        runtime = FakeRuntime()
+        self.make(runtime).workspace(dict(self.request))
+        (args,) = self.started(runtime)
+        self.assertEqual(args[args.index("--user") + 1], "2007:2007")
+        self.assertEqual(args[args.index("c3t-desktop") + 1:], ["172.24.7.10", "6080"])
+        self.assertIn("-d", args, "detached: a login must not wait for a desktop")
+
+    def test_a_workspace_has_room_for_a_browser_and_a_jvm(self):
+        runtime = FakeRuntime()
+        self.make(runtime).workspace(dict(self.request))
+        args = self.created(runtime)
+        self.assertEqual(args[args.index("--memory") + 1], "3g")
+        self.assertEqual(args[args.index("--pids-limit") + 1], "2048")
+        self.assertEqual(args[args.index("--shm-size") + 1], "512m")
+
+    def test_an_image_without_a_desktop_still_gives_a_shell(self):
+        class NoDesktop(FakeRuntime):
+            def __call__(self, args, **kwargs):
+                if args[:2] == ["docker", "exec"] and "c3t-desktop" in args:
+                    self.calls.append((args, kwargs))
+                    return 126, 'OCI runtime exec failed: exec: "c3t-desktop": executable file not found'
+                return super().__call__(args, **kwargs)
+        runtime = NoDesktop()
+        result = self.make(runtime).workspace(dict(self.request))
+        self.assertEqual(result["ip"], "172.24.7.10")
+
+    def test_every_login_asks_and_the_image_decides_there_is_only_one(self):
+        # The lock that makes this safe lives in the script the runner calls.
+        runtime = FakeRuntime()
+        runner = self.make(runtime)
+        runner.workspace(dict(self.request))
+        # A later login carries no new token; the first one is already in place.
+        runner.workspace({key: value for key, value in self.request.items() if key != "token"})
+        self.assertEqual(len(self.started(runtime)), 2)
+        script = (Path(__file__).resolve().parents[1] / "workspace/desktop.sh").read_text()
+        self.assertIn("flock -n 9 || exit 0", script)
+
+    def test_the_x_server_is_never_reachable_except_through_the_bridge(self):
+        script = (Path(__file__).resolve().parents[1] / "workspace/desktop.sh").read_text()
+        launch = script.split("Xtigervnc", 1)[1].split("&", 1)[0]
+        self.assertIn("-localhost", launch)
+        self.assertIn("-nolisten tcp", launch)
+        self.assertIn('websockify --web /usr/share/novnc "$ADDRESS:$PORT" "127.0.0.1:$RFB_PORT"', script)
+
+    def test_no_screen_locker_can_be_built_into_the_image(self):
+        # These accounts have no password. A locked screen cannot be unlocked.
+        dockerfile = (Path(__file__).resolve().parents[1] / "workspace/Dockerfile").read_text()
+        self.assertIn("xfce4-screensaver|light-locker|xscreensaver", dockerfile)
+        installs = dockerfile.split("xfce4-session", 1)[1].split("rm -rf /var/lib/apt/lists", 1)[0]
+        for locker in ("screensaver", "light-locker", "kali-desktop-xfce"):
+            self.assertNotIn(locker, installs)
+
+    def test_firefox_cannot_route_dns_around_the_watch(self):
+        policy = json.loads((Path(__file__).resolve().parents[1] / "workspace/firefox-policies.json").read_text())
+        self.assertEqual(policy["policies"]["DNSOverHTTPS"], {"Enabled": False, "Locked": True})
+
+
+class TheBrowserShellIsStartedTheWayItsPageNeeds(unittest.TestCase):
+    request = {"uid": "a.cadet", "index": 7, "unix_uid": 2007, "unix_gid": 2007,
+               "section": "red", "token": "t"}
+
+    def started(self):
+        class NotYetRunning(FakeRuntime):
+            def __call__(self, args, **kwargs):
+                if args[:2] == ["docker", "exec"] and "pgrep" in args:
+                    self.calls.append((args, kwargs))
+                    return 1, ""
+                return super().__call__(args, **kwargs)
+        runtime = NotYetRunning()
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        chown = patch("runner.service.os.chown", create=True)
+        chown.start()
+        self.addCleanup(chown.stop)
+        runner = Runner(Path(temp.name), runtime)
+        runner.secret_file = Path(temp.name) / "secret"
+        runner.secret_file.write_bytes(b"a" * 64)
+        runner.workspace(dict(self.request))
+        return next(args for args, _ in runtime.calls
+                    if args[:2] == ["docker", "exec"] and "ttyd" in args and "--port" in args)
+
+    def test_it_binds_the_workspace_address_as_the_cadet(self):
+        args = self.started()
+        self.assertEqual(args[args.index("--user") + 1], "2007:2007")
+        self.assertEqual(args[args.index("--interface") + 1], "172.24.7.10")
+        self.assertEqual(args[args.index("--port") + 1], "7681")
+
+    def test_a_websocket_from_another_origin_is_refused(self):
+        self.assertIn("--check-origin", self.started())
+
+    def test_its_client_options_are_ones_ttyd_can_read(self):
+        args = self.started()
+        options = dict(args[i + 1].split("=", 1) for i, word in enumerate(args) if word == "-t")
+        self.assertEqual(options["disableLeaveAlert"], "true")
+        theme = json.loads(options["theme"])
+        self.assertEqual(theme["background"], "#0d0e0f")
+        self.assertEqual(args[-2:], ["bash", "--login"], "the shell is the last thing on the line")
+
+
+class WorkspacesKeepTheRangesClock(unittest.TestCase):
+    """Every time a cadet is given is local, and their workspace said five hours later."""
+
+    def env(self, **environment):
+        runtime = FakeRuntime()
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        chown = patch("runner.service.os.chown", create=True)
+        chown.start()
+        self.addCleanup(chown.stop)
+        with patch.dict(os.environ, environment):
+            runner = Runner(Path(temp.name), runtime)
+            runner.secret_file = Path(temp.name) / "secret"
+            runner.secret_file.write_bytes(b"a" * 64)
+            runner.workspace({"uid": "a.cadet", "index": 1, "unix_uid": 2001, "unix_gid": 2001,
+                              "section": "red", "token": "t"})
+        args = next(args for args, _ in runtime.calls if args[:2] == ["docker", "run"] and "--name" in args)
+        return [args[i + 1] for i, word in enumerate(args) if word == "--env"]
+
+    def test_the_default_is_the_academys_zone(self):
+        os.environ.pop("C3T_TIMEZONE", None)
+        self.assertIn("TZ=America/New_York", self.env())
+
+    def test_a_range_somewhere_else_says_so_once(self):
+        self.assertIn("TZ=Europe/Berlin", self.env(C3T_TIMEZONE="Europe/Berlin"))

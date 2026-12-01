@@ -93,7 +93,9 @@ SIMPLE_COMMANDS = {'status': 'where you stand tonight, in five lines',
                    'start': "start tonight's target machine", 'tasks': "tonight's task list, and how to hand each one in", 'reset': 'rebuild your workspace; your home directory is kept',
                    'extend': 'give your target machine more time',
                    'history': 'every night you have worked, and what you scored',
-                   'web': 'a single-use link to the dashboard and browser console',
+                   'web': 'a single-use link to your record in a browser',
+                   'console': 'your shell in a browser tab, with tonight underneath it',
+                   'desktop': 'your Kali desktop in a browser tab: Firefox, Burp, Wireshark, Ghidra',
                    'async': 'everything asynchronous: Hack The Box, TryHackMe, what is due',
                    'evidence': 'a link for uploading a screenshot from your laptop'}
 
@@ -107,7 +109,7 @@ COMMAND_GROUPS = (
     ("Your section's block", ('drills', 'boards')),
     ("Your record", ('history', 'async', 'htb', 'thm', 'progress')),
     ("Reading and settings", ('welcome', 'howto', 'decks', 'exercises', 'profile', 'help')),
-    ("From a browser", ('web', 'evidence')),
+    ("From a browser", ('desktop', 'console', 'web', 'evidence')),
     ("Section Leader and up", ('roster', 'review', 'plan', 'report')),
 )
 
@@ -1912,6 +1914,8 @@ def cadet_tree():
             ('Status', 'tonight at a glance', cli_leaf(['status'])),
             ('History', 'every submission and every night', cli_leaf(['history'])),
             ('Dashboard link', 'single use, good for five minutes', cli_leaf(['web'])),
+            ('Desktop in a browser', 'Firefox, Burp, Wireshark and Ghidra on your own Kali', cli_leaf(['desktop'])),
+            ('Shell in a browser', "your shell, with tonight's tasks underneath", cli_leaf(['console'])),
             ('Hand in a screenshot', 'a link to open on your laptop', cli_leaf(['evidence'])),
             ('Read your manual', 'the handbook for your role, in this terminal',
              cli_leaf(['howto'])),
@@ -2075,6 +2079,15 @@ names a target is also something your cadets can `c3t start`.
                 result = archive_past(result, command, keep_all=getattr(args, 'all', False))
         elif command in ('start','reset','extend','web'):
             result = request(command,body)
+        elif command in ('console','desktop'):
+            # The same sign-in link `c3t web` gives, landing somewhere else. One link, one
+            # use: whichever page it opens, the other two are a click away in its top bar.
+            result = request('web',body)
+            result = {'url': result.get('url','') + '?next=' + command,
+                      'message': 'Open within 5 minutes, single use; the browser session lasts 12 hours.\n'
+                                 + ('Your desktop takes about ten seconds to appear the first time.'
+                                    if command=='desktop' else
+                                    'Shell, Desktop and My record are tabs across the top of that page.')}
         elif command=='howto':
             result = request('howto', query={'which': args.role})
             if args.json:
