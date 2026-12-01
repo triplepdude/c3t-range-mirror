@@ -28,16 +28,68 @@ digests into /etc/c3t/compose.env before bringing the stack up.
 That is enough for a new season: accounts come from the merged main of c3t-roster, which is
 in Gitea and not here.
 
-For the same season with its records, restore the newest snapshot from /var/lib/c3t/backups
-or wherever the off-host copy went, before the roster sync:
+For the same season with its records you need a snapshot: one dated folder from
+/var/lib/c3t/backups on the old host, or from wherever the off-host copy went. Below it is
+SNAP, and NAME is the folder's own name, which is a timestamp.
 
-    sudo docker compose ... exec -T c3t-db pg_restore -U postgres -d c3t --clean /path/c3t.dump
-    sudo -u git gitea restore-repo --repo_dir /path/gitea.zip    # see Gitea's own docs
-    sudo rsync -a /path/artifacts/ /srv/c3t/artifacts/
-    sudo tar -xzf /path/secrets.tar.gz -C /etc                  # flag derivation, session keys
+### 1. Secrets first, before deploy.sh
 
-Check it landed against `restore/summary.json`, which carries the row counts at the time the
-seed was written.
+    sudo tar -xzf SNAP/secrets.tar.gz -C /etc       # and only then: sudo ./deploy.sh
+
+This is the step whose position matters. Bootstrap keeps every secret it finds and
+generates the ones it does not, and the database creates its two roles on first start with
+whatever passwords are in /etc/c3t at that moment. Unpack the old secrets afterwards and the
+files say one password while the database holds another; the API then loses the database the
+next time its container is recreated, which may be days later and will not look related.
+If the stack is already up on fresh secrets, start again. It is still an empty range.
+
+### 2. Prove the snapshot survived the journey
+
+    sudo rsync -a SNAP /var/lib/c3t/backups/        # no trailing slash on SNAP
+    sudo c3tctl restore --verify --snapshot NAME
+
+That restores it into scratch containers and counts what comes back. It touches nothing
+else, so there is no reason not to.
+
+### 3. The database
+
+    C="docker compose --env-file /etc/c3t/compose.env -f /opt/c3t/deploy/compose.yml"
+    sudo $C stop c3t-api c3t-web
+    sudo sh -c "$C exec -T c3t-db pg_restore -U postgres -d c3t --clean --if-exists --exit-on-error < /var/lib/c3t/backups/NAME/c3t.dump"
+
+### 4. Gitea
+
+    sudo $C stop c3t-gitea
+    sudo mv /srv/c3t/gitea /srv/c3t/gitea.empty
+    sudo c3tctl restore --gitea-into /srv/c3t/gitea --snapshot NAME
+
+`gitea dump` has no matching restore command; `gitea restore-repo` is for something else.
+A dump is put back by laying it out as a data directory and rebuilding the database from
+the SQL inside it, and that is what --gitea-into does. It refuses a directory with anything
+in it, which is why the empty Gitea is moved aside first.
+
+### 5. Everything else, and start it
+
+    sudo rsync -a /var/lib/c3t/backups/NAME/artifacts/ /srv/c3t/artifacts/
+    sudo tar -xzf /var/lib/c3t/backups/NAME/secrets.tar.gz -C /etc
+    sudo $C up -d
+    sudo c3tctl restore --compare --snapshot NAME
+    sudo c3tctl roster sync && sudo c3tctl doctor
+
+The secrets go back a second time because the gitea phase of `deploy.sh` wrote tokens for
+the empty Gitea that is now set aside. --compare counts every table in the live database
+against the counts recorded in the snapshot and names any that differ.
+
+### What has been rehearsed, and what has not
+
+Steps 3 and 4 run every week. `c3tctl backup` restores each snapshot's database and Gitea
+into scratch containers, with these commands, before it will call the snapshot complete,
+and `c3tctl doctor` fails if the newest snapshot has no rehearsal on record.
+
+The order around them has not been run end to end on a spare host. It follows from how
+bootstrap.sh and db-init.sh treat a secret that already exists, which is a reading of the
+code and not a rehearsal. Do it once, on a machine that does not matter, before the day it
+does.
 
 ## What is not here, and where it is
 
