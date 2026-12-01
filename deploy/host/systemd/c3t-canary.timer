@@ -1,0 +1,11 @@
+[Unit]
+Description=Log in to C3T as the demo account and use the shell and the desktop
+
+[Timer]
+# 1500: eighty minutes before the first cadet tries the same thing.
+OnCalendar=*-*-* 15:00:00
+Persistent=true
+RandomizedDelaySec=20
+
+[Install]
+WantedBy=timers.target

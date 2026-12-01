@@ -2555,3 +2555,272 @@ class TheDesktopDoesNotGreetACadetWithADialog(unittest.TestCase):
         defined = [p.get('name')[7:] for p in root.iter('property') if (p.get('name') or '').startswith('plugin-')
                    and p.get('name') != 'plugin-ids']
         self.assertEqual(sorted(ids, key=int), sorted(defined, key=int), 'every id on the panel is defined, and only those')
+
+
+canary = module('host_canary_tests', ROOT / 'deploy/host/canary.py')
+
+
+class FakeStream:
+    """The far end of a websocket: bytes to hand out, and a record of what was sent."""
+
+    def __init__(self, incoming=b''):
+        self.incoming, self.sent, self.closed = incoming, b'', False
+
+    def recv(self, count):
+        chunk, self.incoming = self.incoming[:count], self.incoming[count:]
+        return chunk
+
+    def sendall(self, data):
+        self.sent += data
+
+    def close(self):
+        self.closed = True
+
+
+def server_frame(payload, opcode=0x2, final=True):
+    head = bytes([(0x80 if final else 0) | opcode])
+    if len(payload) < 126:
+        return head + bytes([len(payload)]) + payload
+    return head + bytes([126]) + len(payload).to_bytes(2, 'big') + payload
+
+
+class CanarySpeaksWebsocketLikeABrowser(unittest.TestCase):
+    def unmask(self, frame):
+        length = frame[1] & 0x7f
+        offset = 2
+        if length == 126:
+            length, offset = int.from_bytes(frame[2:4], 'big'), 4
+        elif length == 127:
+            length, offset = int.from_bytes(frame[2:10], 'big'), 10
+        mask, body = frame[offset:offset + 4], frame[offset + 4:]
+        return bytes(b ^ mask[i % 4] for i, b in enumerate(body)), length, frame[1] & 0x80
+
+    def test_what_it_sends_is_masked_and_survives_the_round_trip(self):
+        for size in (0, 5, 125, 126, 4000, 70000):
+            payload = bytes(range(256)) * (size // 256) + bytes(range(size % 256))
+            body, length, masked = self.unmask(canary.encode_frame(payload))
+            with self.subTest(size=size):
+                self.assertTrue(masked, 'a client that does not mask is refused by every server')
+                self.assertEqual((body, length), (payload, size))
+
+    def test_a_message_in_pieces_arrives_whole(self):
+        stream = FakeStream(server_frame(b'RFB ', final=False) + server_frame(b'003.008\n', opcode=0x0))
+        self.assertEqual(canary.WebSocket(stream).receive(), b'RFB 003.008\n')
+
+    def test_a_ping_is_answered_and_is_not_mistaken_for_the_message(self):
+        stream = FakeStream(server_frame(b'are you there', opcode=0x9) + server_frame(b'0hello'))
+        self.assertEqual(canary.WebSocket(stream).receive(), b'0hello')
+        answer, _, _ = self.unmask(stream.sent)
+        self.assertEqual((stream.sent[0] & 0x0f, answer), (0xA, b'are you there'))
+
+    def test_a_socket_that_closes_is_a_failure_not_an_empty_message(self):
+        for incoming in (server_frame(b'', opcode=0x8), b'', server_frame(b'0abc')[:3]):
+            with self.assertRaises(canary.Failed):
+                canary.WebSocket(FakeStream(incoming)).receive()
+
+
+class CanaryWalksTheWholePath(unittest.TestCase):
+    """The browser shell was broken for two weeks while every health check was green.
+
+    Each check asked one component whether it was well. Nothing used them in the order a
+    cadet does.
+    """
+
+    CARD = 'C3T BFE-Server\n  START HERE\n    c3t  the menu\ndemo@ws-demo:~$ c3t console\n'
+    LINK = 'https://172.31.1.2/auth/' + 'a' * 43 + '?next=console'
+
+    def walk(self, printed=None, enabled=True, exchange=(303, 'c3t_session=signed; Path=/'),
+             shell_says=None, greeting=b'RFB 003.008\n', pages=None):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        (tmp / 'demo-key').write_text('key')
+        (tmp / 'demo-account.json').write_text(json.dumps({'enabled': enabled}))
+        self.opened = []
+        answers = {'/console': (200, b'<iframe src="/console/term/">'),
+                   '/console/term/token': (200, b'{"token": ""}'),
+                   '/desktop': (200, b'<iframe src="/desktop/vnc/c3t.html">'),
+                   '/desktop/vnc/c3t.html': (200, b'<script src="c3t-start.js">'), **(pages or {})}
+
+        def fake_get(address, path, context, cookie=None, timeout=15):
+            if path.startswith('/auth/'):
+                return exchange[0], {'set-cookie': exchange[1]}, b''
+            status, body = answers[path]
+            return status, {'content-type': 'application/json' if path.endswith('token') else 'text/html'}, body
+
+        def fake_socket(address, path, cookie, protocol, context, timeout=15):
+            self.opened.append((path, protocol, cookie))
+            if protocol == 'tty':
+                echo = shell_says if shell_says is not None else [b'0echo canary', b'0-1-$((6*7))\r\n',
+                                                                   f'0canary-{os.getpid()}'.encode(), b'0-42\r\n']
+                return canary.WebSocket(FakeStream(b''.join(server_frame(part) for part in echo)))
+            return canary.WebSocket(FakeStream(server_frame(greeting)))
+        with patch.object(canary, 'KEY', tmp / 'demo-key'), patch.object(canary, 'DECISION', tmp / 'demo-account.json'), \
+             patch.object(canary, 'log_in', lambda address: self.CARD + self.LINK + '\n' if printed is None else printed), \
+             patch.object(canary, 'get', fake_get), patch.object(canary, 'open_websocket', fake_socket), \
+             patch.object(canary, 'trust', lambda: None), patch.object(canary.time, 'sleep', lambda s: None), \
+             patch.object(canary, 'read_config', lambda: {'server_ip': '172.31.1.2'}):
+            return canary.run()
+
+    def steps(self, result):
+        return [(name, ok) for name, ok, _ in result['steps']]
+
+    def test_a_working_range_passes_every_step_in_the_order_a_cadet_takes_them(self):
+        result = self.walk()
+        self.assertTrue(result['ok'])
+        self.assertEqual(self.steps(result), [('log in', True), ('sign in', True),
+                                              ('the shell', True), ('the desktop', True)])
+        self.assertEqual([(path, protocol) for path, protocol, _ in self.opened],
+                         [('/console/term/ws', 'tty'), ('/desktop/vnc/websockify', 'binary')])
+        self.assertTrue(all(cookie == 'c3t_session=signed' for _, _, cookie in self.opened))
+
+    def test_a_login_with_no_card_stops_there_and_says_what_came_back(self):
+        result = self.walk(printed='Account disabled or roster out of sync; contact the XO.\n')
+        self.assertFalse(result['ok'])
+        self.assertEqual(self.steps(result), [('log in', False)])
+        self.assertIn('Account disabled', canary.failure(result)[1])
+        self.assertEqual(self.opened, [], 'nothing further is attempted on a login that failed')
+
+    def test_a_login_that_prints_no_link_is_a_failure_of_the_login(self):
+        result = self.walk(printed=self.CARD + 'c3t: C3T API unavailable\n')
+        self.assertEqual(canary.failure(result)[0], 'log in')
+        self.assertIn('no sign-in link', canary.failure(result)[1])
+
+    def test_a_link_that_was_already_used_fails_at_sign_in(self):
+        result = self.walk(exchange=(401, ''))
+        self.assertEqual(self.steps(result), [('log in', True), ('sign in', False)])
+
+    def test_an_echo_of_the_keystrokes_is_not_proof_the_shell_ran_them(self):
+        # The terminal echoes what is typed. Only the arithmetic proves bash evaluated it.
+        typed = f'0echo canary-{os.getpid()}-$((6*7))\r\n'.encode()
+        result = self.walk(shell_says=[typed])
+        self.assertEqual(canary.failure(result)[0], 'the shell')
+        self.assertTrue(dict(self.steps(result))['the desktop'], 'the desktop is still tried')
+
+    def test_the_edge_dropping_the_path_is_caught_at_the_token(self):
+        # What the first console did: every request under /console/term/ reached ttyd as "/".
+        result = self.walk(pages={'/console/term/token': (200, b'<!doctype html>')})
+        self.assertEqual(canary.failure(result)[0], 'the shell')
+
+    def test_a_desktop_page_from_an_image_without_one_is_named(self):
+        result = self.walk(pages={'/desktop/vnc/c3t.html': (502, b'workspace not running')})
+        self.assertEqual(canary.failure(result)[0], 'the desktop')
+        self.assertIn('workspace image', canary.failure(result)[1])
+
+    def test_something_other_than_a_vnc_server_behind_the_socket_fails(self):
+        result = self.walk(greeting=b'HTTP/1.1 400 Bad Request')
+        self.assertEqual(canary.failure(result)[0], 'the desktop')
+
+    def test_with_the_demo_account_off_there_is_nobody_to_log_in_as_and_that_is_not_a_fault(self):
+        result = self.walk(enabled=False)
+        self.assertTrue(result['ok'])
+        self.assertIn('demo account is off', result['skipped'])
+        self.assertEqual(result['steps'], [])
+
+    def test_a_network_error_is_a_failed_step_and_never_a_traceback(self):
+        def unreachable(address):
+            raise OSError('Network is unreachable')
+        with patch.object(canary, 'log_in', unreachable):
+            pass
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        (tmp / 'demo-key').write_text('key')
+        (tmp / 'demo-account.json').write_text('{"enabled": true}')
+        with patch.object(canary, 'KEY', tmp / 'demo-key'), patch.object(canary, 'DECISION', tmp / 'demo-account.json'), \
+             patch.object(canary, 'log_in', unreachable), patch.object(canary, 'trust', lambda: None), \
+             patch.object(canary, 'read_config', lambda: {}):
+            result = canary.run()
+        self.assertFalse(result['ok'])
+        self.assertIn('Network is unreachable', canary.failure(result)[1])
+
+
+class CanaryTrustsOnlyThisRange(unittest.TestCase):
+    SOURCE_TEXT = (ROOT / 'deploy/host/canary.py').read_text()
+
+    def test_ssh_is_strict_about_this_hosts_own_keys(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        (tmp / 'ssh_host_ed25519_key.pub').write_text('ssh-ed25519 AAAAC3Nza root@bitsforeveryone\n')
+        (tmp / 'ssh_host_ed25519_key').write_text('PRIVATE')
+        with patch.object(canary, 'HOST_KEYS', tmp):
+            known = canary.known_hosts('172.31.1.2', tmp).read_text()
+        self.assertEqual(known, '172.31.1.2 ssh-ed25519 AAAAC3Nza\n')
+        self.assertIn("'StrictHostKeyChecking=yes'", self.SOURCE_TEXT)
+        self.assertIn("'BatchMode=yes'", self.SOURCE_TEXT)
+        self.assertNotIn('StrictHostKeyChecking=no', self.SOURCE_TEXT)
+
+    def test_tls_trusts_the_ranges_certificate_and_does_verify_it(self):
+        body = self.SOURCE_TEXT.split('def trust():', 1)[1].split('\ndef ', 1)[0]
+        self.assertIn('cafile=str(CERTIFICATE)', body)
+        self.assertNotIn('CERT_NONE', self.SOURCE_TEXT)
+        self.assertNotIn('_create_unverified_context', self.SOURCE_TEXT)
+
+    def test_it_sends_the_origin_a_browser_would(self):
+        # ttyd refuses a websocket from another origin; the canary has to be this one.
+        self.assertIn("Origin: https://{address}", self.SOURCE_TEXT)
+
+    def test_it_leaves_a_workspace_somebody_is_using_alone(self):
+        calls = []
+
+        def fake_run(argv, **kwargs):
+            calls.append(argv)
+            return Completed(0, self.running)
+        for self.running, removes in (('abc123\n', False), ('', True)):
+            calls.clear()
+            with patch.object(canary.subprocess, 'run', fake_run), \
+                 patch.object(canary, 'run', lambda: {'ok': True, 'skipped': None, 'steps': []}):
+                canary.walk()
+            self.assertEqual(any(argv[:3] == ['docker', 'rm', '-f'] for argv in calls), removes)
+
+
+class DoctorAndBriefReportTheCanary(unittest.TestCase):
+    def result(self, hours_ago=1, **changes):
+        at = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=hours_ago)
+        return {'at': at.isoformat(timespec='seconds'), 'account': 'demo', 'ok': True, 'skipped': None,
+                'steps': [['log in', True, ''], ['sign in', True, ''], ['the shell', True, ''],
+                          ['the desktop', True, '']], **changes}
+
+    def doctor(self, result):
+        import canary as installed
+        with patch.object(installed, 'last', lambda: result):
+            return admin.check_canary()
+
+    def test_a_good_walk_today_is_reported_with_the_time_it_happened(self):
+        self.assertRegex(self.doctor(self.result()), r'logged in as demo at \d\d:\d\d; shell and desktop answered')
+
+    def test_a_failed_step_fails_the_check_and_says_which_and_why(self):
+        broken = self.result(ok=False, steps=[['log in', True, ''], ['sign in', True, ''],
+                                             ['the shell', False, 'the edge is not passing the path through']])
+        with self.assertRaises(ValueError) as caught:
+            self.doctor(broken)
+        self.assertIn('the shell failed', str(caught.exception))
+        self.assertIn('not passing the path through', str(caught.exception))
+
+    def test_a_canary_that_has_stopped_running_fails_the_check(self):
+        with self.assertRaises(ValueError) as caught:
+            self.doctor(self.result(hours_ago=50))
+        self.assertIn('c3t-canary.timer', str(caught.exception))
+        with self.assertRaises(ValueError):
+            self.doctor(None)
+
+    def test_a_skipped_walk_is_reported_as_skipped_not_as_passed(self):
+        self.assertIn('skipped', self.doctor(self.result(steps=[], skipped='the demo account is off')))
+
+    def test_a_failure_goes_in_the_brief_as_action_required_now(self):
+        broken = self.result(ok=False, steps=[['log in', False, 'Account disabled or roster out of sync']])
+        import canary as installed
+        quiet = type('R', (), {'stdout': '', 'returncode': 0})()
+        with patch.object(installed, 'last', lambda: broken), \
+             patch.object(attention.subprocess, 'run', lambda *a, **k: quiet), \
+             patch.object(attention, 'BACKUPS', Path('/nonexistent')):
+            rows = [row for row in attention.platform() if 'stopped at' in row['summary']]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['urgency'], 'now')
+        self.assertEqual(rows[0]['kind'], 'platform', 'so the projector page counts it')
+        self.assertIn('log in', rows[0]['summary'])
+
+    def test_it_runs_every_afternoon_before_practice_and_bootstrap_enables_it(self):
+        timer = (ROOT / 'deploy/host/systemd/c3t-canary.timer').read_text()
+        service = (ROOT / 'deploy/host/systemd/c3t-canary.service').read_text()
+        self.assertIn('OnCalendar=*-*-* 15:00:00', timer)
+        self.assertIn('/usr/local/sbin/c3tctl canary', service)
+        self.assertIn('c3t-canary.timer', (ROOT / 'deploy/host/bootstrap.sh').read_text())

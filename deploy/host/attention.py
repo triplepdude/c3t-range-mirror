@@ -273,6 +273,19 @@ def platform():
     except Exception:                                              # noqa: BLE001
         pass
     try:
+        # The canary: a login walked end to end every afternoon. A step that failed there
+        # is a step a cadet will fail at, at 1620, in front of their Section Leader.
+        import canary
+        walked = canary.last()
+        stopped = canary.failure(walked)
+        fresh = walked and (dt.datetime.now(dt.timezone.utc)
+                            - dt.datetime.fromisoformat(walked['at'])) < dt.timedelta(hours=36)
+        if stopped and fresh:
+            out.append(item('now', 'platform', f'A cadet logging in would be stopped at: {stopped[0]}',
+                            stopped[1], 'sudo c3tctl canary   # walks it again and says where it stops'))
+    except Exception:                                              # noqa: BLE001
+        pass
+    try:
         # A backup that is merely not happening. The failed-unit line above covers a run that
         # died; it says nothing about a timer somebody disabled, which fails nothing at all.
         taken = []

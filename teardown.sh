@@ -44,7 +44,7 @@ UNITS="c3t.service c3t-firewall.service c3t-dnswatch.service
        c3t-prune.service c3t-prune.timer
        c3t-ci.service c3t-ci.timer
        c3t-demo-reset.service c3t-demo-reset.timer
-       c3t-roster.path c3t-roster.service c3t-roster.timer"
+       c3t-roster.path c3t-roster.service c3t-roster.timer c3t-canary.service c3t-canary.timer"
 
 # Installed outside the four owned directories, so each is removed by name, never by glob.
 HOST_FILES="/usr/local/sbin/c3tctl

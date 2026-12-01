@@ -64,12 +64,16 @@ Section Leader has to read.
 
 ## The night itself
 
-### 7. A canary login
+### 7. ~~A canary login~~ - built 1 DEC 2026
 
-One account that logs in every evening at 1500 from a timer, runs `c3t status`, and fails loudly
-if anything in the chain is broken - sshd, the force-shell, the API, the runner, the workspace
-image. Every component the first cadet touches at 1620, exercised three hours earlier by a
-machine. This is the cheapest insurance on the list.
+`sudo c3tctl canary` logs in as the demo account at 1500 every day: ssh, the forced command,
+the login card, a sign-in link, the browser shell's websocket with a command typed into it,
+and the desktop's. A step that fails goes into the brief and onto the dashboard.
+
+It was built the day the browser shell turned out to have been broken for two weeks behind a
+page of green checks, each of which asked one component whether it was well. Nothing had used
+them in the order a cadet does. This was the cheapest insurance on the list and it was
+bought late.
 
 ### 8. Attendance reconciliation
 

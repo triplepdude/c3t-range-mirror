@@ -1848,6 +1848,61 @@ def check_backup():
     return f'{len(snapshots)} kept, newest {wording}, checksums match, restore rehearsed'
 
 
+def check_canary():
+    """Whether somebody has logged in end to end lately, and how it went.
+
+    Every other check here asks a component whether it is well. This one reads the result
+    of using them: `c3tctl canary` logs in as the demo account each afternoon, through
+    sshd, the API, the runner, the workspace image, the edge and both websockets, and this
+    reports what it found. The browser shell was broken for two weeks while every other
+    line on this page was green.
+    """
+    import canary
+    result = canary.last()
+    if not result:
+        raise ValueError('nobody has logged in end to end yet; run: sudo c3tctl canary')
+    at = dt.datetime.fromisoformat(result['at'])
+    age = dt.datetime.now(dt.timezone.utc) - at
+    when = at.astimezone().strftime('%H:%M' if age < dt.timedelta(hours=20) else '%d %b %H:%M')
+    if age > dt.timedelta(hours=36):
+        raise ValueError(f'last ran {when}; c3t-canary.timer should run it daily (sudo c3tctl canary)')
+    if result.get('skipped'):
+        return 'skipped: ' + result['skipped']
+    failed = canary.failure(result)
+    if failed:
+        raise ValueError(f'{failed[0]} failed at {when}: {failed[1]}')
+    return f"logged in as {result.get('account', 'demo')} at {when}; shell and desktop answered"
+
+
+def run_canary():
+    """Walk a cadet's path as the demo account, say how far it got, and write it down."""
+    import canary
+    result = canary.walk()
+    canary.record(result)
+    print()
+    stamp = os.uname().nodename + '  ' + dt.datetime.now().strftime('%d %b %Y %H:%M')
+    print('  ' + tint('C3T CANARY', 'heading') + '   ' + tint(stamp, 'muted'))
+    print('  ' + tint('-' * 74, 'muted'))
+    if result.get('skipped'):
+        print('   ' + tint(' skip ', 'warn') + ' ' + result['skipped'])
+        print('          ' + tint('sudo c3tctl demo enable   # to give it an account to use', 'accent'))
+        print()
+        return
+    width = max(len(name) for name, _, _ in result['steps'])
+    for name, ok, detail in result['steps']:
+        mark = tint('  ok  ', 'ok') if ok else tint(' FAIL ', 'fail')
+        print(f'   {mark} {name.ljust(width)}  ' + tint(detail, 'muted' if ok else 'fail'))
+    print('  ' + tint('-' * 74, 'muted'))
+    if result['ok']:
+        print('  ' + tint(f"A cadet's first minute works, start to finish, in {result.get('seconds', 0)}s.", 'ok'))
+        print()
+        return
+    name, detail = canary.failure(result)
+    print('  ' + tint(f'A cadet logging in now would be stopped at: {name}.', 'fail'))
+    print()
+    raise ValueError(f'the canary failed at "{name}": {detail}')
+
+
 def check_deck():
     """Whether the next practice has slides published, and whether they are current.
 
@@ -1920,7 +1975,7 @@ CHECKS = (
                    ('user quotas', check_quotas), ('firewall', check_firewall),
                    ('installed tree', check_platform_stamp))),
     ('Tonight', (('workspace image', check_workspace_image), ('scheduled units', check_units),
-                 ('next deck', check_deck), ('backups', check_backup))),
+                 ('next deck', check_deck), ('backups', check_backup), ('canary', check_canary))),
 )
 
 
@@ -2781,6 +2836,26 @@ does not run is visible on the Monday."""
         ).add_argument('--offhost', action='store_true',
                        help='also rsync the finished snapshot to offhost_backup in config.yml')
 
+    add('canary', 'log in as the demo account and use the shell and the desktop', """\
+Walk the path a cadet takes, end to end, and say how far it got.
+
+As the shared demo account, which exists to be logged in to and whose work reaches nobody's
+record: ssh in through the forced command, read the login card, ask `c3t console` for a
+sign-in link, trade the link for a browser session, open the shell's websocket through the
+edge and type a command into it, then open the desktop's and read the VNC server's greeting.
+
+It sends only what a cadet's laptop would, so it fails where they would. ssh is strict
+about this host's own keys and TLS trusts the range's own certificate and nothing else.
+
+c3t-canary.timer runs this at 1500 every day, `c3tctl doctor` reports the last result, and
+a failure goes into the brief and onto the dashboard. If the demo workspace was not running
+beforehand it is removed afterwards; if it was, it is left alone.
+
+With the demo account switched off there is nobody to log in as, and this says so and
+exits cleanly: that is a decision, not a fault.""", """\
+examples:
+  sudo c3tctl canary        about ten seconds; exits non-zero if any step fails""")
+
     restoring = add('restore', 'prove a snapshot restores, without touching the range', """\
 Rehearse a restore, in scratch containers that have no network and none of the range's
 volumes.
@@ -3190,6 +3265,8 @@ The CIC gets the new records in their login banner; this is the whole file.""")
         backup(args.offhost)
     elif args.command == 'restore':
         restore(args.verify, args.snapshot, args.gitea_into, args.compare)
+    elif args.command == 'canary':
+        run_canary()
     elif args.command == 'monitor':
         monitor(args.json)
     elif args.command == 'prune':
@@ -4358,6 +4435,7 @@ def answer_key(args):
 CHANGES_THE_BRIEF = frozenset({
     'deploy', 'teardown', 'sections', 'roster', 'schedule', 'reap', 'approve',
     'visitor', 'demo', 'retire', 'htb', 'thm', 'backup', 'plans', 'targets', 'deck',
+    'canary',
 })
 
 

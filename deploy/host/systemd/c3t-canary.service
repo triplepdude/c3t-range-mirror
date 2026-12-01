@@ -1,0 +1,10 @@
+[Unit]
+Description=Log in to C3T as the demo account and use the shell and the desktop
+Requires=c3t.service
+After=c3t.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/flock -n /run/c3t-canary.lock /usr/local/sbin/c3tctl canary
+TimeoutStartSec=300

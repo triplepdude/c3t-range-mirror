@@ -506,8 +506,25 @@ sudo c3tctl doctor
 
 Services, this host, tonight. It checks the compose project, the API, the runner, free disk,
 sshd, user quotas, the firewall hook, the workspace image, whether any C3T unit has failed,
-and how old the newest backup is. It takes about five seconds and it is the single highest
-value thing on this page.
+how old the newest backup is and whether it has been restored, and how the last canary went.
+It takes about five seconds and it is the single highest value thing on this page.
+
+The canary is the one check that uses the range and does not merely ask after it:
+
+```
+sudo c3tctl canary
+```
+
+It logs in as the demo account the way a cadet does - ssh, the login card, a sign-in link, the
+browser shell, the browser desktop - types a command into the shell and reads the answer. It
+runs by itself at 1500 every day, eighty minutes before the first cadet tries the same thing.
+If it stops at any step, that step is in the brief and on the dashboard as action required
+now, in words that say where a cadet would be stopped. With the demo account switched off it
+has nobody to log in as, says so, and is not a failure.
+
+Everything else that needs you is on the dashboard as well as in the terminal. Sign in with
+`c3t web` and the **Range** page carries the same list as `sudo c3tctl brief`, with a red
+banner on every page while something needs action now.
 
 `sudo c3tctl doctor --network` additionally proves the isolation properties live: that two
 cadets cannot reach each other, that a workspace reaches the API and nothing else, and that a
@@ -648,6 +665,7 @@ sudo c3tctl deck list              what is published at /decks/, and when it was
 sudo c3tctl backup                 a snapshot now, rather than waiting for Sunday
 sudo c3tctl restore --verify       rehearse restoring the newest snapshot; touches nothing live
 sudo c3tctl monitor                take a health reading for the dashboard
+sudo c3tctl canary                 log in as the demo account and use the shell and desktop
 sudo c3tctl prune                  old build cache and superseded workspace images
 sudo c3tctl htb load FILE          load a reviewed Hack The Box export
 sudo c3tctl thm set a.cadet 55 --path NCL     record a TryHackMe percentage
