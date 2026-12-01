@@ -4,6 +4,7 @@ import argparse
 import base64
 import csv
 import datetime as dt
+import fcntl
 import hashlib
 import io
 import json
@@ -20,6 +21,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import ssl
+import zipfile
 
 import yaml
 
@@ -788,39 +790,203 @@ def deploy_tested(tested, sha, day):
     print(json.dumps(state, indent=2))
 
 
-def backup(offhost=False):
-    cfg = read_config()
-    base = Path('/var/lib/c3t/backups')
-    base.mkdir(parents=True, exist_ok=True, mode=0o700)
+BACKUPS = Path('/var/lib/c3t/backups')
+# /data/c3t-backup.zip inside the Gitea container: the one place its `git` user can write
+# that this host can also read.
+GITEA_DUMP = DATA / 'gitea/c3t-backup.zip'
+BACKUP_LOCK = Path('/run/c3t-backup-run.lock')
+# The newest snapshots that age alone may never remove. See prune_snapshots.
+KEEP_SNAPSHOTS = 2
+# What a restore cannot do without. A dump that lists none of these is not this database.
+BACKUP_TABLES = ('cadets', 'practices', 'attendance', 'submissions', 'audit_log')
+
+
+def complete_snapshots(base):
+    """Finished snapshots under `base`, oldest first, as (taken, path).
+
+    The name is the only thing that says a snapshot is finished: a run writes into
+    `<stamp>.partial` and renames it once everything in it has been checked.
+    """
+    found = []
+    for entry in base.iterdir() if base.is_dir() else []:
+        try:
+            taken = dt.datetime.strptime(entry.name, '%Y%m%dT%H%M%SZ').replace(tzinfo=dt.timezone.utc)
+        except ValueError:
+            continue
+        found.append((taken, entry))
+    return sorted(found)
+
+
+def backup_lock():
+    """One backup at a time, whoever started it.
+
+    The unit already runs under flock, but only the unit: `sudo c3tctl backup` from a shell
+    never took that lock. That mattered little while a run only ever added things. Now a run
+    clears the last run's wreckage first, and wreckage is indistinguishable from another
+    run's work in progress unless something guarantees there is no other run.
+    """
+    handle = BACKUP_LOCK.open('w')
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        handle.close()
+        raise ValueError('another backup is already running; let it finish') from None
+    return handle
+
+
+def check_postgres_dump(path):
+    """Refuse a database dump that a restore could not read."""
+    with path.open('rb') as stream:
+        if stream.read(5) != b'PGDMP':
+            raise ValueError(f'{path.name} is not a PostgreSQL custom-format dump')
+    # pg_restore reads the archive's own table of contents. A dump truncated by a full disk
+    # or a killed container still starts with the right five bytes.
+    #
+    # Opened a second time on purpose. The child reads the descriptor, not Python's buffer,
+    # and after the read above the descriptor is wherever the buffer stopped filling. A
+    # seek(0) that lands inside the buffer moves Python's idea of the position and leaves
+    # the descriptor where it was, so pg_restore would be handed the tail of the file.
+    with path.open('rb') as stream:
+        listing = compose('exec', '-T', 'c3t-db', 'pg_restore', '--list', stdin=stream,
+                          capture_output=True, check=False)
+    if listing.returncode != 0:
+        detail = (listing.stderr or '').strip().splitlines()
+        raise ValueError(f'{path.name} does not list: ' + (detail[-1] if detail else 'pg_restore failed'))
+    tables = {line.split()[6] for line in listing.stdout.splitlines()
+              if ' TABLE DATA ' in line and len(line.split()) > 6}
+    missing = [name for name in BACKUP_TABLES if name not in tables]
+    if missing:
+        raise ValueError(f'{path.name} carries no data for: ' + ', '.join(missing))
+
+
+def check_gitea_dump(path):
+    """Refuse a Gitea dump that a restore could not read."""
+    try:
+        with zipfile.ZipFile(path) as archive:
+            damaged = archive.testzip()
+            if damaged:
+                raise ValueError(f'{path.name}: {damaged} fails its checksum')
+            names = set(archive.namelist())
+            if 'gitea-db.sql' not in names or not archive.getinfo('gitea-db.sql').file_size:
+                raise ValueError(f'{path.name} has no database in it')
+    except (zipfile.BadZipFile, OSError) as error:
+        raise ValueError(f'{path.name} is not a readable zip: {error}') from None
+
+
+def gitea_dump(destination, attempts=3, pause=10):
+    """Gitea's supported live dump, checked, at `destination`.
+
+    Two faults met here on 15 NOV 2026 and between them cost three weeks of backups.
+
+    The first is small and will happen again. `gitea dump` packs its data directory by
+    listing it and then reading each file, and that directory holds the SQLite database.
+    While a write is in flight SQLite keeps a journal beside it, which exists for
+    milliseconds. List during a write, read after it, and the dump dies on a file that is
+    no longer there. Nothing is wrong and the next attempt succeeds, so it is retried.
+
+    The second turned one bad night into every night. The dying dump left half a zip
+    behind, `gitea dump` refuses to start when its output file exists, and the only line
+    that removed the file ran after a successful copy. So the file is removed before every
+    attempt and after every attempt, whichever way the attempt went.
+
+    `gitea dump` stays because it is Gitea's own supported way to capture a running
+    instance. Copying a live sqlite file is not a backup.
+    """
+    problem = 'no attempt was made'
+    for attempt in range(1, attempts + 1):
+        GITEA_DUMP.unlink(missing_ok=True)
+        try:
+            result = compose('exec', '-T', '--user', 'git', 'c3t-gitea', 'gitea', 'dump',
+                             '--config', '/data/gitea/conf/app.ini',
+                             '--file', '/data/c3t-backup.zip', '--tempdir', '/tmp',
+                             capture_output=True, check=False)
+            if result.returncode == 0:
+                check_gitea_dump(GITEA_DUMP)
+                shutil.copy2(GITEA_DUMP, destination)
+                return attempt
+            said = ((result.stderr or '') + (result.stdout or '')).strip().splitlines()
+            fatal = [line for line in said if '[F]' in line]
+            problem = (fatal or said or ['gitea dump exited %d' % result.returncode])[-1].strip()
+        except (ValueError, OSError) as error:
+            problem = str(error)
+        finally:
+            GITEA_DUMP.unlink(missing_ok=True)
+        if attempt < attempts:
+            print(f'Gitea dump attempt {attempt} of {attempts} failed: {problem}', file=sys.stderr)
+            time.sleep(pause)
+    raise ValueError(f'the Gitea dump failed {attempts} times running. Last: {problem}')
+
+
+def prune_snapshots(base, days, keep=KEEP_SNAPSHOTS):
+    """Remove snapshots past retention, but never the newest `keep`.
+
+    Retention was by age alone. After three weeks of failed runs both surviving snapshots
+    were older than the limit, so the first run to succeed would have deleted every backup
+    there was except the one it had just written and nobody had yet restored from. Age says
+    when a snapshot may go. It does not get to decide there should be only one.
+    """
+    snapshots = complete_snapshots(base)
+    cutoff = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days)
+    spared = {path for _, path in snapshots[-keep:]} if keep else set()
+    removed = []
+    for taken, path in snapshots:
+        if path in spared or taken >= cutoff:
+            continue
+        if path.is_dir() and not path.is_symlink() and path.resolve().parent == base.resolve():
+            shutil.rmtree(path)
+            removed.append(path.name)
+    return removed
+
+
+def take_snapshot(base, cfg):
+    """Write one snapshot under `base` and return its path. The caller holds the lock."""
+    # Holding the lock, anything still called .partial belongs to a run that died. Each one
+    # is a full database dump that no retention rule ever looked at, because retention only
+    # reads names that parse as a finished snapshot.
+    for wreck in sorted(base.glob('*.partial')):
+        if wreck.is_dir() and not wreck.is_symlink():
+            shutil.rmtree(wreck)
+            print(f'Removed an interrupted snapshot: {wreck.name}')
     stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
     folder = base / (stamp + '.partial')
     folder.mkdir(mode=0o700)
-    with (folder / 'c3t.dump').open('wb') as stream:
-        compose('exec', '-T', 'c3t-db', 'pg_dump', '-U', 'postgres', '-Fc', 'c3t', stdout=stream)
-    # SQLite uses its online backup API; copying a live Gitea sqlite file is not a backup.
-    compose('exec', '-T', '--user', 'git', 'c3t-gitea', 'gitea', 'dump',
-            '--config', '/data/gitea/conf/app.ini', '--file', '/data/c3t-backup.zip', '--tempdir', '/tmp')
-    shutil.copy2(DATA / 'gitea/c3t-backup.zip', folder / 'gitea.zip')
-    (DATA / 'gitea/c3t-backup.zip').unlink()
-    for name in ('artifacts', 'exercises', 'roster'):
-        run(['rsync', '-a', '--safe-links', str(DATA / name) + '/', str(folder / name) + '/'])
-    # Flag derivation and signing secrets are backed up separately, root-readable only.
-    run(['tar', '-czf', folder / 'secrets.tar.gz', '-C', '/etc', 'c3t'])
-    for name in ('identity-ledger.json', 'managed-users.json', 'roster-state.json', 'last-deploy.json'):
-        if (DATA / name).exists():
-            shutil.copy2(DATA / name, folder / name)
-    checksum = {p.name: file_hash(p) for p in folder.iterdir() if p.is_file()}
-    atomic_write(folder / 'SHA256.json', json.dumps(checksum, indent=2))
-    complete = base / stamp
-    folder.rename(complete)
-    cutoff = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=cfg['backup_retention_days'])
-    for old in base.iterdir():
-        try:
-            created = dt.datetime.strptime(old.name, '%Y%m%dT%H%M%SZ').replace(tzinfo=dt.timezone.utc)
-        except ValueError:
-            continue
-        if created < cutoff and old.is_dir() and not old.is_symlink() and old.resolve().parent == base.resolve():
-            shutil.rmtree(old)
+    try:
+        with (folder / 'c3t.dump').open('wb') as stream:
+            compose('exec', '-T', 'c3t-db', 'pg_dump', '-U', 'postgres', '-Fc', 'c3t', stdout=stream)
+        check_postgres_dump(folder / 'c3t.dump')
+        tries = gitea_dump(folder / 'gitea.zip')
+        if tries > 1:
+            print(f'Gitea dump succeeded on attempt {tries}.')
+        for name in ('artifacts', 'exercises', 'roster'):
+            run(['rsync', '-a', '--safe-links', str(DATA / name) + '/', str(folder / name) + '/'])
+        # Flag derivation and signing secrets are backed up separately, root-readable only.
+        run(['tar', '-czf', folder / 'secrets.tar.gz', '-C', '/etc', 'c3t'])
+        for name in ('identity-ledger.json', 'managed-users.json', 'roster-state.json', 'last-deploy.json'):
+            if (DATA / name).exists():
+                shutil.copy2(DATA / name, folder / name)
+        checksum = {p.name: file_hash(p) for p in folder.iterdir() if p.is_file()}
+        atomic_write(folder / 'SHA256.json', json.dumps(checksum, indent=2))
+        complete = base / stamp
+        folder.rename(complete)
+    except BaseException:
+        # A snapshot that is not finished is not kept. The next run starts from nothing
+        # either way, and a folder of half a backup invites somebody to restore from it.
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
+    for name in prune_snapshots(base, cfg['backup_retention_days']):
+        print(f'Removed a snapshot past retention: {name}')
+    return complete
+
+
+def backup(offhost=False):
+    cfg = read_config()
+    base = BACKUPS
+    base.mkdir(parents=True, exist_ok=True, mode=0o700)
+    lock = backup_lock()
+    try:
+        complete = take_snapshot(base, cfg)
+    finally:
+        lock.close()
     if offhost:
         # Three states, not two. null means "nobody has set this up yet" and still fails
         # loudly, because a range that believes it has off-host copies and does not is the
@@ -1353,26 +1519,59 @@ def check_platform_stamp():
     return f'installed tree matches {stamp.read_text().strip()[:12]}'
 
 
+def backup_stopped_because():
+    """Why there is no recent snapshot, as far as systemd can tell.
+
+    This said "the weekly timer is not running" whatever the cause. For three weeks in
+    November 2026 the timer ran on time every Sunday and the service it started failed, so
+    the one sentence the check offered sent whoever read it to look at the wrong unit.
+    """
+    def state(*args):
+        return run(['systemctl', *args], capture_output=True, check=False).stdout.strip()
+    if state('is-failed', 'c3t-backup.service') == 'failed':
+        return ('c3t-backup.service is failing (journalctl -u c3t-backup.service -n 30); '
+                'fix what it names, then: sudo c3tctl backup')
+    if state('is-active', 'c3t-backup.timer') != 'active':
+        return 'c3t-backup.timer is not running (sudo systemctl enable --now c3t-backup.timer)'
+    return 'the timer is scheduled but nothing has been written; try: sudo c3tctl backup'
+
+
+def snapshot_damage(folder):
+    """What is wrong with a finished snapshot, or '' if it is as it was written."""
+    try:
+        expected = json.loads((folder / 'SHA256.json').read_text())
+    except (OSError, ValueError):
+        return 'has no readable SHA256.json'
+    for name, digest in sorted(expected.items()):
+        if not (folder / name).is_file():
+            return f'has lost {name}'
+        if file_hash(folder / name) != digest:
+            return f'no longer matches its manifest: {name}'
+    return ''
+
+
 def check_backup():
-    """When the last complete snapshot was taken, and whether that is recent enough.
+    """Whether there is a recent snapshot, and whether it is still what was written.
 
     Backups run weekly now, so the threshold is nine days: a missed Sunday shows up as a
     warning on the Monday rather than a fortnight later.
+
+    The newest snapshot is also re-read against its own manifest. A backup is only worth
+    the restore it allows, and the manifest was being written every week and compared with
+    nothing.
     """
-    base = Path('/var/lib/c3t/backups')
-    stamps = []
-    for entry in base.iterdir() if base.is_dir() else []:
-        try:
-            stamps.append(dt.datetime.strptime(entry.name, '%Y%m%dT%H%M%SZ').replace(tzinfo=dt.timezone.utc))
-        except ValueError:
-            continue
-    if not stamps:
-        raise ValueError('no complete backup has ever been taken')
-    age = (dt.datetime.now(dt.timezone.utc) - max(stamps)).days
-    wording = 'today' if age == 0 else f'{age} day(s) ago'
+    snapshots = complete_snapshots(BACKUPS)
+    if not snapshots:
+        raise ValueError('no complete backup has ever been taken; run: sudo c3tctl backup')
+    taken, newest = snapshots[-1]
+    age = (dt.datetime.now(dt.timezone.utc) - taken).days
     if age > 9:
-        raise ValueError(f'newest snapshot is {age} days old; the weekly timer is not running')
-    return f'{len(stamps)} kept, newest {wording}'
+        raise ValueError(f'newest snapshot is {age} days old; ' + backup_stopped_because())
+    damage = snapshot_damage(newest)
+    if damage:
+        raise ValueError(f'newest snapshot {newest.name} {damage}; take another: sudo c3tctl backup')
+    wording = 'today' if age == 0 else f'{age} day(s) ago'
+    return f'{len(snapshots)} kept, newest {wording}, checksums match'
 
 
 def check_deck():
@@ -2281,8 +2480,13 @@ Snapshot the platform into /var/lib/c3t/backups.
 
 Contains a PostgreSQL custom-format dump, Gitea's supported live dump - not a copy of a
 running sqlite file - the artifacts, the exercise and roster checkouts and the permanent
-identity ledger. A directory is only labelled complete when it is, and finished snapshots
-carry SHA-256 manifests. Two are kept, which is the last two weeks.
+identity ledger. Both dumps are read back before the snapshot is labelled complete: the
+database dump has to list the tables a restore needs, and the Gitea zip has to pass its own
+checksums and contain a database. A run that fails removes what it wrote, and the next run
+starts clean. Finished snapshots carry SHA-256 manifests, which `c3tctl doctor` re-checks.
+
+The newest two are always kept, however old they are. Anything older than
+backup_retention_days goes, which in a normal week means exactly two on disk.
 
 Protect the destination: a backup holds flag and session credentials as well as training
 records.

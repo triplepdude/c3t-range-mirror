@@ -1353,3 +1353,349 @@ class ConsoleFirewallTests(unittest.TestCase):
         self.assertIn(f'CONSOLE_PORT = {port}', source,
                       'firewall.py and web.py must name the same console port')
         self.assertIn(f'--dport {port}', '\n'.join(written))
+
+
+def write_gitea_zip(path, database=b'CREATE TABLE user (id INTEGER);\n'):
+    import zipfile
+    with zipfile.ZipFile(path, 'w') as archive:
+        if database is not None:
+            archive.writestr('gitea-db.sql', database)
+        archive.writestr('app.ini', '[server]\n')
+        archive.writestr('repos/c3t/plans.git/HEAD', 'ref: refs/heads/main\n')
+
+
+class Completed:
+    def __init__(self, returncode=0, stdout='', stderr=''):
+        self.returncode, self.stdout, self.stderr = returncode, stdout, stderr
+
+
+class GiteaDumpSurvivesItsOwnWreckage(unittest.TestCase):
+    """One bad night must not become every night.
+
+    On 15 NOV 2026 `gitea dump` died on a SQLite journal that vanished while it was being
+    packed, and left half a zip at /data/c3t-backup.zip. `gitea dump` refuses to start when
+    its output file exists, and the only line that removed the file ran after a successful
+    copy. Every run from then on failed in two seconds on "Dump file exists", and the range
+    went three weeks without a snapshot.
+    """
+
+    JOURNAL = ('2026/11/15 07:00:33 cmd/dump.go:102:fatal() [F] Failed to include data '
+               'directory: stat /data/gitea/gitea.db-journal: no such file or directory')
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.dump = self.tmp / 'c3t-backup.zip'
+        self.destination = self.tmp / 'gitea.zip'
+        self.calls = 0
+
+    def run_dump(self, behaviour, **kwargs):
+        def fake_compose(*args, **options):
+            self.assertIn('dump', args)
+            self.calls += 1
+            # What Gitea itself does: it will not overwrite.
+            if self.dump.exists():
+                return Completed(1, stderr='cmd/dump.go:102:fatal() [F] Dump file "/data/c3t-backup.zip" exists')
+            return behaviour(self.calls)
+        with patch.object(admin, 'GITEA_DUMP', self.dump), \
+             patch.object(admin, 'compose', fake_compose), \
+             patch.object(admin.time, 'sleep', lambda seconds: None):
+            return admin.gitea_dump(self.destination, **kwargs)
+
+    def good(self, _call):
+        write_gitea_zip(self.dump)
+        return Completed(0)
+
+    def test_a_leftover_dump_does_not_stop_the_next_run(self):
+        self.dump.write_bytes(b'PK\x03\x04 half a zip from a run that died')
+        self.assertEqual(self.run_dump(self.good), 1)
+        self.assertTrue(self.destination.is_file())
+        self.assertFalse(self.dump.exists(), 'the dump is copied out, not left in Gitea\'s volume')
+
+    def test_the_journal_race_is_retried_and_the_second_attempt_stands(self):
+        def racy(call):
+            if call == 1:
+                self.dump.write_bytes(b'PK\x03\x04 truncated')
+                return Completed(1, stderr=self.JOURNAL)
+            return self.good(call)
+        self.assertEqual(self.run_dump(racy), 2)
+        self.assertEqual(self.calls, 2)
+        self.assertTrue(self.destination.is_file())
+
+    def test_a_dump_that_never_works_says_why_in_giteas_words_and_leaves_nothing(self):
+        def broken(_call):
+            self.dump.write_bytes(b'PK\x03\x04 truncated')
+            return Completed(1, stderr='[I] Dumping database...\n' + self.JOURNAL)
+        with self.assertRaises(ValueError) as caught:
+            self.run_dump(broken, attempts=3)
+        self.assertEqual(self.calls, 3)
+        self.assertIn('gitea.db-journal', str(caught.exception))
+        self.assertIn('3 times', str(caught.exception))
+        self.assertFalse(self.dump.exists(), 'this is the file that broke every later run')
+        self.assertFalse(self.destination.exists())
+
+    def test_a_zip_that_cannot_be_read_is_not_a_backup(self):
+        def garbage(_call):
+            self.dump.write_bytes(b'this is not a zip at all')
+            return Completed(0)
+        with self.assertRaises(ValueError) as caught:
+            self.run_dump(garbage, attempts=2)
+        self.assertIn('not a readable zip', str(caught.exception))
+        self.assertFalse(self.destination.exists())
+
+    def test_a_zip_with_no_database_in_it_is_not_a_backup(self):
+        def hollow(_call):
+            write_gitea_zip(self.dump, database=None)
+            return Completed(0)
+        with self.assertRaises(ValueError) as caught:
+            self.run_dump(hollow, attempts=1)
+        self.assertIn('no database', str(caught.exception))
+
+    def test_the_file_is_cleared_before_the_attempt_not_only_after_a_good_one(self):
+        # The regression itself, stated against the source: the unlink has to come before
+        # the dump in the loop, or the first failure is permanent again.
+        source = (ROOT / 'deploy/host/admin.py').read_text()
+        body = source.split('def gitea_dump(', 1)[1].split('\ndef ', 1)[0]
+        loop = body.split('for attempt in range', 1)[1]
+        self.assertLess(loop.index('GITEA_DUMP.unlink(missing_ok=True)'), loop.index("'dump'"))
+        self.assertIn('finally:', loop)
+
+
+class PostgresDumpIsChecked(unittest.TestCase):
+    """A snapshot is only called complete once its database dump has been read back."""
+
+    LISTING = '\n'.join(f'{3400 + i}; 0 {16400 + i} TABLE DATA public {name} postgres'
+                        for i, name in enumerate(admin.BACKUP_TABLES + ('notes',)))
+
+    def check(self, body, listing=None, returncode=0, stderr=''):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        path = tmp / 'c3t.dump'
+        path.write_bytes(body)
+        seen = {}
+
+        def fake_compose(*args, **options):
+            # The child must be handed the file from its first byte.
+            seen['offset'] = os.lseek(options['stdin'].fileno(), 0, os.SEEK_CUR)
+            return Completed(returncode, self.LISTING if listing is None else listing, stderr)
+        with patch.object(admin, 'compose', fake_compose):
+            admin.check_postgres_dump(path)
+        return seen
+
+    def test_a_real_dump_passes_and_is_read_from_the_start(self):
+        seen = self.check(b'PGDMP' + b'\x01' * 20000)
+        self.assertEqual(seen['offset'], 0)
+
+    def test_something_that_is_not_a_dump_is_refused_without_asking_postgres(self):
+        with self.assertRaises(ValueError) as caught:
+            self.check(b'')
+        self.assertIn('not a PostgreSQL custom-format dump', str(caught.exception))
+
+    def test_a_truncated_dump_is_refused(self):
+        with self.assertRaises(ValueError) as caught:
+            self.check(b'PGDMP' + b'\x01' * 10, listing='', returncode=1,
+                       stderr='pg_restore: error: could not read from input file: end of file')
+        self.assertIn('end of file', str(caught.exception))
+
+    def test_a_dump_of_the_wrong_database_is_refused(self):
+        with self.assertRaises(ValueError) as caught:
+            self.check(b'PGDMP' + b'\x01' * 10,
+                       listing='3401; 0 16401 TABLE DATA public notes postgres')
+        self.assertIn('cadets', str(caught.exception))
+
+
+class SnapshotsAreKeptOrRemovedDeliberately(unittest.TestCase):
+    def setUp(self):
+        self.base = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.base, True)
+
+    def snapshot(self, days_old, suffix=''):
+        taken = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days_old, minutes=5)
+        folder = self.base / (taken.strftime('%Y%m%dT%H%M%SZ') + suffix)
+        folder.mkdir()
+        (folder / 'c3t.dump').write_bytes(b'PGDMP')
+        return folder
+
+    def test_after_a_long_outage_the_last_good_snapshot_outlives_the_new_one(self):
+        # Exactly the state on 1 DEC 2026: two snapshots, both past 14 days, and a new one.
+        oldest, last_good, fresh = self.snapshot(30), self.snapshot(23), self.snapshot(0)
+        removed = admin.prune_snapshots(self.base, days=14)
+        self.assertEqual(removed, [oldest.name])
+        self.assertTrue(last_good.is_dir(), 'age alone must not leave a single untested snapshot')
+        self.assertTrue(fresh.is_dir())
+
+    def test_a_normal_week_still_keeps_two(self):
+        gone, kept, fresh = self.snapshot(14), self.snapshot(7), self.snapshot(0)
+        admin.prune_snapshots(self.base, days=14)
+        self.assertFalse(gone.exists())
+        self.assertEqual(sorted(p.name for p in self.base.iterdir()), sorted([kept.name, fresh.name]))
+
+    def test_snapshots_inside_retention_are_all_kept(self):
+        for age in (10, 6, 3, 0):
+            self.snapshot(age)
+        self.assertEqual(admin.prune_snapshots(self.base, days=14), [])
+        self.assertEqual(len(list(self.base.iterdir())), 4)
+
+    def test_only_finished_snapshots_are_ever_candidates(self):
+        self.snapshot(40), self.snapshot(30), self.snapshot(0)
+        partial = self.snapshot(50, '.partial')
+        keepsake = self.base / 'audit-noop-20261012.jsonl.gz'
+        keepsake.write_bytes(b'x')
+        admin.prune_snapshots(self.base, days=14)
+        self.assertTrue(partial.is_dir(), 'pruning is by name; clearing wreckage is take_snapshot\'s job')
+        self.assertTrue(keepsake.is_file())
+
+    def test_a_symlink_named_like_a_snapshot_is_not_followed(self):
+        elsewhere = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, elsewhere, True)
+        (elsewhere / 'precious').write_text('x')
+        taken = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=60)
+        (self.base / taken.strftime('%Y%m%dT%H%M%SZ')).symlink_to(elsewhere)
+        self.snapshot(3), self.snapshot(0)
+        admin.prune_snapshots(self.base, days=14)
+        self.assertTrue((elsewhere / 'precious').is_file())
+
+
+class TakingASnapshot(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.base = self.tmp / 'backups'
+        self.base.mkdir()
+        self.data = self.tmp / 'srv'
+        (self.data / 'gitea').mkdir(parents=True)
+        (self.data / 'identity-ledger.json').write_text('{}')
+        self.gitea_fails = False
+
+    def take(self):
+        dump = self.data / 'gitea/c3t-backup.zip'
+
+        def fake_compose(*args, **options):
+            if 'pg_dump' in args:
+                options['stdout'].write(b'PGDMP' + b'\x00' * 64)
+                return Completed(0)
+            if 'pg_restore' in args:
+                return Completed(0, PostgresDumpIsChecked.LISTING)
+            if self.gitea_fails:
+                dump.write_bytes(b'PK half')
+                return Completed(1, stderr='[F] Failed to include data directory')
+            write_gitea_zip(dump)
+            return Completed(0)
+
+        def fake_run(argv, **options):
+            argv = [str(a) for a in argv]
+            if argv[0] == 'rsync':
+                Path(argv[-1]).mkdir(parents=True, exist_ok=True)
+            elif argv[0] == 'tar':
+                Path(argv[2]).write_bytes(b'secrets')
+            return Completed(0)
+        with patch.object(admin, 'DATA', self.data), patch.object(admin, 'GITEA_DUMP', dump), \
+             patch.object(admin, 'compose', fake_compose), patch.object(admin, 'run', fake_run), \
+             patch.object(admin.time, 'sleep', lambda seconds: None), \
+             patch.object(admin, 'atomic_write', lambda path, body, mode=0o600: Path(path).write_text(body)):
+            return admin.take_snapshot(self.base, {'backup_retention_days': 14})
+
+    def test_a_finished_snapshot_holds_both_dumps_and_a_manifest_that_matches(self):
+        complete = self.take()
+        self.assertRegex(complete.name, r'^\d{8}T\d{6}Z$')
+        manifest = json.loads((complete / 'SHA256.json').read_text())
+        for name in ('c3t.dump', 'gitea.zip', 'secrets.tar.gz', 'identity-ledger.json'):
+            self.assertIn(name, manifest)
+        self.assertEqual(admin.snapshot_damage(complete), '')
+
+    def test_a_run_that_fails_leaves_no_half_snapshot_and_no_dump_file(self):
+        self.gitea_fails = True
+        with self.assertRaises(ValueError):
+            self.take()
+        self.assertEqual(list(self.base.iterdir()), [],
+                         'three of these, each a full database dump, were found on 1 DEC 2026')
+        self.assertFalse((self.data / 'gitea/c3t-backup.zip').exists())
+
+    def test_wreckage_from_runs_that_died_is_cleared_first(self):
+        for name in ('20261115T070032Z.partial', '20261122T070032Z.partial'):
+            (self.base / name).mkdir()
+            (self.base / name / 'c3t.dump').write_bytes(b'PGDMP')
+        complete = self.take()
+        self.assertEqual([p.name for p in self.base.iterdir()], [complete.name])
+
+    def test_two_backups_cannot_run_at_once(self):
+        lock = self.tmp / 'backup.lock'
+        with patch.object(admin, 'BACKUP_LOCK', lock):
+            held = admin.backup_lock()
+            try:
+                with self.assertRaises(ValueError) as caught:
+                    admin.backup_lock()
+                self.assertIn('already running', str(caught.exception))
+            finally:
+                held.close()
+            admin.backup_lock().close()
+
+
+class DoctorSaysWhyThereIsNoBackup(unittest.TestCase):
+    """The check said "the weekly timer is not running" for every cause.
+
+    From 15 NOV 2026 the timer ran on time each Sunday and the service failed. The one
+    sentence on offer pointed at the unit that was working.
+    """
+
+    def setUp(self):
+        self.base = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.base, True)
+
+    def snapshot(self, days_old):
+        taken = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days_old, minutes=5)
+        folder = self.base / taken.strftime('%Y%m%dT%H%M%SZ')
+        folder.mkdir()
+        (folder / 'c3t.dump').write_bytes(b'PGDMP and the rest')
+        (folder / 'SHA256.json').write_text(json.dumps(
+            {'c3t.dump': admin.file_hash(folder / 'c3t.dump')}))
+        return folder
+
+    def check(self, service='inactive', timer='active'):
+        def fake_run(argv, **kwargs):
+            if argv[:2] == ['systemctl', 'is-failed']:
+                return Completed(0, service + '\n')
+            if argv[:2] == ['systemctl', 'is-active']:
+                return Completed(0, timer + '\n')
+            raise AssertionError(argv)
+        with patch.object(admin, 'BACKUPS', self.base), patch.object(admin, 'run', fake_run):
+            return admin.check_backup()
+
+    def test_a_failing_service_is_named_as_the_service(self):
+        self.snapshot(23)
+        with self.assertRaises(ValueError) as caught:
+            self.check(service='failed')
+        message = str(caught.exception)
+        self.assertIn('23 days old', message)
+        self.assertIn('c3t-backup.service is failing', message)
+        self.assertNotIn('timer is not running', message)
+        self.assertIn('sudo c3tctl backup', message, 'a failure with no remedy is a complaint')
+
+    def test_a_stopped_timer_is_named_as_the_timer(self):
+        self.snapshot(12)
+        with self.assertRaises(ValueError) as caught:
+            self.check(timer='inactive')
+        self.assertIn('c3t-backup.timer is not running', str(caught.exception))
+
+    def test_a_recent_snapshot_passes_and_says_it_was_read_back(self):
+        self.snapshot(8), self.snapshot(1)
+        self.assertEqual(self.check(), '2 kept, newest 1 day(s) ago, checksums match')
+
+    def test_a_recent_snapshot_that_has_changed_since_fails(self):
+        folder = self.snapshot(1)
+        (folder / 'c3t.dump').write_bytes(b'PGDMP and something else')
+        with self.assertRaises(ValueError) as caught:
+            self.check()
+        self.assertIn('no longer matches its manifest: c3t.dump', str(caught.exception))
+
+    def test_a_recent_snapshot_that_lost_a_file_fails(self):
+        folder = self.snapshot(1)
+        (folder / 'c3t.dump').unlink()
+        with self.assertRaises(ValueError) as caught:
+            self.check()
+        self.assertIn('has lost c3t.dump', str(caught.exception))
+
+    def test_no_snapshot_at_all_says_how_to_take_one(self):
+        with self.assertRaises(ValueError) as caught:
+            self.check()
+        self.assertIn('sudo c3tctl backup', str(caught.exception))
