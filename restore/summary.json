@@ -1,11 +1,11 @@
 {
-  "taken_at": "2026-11-29T08:00:20+00:00",
+  "taken_at": "2026-12-01T22:42:04+00:00",
   "host": "bitsforeveryone",
-  "platform_commit": "4eab4e5c91c429d9b3098d24a4199f262a2f50ab",
+  "platform_commit": "fc565bd02d74d243fb12e171b9bf90f5fa9acbbd",
   "row_counts": {
     "cadets": 34,
-    "practices": 107,
-    "tasks": 502,
+    "practices": 111,
+    "tasks": 526,
     "attendance": 78,
     "submissions": 6,
     "notes": 1,
