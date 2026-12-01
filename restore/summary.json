@@ -1,7 +1,7 @@
 {
-  "taken_at": "2026-12-01T23:50:55+00:00",
+  "taken_at": "2026-12-01T23:57:41+00:00",
   "host": "bitsforeveryone",
-  "platform_commit": "e675c04bd750d175684335a27f9f903f2462ae1a",
+  "platform_commit": "f6f45b9f38f7277d37187a37c045f4589ca8ee3d",
   "row_counts": {
     "cadets": 34,
     "practices": 111,
