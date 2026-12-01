@@ -608,3 +608,88 @@ def test_a_write_that_runs_out_of_quota_leaves_nothing_behind(tmp_path, monkeypa
         api.store_artifact(_artifact())
     assert refused.value.status_code == 507
     assert list(tmp_path.iterdir()) == []
+
+
+# The staff brief on the dashboard. In November 2026 it said a backup had failed, under
+# ACTION REQUIRED NOW, for three weeks - in three places, all of them terminals nobody opened.
+BRIEF = {'at': '2026-12-01T17:41:00-05:00', 'hidden': 2, 'items': [
+    {'urgency': 'now', 'kind': 'platform', 'summary': 'c3t-backup.service failed',
+     'detail': 'The unit will not retry without intervention.', 'do': 'journalctl -u c3t-backup.service -n 50'},
+    {'urgency': 'now', 'kind': 'review', 'summary': '1 hand-in(s) waiting for a sign-off',
+     'detail': 's.leaderb task 1', 'do': ''},
+    {'urgency': 'soon', 'kind': 'attendance', 'summary': '8 practice night(s) with no attendance confirmed',
+     'detail': '', 'do': 'c3t roster confirm'},
+    {'urgency': 'later', 'kind': 'platform', 'summary': 'Shared demo account is enabled', 'detail': '', 'do': ''},
+]}
+
+def staff(*roles):
+    return {'uid': 'l.sabetta', 'section': 'black', 'roles': list(roles)}
+
+def test_the_brief_is_grouped_by_urgency_in_the_order_it_should_be_read():
+    shaped = web.shape_brief(BRIEF, web.now())
+    assert [level for level, _, _ in shaped['groups']] == ['now', 'soon', 'later']
+    assert len(shaped['now']) == 2 and shaped['count'] == 4 and shaped['hidden'] == 2
+    assert not shaped['stale']
+    assert web.shape_brief({'items': []}, web.now())['groups'] == []
+
+def test_command_staff_see_what_needs_action_on_every_page_they_open():
+    html = web.render('Sabetta', {}, actor=staff('cic'), brief=web.shape_brief(BRIEF, web.now())).body.decode()
+    assert '2 things need action now' in html
+    assert 'c3t-backup.service failed' in html and 'and 1 more' in html
+    assert 'href="/range"' in html
+
+def test_one_thing_is_one_thing():
+    one = {'items': BRIEF['items'][:1]}
+    html = web.render('Sabetta', {}, actor=staff('xo'), brief=web.shape_brief(one, web.now())).body.decode()
+    assert '1 thing needs action now' in html and 'more' not in html.split('action now')[1].split('</p>')[0]
+
+def test_the_range_page_carries_the_whole_list_with_the_command_for_each():
+    html = web.render('Range operations', {'show_brief': True}, actor=staff('xo'),
+                      brief=web.shape_brief(BRIEF, web.now())).body.decode()
+    for text in ('Waiting on you', 'Action required now', 'Before tonight', 'When time allows',
+                 'journalctl -u c3t-backup.service -n 50', 's.leaderb task 1', '2 already hidden'):
+        assert text in html, text
+    assert 'things need action now' not in html, 'not said twice on the page that lists them'
+
+def test_a_brief_that_stopped_updating_says_so_instead_of_looking_empty():
+    shaped = web.shape_brief({'items': []}, web.now() - timedelta(minutes=21))
+    assert shaped['stale']
+    html = web.render('Range operations', {'show_brief': True}, actor=staff('cic'), brief=shaped).body.decode()
+    assert 'The brief has stopped updating' in html
+    assert 'c3t-plans.timer' in html
+
+def test_a_range_page_with_no_brief_published_says_how_to_get_one():
+    html = web.render('Range operations', {'show_brief': True}, actor=staff('cic')).body.decode()
+    assert 'has not published a brief yet' in html
+
+def test_the_brief_is_read_for_command_staff_and_for_nobody_else():
+    class Conn:
+        def __init__(self):
+            self.asked = 0
+        def execute(self, sql, *args):
+            self.asked += 1
+            assert "name='brief'" in sql
+            return type('Rows', (), {'fetchone': lambda rows: {'data': BRIEF, 'checked_at': web.now()}})()
+    for roles, allowed in ((('cic',), True), (('xo',), True), (('platform_owner',), True),
+                           (('section_leader',), False), ((), False), (('cic', 'guest'), False)):
+        conn = Conn()
+        assert (web.brief_for(conn, staff(*roles)) is not None) == allowed, roles
+        assert (conn.asked > 0) == allowed, 'its items name cadets; it is not even read for anybody else'
+    assert web.brief_for(Conn(), None) is None
+
+def test_the_projector_page_gets_a_count_of_platform_problems_and_never_an_item():
+    assert queries.platform_problems(BRIEF) == 1, 'platform and now: not the hand-in, not the later item'
+    assert queries.platform_problems(None) == 0 and queries.platform_problems({'items': 'nonsense'}) == 0
+    data = {'practice': None, 'sections': [], 'assessment': False,
+            'health': {'disk_free_percent': 80, 'running_instances': 0}, 'platform_problems': 1}
+    html = web.render('Tonight', data).body.decode()
+    assert 'Platform: 1 problem needs staff' in html
+    assert 'backup' not in html and 'leaderb' not in html
+    data['platform_problems'] = 0
+    assert 'Platform:' not in web.render('Tonight', data).body.decode()
+
+def test_the_browser_console_is_linked_from_the_page_a_sign_in_lands_on():
+    # It was built, tested and proxied, and nothing anywhere linked to it.
+    html = web.render('Cadet', {}, actor=cadet()).body.decode()
+    assert '<a href="/console">Console</a>' in html
+    assert web.LANDINGS['console'] == '/console'

@@ -3068,6 +3068,8 @@ The CIC gets the new records in their login banner; this is the whole file.""")
         forever = args.clear is None and args.remove is not None
         fresh = args.refresh or args.json or wanted is not None
         payload = attention.refresh() if fresh else attention.stored()
+        if args.restore and not fresh:
+            attention.publish(payload)
         if args.clear is not None and args.remove is not None:
             raise ValueError('--clear snoozes and --remove removes; pick one')
         if wanted is not None:
@@ -3084,6 +3086,9 @@ The CIC gets the new records in their login banner; this is the whole file.""")
             else:
                 print(f'Cleared {added} item(s) for {args.days} day(s). '
                       'They come back by themselves.')
+            # The dashboard shows the same list and should not go on showing this for the
+            # five minutes until the next recomputation.
+            attention.publish(payload)
         if args.json:
             # The menu reads this, so it must see what a person reading the brief sees.
             # Emitting every item and leaving the filtering to the caller is how an

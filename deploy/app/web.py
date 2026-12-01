@@ -33,11 +33,43 @@ app.mount('/static',StaticFiles(directory=ROOT/'static'),name='static')
 templates = Environment(loader=FileSystemLoader(ROOT/'templates'),autoescape=select_autoescape(['html']))
 PUBLIC_CACHE = None
 
-def render(title, data=None, *, actor=None, stale=False, error=None, projector=False, status=200):
+def render(title, data=None, *, actor=None, stale=False, error=None, projector=False, status=200, brief=None):
     html = templates.get_template('dashboard.html').render(title=title,data=data or {},actor=actor,
-               stale=stale,error=error,projector=projector,generated=now())
+               stale=stale,error=error,projector=projector,generated=now(),brief=brief)
     return HTMLResponse(html,status_code=status,headers={'Cache-Control':'no-store','Referrer-Policy':'no-referrer',
                          'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; frame-ancestors 'none'; base-uri 'none'"})
+
+# The staff brief, on the page that is already open.
+#
+# The host computes one list of everything waiting on the XO and the CIC and used to show it
+# in three places, all of them terminals. In November 2026 it said a backup had failed, under
+# ACTION REQUIRED NOW, for three weeks, to nobody. It is published into health_state now and
+# drawn here for the same people `c3tctl brief` is written for.
+#
+# A brief that stopped being recomputed looks exactly like a brief with nothing in it, which
+# is the worst thing it could look like. The host refreshes it every five minutes; past
+# twenty the page says so instead of showing an old list as if it were the current one.
+BRIEF_STALE_AFTER = timedelta(minutes=20)
+BRIEF_LEVELS = (('now', 'Action required now'), ('soon', 'Before tonight'), ('later', 'When time allows'))
+
+def shape_brief(data, checked_at, at=None):
+    rows = [row for row in ((data or {}).get('items') or []) if isinstance(row, dict) and row.get('summary')]
+    groups = [(level, heading, [row for row in rows if row.get('urgency') == level]) for level, heading in BRIEF_LEVELS]
+    return {'groups': [group for group in groups if group[2]],
+            'now': [row for row in rows if row.get('urgency') == 'now'],
+            'count': len(rows), 'hidden': int((data or {}).get('hidden') or 0), 'checked_at': checked_at,
+            'stale': checked_at is None or (at or now()) - checked_at > BRIEF_STALE_AFTER}
+
+def brief_for(conn, actor):
+    """The brief, for the people it is written for. None for everybody else.
+
+    Command staff and the platform owner only: its items name cadets, and the same rule
+    already guards the range page it links to.
+    """
+    if not actor or not is_admin(actor):
+        return None
+    row = conn.execute("SELECT data,checked_at FROM health_state WHERE name='brief'").fetchone()
+    return shape_brief(row['data'], row['checked_at']) if row else None
 
 def api_available():
     try:
@@ -214,7 +246,7 @@ def tonight(request: Request):
 # Where a sign-in link is allowed to land. An allowlist and not a path, because `next` comes
 # out of a URL a cadet was handed and an open redirect on a page that mints session cookies is
 # how a credential ends up somewhere else.
-LANDINGS = {'detail': '/detail/', 'drop': '/drop'}
+LANDINGS = {'detail': '/detail/', 'drop': '/drop', 'console': '/console'}
 
 @app.get('/auth/{token}')
 def exchange(token: str, request: Request, next: str = 'detail'):
@@ -252,6 +284,7 @@ def detail(request: Request, path: str='', section: str | None=None, uid: str | 
     try:
         with db() as conn:
             a = signed_actor(request,conn)
+            brief = brief_for(conn,a)
             route = request.url.path.removeprefix('/detail').strip('/') or 'self'
             if route=='self':
                 route = 'cadet/'+a['uid']
@@ -274,7 +307,7 @@ def detail(request: Request, path: str='', section: str | None=None, uid: str | 
                         'attendance':conn.execute('SELECT * FROM attendance WHERE uid=%s ORDER BY practice_id',(uid,)).fetchall(),
                         'notes':conn.execute('SELECT * FROM notes WHERE uid=%s ORDER BY practice_id',(uid,)).fetchall(),
                         'artifacts':conn.execute('SELECT DISTINCT practice_id,task_id,artifact_hash FROM submissions WHERE uid=%s AND artifact_hash IS NOT NULL',(uid,)).fetchall()}
-                return render(c['full_name'],data,actor=a,stale=stale)
+                return render(c['full_name'],data,actor=a,stale=stale,brief=brief)
             if route.startswith('section/'):
                 section = route.split('/',1)[1]
                 if not is_staff(a) or (not is_admin(a) and section!=a['section']):
@@ -283,12 +316,12 @@ def detail(request: Request, path: str='', section: str | None=None, uid: str | 
                 data = {'practice':p['id'],'section_grid':True,
                         'grid_tasks':conn.execute('SELECT task_id,text,tier FROM tasks WHERE practice_id=%s ORDER BY task_id',(p['id'],)).fetchall(),
                         'progress':[queries.progress(conn,p,c) for c in queries.scoped_cadets(conn,a,section)],'attendance':queries.roster(conn,p,a,section)['roster']}
-                return render(section.upper()+' section',data,actor=a,stale=stale)
+                return render(section.upper()+' section',data,actor=a,stale=stale,brief=brief)
             if route=='async':
                 data = queries.async_rows(conn,a,request.query_params.get('window_id'))
                 data['windows'] = conn.execute('SELECT * FROM htb_windows ORDER BY opens').fetchall()
                 data['thm_history'] = [row for c in queries.scoped_cadets(conn,a) for row in conn.execute('SELECT uid,path,percent,reported_at,source,set_by FROM thm_progress WHERE uid=%s ORDER BY reported_at',(c['uid'],)).fetchall()]
-                return render('Asynchronous training',data,actor=a,stale=stale)
+                return render('Asynchronous training',data,actor=a,stale=stale,brief=brief)
             if route=='season':
                 if not is_staff(a):
                     raise HTTPException(403,'Season reporting is for Section Leaders and command staff.')
@@ -297,17 +330,19 @@ def detail(request: Request, path: str='', section: str | None=None, uid: str | 
                 practices = conn.execute('SELECT DISTINCT date FROM practices ORDER BY date').fetchall()
                 # One report per practice date retains historic attendance and timing.
                 data = {'reports':[queries.report(conn,a,str(p['date'])) for p in practices]}
-                return render('Season',data,actor=a,stale=stale)
+                return render('Season',data,actor=a,stale=stale,brief=brief)
             if route=='range':
                 if not is_admin(a):
                     raise HTTPException(403,'Range operations are restricted to command staff and platform owner.')
-                data = {'health':conn.execute('SELECT * FROM health_state ORDER BY name').fetchall(),
+                # The brief is drawn as a list above; as a block of JSON under it, it is noise.
+                data = {'health':conn.execute("SELECT * FROM health_state WHERE name<>'brief' ORDER BY name").fetchall(),
+                        'show_brief':True,
                         'instances':conn.execute('SELECT * FROM instances WHERE destroyed_at IS NULL AND expires_at>now() ORDER BY expires_at').fetchall()}
-                return render('Range operations',data,actor=a,stale=stale)
+                return render('Range operations',data,actor=a,stale=stale,brief=brief)
             if route=='exercises':
                 data = {'exercises':conn.execute("SELECT id,date,lesson,kind,definition IS NOT NULL deployed,definition->>'opens' opens,definition->>'closes' closes,deployed_at FROM practices ORDER BY date").fetchall(),
                         'health':conn.execute("SELECT * FROM health_state WHERE name='verifier_ci'").fetchall() if is_staff(a) else []}
-                return render('Exercises',data,actor=a,stale=stale)
+                return render('Exercises',data,actor=a,stale=stale,brief=brief)
             raise HTTPException(404,'No such dashboard page')
     except HTTPException as exc:
         return render('Dashboard',error=exc.detail,stale=stale,status=exc.status_code)

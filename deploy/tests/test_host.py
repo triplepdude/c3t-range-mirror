@@ -2084,3 +2084,78 @@ class TheRestoreDocumentSaysWhatTheRehearsalDoes(unittest.TestCase):
         parser_text = (ROOT / 'deploy/host/admin.py').read_text()
         for flag in sorted(set(re.findall(r'c3tctl restore (--[a-z-]+)', self.GUIDE))):
             self.assertIn(f"'{flag}'", parser_text, flag)
+
+
+attention = module('host_attention_tests', ROOT / 'deploy/host/attention.py')
+
+
+class TheBriefReachesTheDashboard(unittest.TestCase):
+    """It said a backup had failed for three weeks, in three places, all of them terminals."""
+
+    PAYLOAD = {'at': '2026-12-01T17:41:00-05:00', 'items': [
+        {'urgency': 'now', 'kind': 'platform', 'summary': 'c3t-backup.service failed', 'detail': '', 'do': ''},
+        {'urgency': 'later', 'kind': 'platform', 'summary': 'Shared demo account is enabled', 'detail': '', 'do': ''}]}
+
+    def publish(self, acknowledged=(), fails=False):
+        sent = []
+
+        def fake_request(path, data=None, runner=False):
+            if fails:
+                raise RuntimeError(path + ': service unavailable')
+            sent.append((path, data))
+            return {'recorded': True}
+        live = {attention.key(row): {'until': None} for row in self.PAYLOAD['items']
+                if row['summary'] in acknowledged}
+        with patch.object(attention, 'request', fake_request), \
+             patch.object(attention, 'acknowledged', lambda now=None: live):
+            return attention.publish(self.PAYLOAD), sent
+
+    def test_the_list_is_posted_where_the_dashboard_reads_it(self):
+        ok, sent = self.publish()
+        self.assertTrue(ok)
+        (path, body), = sent
+        self.assertEqual(path, '/internal/health-state')
+        self.assertEqual(body['name'], 'brief')
+        self.assertEqual([row['summary'] for row in body['data']['items']],
+                         ['c3t-backup.service failed', 'Shared demo account is enabled'])
+
+    def test_an_item_somebody_cleared_is_cleared_on_the_dashboard_too(self):
+        _, sent = self.publish(acknowledged=('Shared demo account is enabled',))
+        data = sent[0][1]['data']
+        self.assertEqual([row['summary'] for row in data['items']], ['c3t-backup.service failed'])
+        self.assertEqual(data['hidden'], 1)
+
+    def test_an_api_that_is_down_does_not_break_the_brief(self):
+        ok, sent = self.publish(fails=True)
+        self.assertFalse(ok)
+        self.assertEqual(sent, [])
+
+    def test_every_refresh_publishes(self):
+        source = (ROOT / 'deploy/host/attention.py').read_text()
+        body = source.split('def refresh(', 1)[1].split('\ndef ', 1)[0]
+        self.assertIn('publish(payload)', body)
+
+
+class TheBriefNoticesABackupThatIsNotHappening(unittest.TestCase):
+    """A failed unit was already reported. A timer that never fires fails nothing."""
+
+    def platform(self, ages):
+        base = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, base, True)
+        for age in ages:
+            taken = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=age, minutes=5)
+            (base / taken.strftime('%Y%m%dT%H%M%SZ')).mkdir()
+        (base / '20261129T070026Z.partial').mkdir()
+        quiet = type('R', (), {'stdout': '', 'returncode': 0})()
+        with patch.object(attention, 'BACKUPS', base), \
+             patch.object(attention.subprocess, 'run', lambda *a, **k: quiet):
+            return [row['summary'] for row in attention.platform() if 'backup' in row['summary']]
+
+    def test_a_recent_snapshot_says_nothing(self):
+        self.assertEqual(self.platform([30, 2]), [])
+
+    def test_a_stale_one_is_action_required_and_says_how_old(self):
+        self.assertEqual(self.platform([30, 23]), ['The newest backup is 23 days old'])
+
+    def test_a_half_written_snapshot_does_not_count_as_one(self):
+        self.assertEqual(self.platform([]), ['There is no backup of this range'])

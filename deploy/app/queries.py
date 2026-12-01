@@ -295,6 +295,15 @@ def report(conn, actor, day=None, week=False):
               'Behind / missing deliverable: '+(', '.join(behind) or 'none'), 'Guest records are separate and excluded from team timing.']
     return {'begin':begin,'end':end,'nights':nights,'behind':behind,'text':'\n'.join(lines)}
 
+def platform_problems(brief):
+    """How many things are wrong with the platform itself right now, from the staff brief.
+
+    Platform items only - a failed unit, a stale backup, a full disk. The brief's other
+    items are about people, and this number goes on a page nobody signs in to see.
+    """
+    return sum(1 for row in ((brief or {}).get('items') or [])
+               if isinstance(row, dict) and row.get('kind') == 'platform' and row.get('urgency') == 'now')
+
 def public_snapshot(conn):
     try:
         p = practice(conn)
@@ -321,6 +330,11 @@ def public_snapshot(conn):
                 section[key] = None
     health = conn.execute("SELECT data,checked_at FROM health_state WHERE name='range'").fetchone()
     raw = health['data'] if health else {}
+    # A count and nothing else. The brief's items name cadets and this page is the one
+    # nobody signs in to see; "the platform has a problem" is safe to put on a projector,
+    # and a room that can see it is a room in which somebody asks.
+    brief = conn.execute("SELECT data FROM health_state WHERE name='brief'").fetchone()
+    problems = platform_problems(brief['data'] if brief else None)
     window = conn.execute('SELECT * FROM htb_windows WHERE opens<=%s AND closes>=%s ORDER BY opens DESC LIMIT 1',(local_date(),local_date())).fetchone()
     asynchronous = []
     if window:
@@ -346,4 +360,5 @@ def public_snapshot(conn):
             'sections':sections,'assessment':assessment,
             'async_window':window['id'] if window else None,'async_sections':asynchronous,
             'timeline':timeline,'countdown':countdown,
-            'health':{k:raw.get(k) for k in ('disk_free_percent','running_instances')},'health_checked':health['checked_at'] if health else None}
+            'health':{k:raw.get(k) for k in ('disk_free_percent','running_instances')},'health_checked':health['checked_at'] if health else None,
+            'platform_problems':problems}

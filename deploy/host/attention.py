@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import DATA, atomic_write, read_config, request
 
 STATE = DATA / 'attention.json'
+BACKUPS = Path('/var/lib/c3t/backups')
 # Acknowledged items. A brief is computed, never stored, so "clear this" cannot mean delete a
 # row - there is no row. It means: I have seen this one, stop showing it to me until it
 # changes. The key is the kind and the summary together, so a pull request that gets a new
@@ -272,6 +273,24 @@ def platform():
     except Exception:                                              # noqa: BLE001
         pass
     try:
+        # A backup that is merely not happening. The failed-unit line above covers a run that
+        # died; it says nothing about a timer somebody disabled, which fails nothing at all.
+        taken = []
+        for entry in BACKUPS.iterdir():
+            try:
+                taken.append(dt.datetime.strptime(entry.name, '%Y%m%dT%H%M%SZ').replace(tzinfo=dt.timezone.utc))
+            except ValueError:
+                continue
+        age = (dt.datetime.now(dt.timezone.utc) - max(taken)).days if taken else None
+        if age is None or age > 9:
+            out.append(item('now', 'platform',
+                            'There is no backup of this range' if age is None
+                            else f'The newest backup is {age} days old',
+                            'Snapshots are weekly. Past nine days a Sunday has been missed.',
+                            'sudo c3tctl doctor   # says why, then: sudo c3tctl backup'))
+    except Exception:                                              # noqa: BLE001
+        pass
+    try:
         import shutil
         disk = shutil.disk_usage(DATA)
         free = round(100 * disk.free / disk.total, 1)
@@ -461,7 +480,31 @@ def refresh(today=None):
         os.chown(STATE, 0, grp.getgrnam('c3t-admin').gr_gid)
     except (KeyError, PermissionError, OSError):
         pass
+    publish(payload)
     return payload
+
+
+def publish(payload):
+    """Give the dashboard the same list, for whoever never opens a terminal.
+
+    The three places that showed this list were all terminals: the login banner, the `c3t`
+    menu and `c3tctl brief`. In November 2026 it carried "c3t-backup.service failed" under
+    ACTION REQUIRED NOW for three weeks, correctly, and was read by nobody, because nobody
+    who could act on it logged in over SSH in that time. The dashboard is the page that is
+    already open on a practice night.
+
+    Only what survives acknowledgement is sent, so a cleared item is cleared everywhere.
+    Never allowed to fail the refresh it follows: the list is already written where the
+    banner reads it, and a dashboard that could not be told is a stale page, not a broken
+    brief.
+    """
+    try:
+        shown, hidden = visible(payload)
+        request('/internal/health-state',
+                {'name': 'brief', 'data': {'at': payload.get('at'), 'items': shown, 'hidden': hidden}})
+        return True
+    except Exception:                                              # noqa: BLE001
+        return False
 
 
 def stored():
