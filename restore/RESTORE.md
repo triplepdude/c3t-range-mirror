@@ -72,6 +72,10 @@ in it, which is why the empty Gitea is moved aside first.
 
     sudo rsync -a /var/lib/c3t/backups/NAME/artifacts/ /srv/c3t/artifacts/
     sudo tar -xzf /var/lib/c3t/backups/NAME/secrets.tar.gz -C /etc
+    for home in /var/lib/c3t/backups/NAME/homes/*.tar.gz; do
+        user=$(basename "$home" .tar.gz)
+        sudo mkdir -p "/srv/c3t/workspaces/$user" && sudo tar -xzf "$home" -C "/srv/c3t/workspaces/$user"
+    done
     sudo $C up -d
     sudo c3tctl restore --compare --snapshot NAME
     sudo c3tctl roster sync && sudo c3tctl doctor
@@ -79,6 +83,10 @@ in it, which is why the empty Gitea is moved aside first.
 The secrets go back a second time because the gitea phase of `deploy.sh` wrote tokens for
 the empty Gitea that is now set aside. --compare counts every table in the live database
 against the counts recorded in the snapshot and names any that differ.
+
+The homes are one archive per cadet and unpack with their ownership intact. They hold a
+cadet's work and not their downloads: files over 50 MB and anything under `.cache` were
+left out when the snapshot was taken, and `homes.json` beside them says what else was.
 
 ### What has been rehearsed, and what has not
 
