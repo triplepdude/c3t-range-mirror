@@ -217,7 +217,7 @@ it lives in your home directory, and it survives every rebuild.
 | The target will not come up | `c3t reset`, then `c3t start`. Then tell your Section Leader |
 | A checker says no and you are sure | `c3t upload` the evidence and tell your SL. A human can override any verifier |
 | You ran out of disk | `du -sh ~/*`, delete what is big, then `c3t reset` |
-| You deleted something important | Your home is backed up weekly, not continuously. Tell the XO today, not next week |
+| You deleted something important | Your home is backed up on Sunday mornings, not continuously, and the two newest copies are kept. Files over 50 MB and anything under `.cache` are not in it. Tell the XO today, not next week |
 | The whole range is down | Your Section Leader has the paper version of tonight's PE. The night goes ahead |
 """,
 }
@@ -650,9 +650,18 @@ they are in today, so an old report does not change when the roster does.
 | Public rebuild seed | Sunday 0300 | Forever, in git history |
 | Off-host copy | Sunday 0400, if configured | As long as the destination keeps it |
 
-The snapshot is a Postgres dump, Gitea's own dump, the artifacts, the checkouts and the
-secrets. It holds every cadet's record and the secret their flags derive from. Protect the
-destination accordingly.
+The snapshot is a Postgres dump, Gitea's own dump, the artifacts, the checkouts, the secrets,
+and one archive per cadet of their home directory. It holds every cadet's record, their work
+and the secret their flags derive from. Protect the destination accordingly.
+
+A home archive is a cadet's work, not their downloads: files over 50 MB and anything under
+`.cache` are left out, and a home with more than 2 GB of the rest is skipped and named in the
+run's output. To give a cadet a file back:
+
+```
+sudo tar -tzf /var/lib/c3t/backups/NAME/homes/a.cadet.tar.gz | less      what is in it
+sudo tar -xzf /var/lib/c3t/backups/NAME/homes/a.cadet.tar.gz -C /srv/c3t/workspaces/a.cadet ./notes/week3.md
+```
 
 The rebuild seed is the other half, written by `sudo c3tctl offsite --push`: pinned image
 digests, the configuration shape with the name-bearing keys blanked, row counts and the commit

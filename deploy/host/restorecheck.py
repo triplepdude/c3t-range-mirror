@@ -330,6 +330,33 @@ def secrets_archive(path):
     return {'files': len(names)}
 
 
+def homes(folder):
+    """Every cadet's home archive has to open and be readable to its last byte.
+
+    Read, not unpacked: listing an archive needs nowhere to put it and proves the same
+    thing about the file. A snapshot from before homes were archived has no homes.json and
+    is reported as such rather than failed for lacking something it never claimed.
+    """
+    folder = Path(folder)
+    try:
+        recorded = json.loads((folder / 'homes.json').read_text())
+    except OSError:
+        return {'accounts': 0, 'files': 0, 'recorded': False}
+    files = 0
+    for user, row in sorted((recorded.get('included') or {}).items()):
+        archive = folder / 'homes' / f'{user}.tar.gz'
+        try:
+            with tarfile.open(archive) as bundle:
+                held = sum(1 for member in bundle if member.isfile())
+        except (tarfile.TarError, OSError, EOFError) as error:
+            raise ValueError(f'the home of {user} does not open: {error}') from None
+        if not held and row.get('files', 0) - row.get('unreadable', 0) > 0:
+            raise ValueError(f"the home of {user} came back empty; {row['files']} file(s) went in")
+        files += held
+    return {'accounts': len(recorded.get('included') or {}), 'files': files, 'recorded': True,
+            'skipped': len(recorded.get('skipped') or {})}
+
+
 def prove(folder, name=None, record=True):
     """Restore one snapshot folder into scratch containers and say what came back.
 
@@ -348,6 +375,7 @@ def prove(folder, name=None, record=True):
         proof['postgres'] = postgres(folder / 'c3t.dump', scratch, expected)
         proof['gitea'] = gitea(folder / 'gitea.zip', scratch)
         proof['secrets'] = secrets_archive(folder / 'secrets.tar.gz')
+        proof['homes'] = homes(folder)
         proof['ok'] = True
     except (ValueError, OSError, subprocess.SubprocessError, KeyError, zipfile.BadZipFile) as error:
         proof['ok'] = False
@@ -391,7 +419,10 @@ def proof_of(name):
 def describe(proof):
     """One line a person can read at 1700."""
     database, forge = proof.get('postgres') or {}, proof.get('gitea') or {}
+    kept = proof.get('homes') or {}
+    cadets = (f"{kept.get('accounts', 0)} home directories" if kept.get('recorded')
+              else 'no home directories (this snapshot predates them)')
     return (f"{database.get('tables', 0)} tables and {database.get('rows', 0)} rows "
             f"(counts {database.get('compared', 'not recorded')}); "
             f"{forge.get('repositories', 0)} repositories, {forge.get('commits', 0)} commits, "
-            f"{forge.get('users', 0)} Gitea accounts; in {proof.get('seconds', 0)}s")
+            f"{forge.get('users', 0)} Gitea accounts; {cadets}; in {proof.get('seconds', 0)}s")

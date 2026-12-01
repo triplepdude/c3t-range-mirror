@@ -800,6 +800,19 @@ BACKUP_LOCK = Path('/run/c3t-backup-run.lock')
 KEEP_SNAPSHOTS = 2
 # What a restore cannot do without. A dump that lists none of these is not this database.
 BACKUP_TABLES = ('cadets', 'practices', 'attendance', 'submissions', 'audit_log')
+# Cadet home directories. The handbook told every cadet "your home is backed up weekly" from
+# the first night, and no snapshot ever held one.
+HOMES = DATA / 'workspaces'
+# A backup of somebody's work, not of what they downloaded. A wordlist or a disk image is
+# one command away again; a semester of notes and scripts is not.
+HOME_FILE_LIMIT_KB = 50 * 1024
+# Above this a single home is left out and named, and above the total the largest are.
+# Snapshots live on the disk the range runs on, and two are kept.
+HOME_LIMIT_BYTES = 2 * 1024 ** 3
+HOMES_LIMIT_BYTES = 20 * 1024 ** 3
+# Never worth restoring, and the first thing to grow once there is a browser.
+HOME_SELECT = ("find . -xdev -path ./.cache -prune -o "
+               "\\( -type d -o -type l -o -type f -size -%dk \\)" % HOME_FILE_LIMIT_KB)
 
 
 def complete_snapshots(base):
@@ -918,6 +931,109 @@ def gitea_dump(destination, attempts=3, pause=10):
     raise ValueError(f'the Gitea dump failed {attempts} times running. Last: {problem}')
 
 
+def home_owners():
+    """Whose home is whose: {account: (unix uid, unix gid)}, for every account there has been.
+
+    Departed accounts as well as current ones. A cadet who left in October still has a
+    home here with a season of work in it, and it is the one nobody will think to ask
+    about until it is gone.
+    """
+    try:
+        records = json.loads((DATA / 'roster-state.json').read_text())
+    except (OSError, ValueError):
+        return {}
+    return {row['uid']: (int(row['unix_uid']), int(row['unix_gid']))
+            for row in records if row.get('unix_uid')}
+
+
+def as_owner(script, home, owner, **kwargs):
+    """Run a shell pipeline inside a cadet's home, as that cadet.
+
+    As the cadet and not as root, because the tree is theirs to arrange. A symlink swapped
+    in for a file between the listing and the read would have root copy whatever it points
+    at into an archive that is later unpacked into that cadet's home; as the cadet, the
+    worst a link can reach is something they could already read.
+
+    The working directory is entered as root before privileges are dropped. It has to be:
+    /srv/c3t/workspaces is closed to everybody else, so a cadet cannot walk to their own
+    home from outside a container, only be put in it.
+    """
+    uid, gid = owner
+    return subprocess.run(['sh', '-c', script], cwd=home, user=uid, group=gid, extra_groups=[],
+                          stdin=subprocess.DEVNULL, **kwargs)
+
+
+def home_size(home, owner):
+    """(bytes, files) of what would be archived from one home."""
+    result = as_owner(HOME_SELECT.replace('-type d -o -type l -o ', '') + " -printf '%s\\n'",
+                      home, owner, capture_output=True, text=True)
+    sizes = [int(line) for line in result.stdout.split() if line.isdigit()]
+    return sum(sizes), len(sizes)
+
+
+def archive_homes(destination):
+    """One archive per cadet under `destination`. Returns what was kept and what was not.
+
+    Nothing here may fail the backup of everything else. A home that cannot be read, or is
+    too large, is left out and named in homes.json, in the output of the run, and by
+    `c3tctl restore`; the database and Gitea are still worth having without it.
+
+    The archives are owned by root. These accounts have a disk quota on this filesystem,
+    and a copy that kept their ownership would be charged to them: a cadet at 6 GB would
+    find themselves at 12 and unable to save.
+
+    The demo account is left out. It is wiped every night on purpose.
+    """
+    destination.mkdir(mode=0o700)
+    owners = home_owners()
+    sized, skipped = [], {}
+    for home in sorted(HOMES.iterdir()) if HOMES.is_dir() else []:
+        user = home.name
+        if user == 'demo' or not home.is_dir() or home.is_symlink():
+            continue
+        if user not in owners:
+            # An unused visitor slot is an empty directory and not worth a line every week.
+            if any(home.iterdir()):
+                skipped[user] = 'no account on the roster owns it'
+            continue
+        try:
+            size, files = home_size(home, owners[user])
+        except (OSError, subprocess.SubprocessError, ValueError) as error:
+            skipped[user] = f'could not be read: {error}'
+            continue
+        if size > HOME_LIMIT_BYTES:
+            skipped[user] = f'{size // 2 ** 20} MB of files under {HOME_FILE_LIMIT_KB // 1024} MB each; the limit is {HOME_LIMIT_BYTES // 2 ** 30} GB'
+            continue
+        sized.append((size, files, user, home))
+    included, total = {}, 0
+    for size, files, user, home in sorted(sized):
+        if total + size > HOMES_LIMIT_BYTES:
+            skipped[user] = f'the {HOMES_LIMIT_BYTES // 2 ** 30} GB allowed for all homes was reached before it'
+            continue
+        archive = destination / f'{user}.tar.gz'
+        with archive.open('wb') as stream:
+            # --ignore-failed-read: a cadet has sudo in their workspace, so a home can hold
+            # a file its owner cannot read. Two of the first seventeen did. That file is
+            # left out and counted; it must not cost them the rest of their home.
+            result = as_owner(HOME_SELECT + ' -print0 | tar --null --no-recursion --files-from=- '
+                              '--ignore-failed-read --create --gzip --file=-', home, owners[user],
+                              stdout=stream, stderr=subprocess.PIPE, text=True)
+        # 1 is tar saying a file changed while it was being read, which on a live home is
+        # Tuesday. Anything else means the archive cannot be trusted.
+        if result.returncode not in (0, 1):
+            archive.unlink(missing_ok=True)
+            said = (result.stderr or '').strip().splitlines()
+            skipped[user] = 'tar failed: ' + (said[-1] if said else f'exit {result.returncode}')
+            continue
+        os.chmod(archive, 0o600)
+        unreadable = sum(1 for line in (result.stderr or '').splitlines()
+                         if 'Cannot open' in line or 'Cannot stat' in line)
+        included[user] = {'bytes': size, 'files': files, 'unreadable': unreadable}
+        total += size
+    return {'included': included, 'skipped': skipped, 'bytes': total,
+            'file_limit_mb': HOME_FILE_LIMIT_KB // 1024}
+
+
 def prune_snapshots(base, days, keep=KEEP_SNAPSHOTS):
     """Remove snapshots past retention, but never the newest `keep`.
 
@@ -965,12 +1081,20 @@ def take_snapshot(base, cfg):
             print(f'Gitea dump succeeded on attempt {tries}.')
         for name in ('artifacts', 'exercises', 'roster'):
             run(['rsync', '-a', '--safe-links', str(DATA / name) + '/', str(folder / name) + '/'])
+        homes = archive_homes(folder / 'homes')
+        atomic_write(folder / 'homes.json', json.dumps(homes, indent=2))
+        locked = sum(1 for row in homes['included'].values() if row.get('unreadable'))
+        print(f"Homes: {len(homes['included'])} archived, {homes['bytes'] // 2 ** 20} MB before compression"
+              + (f'; {locked} hold a file their owner cannot read, which was left out' if locked else ''))
+        for user, reason in sorted(homes['skipped'].items()):
+            print(f'Home not backed up: {user}: {reason}')
         # Flag derivation and signing secrets are backed up separately, root-readable only.
         run(['tar', '-czf', folder / 'secrets.tar.gz', '-C', '/etc', 'c3t'])
         for name in ('identity-ledger.json', 'managed-users.json', 'roster-state.json', 'last-deploy.json'):
             if (DATA / name).exists():
                 shutil.copy2(DATA / name, folder / name)
         checksum = {p.name: file_hash(p) for p in folder.iterdir() if p.is_file()}
+        checksum.update({f'homes/{p.name}': file_hash(p) for p in sorted((folder / 'homes').glob('*.tar.gz'))})
         atomic_write(folder / 'SHA256.json', json.dumps(checksum, indent=2))
         # Restored before it is named, not after. "A directory is only labelled complete
         # when it is" used to mean every file had been written. It now means the files have
@@ -1326,6 +1450,10 @@ in it, which is why the empty Gitea is moved aside first.
 
     sudo rsync -a /var/lib/c3t/backups/NAME/artifacts/ /srv/c3t/artifacts/
     sudo tar -xzf /var/lib/c3t/backups/NAME/secrets.tar.gz -C /etc
+    for home in /var/lib/c3t/backups/NAME/homes/*.tar.gz; do
+        user=$(basename "$home" .tar.gz)
+        sudo mkdir -p "/srv/c3t/workspaces/$user" && sudo tar -xzf "$home" -C "/srv/c3t/workspaces/$user"
+    done
     sudo $C up -d
     sudo c3tctl restore --compare --snapshot NAME
     sudo c3tctl roster sync && sudo c3tctl doctor
@@ -1333,6 +1461,10 @@ in it, which is why the empty Gitea is moved aside first.
 The secrets go back a second time because the gitea phase of `deploy.sh` wrote tokens for
 the empty Gitea that is now set aside. --compare counts every table in the live database
 against the counts recorded in the snapshot and names any that differ.
+
+The homes are one archive per cadet and unpack with their ownership intact. They hold a
+cadet's work and not their downloads: files over 50 MB and anything under `.cache` were
+left out when the snapshot was taken, and `homes.json` beside them says what else was.
 
 ### What has been rehearsed, and what has not
 
@@ -2621,8 +2753,10 @@ target's egress attempt, and a restore from backup, are still done by hand."""
 Snapshot the platform into /var/lib/c3t/backups.
 
 Contains a PostgreSQL custom-format dump, Gitea's supported live dump - not a copy of a
-running sqlite file - the artifacts, the exercise and roster checkouts and the permanent
-identity ledger. Both dumps are read back before the snapshot is labelled complete: the
+running sqlite file - the artifacts, the exercise and roster checkouts, the permanent
+identity ledger, and every cadet's home directory as an archive of its own: their work, so
+not files over 50 MB and not `.cache`. A home too large to hold is left out and named in the
+output and in homes.json. Both dumps are read back before the snapshot is labelled complete: the
 database dump has to list the tables a restore needs, and the Gitea zip has to pass its own
 checksums and contain a database. Then the whole snapshot is restored, into scratch
 containers that have no network: see `c3tctl restore --help`. A run that fails any of this

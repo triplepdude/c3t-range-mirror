@@ -1582,6 +1582,12 @@ class TakingASnapshot(unittest.TestCase):
                     'postgres': {'tables': 2, 'rows': 403, 'compared': 'exact'},
                     'gitea': {'users': 29, 'repositories': 3, 'commits': 276}}
 
+        def fake_homes(destination):
+            destination.mkdir()
+            (destination / 'a.cadet.tar.gz').write_bytes(b'archive')
+            return {'included': {'a.cadet': {'bytes': 10, 'files': 2, 'unreadable': 0}},
+                    'skipped': {}, 'bytes': 10, 'file_limit_mb': 50}
+
         def fake_compose(*args, **options):
             if 'pg_dump' in args:
                 options['stdout'].write(b'PGDMP' + b'\x00' * 64)
@@ -1606,6 +1612,7 @@ class TakingASnapshot(unittest.TestCase):
              patch.object(admin.time, 'sleep', lambda seconds: None), \
              patch.object(admin.restorecheck, 'live_counts', lambda: next(looks)), \
              patch.object(admin.restorecheck, 'prove', fake_prove), \
+             patch.object(admin, 'archive_homes', fake_homes), \
              patch.object(admin, 'atomic_write', lambda path, body, mode=0o600: Path(path).write_text(body)):
             return admin.take_snapshot(self.base, {'backup_retention_days': 14})
 
@@ -1623,6 +1630,15 @@ class TakingASnapshot(unittest.TestCase):
         self.assertEqual(rows['tables'], {'cadets': 34})
         self.assertEqual(rows['moved'], {'audit_log': [369, 370]})
         self.assertIn('rows.json', json.loads((complete / 'SHA256.json').read_text()))
+
+    def test_home_archives_are_in_the_manifest_so_the_doctor_checks_them_too(self):
+        complete = self.take()
+        manifest = json.loads((complete / 'SHA256.json').read_text())
+        self.assertIn('homes/a.cadet.tar.gz', manifest)
+        self.assertIn('homes.json', manifest)
+        self.assertEqual(admin.snapshot_damage(complete), '')
+        (complete / 'homes/a.cadet.tar.gz').write_bytes(b'changed')
+        self.assertIn('homes/a.cadet.tar.gz', admin.snapshot_damage(complete))
 
     def test_the_snapshot_is_restored_before_it_is_called_complete(self):
         complete = self.take()
@@ -2159,3 +2175,158 @@ class TheBriefNoticesABackupThatIsNotHappening(unittest.TestCase):
 
     def test_a_half_written_snapshot_does_not_count_as_one(self):
         self.assertEqual(self.platform([]), ['There is no backup of this range'])
+
+
+class CadetHomesAreInTheBackup(unittest.TestCase):
+    """The handbook told every cadet "your home is backed up weekly". No snapshot held one.
+
+    The find and tar here are the real ones, run against a real directory. Only the change
+    of user is taken out, since a test is not root.
+    """
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.homes = self.tmp / 'workspaces'
+        self.homes.mkdir()
+        self.owners = {}
+
+    def home(self, user, files=None):
+        folder = self.homes / user
+        folder.mkdir()
+        for name, body in (files or {}).items():
+            path = folder / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(body)
+        self.owners[user] = (os.getuid(), os.getgid())
+        return folder
+
+    def archive(self, **limits):
+        def unprivileged(script, home, owner, **kwargs):
+            return subprocess.run(['sh', '-c', script], cwd=home, stdin=subprocess.DEVNULL, **kwargs)
+        patches = [patch.object(admin, 'HOMES', self.homes),
+                   patch.object(admin, 'home_owners', lambda: dict(self.owners)),
+                   patch.object(admin, 'as_owner', unprivileged)]
+        patches += [patch.object(admin, name, value) for name, value in limits.items()]
+        for item in patches:
+            item.start()
+            self.addCleanup(item.stop)
+        self.out = self.tmp / 'homes'
+        return admin.archive_homes(self.out)
+
+    def names(self, user):
+        import tarfile
+        with tarfile.open(self.out / f'{user}.tar.gz') as bundle:
+            return {member.name: member for member in bundle}
+
+    def test_work_is_kept_and_downloads_and_caches_are_not(self):
+        self.home('a.cadet', {'notes/week1.md': b'# recon\n', 'exploit.py': b'print(1)\n',
+                              '.cache/mozilla/blob': b'x' * 2000, 'rockyou.txt': b'x' * 3000})
+        result = self.archive(HOME_SELECT=admin.HOME_SELECT.replace(f'-{admin.HOME_FILE_LIMIT_KB}k', '-2k'))
+        held = self.names('a.cadet')
+        self.assertIn('./notes/week1.md', held)
+        self.assertIn('./exploit.py', held)
+        self.assertNotIn('./rockyou.txt', held, 'over the per-file limit')
+        self.assertFalse(any('.cache' in name for name in held))
+        self.assertEqual(result['included']['a.cadet']['files'], 2)
+        self.assertEqual(result['skipped'], {})
+
+    def test_a_symlink_is_kept_as_a_link_and_never_followed(self):
+        secret = self.tmp / 'secret'
+        secret.write_text('flag derivation key')
+        folder = self.home('a.cadet', {'notes.md': b'x'})
+        (folder / 'sneaky').symlink_to(secret)
+        self.archive()
+        member = self.names('a.cadet')['./sneaky']
+        self.assertTrue(member.issym())
+        self.assertEqual(member.size, 0, 'the link, not what it points at')
+
+    def test_a_file_the_owner_cannot_read_costs_them_that_file_and_nothing_else(self):
+        # Two of the first seventeen real homes had one: sudo is theirs in the workspace.
+        folder = self.home('a.cadet', {'notes.md': b'kept', 'recon.sh': b'root wrote this'})
+        (folder / 'recon.sh').chmod(0)
+        self.addCleanup((folder / 'recon.sh').chmod, 0o600)
+        if os.access(folder / 'recon.sh', os.R_OK):
+            self.skipTest('running as a user that can read anything')
+        result = self.archive()
+        self.assertEqual(result['included']['a.cadet']['unreadable'], 1)
+        self.assertIn('./notes.md', self.names('a.cadet'))
+
+    def test_the_archives_are_private_and_the_demo_account_is_left_out(self):
+        self.home('a.cadet', {'notes.md': b'x'})
+        self.home('demo', {'scratch': b'wiped nightly'})
+        result = self.archive()
+        self.assertEqual(sorted(p.name for p in self.out.iterdir()), ['a.cadet.tar.gz'])
+        self.assertEqual((self.out / 'a.cadet.tar.gz').stat().st_mode & 0o777, 0o600)
+        self.assertEqual((self.out).stat().st_mode & 0o777, 0o700)
+        self.assertNotIn('demo', result['included'])
+        self.assertNotIn('demo', result['skipped'])
+
+    def test_a_home_too_large_to_hold_is_named_and_the_rest_still_go_in(self):
+        self.home('a.hoarder', {'big.bin': b'x' * 4000})
+        self.home('b.cadet', {'notes.md': b'x' * 10})
+        result = self.archive(HOME_LIMIT_BYTES=1000)
+        self.assertIn('b.cadet', result['included'])
+        self.assertIn('the limit is', result['skipped']['a.hoarder'])
+        self.assertFalse((self.out / 'a.hoarder.tar.gz').exists())
+
+    def test_when_the_total_is_reached_the_smallest_homes_were_taken_first(self):
+        self.home('a.small', {'n': b'x' * 100})
+        self.home('b.medium', {'n': b'x' * 400})
+        self.home('c.large', {'n': b'x' * 900})
+        result = self.archive(HOMES_LIMIT_BYTES=600)
+        self.assertEqual(sorted(result['included']), ['a.small', 'b.medium'])
+        self.assertIn('c.large', result['skipped'])
+
+    def test_a_home_nobody_on_the_roster_owns_is_named_unless_it_is_empty(self):
+        self.home('a.cadet', {'notes.md': b'x'})
+        (self.homes / 'visitor03').mkdir()
+        stray = self.homes / 'l.unknown'
+        stray.mkdir()
+        (stray / 'file').write_text('x')
+        result = self.archive()
+        self.assertEqual(list(result['skipped']), ['l.unknown'])
+
+    def test_departed_accounts_are_owners_too(self):
+        state = [{'uid': 'a.cadet', 'active': True, 'unix_uid': 2001, 'unix_gid': 2001},
+                 {'uid': 'b.departed', 'active': False, 'unix_uid': 2002, 'unix_gid': 2002},
+                 {'uid': 'c.never', 'active': False}]
+        (self.tmp / 'roster-state.json').write_text(json.dumps(state))
+        with patch.object(admin, 'DATA', self.tmp):
+            self.assertEqual(admin.home_owners(), {'a.cadet': (2001, 2001), 'b.departed': (2002, 2002)})
+
+    def test_each_home_is_read_as_its_owner_from_inside_it(self):
+        seen = {}
+
+        def fake_run(argv, **kwargs):
+            seen.update(kwargs, argv=argv)
+            return Completed(0)
+        with patch.object(admin.subprocess, 'run', fake_run):
+            admin.as_owner('true', '/srv/c3t/workspaces/a.cadet', (2001, 2001))
+        self.assertEqual((seen['user'], seen['group'], seen['extra_groups']), (2001, 2001, []))
+        self.assertEqual(seen['cwd'], '/srv/c3t/workspaces/a.cadet',
+                         'entered as root: the parent directory is closed to the cadet')
+
+    def test_the_rehearsal_reads_every_home_archive_to_the_end(self):
+        self.home('a.cadet', {'notes.md': b'x', 'tool.py': b'y'})
+        result = self.archive()
+        snapshot = self.tmp
+        (snapshot / 'homes.json').write_text(json.dumps(result))
+        self.assertEqual(restorecheck.homes(snapshot),
+                         {'accounts': 1, 'files': 2, 'recorded': True, 'skipped': 0})
+        whole = (self.out / 'a.cadet.tar.gz').read_bytes()
+        (self.out / 'a.cadet.tar.gz').write_bytes(whole[:len(whole) // 2])
+        with self.assertRaises(ValueError) as caught:
+            restorecheck.homes(snapshot)
+        self.assertIn('the home of a.cadet does not open', str(caught.exception))
+
+    def test_an_older_snapshot_without_homes_is_reported_not_failed(self):
+        self.assertEqual(restorecheck.homes(self.tmp), {'accounts': 0, 'files': 0, 'recorded': False})
+        self.assertIn('predates', restorecheck.describe({'homes': restorecheck.homes(self.tmp)}))
+
+    def test_the_handbook_says_what_is_actually_kept(self):
+        import importlib
+        manuals = (ROOT / 'docs/manuals.py').read_text()
+        self.assertNotIn('Your home is backed up weekly, not continuously.', manuals)
+        self.assertIn('files over 50 MB', manuals)
+        self.assertEqual(admin.HOME_FILE_LIMIT_KB, 50 * 1024)
