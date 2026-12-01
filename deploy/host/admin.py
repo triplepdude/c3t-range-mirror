@@ -26,6 +26,7 @@ import zipfile
 import yaml
 
 import catalogue
+import restorecheck
 from common import (CONFIG_DIR, DATA, SOURCE, atomic_write, compose, meter, read_config,
                     request, run, tint)
 
@@ -951,9 +952,14 @@ def take_snapshot(base, cfg):
     folder = base / (stamp + '.partial')
     folder.mkdir(mode=0o700)
     try:
+        # Counted either side of the dump, so the rehearsal below has something to hold the
+        # restored database to that did not come out of the dump itself.
+        before = restorecheck.live_counts()
         with (folder / 'c3t.dump').open('wb') as stream:
             compose('exec', '-T', 'c3t-db', 'pg_dump', '-U', 'postgres', '-Fc', 'c3t', stdout=stream)
         check_postgres_dump(folder / 'c3t.dump')
+        atomic_write(folder / 'rows.json', json.dumps(
+            restorecheck.recorded_counts(before, restorecheck.live_counts()), indent=2))
         tries = gitea_dump(folder / 'gitea.zip')
         if tries > 1:
             print(f'Gitea dump succeeded on attempt {tries}.')
@@ -966,6 +972,11 @@ def take_snapshot(base, cfg):
                 shutil.copy2(DATA / name, folder / name)
         checksum = {p.name: file_hash(p) for p in folder.iterdir() if p.is_file()}
         atomic_write(folder / 'SHA256.json', json.dumps(checksum, indent=2))
+        # Restored before it is named, not after. "A directory is only labelled complete
+        # when it is" used to mean every file had been written. It now means the files have
+        # been put back together into a database and a Gitea that work.
+        proof = restorecheck.prove(folder, name=stamp)
+        print('Restore rehearsed: ' + restorecheck.describe(proof))
         complete = base / stamp
         folder.rename(complete)
     except BaseException:
@@ -999,6 +1010,74 @@ def backup(offhost=False):
             raise ValueError('offhost_backup is not configured; local backup succeeded but off-host copy is required')
         run(['rsync', '-a', '-e', 'ssh -o BatchMode=yes -o StrictHostKeyChecking=yes', str(complete), cfg['offhost_backup']])
     print(f'Backup complete: {complete}')
+
+
+def chosen_snapshot(name=None):
+    """A finished snapshot by name, or the newest when no name is given."""
+    snapshots = complete_snapshots(BACKUPS)
+    if not snapshots:
+        raise ValueError('there is no finished snapshot to restore from; take one: sudo c3tctl backup')
+    if not name:
+        return snapshots[-1][1]
+    for _, path in snapshots:
+        if path.name == name:
+            return path
+    raise ValueError(f'no finished snapshot is called {name}. There are: '
+                     + ', '.join(path.name for _, path in snapshots))
+
+
+def restore(verify=False, snapshot=None, gitea_into=None, compare=False):
+    """Rehearse a restore, or lay a snapshot's Gitea out for a real one.
+
+    Nothing here writes to anything the running platform uses. Putting records back over a
+    live range stays a thing a person does by hand, on purpose, from restore/RESTORE.md.
+    """
+    folder = chosen_snapshot(snapshot)
+    if gitea_into:
+        destination = Path(gitea_into)
+        # The one thing this could destroy is a Gitea that is already there.
+        if destination.exists() and any(destination.iterdir()):
+            raise ValueError(f'{destination} is not empty. Move the Gitea that is there aside '
+                             'first; this will not write over one.')
+        destination.mkdir(parents=True, exist_ok=True)
+        laid_out = restorecheck.lay_out_gitea(folder / 'gitea.zip', destination,
+                                              owner=restorecheck.GITEA_UID)
+        print(f"Laid out {folder.name} in {destination}: {len(laid_out['repositories'])} "
+              f"repositories and {laid_out['users']} accounts, owned by uid {restorecheck.GITEA_UID}.")
+        return
+    if compare:
+        try:
+            expected = json.loads((folder / 'rows.json').read_text())
+        except (OSError, ValueError):
+            raise ValueError(f'snapshot {folder.name} predates recorded row counts; '
+                             'there is nothing to compare against') from None
+        wrong = restorecheck.compare_counts(restorecheck.live_counts(), expected)
+        if wrong:
+            raise ValueError(f'the live database differs from {folder.name}: ' + '; '.join(wrong))
+        print(f"The live database matches {folder.name}: "
+              f"{len(expected.get('tables') or {})} tables, row for row in number.")
+        return
+    if not verify:
+        print(f'Newest finished snapshot: {folder}')
+        proof = restorecheck.proof_of(folder.name)
+        if proof and proof.get('ok'):
+            print(f"Last rehearsed {proof['proved_at'][:10]}: " + restorecheck.describe(proof))
+        else:
+            print('It has not been rehearsed.')
+        print()
+        print('  sudo c3tctl restore --verify      rehearse it now, in scratch containers')
+        print('  restore/RESTORE.md                putting it back for real, which is done by hand')
+        return
+    damage = snapshot_damage(folder)
+    if damage:
+        raise ValueError(f'snapshot {folder.name} {damage}')
+    lock = backup_lock()
+    try:
+        proof = restorecheck.prove(folder)
+    finally:
+        lock.close()
+    print(f'Snapshot {folder.name} restores: ' + restorecheck.describe(proof))
+    print('Nothing in use was touched: both restores ran in containers with no network.')
 
 
 def git_environment():
@@ -1203,16 +1282,68 @@ digests into /etc/c3t/compose.env before bringing the stack up.
 That is enough for a new season: accounts come from the merged main of c3t-roster, which is
 in Gitea and not here.
 
-For the same season with its records, restore the newest snapshot from /var/lib/c3t/backups
-or wherever the off-host copy went, before the roster sync:
+For the same season with its records you need a snapshot: one dated folder from
+/var/lib/c3t/backups on the old host, or from wherever the off-host copy went. Below it is
+SNAP, and NAME is the folder's own name, which is a timestamp.
 
-    sudo docker compose ... exec -T c3t-db pg_restore -U postgres -d c3t --clean /path/c3t.dump
-    sudo -u git gitea restore-repo --repo_dir /path/gitea.zip    # see Gitea's own docs
-    sudo rsync -a /path/artifacts/ /srv/c3t/artifacts/
-    sudo tar -xzf /path/secrets.tar.gz -C /etc                  # flag derivation, session keys
+### 1. Secrets first, before deploy.sh
 
-Check it landed against `restore/summary.json`, which carries the row counts at the time the
-seed was written.
+    sudo tar -xzf SNAP/secrets.tar.gz -C /etc       # and only then: sudo ./deploy.sh
+
+This is the step whose position matters. Bootstrap keeps every secret it finds and
+generates the ones it does not, and the database creates its two roles on first start with
+whatever passwords are in /etc/c3t at that moment. Unpack the old secrets afterwards and the
+files say one password while the database holds another; the API then loses the database the
+next time its container is recreated, which may be days later and will not look related.
+If the stack is already up on fresh secrets, start again. It is still an empty range.
+
+### 2. Prove the snapshot survived the journey
+
+    sudo rsync -a SNAP /var/lib/c3t/backups/        # no trailing slash on SNAP
+    sudo c3tctl restore --verify --snapshot NAME
+
+That restores it into scratch containers and counts what comes back. It touches nothing
+else, so there is no reason not to.
+
+### 3. The database
+
+    C="docker compose --env-file /etc/c3t/compose.env -f /opt/c3t/deploy/compose.yml"
+    sudo $C stop c3t-api c3t-web
+    sudo sh -c "$C exec -T c3t-db pg_restore -U postgres -d c3t --clean --if-exists --exit-on-error < /var/lib/c3t/backups/NAME/c3t.dump"
+
+### 4. Gitea
+
+    sudo $C stop c3t-gitea
+    sudo mv /srv/c3t/gitea /srv/c3t/gitea.empty
+    sudo c3tctl restore --gitea-into /srv/c3t/gitea --snapshot NAME
+
+`gitea dump` has no matching restore command; `gitea restore-repo` is for something else.
+A dump is put back by laying it out as a data directory and rebuilding the database from
+the SQL inside it, and that is what --gitea-into does. It refuses a directory with anything
+in it, which is why the empty Gitea is moved aside first.
+
+### 5. Everything else, and start it
+
+    sudo rsync -a /var/lib/c3t/backups/NAME/artifacts/ /srv/c3t/artifacts/
+    sudo tar -xzf /var/lib/c3t/backups/NAME/secrets.tar.gz -C /etc
+    sudo $C up -d
+    sudo c3tctl restore --compare --snapshot NAME
+    sudo c3tctl roster sync && sudo c3tctl doctor
+
+The secrets go back a second time because the gitea phase of `deploy.sh` wrote tokens for
+the empty Gitea that is now set aside. --compare counts every table in the live database
+against the counts recorded in the snapshot and names any that differ.
+
+### What has been rehearsed, and what has not
+
+Steps 3 and 4 run every week. `c3tctl backup` restores each snapshot's database and Gitea
+into scratch containers, with these commands, before it will call the snapshot complete,
+and `c3tctl doctor` fails if the newest snapshot has no rehearsal on record.
+
+The order around them has not been run end to end on a spare host. It follows from how
+bootstrap.sh and db-init.sh treat a secret that already exists, which is a reading of the
+code and not a rehearsal. Do it once, on a machine that does not matter, before the day it
+does.
 
 ## What is not here, and where it is
 
@@ -1559,6 +1690,10 @@ def check_backup():
     The newest snapshot is also re-read against its own manifest. A backup is only worth
     the restore it allows, and the manifest was being written every week and compared with
     nothing.
+
+    And it has to have been restored. `c3tctl backup` rehearses every snapshot before naming
+    it complete, so the only snapshots without a rehearsal on record are ones that predate
+    that, and the remedy for those is one command.
     """
     snapshots = complete_snapshots(BACKUPS)
     if not snapshots:
@@ -1570,8 +1705,15 @@ def check_backup():
     damage = snapshot_damage(newest)
     if damage:
         raise ValueError(f'newest snapshot {newest.name} {damage}; take another: sudo c3tctl backup')
+    proof = restorecheck.proof_of(newest.name)
+    if not proof:
+        raise ValueError(f'newest snapshot {newest.name} has never been restored, so it is a '
+                         'belief and not a backup; rehearse it: sudo c3tctl restore --verify')
+    if not proof.get('ok'):
+        raise ValueError(f"newest snapshot {newest.name} failed its restore rehearsal: "
+                         f"{proof.get('error', 'no reason recorded')}")
     wording = 'today' if age == 0 else f'{age} day(s) ago'
-    return f'{len(snapshots)} kept, newest {wording}, checksums match'
+    return f'{len(snapshots)} kept, newest {wording}, checksums match, restore rehearsed'
 
 
 def check_deck():
@@ -2482,8 +2624,10 @@ Contains a PostgreSQL custom-format dump, Gitea's supported live dump - not a co
 running sqlite file - the artifacts, the exercise and roster checkouts and the permanent
 identity ledger. Both dumps are read back before the snapshot is labelled complete: the
 database dump has to list the tables a restore needs, and the Gitea zip has to pass its own
-checksums and contain a database. A run that fails removes what it wrote, and the next run
-starts clean. Finished snapshots carry SHA-256 manifests, which `c3tctl doctor` re-checks.
+checksums and contain a database. Then the whole snapshot is restored, into scratch
+containers that have no network: see `c3tctl restore --help`. A run that fails any of this
+removes what it wrote, and the next run starts clean. Finished snapshots carry SHA-256
+manifests, which `c3tctl doctor` re-checks.
 
 The newest two are always kept, however old they are. Anything older than
 backup_retention_days goes, which in a normal week means exactly two on disk.
@@ -2502,6 +2646,42 @@ in - a unit that fails every week is one people learn to ignore.
 does not run is visible on the Monday."""
         ).add_argument('--offhost', action='store_true',
                        help='also rsync the finished snapshot to offhost_backup in config.yml')
+
+    restoring = add('restore', 'prove a snapshot restores, without touching the range', """\
+Rehearse a restore, in scratch containers that have no network and none of the range's
+volumes.
+
+  the database   the pinned PostgreSQL image, initialised by db-init.sh, then the same
+                 pg_restore --clean that restore/RESTORE.md tells a person to type. Every
+                 table is counted and compared with the counts recorded when the snapshot
+                 was taken.
+  Gitea          the dump is laid out as a data directory, its database is rebuilt from the
+                 SQL in the dump, Gitea's own binary reads it, and git checks every object
+                 in every repository.
+  secrets        the archive has to open and hold what a rebuild cannot regenerate.
+
+`c3tctl backup` does this to every snapshot before it calls it complete, so this command
+is for rehearsing an older one, or for looking. It takes under a minute and is safe on a
+practice night.
+
+A real restore is still done by hand from restore/RESTORE.md. --gitea-into is the one step
+of it that lives here, because it is the step the rehearsal runs every week: it lays a
+snapshot's Gitea out in an EMPTY directory, owned by the uid Gitea runs as, and refuses a
+directory that has anything in it.""", """\
+examples:
+  sudo c3tctl restore                       which snapshot is newest, and when it was rehearsed
+  sudo c3tctl restore --verify              rehearse the newest
+  sudo c3tctl restore --verify --snapshot 20261108T070032Z
+  sudo c3tctl restore --compare             has the live database moved since the snapshot?
+  sudo c3tctl restore --gitea-into /srv/c3t/gitea      # only into an empty directory""")
+    restoring.add_argument('--verify', action='store_true',
+                           help='restore the snapshot into scratch containers and check what comes back')
+    restoring.add_argument('--snapshot', metavar='NAME',
+                           help='a finished snapshot under /var/lib/c3t/backups (default: the newest)')
+    restoring.add_argument('--gitea-into', metavar='DIR',
+                           help="lay the snapshot's Gitea out in DIR, which must be empty")
+    restoring.add_argument('--compare', action='store_true',
+                           help='count the live database against the snapshot (read-only)')
 
     seedling = add('offsite', 'write the rebuild seed into the public repository', """\
 Write the machine half of this range into a checkout of the public platform repository.
@@ -2874,6 +3054,8 @@ The CIC gets the new records in their login banner; this is the whole file.""")
         doctor(args.network)
     elif args.command == 'backup':
         backup(args.offhost)
+    elif args.command == 'restore':
+        restore(args.verify, args.snapshot, args.gitea_into, args.compare)
     elif args.command == 'monitor':
         monitor(args.json)
     elif args.command == 'prune':

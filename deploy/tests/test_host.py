@@ -1566,9 +1566,21 @@ class TakingASnapshot(unittest.TestCase):
         (self.data / 'gitea').mkdir(parents=True)
         (self.data / 'identity-ledger.json').write_text('{}')
         self.gitea_fails = False
+        self.rehearsal_fails = False
+        self.rehearsed = []
 
     def take(self):
         dump = self.data / 'gitea/c3t-backup.zip'
+        looks = iter([{'cadets': 34, 'audit_log': 369}, {'cadets': 34, 'audit_log': 370}])
+
+        def fake_prove(folder, name=None):
+            # Called on the folder while it is still .partial, and told the name it will get.
+            self.rehearsed.append((Path(folder).name, name, sorted(p.name for p in Path(folder).iterdir())))
+            if self.rehearsal_fails:
+                raise ValueError(f'snapshot {name} does not restore: cadets came back with 0 row(s), not 34')
+            return {'snapshot': name, 'ok': True, 'seconds': 1.0,
+                    'postgres': {'tables': 2, 'rows': 403, 'compared': 'exact'},
+                    'gitea': {'users': 29, 'repositories': 3, 'commits': 276}}
 
         def fake_compose(*args, **options):
             if 'pg_dump' in args:
@@ -1592,6 +1604,8 @@ class TakingASnapshot(unittest.TestCase):
         with patch.object(admin, 'DATA', self.data), patch.object(admin, 'GITEA_DUMP', dump), \
              patch.object(admin, 'compose', fake_compose), patch.object(admin, 'run', fake_run), \
              patch.object(admin.time, 'sleep', lambda seconds: None), \
+             patch.object(admin.restorecheck, 'live_counts', lambda: next(looks)), \
+             patch.object(admin.restorecheck, 'prove', fake_prove), \
              patch.object(admin, 'atomic_write', lambda path, body, mode=0o600: Path(path).write_text(body)):
             return admin.take_snapshot(self.base, {'backup_retention_days': 14})
 
@@ -1602,6 +1616,27 @@ class TakingASnapshot(unittest.TestCase):
         for name in ('c3t.dump', 'gitea.zip', 'secrets.tar.gz', 'identity-ledger.json'):
             self.assertIn(name, manifest)
         self.assertEqual(admin.snapshot_damage(complete), '')
+
+    def test_row_counts_are_written_down_and_a_table_in_use_is_marked_as_such(self):
+        complete = self.take()
+        rows = json.loads((complete / 'rows.json').read_text())
+        self.assertEqual(rows['tables'], {'cadets': 34})
+        self.assertEqual(rows['moved'], {'audit_log': [369, 370]})
+        self.assertIn('rows.json', json.loads((complete / 'SHA256.json').read_text()))
+
+    def test_the_snapshot_is_restored_before_it_is_called_complete(self):
+        complete = self.take()
+        (folder, name, files), = self.rehearsed
+        self.assertTrue(folder.endswith('.partial'), 'rehearse first, name it afterwards')
+        self.assertEqual(name, complete.name)
+        self.assertIn('SHA256.json', files, 'the rehearsal is of the finished article')
+
+    def test_a_snapshot_that_does_not_restore_is_never_labelled_complete(self):
+        self.rehearsal_fails = True
+        with self.assertRaises(ValueError) as caught:
+            self.take()
+        self.assertIn('does not restore', str(caught.exception))
+        self.assertEqual(list(self.base.iterdir()), [])
 
     def test_a_run_that_fails_leaves_no_half_snapshot_and_no_dump_file(self):
         self.gitea_fails = True
@@ -1651,14 +1686,22 @@ class DoctorSaysWhyThereIsNoBackup(unittest.TestCase):
             {'c3t.dump': admin.file_hash(folder / 'c3t.dump')}))
         return folder
 
-    def check(self, service='inactive', timer='active'):
+    def check(self, service='inactive', timer='active', proof='rehearsed'):
         def fake_run(argv, **kwargs):
             if argv[:2] == ['systemctl', 'is-failed']:
                 return Completed(0, service + '\n')
             if argv[:2] == ['systemctl', 'is-active']:
                 return Completed(0, timer + '\n')
             raise AssertionError(argv)
-        with patch.object(admin, 'BACKUPS', self.base), patch.object(admin, 'run', fake_run):
+
+        def fake_proof(name):
+            if proof == 'rehearsed':
+                return {'snapshot': name, 'ok': True}
+            if proof == 'failed':
+                return {'snapshot': name, 'ok': False, 'error': 'cadets came back with 0 row(s), not 34'}
+            return None
+        with patch.object(admin, 'BACKUPS', self.base), patch.object(admin, 'run', fake_run), \
+             patch.object(admin.restorecheck, 'proof_of', fake_proof):
             return admin.check_backup()
 
     def test_a_failing_service_is_named_as_the_service(self):
@@ -1679,7 +1722,21 @@ class DoctorSaysWhyThereIsNoBackup(unittest.TestCase):
 
     def test_a_recent_snapshot_passes_and_says_it_was_read_back(self):
         self.snapshot(8), self.snapshot(1)
-        self.assertEqual(self.check(), '2 kept, newest 1 day(s) ago, checksums match')
+        self.assertEqual(self.check(), '2 kept, newest 1 day(s) ago, checksums match, restore rehearsed')
+
+    def test_a_snapshot_nobody_has_restored_is_not_counted_as_a_backup(self):
+        self.snapshot(1)
+        with self.assertRaises(ValueError) as caught:
+            self.check(proof=None)
+        self.assertIn('never been restored', str(caught.exception))
+        self.assertIn('sudo c3tctl restore --verify', str(caught.exception))
+
+    def test_a_snapshot_that_failed_its_rehearsal_says_what_did_not_come_back(self):
+        self.snapshot(1)
+        with self.assertRaises(ValueError) as caught:
+            self.check(proof='failed')
+        self.assertIn('failed its restore rehearsal', str(caught.exception))
+        self.assertIn('cadets came back with 0', str(caught.exception))
 
     def test_a_recent_snapshot_that_has_changed_since_fails(self):
         folder = self.snapshot(1)
@@ -1699,3 +1756,331 @@ class DoctorSaysWhyThereIsNoBackup(unittest.TestCase):
         with self.assertRaises(ValueError) as caught:
             self.check()
         self.assertIn('sudo c3tctl backup', str(caught.exception))
+
+
+restorecheck = admin.restorecheck
+
+
+class RehearsalHoldsTheRestoreToRecordedCounts(unittest.TestCase):
+    def test_psql_output_becomes_counts_and_noise_is_ignored(self):
+        self.assertEqual(restorecheck.parse_counts('cadets|34\n\naudit_log|369\nnot a row\nx|y\n'),
+                         {'cadets': 34, 'audit_log': 369})
+
+    def test_two_looks_that_agree_are_recorded_as_exact(self):
+        recorded = restorecheck.recorded_counts({'cadets': 34, 'tasks': 526}, {'cadets': 34, 'tasks': 526})
+        self.assertEqual(recorded, {'tables': {'cadets': 34, 'tasks': 526}, 'moved': {}})
+
+    def test_a_table_that_moved_during_the_dump_is_not_given_a_single_number(self):
+        recorded = restorecheck.recorded_counts({'cadets': 34, 'audit_log': 369},
+                                                {'cadets': 34, 'audit_log': 371})
+        self.assertEqual(recorded['tables'], {'cadets': 34})
+        self.assertEqual(recorded['moved'], {'audit_log': [369, 371]})
+
+    def test_a_restore_that_matches_has_nothing_to_report(self):
+        expected = {'tables': {'cadets': 34}, 'moved': {'audit_log': [369, 371]}}
+        for audit in (369, 370, 371):
+            self.assertEqual(restorecheck.compare_counts({'cadets': 34, 'audit_log': audit}, expected), [])
+
+    def test_a_short_table_a_missing_table_and_an_impossible_count_are_each_named(self):
+        expected = {'tables': {'cadets': 34, 'tasks': 526}, 'moved': {'audit_log': [369, 371]}}
+        wrong = restorecheck.compare_counts({'cadets': 33, 'audit_log': 400}, expected)
+        self.assertEqual(len(wrong), 3)
+        self.assertIn('cadets came back with 33 row(s), not 34', wrong)
+        self.assertIn('tasks did not come back at all', wrong)
+        self.assertTrue(any('audit_log' in line and '369-371' in line for line in wrong))
+
+
+class GiteaDumpIsLaidOutTheWayARestoreNeeds(unittest.TestCase):
+    """`gitea dump` has no restore command. This is the restore, and it is the code the
+    weekly rehearsal runs, so the written procedure can point at something that works.
+
+    The procedure it replaces told the reader to run `gitea restore-repo`, which restores a
+    different kind of archive altogether. Nobody had tried it.
+    """
+
+    SQL = ('CREATE TABLE `user` (`id` INTEGER PRIMARY KEY, `name` TEXT, `type` INTEGER);\n'
+           # Two people and an organisation, which Gitea keeps in the same table.
+           "INSERT INTO `user` VALUES (1, 'c3t-platform', 0), (2, 'a.cadet', 0), (3, 'c3t', 1);\n"
+           'CREATE TABLE `repository` (`id` INTEGER PRIMARY KEY, `owner_name` TEXT, '
+           '`lower_name` TEXT, `is_empty` INTEGER);\n'
+           "INSERT INTO `repository` VALUES (1, 'c3t', 'c3t-roster', 0);\n")
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def archive(self, sql=None, extra=None):
+        import zipfile
+        path = self.tmp / 'gitea.zip'
+        with zipfile.ZipFile(path, 'w') as bundle:
+            bundle.writestr('gitea-db.sql', self.SQL if sql is None else sql)
+            bundle.writestr('app.ini', '[database]\nDB_TYPE = sqlite3\n')
+            bundle.writestr('data/gitea.db', b'a copy of a live sqlite file, not to be trusted')
+            bundle.writestr('data/avatars/1', b'png')
+            bundle.writestr('repos/c3t/c3t-roster.git/HEAD', 'ref: refs/heads/main\n')
+            for name, body in (extra or {}).items():
+                bundle.writestr(name, body)
+        return path
+
+    def test_every_part_lands_where_gitea_looks_for_it(self):
+        data = self.tmp / 'data'
+        laid_out = restorecheck.lay_out_gitea(self.archive(), data)
+        self.assertEqual((data / 'gitea/conf/app.ini').read_text(), '[database]\nDB_TYPE = sqlite3\n')
+        self.assertTrue((data / 'gitea/avatars/1').is_file())
+        self.assertTrue((data / 'git/repositories/c3t/c3t-roster.git/HEAD').is_file())
+        self.assertTrue((data / 'gitea/log').is_dir(), 'Gitea will not start without its log directory')
+        self.assertEqual(laid_out, {'users': 2, 'repositories': [('c3t', 'c3t-roster', False)]})
+        self.assertFalse((self.tmp / 'data.unpacked').exists(), 'the unpacked dump holds every repository')
+
+    def test_the_database_is_rebuilt_from_the_sql_not_taken_from_the_live_copy(self):
+        import sqlite3
+        data = self.tmp / 'data'
+        restorecheck.lay_out_gitea(self.archive(), data)
+        rebuilt = sqlite3.connect(data / 'gitea/gitea.db')
+        self.addCleanup(rebuilt.close)
+        self.assertEqual(rebuilt.execute('select name from user order by id').fetchall(),
+                         [('c3t-platform',), ('a.cadet',), ('c3t',)])
+
+    def test_an_organisation_is_not_counted_as_an_account(self):
+        # The first real rehearsal failed on exactly this: 29 rows, 28 people, and Gitea's
+        # own listing, which the count is checked against, shows people.
+        self.assertEqual(restorecheck.lay_out_gitea(self.archive(), self.tmp / 'data')['users'], 2)
+
+    def test_sql_that_does_not_load_is_a_dump_that_does_not_restore(self):
+        with self.assertRaises(ValueError) as caught:
+            restorecheck.lay_out_gitea(self.archive(sql='CREATE TABLE user (;\n'), self.tmp / 'data')
+        self.assertIn('does not load', str(caught.exception))
+
+    def test_a_dump_that_names_a_path_outside_itself_is_refused(self):
+        with self.assertRaises(ValueError) as caught:
+            restorecheck.lay_out_gitea(self.archive(extra={'../../etc/cron.d/x': 'boom'}), self.tmp / 'data')
+        self.assertIn('outside itself', str(caught.exception))
+        self.assertFalse((self.tmp / 'data').exists() and any((self.tmp / 'data').iterdir()))
+
+    def test_gitea_into_will_not_write_over_a_gitea_that_is_there(self):
+        occupied = self.tmp / 'gitea'
+        (occupied / 'gitea').mkdir(parents=True)
+        (occupied / 'gitea/gitea.db').write_bytes(b'the real one')
+        snapshot = self.tmp / 'backups/20261201T224141Z'
+        snapshot.mkdir(parents=True)
+        with patch.object(admin, 'BACKUPS', self.tmp / 'backups'):
+            with self.assertRaises(ValueError) as caught:
+                admin.restore(gitea_into=str(occupied))
+        self.assertIn('not empty', str(caught.exception))
+        self.assertEqual((occupied / 'gitea/gitea.db').read_bytes(), b'the real one')
+
+    def test_an_unknown_snapshot_name_lists_the_ones_there_are(self):
+        (self.tmp / 'backups/20261201T224141Z').mkdir(parents=True)
+        with patch.object(admin, 'BACKUPS', self.tmp / 'backups'):
+            with self.assertRaises(ValueError) as caught:
+                admin.restore(verify=True, snapshot='20260101T000000Z')
+        self.assertIn('20261201T224141Z', str(caught.exception))
+
+
+class DatabaseRehearsal(unittest.TestCase):
+    COUNTS = 'cadets|34\npractices|111\n'
+
+    def rehearse(self, restore_status=0, grants='t|f|t\n', counts=None, expected=None, ready_after=2):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        dump = tmp / 'c3t.dump'
+        dump.write_bytes(b'PGDMP')
+        self.argvs, polls = [], {'n': 0}
+
+        def fake_run(argv, **options):
+            argv = [str(a) for a in argv]
+            self.argvs.append(argv)
+            if argv[:2] == ['docker', 'run']:
+                return Completed(0, 'container-id\n')
+            if 'pg_isready' in argv:
+                polls['n'] += 1
+                return Completed(0 if polls['n'] >= ready_after else 2)
+            if 'pg_restore' in argv:
+                return Completed(restore_status, stderr='pg_restore: error: could not execute query: '
+                                 'ERROR:  role "c3t_api" does not exist' if restore_status else '')
+            if 'psql' in argv and 'has_table_privilege' in argv[-1]:
+                return Completed(0, grants)
+            if 'psql' in argv:
+                return Completed(0, self.COUNTS if counts is None else counts)
+            return Completed(0)
+        with patch.object(restorecheck, 'run', fake_run), \
+             patch.object(restorecheck, 'pinned_image', lambda key: 'postgres@sha256:pinned'), \
+             patch.object(restorecheck.time, 'sleep', lambda seconds: None):
+            return restorecheck.postgres(dump, tmp, expected)
+
+    def started(self):
+        return next(argv for argv in self.argvs if argv[:2] == ['docker', 'run'])
+
+    def removed(self):
+        return [argv for argv in self.argvs if argv[:3] == ['docker', 'rm', '-f']]
+
+    def test_a_good_restore_reports_what_came_back(self):
+        result = self.rehearse(expected={'tables': {'cadets': 34, 'practices': 111}, 'moved': {}})
+        self.assertEqual(result, {'tables': 2, 'rows': 145, 'compared': 'exact'})
+
+    def test_the_scratch_database_has_no_network_and_none_of_the_ranges_storage(self):
+        self.rehearse()
+        argv = self.started()
+        self.assertEqual(argv[argv.index('--network') + 1], 'none')
+        mounts = [argv[i + 1] for i, word in enumerate(argv) if word == '-v']
+        self.assertTrue(mounts)
+        for mount in mounts:
+            self.assertNotIn('/srv/c3t', mount)
+            self.assertNotIn('/etc/c3t', mount, 'the rehearsal uses throwaway passwords, not the real ones')
+            self.assertTrue(mount.endswith(':ro'), mount)
+        self.assertIn('postgres@sha256:pinned', argv)
+
+    def test_it_is_initialised_by_the_same_script_as_the_real_database(self):
+        self.rehearse()
+        self.assertTrue(any('db-init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro' in word
+                            for word in self.started()))
+
+    def test_readiness_is_asked_over_tcp_so_the_init_scripts_have_finished(self):
+        self.rehearse(ready_after=3)
+        polls = [argv for argv in self.argvs if 'pg_isready' in argv]
+        self.assertEqual(len(polls), 3)
+        self.assertIn('127.0.0.1', polls[0])
+
+    def test_the_container_is_removed_whether_or_not_the_restore_worked(self):
+        self.rehearse()
+        self.assertTrue(self.removed())
+        with self.assertRaises(ValueError) as caught:
+            self.rehearse(restore_status=1)
+        self.assertIn('role "c3t_api" does not exist', str(caught.exception))
+        self.assertTrue(self.removed())
+
+    def test_a_restore_that_loses_rows_fails_and_names_the_table(self):
+        with self.assertRaises(ValueError) as caught:
+            self.rehearse(counts='cadets|33\npractices|111\n',
+                          expected={'tables': {'cadets': 34, 'practices': 111}, 'moved': {}})
+        self.assertIn('cadets came back with 33 row(s), not 34', str(caught.exception))
+
+    def test_a_restore_that_widens_the_read_only_role_fails(self):
+        with self.assertRaises(ValueError) as caught:
+            self.rehearse(grants='t|t|t\n')
+        self.assertIn('privileges did not survive', str(caught.exception))
+
+    def test_an_old_snapshot_with_no_recorded_counts_still_restores_and_says_so(self):
+        self.assertEqual(self.rehearse()['compared'], 'not recorded')
+
+
+class RehearsalsAreRecordedBySnapshot(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.folder = self.tmp / 'backups/20261201T224141Z'
+        self.folder.mkdir(parents=True)
+        (self.tmp / 'scratch').mkdir()
+
+    def prove(self, folder=None, gitea_error=None, **kwargs):
+        def fake_gitea(archive, scratch):
+            if gitea_error:
+                raise ValueError(gitea_error)
+            return {'users': 29, 'repositories': 3, 'commits': 276}
+        with patch.object(restorecheck, 'PROOF', self.tmp / 'restore-proof.json'), \
+             patch.object(restorecheck, 'SCRATCH', self.tmp / 'scratch'), \
+             patch.object(restorecheck, 'postgres',
+                          lambda dump, scratch, expected=None: {'tables': 22, 'rows': 1400, 'compared': 'exact'}), \
+             patch.object(restorecheck, 'gitea', fake_gitea), \
+             patch.object(restorecheck, 'secrets_archive', lambda path: {'files': 30}):
+            try:
+                return restorecheck.prove(folder or self.folder, **kwargs)
+            finally:
+                self.recorded = restorecheck.proofs()
+
+    def test_a_rehearsal_that_works_is_recorded_under_the_snapshots_name(self):
+        proof = self.prove()
+        self.assertTrue(proof['ok'])
+        self.assertEqual(list(self.recorded), ['20261201T224141Z'])
+        self.assertIn('22 tables and 1400 rows', restorecheck.describe(proof))
+        self.assertIn('3 repositories, 276 commits', restorecheck.describe(proof))
+
+    def test_a_rehearsal_that_fails_is_recorded_too_and_then_raised(self):
+        with self.assertRaises(ValueError) as caught:
+            self.prove(gitea_error='repositories came back with no history: c3t/c3t-roster')
+        self.assertIn('does not restore', str(caught.exception))
+        self.assertFalse(self.recorded['20261201T224141Z']['ok'])
+        self.assertIn('no history', self.recorded['20261201T224141Z']['error'])
+
+    def test_rehearsing_an_older_snapshot_does_not_unprove_the_newest(self):
+        older = self.tmp / 'backups/20261108T070032Z'
+        older.mkdir()
+        self.prove()
+        self.prove(folder=older)
+        self.assertEqual(sorted(self.recorded), ['20261108T070032Z', '20261201T224141Z'])
+        self.assertTrue(all(row['ok'] for row in self.recorded.values()))
+
+    def test_a_snapshot_still_being_written_is_recorded_under_the_name_it_will_have(self):
+        partial = self.tmp / 'backups/20261208T070030Z.partial'
+        partial.mkdir()
+        self.prove(folder=partial, name='20261208T070030Z')
+        self.assertIn('20261208T070030Z', self.recorded)
+
+    def test_nothing_readable_is_left_in_the_scratch_directory(self):
+        self.prove()
+        self.assertEqual(list((self.tmp / 'scratch').iterdir()), [])
+
+
+class RestoreRehearsalCannotReachProduction(unittest.TestCase):
+    """The property that makes this safe on a practice night is structural. Keep it so."""
+
+    SOURCE_TEXT = (ROOT / 'deploy/host/restorecheck.py').read_text()
+
+    def test_every_container_it_starts_is_started_without_a_network(self):
+        starts = self.SOURCE_TEXT.count("'docker', 'run'")
+        self.assertGreaterEqual(starts, 2)
+        self.assertEqual(self.SOURCE_TEXT.count("'--network', 'none'"), starts)
+
+    def test_it_never_names_the_live_data_directories(self):
+        code = '\n'.join(line for line in self.SOURCE_TEXT.splitlines() if not line.lstrip().startswith('#'))
+        body = code.split('"""', 2)[2]                       # past the module docstring
+        for live in ('/srv/c3t/postgres', '/srv/c3t/gitea', 'c3t-c3t-db-1', 'c3t-c3t-gitea-1'):
+            self.assertNotIn(live, body)
+
+    def test_the_only_thing_asked_of_the_live_database_is_a_count(self):
+        body = self.SOURCE_TEXT.split('def live_counts', 1)[1].split('\ndef ', 1)[0]
+        self.assertIn('COUNT_ROWS', body)
+        self.assertNotIn('pg_restore', body)
+        self.assertTrue(restorecheck.COUNT_ROWS.upper().startswith('SELECT'))
+
+    def test_production_gitea_uid_matches_compose(self):
+        compose_file = yaml.safe_load((ROOT / 'deploy/compose.yml').read_text())
+        self.assertEqual(str(restorecheck.GITEA_UID),
+                         compose_file['services']['c3t-gitea']['environment']['USER_UID'])
+        self.assertNotEqual(restorecheck.GITEA_UID, restorecheck.GITEA_IMAGE_UID)
+
+
+class TheRestoreDocumentSaysWhatTheRehearsalDoes(unittest.TestCase):
+    """A procedure nobody runs drifts. This one named a Gitea command that restores a
+    different kind of archive, a path inside a container that does not exist there, and put
+    the secrets back in the one position that locks the API out of its database."""
+
+    GUIDE = admin.RESTORE_GUIDE
+
+    def test_the_database_command_is_the_one_rehearsed_every_week(self):
+        flags = ['pg_restore', '-U', 'postgres', '-d', 'c3t', '--clean', '--if-exists', '--exit-on-error']
+        self.assertIn(' '.join(flags), self.GUIDE)
+        source = (ROOT / 'deploy/host/restorecheck.py').read_text()
+        self.assertIn("'pg_restore', '-U', 'postgres', '-d', 'c3t',", source)
+        self.assertIn("'--clean', '--if-exists', '--exit-on-error']", source)
+
+    def test_the_dump_is_read_by_root_not_by_the_shell_that_called_sudo(self):
+        line = next(l for l in self.GUIDE.splitlines() if 'pg_restore' in l)
+        self.assertRegex(line, r'sudo sh -c ".*< /var/lib/c3t/backups/NAME/c3t\.dump"')
+
+    def test_gitea_is_put_back_by_the_command_that_is_rehearsed(self):
+        self.assertIn('sudo c3tctl restore --gitea-into /srv/c3t/gitea --snapshot NAME', self.GUIDE)
+        self.assertNotIn('gitea restore-repo --repo_dir', self.GUIDE)
+
+    def test_secrets_go_back_before_the_range_is_built(self):
+        first = self.GUIDE.index('secrets.tar.gz -C /etc')
+        self.assertLess(first, self.GUIDE.index('### 3. The database'))
+        self.assertIn('only then: sudo ./deploy.sh', self.GUIDE)
+
+    def test_it_says_which_part_has_not_been_rehearsed(self):
+        self.assertIn('has not been run end to end on a spare host', self.GUIDE)
+
+    def test_every_c3tctl_restore_flag_it_names_exists(self):
+        parser_text = (ROOT / 'deploy/host/admin.py').read_text()
+        for flag in sorted(set(re.findall(r'c3tctl restore (--[a-z-]+)', self.GUIDE))):
+            self.assertIn(f"'{flag}'", parser_text, flag)

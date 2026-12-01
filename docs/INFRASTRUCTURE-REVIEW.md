@@ -88,6 +88,15 @@ nobody has restored is a belief.
 The smallest fix is one afternoon: restore the newest dump into a scratch database and check the
 row counts against `restore/summary.json`, which now records them every week for exactly this.
 
+**Closed 1 DEC 2026, and it mattered.** Backups had been failing since 15 NOV: one `gitea
+dump` died on a transient SQLite journal, left half a zip behind, and every later run refused
+to start because the file existed. The brief showed `c3t-backup.service failed` for three
+weeks. Fixing that led straight here. `sudo c3tctl restore --verify` now restores the
+database and Gitea into scratch containers with no network, `c3tctl backup` does it to every
+snapshot before calling it complete, and both surviving snapshots have been restored. The
+written procedure was wrong in three places and has been rewritten around the commands the
+rehearsal runs. Still open: nobody has rebuilt a whole host from `restore/RESTORE.md`.
+
 ### 4. `doctor --network` has never been able to run
 
 The live isolation probes need at least one cadet workspace to exist, and no cadet has logged in

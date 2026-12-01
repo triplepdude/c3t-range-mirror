@@ -98,12 +98,18 @@ take instructions from a chat client.
 
 ## Operations
 
-### 12. Prove a restore, from a command
+### 12. ~~Prove a restore, from a command~~ - built 1 DEC 2026
 
-`c3tctl restore --verify <snapshot>` restores into a scratch database, diffs the row counts
-against the snapshot's own manifest, and throws it away. A backup nobody has restored is a
-belief, and the thing that stops people rehearsing a restore is that it feels dangerous. Make it
-one command that cannot touch production.
+`sudo c3tctl restore --verify` restores the database into a scratch PostgreSQL and counts
+every table against counts taken beside the dump, lays the Gitea dump out and has Gitea read
+it, and has git check every repository. Both run in containers with no network. `c3tctl
+backup` now does it to every snapshot before calling it complete, and `doctor` fails if the
+newest has no rehearsal on record.
+
+It was built the day a three-week backup outage was found, and the first thing it did was
+show that the written restore procedure named a Gitea command that restores a different kind
+of archive. What is left is the part a command cannot do: rebuilding a whole host from
+`restore/RESTORE.md` on a spare machine, once.
 
 ### 13. `c3tctl runbook`
 

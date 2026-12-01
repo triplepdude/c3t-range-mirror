@@ -611,6 +611,7 @@ sudo c3tctl key                    tonight's answers, for whoever is marking
 sudo c3tctl deck --date today      rebuild tonight's slides from the merged plans
 sudo c3tctl deck list              what is published at /decks/, and when it was built
 sudo c3tctl backup                 a snapshot now, rather than waiting for Sunday
+sudo c3tctl restore --verify       rehearse restoring the newest snapshot; touches nothing live
 sudo c3tctl monitor                take a health reading for the dashboard
 sudo c3tctl prune                  old build cache and superseded workspace images
 sudo c3tctl htb load FILE          load a reviewed Hack The Box export
@@ -645,7 +646,7 @@ they are in today, so an old report does not change when the roster does.
 
 | What | When | Kept |
 |---|---|---|
-| Full snapshot | Sunday 0200 | Two weeks |
+| Full snapshot | Sunday 0200 | The newest two always, and anything under two weeks |
 | Public rebuild seed | Sunday 0300 | Forever, in git history |
 | Off-host copy | Sunday 0400, if configured | As long as the destination keeps it |
 
@@ -661,8 +662,25 @@ procedure, and `offsite` rewrites it every run so it cannot drift from the platf
 describes. `c3t-offsite.timer` does this at 0300 on Sundays using the deploy key in
 `/etc/c3t/github-key`.
 
-> A backup nobody has restored is a belief, not a backup. Restore one into a scratch database
-> once this semester, before you need to.
+A backup nobody has restored is a belief, not a backup, so the platform restores every one.
+Before `c3tctl backup` will call a snapshot complete it puts the database back into a scratch
+PostgreSQL and counts every table against the counts taken beside the dump, lays the Gitea dump
+out and has Gitea itself read it, and has git check every repository. Both run in containers
+with no network and none of the range's storage, so it is safe on a practice night. A snapshot
+that does not restore is thrown away and the backup fails, which shows in the brief.
+
+```
+sudo c3tctl restore                which snapshot is newest, and when it was last rehearsed
+sudo c3tctl restore --verify       rehearse it again now; about forty seconds
+sudo c3tctl restore --compare      has the live database moved since that snapshot?
+```
+
+`sudo c3tctl doctor` fails if the newest snapshot is more than nine days old, no longer
+matches its checksums, or has no rehearsal on record.
+
+> The rehearsal covers the data. It does not cover rebuilding a whole host from
+> `restore/RESTORE.md`, which nobody has run end to end. Do that once, on a machine that does
+> not matter, before the day it does.
 
 ## When something is wrong
 
