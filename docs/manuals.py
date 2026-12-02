@@ -522,8 +522,10 @@ sudo c3tctl canary
 ```
 
 It logs in as the demo account the way a cadet does - ssh, the login card, a sign-in link, the
-browser shell, the browser desktop - types a command into the shell and reads the answer. It
-runs by itself at 1500 every day, eighty minutes before the first cadet tries the same thing.
+browser shell, the browser desktop - types a command into the shell and reads the answer. Then
+it runs the live isolation probes, so "two cadets cannot reach each other" is proven daily
+and not only when somebody remembers `doctor --network`. It runs by itself at 1500 every
+day, eighty minutes before the first cadet tries the same thing.
 If it stops at any step, that step is in the brief and on the dashboard as action required
 now, in words that say where a cadet would be stopped. With the demo account switched off it
 has nobody to log in as, says so, and is not a failure.

@@ -281,7 +281,9 @@ def platform():
         fresh = walked and (dt.datetime.now(dt.timezone.utc)
                             - dt.datetime.fromisoformat(walked['at'])) < dt.timedelta(hours=36)
         if stopped and fresh:
-            out.append(item('now', 'platform', f'A cadet logging in would be stopped at: {stopped[0]}',
+            summary = ('Cadets are not provably separated from each other' if stopped[0] == 'isolation'
+                       else f'A cadet logging in would be stopped at: {stopped[0]}')
+            out.append(item('now', 'platform', summary,
                             stopped[1], 'sudo c3tctl canary   # walks it again and says where it stops'))
     except Exception:                                              # noqa: BLE001
         pass

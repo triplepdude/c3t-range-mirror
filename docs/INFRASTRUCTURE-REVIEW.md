@@ -106,6 +106,10 @@ have not been proven live on this host since the acceptance pass.
 The smallest fix: after the first cadet logs in on 21 SEP, run `sudo c3tctl doctor --network`
 once. Do it before 1750, not after.
 
+**Closed 1 DEC 2026.** The probes no longer need a cadet to be logged in, they pass on this
+host, and `c3tctl canary` runs them at 1500 every day as its last step. A failure is in the
+brief and on the dashboard as "Cadets are not provably separated from each other".
+
 ### 5. Two exercise nights carry a prerequisite that cannot be improvised
 
 20 OCT needs the DVWA image pulled in advance; 24 NOV needs a disk image and a memory capture

@@ -307,8 +307,12 @@ def workspace_running():
     return bool(found.stdout.strip())
 
 
-def walk():
-    """run(), and leave the range as it was found.
+def walk(also=()):
+    """run(), then anything in `also`, and leave the range as it was found.
+
+    `also` is (name, action) pairs: more to prove while a workspace is known to be up. Each
+    action returns a sentence or raises, and becomes a step like the others. They run even
+    when the login was skipped, because none of them needs the demo account.
 
     Logging in creates the demo workspace, desktop and all. If it was not there before,
     nobody was using it, and it is removed again; left alone it would sit until the nightly
@@ -317,6 +321,13 @@ def walk():
     """
     already = workspace_running()
     result = run()
+    for name, action in also:
+        try:
+            result['steps'].append((name, True, action() or ''))
+        except Exception as problem:                               # noqa: BLE001
+            result['steps'].append((name, False, str(problem).strip().splitlines()[0][:200]
+                                    if str(problem).strip() else type(problem).__name__))
+    result['ok'] = all(ok for _, ok, _ in result['steps'])
     if not already and not result.get('skipped'):
         subprocess.run(['docker', 'rm', '-f', f'c3t-ws-{ACCOUNT}'], capture_output=True, check=False)
     return result

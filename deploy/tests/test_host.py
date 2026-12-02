@@ -2824,3 +2824,73 @@ class DoctorAndBriefReportTheCanary(unittest.TestCase):
         self.assertIn('OnCalendar=*-*-* 15:00:00', timer)
         self.assertIn('/usr/local/sbin/c3tctl canary', service)
         self.assertIn('c3t-canary.timer', (ROOT / 'deploy/host/bootstrap.sh').read_text())
+
+
+class TheCanaryAlsoProvesCadetsAreSeparated(unittest.TestCase):
+    """`doctor --network` proves the isolation properties live, and ran when somebody asked.
+
+    In the first three months that was never. It rides along with the daily login now.
+    """
+
+    def walk(self, base, action):
+        with patch.object(canary, 'run', lambda: dict(base, steps=list(base['steps']))), \
+             patch.object(canary, 'workspace_running', lambda: True):
+            return canary.walk(also=(('isolation', action),))
+
+    GOOD = {'ok': True, 'skipped': None, 'steps': [('log in', True, ''), ('the shell', True, '')]}
+
+    def test_a_passing_probe_is_one_more_step(self):
+        result = self.walk(self.GOOD, lambda: 'cadets separated, targets have no route off host')
+        self.assertTrue(result['ok'])
+        self.assertEqual(result['steps'][-1], ('isolation', True, 'cadets separated, targets have no route off host'))
+
+    def test_a_failing_probe_fails_the_walk_with_the_probes_own_sentence(self):
+        def broken():
+            raise ValueError('Cross-cadet network isolation FAILED')
+        result = self.walk(self.GOOD, broken)
+        self.assertFalse(result['ok'])
+        self.assertEqual(canary.failure(result), ('isolation', 'Cross-cadet network isolation FAILED'))
+
+    def test_it_runs_even_when_there_was_nobody_to_log_in_as(self):
+        skipped = {'ok': True, 'skipped': 'the demo account is off', 'steps': []}
+        result = self.walk(skipped, lambda: 'cadets separated')
+        self.assertEqual([name for name, _, _ in result['steps']], ['isolation'])
+        self.assertTrue(result['ok'])
+
+    def test_the_daily_run_asks_for_it(self):
+        source = (ROOT / 'deploy/host/admin.py').read_text()
+        body = source.split('def run_canary():', 1)[1].split('\ndef ', 1)[0]
+        self.assertIn("canary.walk(also=(('isolation', check_isolation),))", body)
+
+    def stored(self, steps, skipped=None):
+        at = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=1)
+        return {'at': at.isoformat(timespec='seconds'), 'account': 'demo', 'skipped': skipped,
+                'ok': all(ok for _, ok, _ in steps), 'steps': steps}
+
+    def doctor(self, result):
+        import canary as installed
+        with patch.object(installed, 'last', lambda: result):
+            return admin.check_canary()
+
+    def test_the_doctor_says_so_when_it_was_proven(self):
+        line = self.doctor(self.stored([['log in', True, ''], ['isolation', True, '']]))
+        self.assertIn('cadets proven separated', line)
+        line = self.doctor(self.stored([['isolation', True, '']], skipped='the demo account is off'))
+        self.assertIn('login skipped', line)
+        self.assertIn('cadets proven separated', line)
+
+    def test_the_doctor_fails_on_a_probe_that_failed_even_if_the_login_was_fine(self):
+        with self.assertRaises(ValueError) as caught:
+            self.doctor(self.stored([['log in', True, ''], ['isolation', False, 'Cross-cadet network isolation FAILED']]))
+        self.assertIn('isolation failed', str(caught.exception))
+
+    def test_the_brief_puts_it_in_words_nobody_can_skim_past(self):
+        import canary as installed
+        quiet = type('R', (), {'stdout': '', 'returncode': 0})()
+        broken = self.stored([['log in', True, ''], ['isolation', False, 'Cross-cadet network isolation FAILED']])
+        with patch.object(installed, 'last', lambda: broken), \
+             patch.object(attention.subprocess, 'run', lambda *a, **k: quiet), \
+             patch.object(attention, 'BACKUPS', Path('/nonexistent')):
+            rows = [row for row in attention.platform() if 'separated' in row['summary']]
+        self.assertEqual([(row['urgency'], row['summary']) for row in rows],
+                         [('now', 'Cadets are not provably separated from each other')])

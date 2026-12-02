@@ -1866,18 +1866,23 @@ def check_canary():
     when = at.astimezone().strftime('%H:%M' if age < dt.timedelta(hours=20) else '%d %b %H:%M')
     if age > dt.timedelta(hours=36):
         raise ValueError(f'last ran {when}; c3t-canary.timer should run it daily (sudo c3tctl canary)')
-    if result.get('skipped'):
-        return 'skipped: ' + result['skipped']
     failed = canary.failure(result)
     if failed:
         raise ValueError(f'{failed[0]} failed at {when}: {failed[1]}')
-    return f"logged in as {result.get('account', 'demo')} at {when}; shell and desktop answered"
+    isolated = any(name == 'isolation' for name, _, _ in result.get('steps') or [])
+    proven = '; cadets proven separated' if isolated else ''
+    if result.get('skipped'):
+        return f"login skipped at {when}: {result['skipped']}{proven}"
+    return f"logged in as {result.get('account', 'demo')} at {when}; shell and desktop answered{proven}"
 
 
 def run_canary():
     """Walk a cadet's path as the demo account, say how far it got, and write it down."""
     import canary
-    result = canary.walk()
+    # The live isolation probes ride along. They need nothing from the login, they take
+    # nine seconds, and until this they ran only when somebody remembered `doctor --network`,
+    # which in the first three months was never.
+    result = canary.walk(also=(('isolation', check_isolation),))
     canary.record(result)
     print()
     stamp = os.uname().nodename + '  ' + dt.datetime.now().strftime('%d %b %Y %H:%M')
@@ -1886,19 +1891,20 @@ def run_canary():
     if result.get('skipped'):
         print('   ' + tint(' skip ', 'warn') + ' ' + result['skipped'])
         print('          ' + tint('sudo c3tctl demo enable   # to give it an account to use', 'accent'))
-        print()
-        return
     width = max(len(name) for name, _, _ in result['steps'])
     for name, ok, detail in result['steps']:
         mark = tint('  ok  ', 'ok') if ok else tint(' FAIL ', 'fail')
         print(f'   {mark} {name.ljust(width)}  ' + tint(detail, 'muted' if ok else 'fail'))
     print('  ' + tint('-' * 74, 'muted'))
     if result['ok']:
-        print('  ' + tint(f"A cadet's first minute works, start to finish, in {result.get('seconds', 0)}s.", 'ok'))
+        said = ('The login was skipped; what did not need it passed.' if result.get('skipped')
+                else f"A cadet's first minute works, start to finish, in {result.get('seconds', 0)}s.")
+        print('  ' + tint(said, 'ok'))
         print()
         return
     name, detail = canary.failure(result)
-    print('  ' + tint(f'A cadet logging in now would be stopped at: {name}.', 'fail'))
+    print('  ' + tint('Cadets are not provably separated right now.' if name == 'isolation'
+                      else f'A cadet logging in now would be stopped at: {name}.', 'fail'))
     print()
     raise ValueError(f'the canary failed at "{name}": {detail}')
 
@@ -2846,6 +2852,10 @@ edge and type a command into it, then open the desktop's and read the VNC server
 
 It sends only what a cadet's laptop would, so it fails where they would. ssh is strict
 about this host's own keys and TLS trusts the range's own certificate and nothing else.
+
+The live isolation probes of `doctor --network` run as its last step: that two cadets
+cannot reach each other, that a workspace reaches the API and nothing else on this host,
+and that a target has no route off it. They used to run only when somebody asked.
 
 c3t-canary.timer runs this at 1500 every day, `c3tctl doctor` reports the last result, and
 a failure goes into the brief and onto the dashboard. If the demo workspace was not running
