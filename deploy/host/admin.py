@@ -2093,14 +2093,21 @@ def check_canary():
     return f"logged in as {result.get('account', 'demo')} at {when}; shell and desktop answered{proven}"
 
 
-def run_canary():
+def run_canary(browser=False):
     """Walk a cadet's path as the demo account, say how far it got, and write it down."""
     import canary
     # The live isolation probes ride along. They need nothing from the login, they take
     # nine seconds, and until this they ran only when somebody remembered `doctor --network`,
     # which in the first three months was never.
-    result = canary.walk(also=(('isolation', check_isolation),))
-    canary.record(result)
+    also = (('isolation', check_isolation),)
+    if browser:
+        import browsercheck
+        also = browsercheck.steps() + also
+    result = canary.walk(also=also)
+    # Only the daily shape is written down. A run with the browser in it is somebody
+    # checking their own change, and should not stand in for the afternoon's result.
+    if not browser:
+        canary.record(result)
     print()
     stamp = os.uname().nodename + '  ' + dt.datetime.now().strftime('%d %b %Y %H:%M')
     print('  ' + tint('C3T CANARY', 'heading') + '   ' + tint(stamp, 'muted'))
@@ -3114,7 +3121,11 @@ beforehand it is removed afterwards; if it was, it is left alone.
 With the demo account switched off there is nobody to log in as, and this says so and
 exits cleanly: that is a decision, not a fault.""", """\
 examples:
-  sudo c3tctl canary        about ten seconds; exits non-zero if any step fails""")
+  sudo c3tctl canary             about ten seconds; exits non-zero if any step fails
+  sudo c3tctl canary --browser   also open both pages in headless Chromium; after changing a page"""
+        ).add_argument('--browser', action='store_true',
+                       help='also drive the shell and the desktop in a real browser and fail on '
+                            'anything it objects to (builds a browser image on first use)')
 
     restoring = add('restore', 'prove a snapshot restores, without touching the range', """\
 Rehearse a restore, in scratch containers that have no network and none of the range's
@@ -3528,7 +3539,7 @@ The CIC gets the new records in their login banner; this is the whole file.""")
     elif args.command == 'restore':
         restore(args.verify, args.snapshot, args.gitea_into, args.compare)
     elif args.command == 'canary':
-        run_canary()
+        run_canary(args.browser)
     elif args.command == 'upgrade':
         upgrade_range(args.source, args.dry_run, args.during_practice)
     elif args.command == 'monitor':

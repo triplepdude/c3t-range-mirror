@@ -2859,8 +2859,9 @@ class TheCanaryAlsoProvesCadetsAreSeparated(unittest.TestCase):
 
     def test_the_daily_run_asks_for_it(self):
         source = (ROOT / 'deploy/host/admin.py').read_text()
-        body = source.split('def run_canary():', 1)[1].split('\ndef ', 1)[0]
-        self.assertIn("canary.walk(also=(('isolation', check_isolation),))", body)
+        body = source.split('def run_canary(', 1)[1].split('\ndef ', 1)[0]
+        self.assertIn("also = (('isolation', check_isolation),)", body)
+        self.assertIn('canary.walk(also=also)', body)
 
     def stored(self, steps, skipped=None):
         at = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=1)
@@ -3306,3 +3307,108 @@ class AnUpgradeSaysWhatItFoundThatDoesNotBelong(unittest.TestCase):
     def test_a_second_upgrade_in_a_day_does_not_take_the_first_ones_rollback_tag(self):
         source = (ROOT / 'deploy/host/admin.py').read_text()
         self.assertIn("strftime('%Y%m%d-%H%M')", source.split('def upgrade_range', 1)[1].split('\ndef ', 1)[0])
+
+
+sys.modules.setdefault('canary', canary)
+browsercheck = module('browsercheck', ROOT / 'deploy/host/browsercheck.py')
+
+
+class FakeTab:
+    """A browser that answers script the way a page in a given state would."""
+
+    def __init__(self, answers, events=()):
+        self.answers, self.events, self.typed = answers, list(events), []
+
+    def go(self, url, settle=0):
+        self.url = url
+
+    def wait(self, seconds):
+        pass
+
+    def js(self, expression):
+        if '.term.input(' in expression:
+            self.typed.append(expression)
+            return None
+        for needle, value in self.answers:
+            if needle in expression:
+                return value
+        return None
+
+    def until(self, expression, seconds=0):
+        return self.js(expression)
+
+
+class ARealBrowserIsAskedWhatItThinks(unittest.TestCase):
+    """curl was happy with the first browser shell. A browser dropped its styles and script,
+    drew it 150 pixels high, and refused to frame the terminal at all."""
+
+    GOOD_SHELL = [('location.pathname', '/console'), ('styleSheets', 38), ('getBoundingClientRect', 411),
+                  ('buffer.active.length > 0', 1), ('includes("browser-', 1)]
+    GOOD_DESKTOP = [('location.pathname', '/desktop'), ('noVNC_connected', 1), ('.width + "x"', '1440x716'),
+                    ('getImageData', 321)]
+
+    def policy_violation(self):
+        return {'method': 'Log.entryAdded', 'params': {'entry': {
+            'level': 'error', 'source': 'security',
+            'text': "Refused to apply inline style because it violates the following Content Security "
+                    "Policy directive: \"default-src 'self'\"."}}}
+
+    def test_a_working_shell_page_passes_and_a_command_was_really_typed(self):
+        tab = FakeTab(self.GOOD_SHELL)
+        self.assertIn('typed command ran', browsercheck.shell_page(tab, 'https://172.31.1.2/auth/x?next=console'))
+        self.assertEqual(len(tab.typed), 1)
+        self.assertIn('$((6*7))', tab.typed[0])
+
+    def test_a_shell_drawn_a_hundred_and_fifty_pixels_high_fails(self):
+        answers = [(n, 150 if n == 'getBoundingClientRect' else v) for n, v in self.GOOD_SHELL]
+        with self.assertRaises(ValueError) as caught:
+            browsercheck.shell_page(FakeTab(answers), 'link')
+        self.assertIn('150 pixels high', str(caught.exception))
+
+    def test_a_policy_violation_fails_a_page_that_otherwise_works(self):
+        with self.assertRaises(ValueError) as caught:
+            browsercheck.shell_page(FakeTab(self.GOOD_SHELL, [self.policy_violation()]), 'link')
+        self.assertIn('Content Security Policy', str(caught.exception))
+
+    def test_a_terminal_that_echoes_and_does_not_run_fails(self):
+        answers = [pair for pair in self.GOOD_SHELL if pair[0] != 'includes("browser-']
+        with self.assertRaises(ValueError) as caught:
+            browsercheck.shell_page(FakeTab(answers), 'link')
+        self.assertIn('produced nothing', str(caught.exception))
+
+    def test_a_desktop_that_connects_to_a_black_screen_fails(self):
+        self.assertIn('1440x716', browsercheck.desktop_page(FakeTab(self.GOOD_DESKTOP), 'link'))
+        black = [(n, 1 if n == 'getImageData' else v) for n, v in self.GOOD_DESKTOP]
+        with self.assertRaises(ValueError) as caught:
+            browsercheck.desktop_page(FakeTab(black), 'link')
+        self.assertIn('blank screen', str(caught.exception))
+
+    def test_a_desktop_that_never_connects_says_what_novnc_said(self):
+        answers = [('location.pathname', '/desktop'), ('noVNC_status', 'Failed to connect to server')]
+        with self.assertRaises(ValueError) as caught:
+            browsercheck.desktop_page(FakeTab(answers), 'link')
+        self.assertIn('Failed to connect to server', str(caught.exception))
+
+    def test_what_a_headless_container_grumbles_about_is_not_our_fault(self):
+        noise = [{'method': 'Log.entryAdded', 'params': {'entry': {'level': 'warning', 'source': 'rendering',
+                  'text': 'GL Driver Message (OpenGL, Performance): GPU stall due to ReadPixels'}}},
+                 {'method': 'Network.responseReceived', 'params': {'response': {'status': 404,
+                  'url': 'https://172.31.1.2/favicon.ico'}}}]
+        self.assertEqual(browsercheck.objections(noise), [])
+        real = browsercheck.objections(noise + [self.policy_violation(),
+                                                {'method': 'Network.responseReceived', 'params': {
+                                                    'response': {'status': 502, 'url': 'https://172.31.1.2/console/term/'}}}])
+        self.assertEqual(len(real), 2)
+
+    def test_the_browser_is_stopped_even_when_a_page_fails(self):
+        stopped = []
+        with patch.object(browsercheck, 'ensure_image', lambda: False), patch.object(browsercheck, 'start', lambda: None), \
+             patch.object(browsercheck, 'Tab', lambda: FakeTab([])), patch.object(browsercheck, 'stop', lambda: stopped.append(1)), \
+             patch.object(browsercheck, 'read_config', lambda: {'server_ip': '172.31.1.2'}), \
+             patch.object(browsercheck.canary, 'log_in', lambda address, command: 'https://172.31.1.2/auth/' + 'a' * 43 + '?next=' + command):
+            (_, shell), (_, desktop) = browsercheck.steps()
+            with self.assertRaises(ValueError):
+                shell()
+            with self.assertRaises(ValueError):
+                desktop()
+        self.assertEqual(stopped, [1])

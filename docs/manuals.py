@@ -530,6 +530,10 @@ If it stops at any step, that step is in the brief and on the dashboard as actio
 now, in words that say where a cadet would be stopped. With the demo account switched off it
 has nobody to log in as, says so, and is not a failure.
 
+After changing anything a browser draws, run `sudo c3tctl canary --browser`. It opens the
+shell and the desktop in headless Chromium, types into one and looks at the other, and fails
+on anything the browser itself objects to. It takes about half a minute.
+
 Everything else that needs you is on the dashboard as well as in the terminal. Sign in with
 `c3t web` and the **Range** page carries the same list as `sudo c3tctl brief`, with a red
 banner on every page while something needs action now.

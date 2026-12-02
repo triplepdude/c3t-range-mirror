@@ -44,7 +44,7 @@ KEY = CONFIG_DIR / 'demo-key'
 DECISION = CONFIG_DIR / 'demo-account.json'
 CERTIFICATE = CONFIG_DIR / 'tls/server.crt'
 HOST_KEYS = Path('/etc/ssh')
-LINK = re.compile(r'https://[0-9A-Za-z.:-]+/auth/[A-Za-z0-9_-]{40,100}\?next=console')
+LINK = re.compile(r'https://[0-9A-Za-z.:-]+/auth/[A-Za-z0-9_-]{40,100}\?next=(?:console|desktop)')
 
 
 class Failed(Exception):
@@ -163,14 +163,14 @@ def known_hosts(address, folder):
     return path
 
 
-def log_in(address, timeout=120):
-    """Everything a session prints, having asked it for the console link and left."""
+def log_in(address, command='console', timeout=120):
+    """Everything a session prints, having asked it for a sign-in link and left."""
     with tempfile.TemporaryDirectory(prefix='c3t-canary-') as folder:
         result = subprocess.run(
             ['ssh', '-tt', '-i', str(KEY), '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes',
              '-o', 'StrictHostKeyChecking=yes', '-o', f'UserKnownHostsFile={known_hosts(address, folder)}',
              '-o', 'LogLevel=ERROR', '-o', 'ConnectTimeout=10', f'{ACCOUNT}@{address}'],
-            input='c3t console\nexit\n', capture_output=True, text=True, timeout=timeout)
+            input=f'c3t {command}\nexit\n', capture_output=True, text=True, timeout=timeout)
     return (result.stdout + result.stderr).replace('\r', '')
 
 
