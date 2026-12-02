@@ -3281,3 +3281,28 @@ class TheRangeSaysSoWhenItNeedsSomebody(unittest.TestCase):
         body = source.split('def refresh(', 1)[1].split('\ndef ', 1)[0]
         self.assertIn('notify(payload)', body)
         self.assertIn('except Exception', body.split('publish(payload)', 1)[1])
+
+
+class AnUpgradeSaysWhatItFoundThatDoesNotBelong(unittest.TestCase):
+    """Nothing removes a file from /opt/c3t when the repository drops it."""
+
+    def test_a_file_the_commit_no_longer_has_is_reported_and_left_alone(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        checkout, installed = tmp / 'checkout', tmp / 'opt'
+        (checkout / 'content').mkdir(parents=True)
+        (checkout / 'content/nmap.py').write_text('LESSON = {}\n')
+        for args in (('init', '-q'), ('config', 'user.email', 't@example.invalid'), ('config', 'user.name', 'T'),
+                     ('add', '-A'), ('commit', '-q', '-m', 'x')):
+            subprocess.run(['git', '-C', str(checkout), *args], check=True, capture_output=True)
+        for name in ('content/nmap.py', 'content/linux-cli-networking.py', '.venv/bin/python',
+                     'restore/summary.json', 'deploy/host/__pycache__/admin.cpython-310.pyc', '.platform-commit'):
+            path = installed / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('x')
+        self.assertEqual(upgrade.leftover(checkout, installed), ['content/linux-cli-networking.py'])
+        self.assertTrue((installed / 'content/linux-cli-networking.py').is_file())
+
+    def test_a_second_upgrade_in_a_day_does_not_take_the_first_ones_rollback_tag(self):
+        source = (ROOT / 'deploy/host/admin.py').read_text()
+        self.assertIn("strftime('%Y%m%d-%H%M')", source.split('def upgrade_range', 1)[1].split('\ndef ', 1)[0])

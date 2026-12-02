@@ -1263,6 +1263,17 @@ def test_proxy(candidate):
     return edge
 
 
+def report_leftovers(up, checkout):
+    """Say what is installed that the commit does not have. Never removes anything."""
+    try:
+        extra = up.leftover(checkout, SOURCE)
+    except (OSError, subprocess.SubprocessError):
+        return
+    if extra:
+        print('    ' + tint(f'{len(extra)} installed file(s) are not in this commit and were left alone:', 'warn'))
+        print('          ' + ', '.join(extra[:6]) + (f' and {len(extra) - 6} more' if len(extra) > 6 else ''))
+
+
 def place_units(units):
     """Copy unit files from the installed tree to where systemd reads them."""
     for unit in units:
@@ -1288,6 +1299,8 @@ def upgrade_range(checkout, dry_run=False, during_practice=False):
         if not stamp.is_file() or stamp.read_text().strip() != commit:
             atomic_write(stamp, commit + '\n', mode=0o644)
         print(f'The range is already at {commit[:12]}. Nothing to install.')
+        if dry_run:
+            report_leftovers(up, checkout)
         return
     actions = up.plan(names)
     print()
@@ -1296,6 +1309,7 @@ def upgrade_range(checkout, dry_run=False, during_practice=False):
     print('  ' + tint('-' * 74, 'muted'))
     for line in up.describe(actions):
         print('    ' + line)
+    report_leftovers(up, checkout)
     if 'system' in actions:
         raise ValueError('this commit also changes what only bootstrap applies: '
                          + ', '.join(actions['system'])
@@ -1319,11 +1333,13 @@ def upgrade_range(checkout, dry_run=False, during_practice=False):
 
     up.install(checkout, names, SOURCE)
     print(f'  installed {len(names)} file(s) into {SOURCE}')
-    day = dt.datetime.now().strftime('%Y%m%d')
+    # To the minute. A second upgrade on the same day used to take the first one's tag, and
+    # the image from before either of them was then called nothing at all.
+    moment = dt.datetime.now().strftime('%Y%m%d-%H%M')
     for action in ('workspace', 'platform', 'runner'):
         if action in actions:
             name = IMAGES[action][0]
-            keep = f'{name}:rollback-{day}' if action == 'workspace' else f'{name}:rollback'
+            keep = f'{name}:rollback-{moment}' if action == 'workspace' else f'{name}:rollback'
             run(['docker', 'tag', f'{name}:local', keep], capture_output=True, check=False)
             run(['docker', 'tag', f'{name}:candidate', f'{name}:local'])
             run(['docker', 'image', 'rm', f'{name}:candidate'], capture_output=True, check=False)

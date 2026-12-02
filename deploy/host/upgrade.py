@@ -98,6 +98,32 @@ def changed(checkout, installed):
     return names
 
 
+# Never looked at when asking what is installed that should not be: the virtualenv, caches,
+# built decks, the seed `offsite` writes, and the stamp.
+NOT_OURS = ('.venv/', 'out/', 'restore/', '.platform-commit', '.pytest_cache/')
+
+
+def leftover(checkout, installed):
+    """Files in the installed tree that this commit does not have.
+
+    Nothing removes a file from /opt/c3t when the repository drops it, so they collect: on
+    1 DEC 2026 there was a lesson deleted from the repository in September still sitting in
+    content/. They are reported and left alone. Deleting from a tree root executes is a
+    thing a person should decide, and the list is short enough to read.
+    """
+    checkout, installed = Path(checkout), Path(installed)
+    known = set(git(checkout, 'ls-files', '-z').split('\0'))
+    extra = []
+    for path in sorted(installed.rglob('*')):
+        if not path.is_file() or path.is_symlink():
+            continue
+        name = str(path.relative_to(installed))
+        if name in known or name.startswith(NOT_OURS) or '__pycache__' in path.parts or name.endswith('.pyc'):
+            continue
+        extra.append(name)
+    return extra
+
+
 def plan(names):
     """{action: [files that call for it]}, plus 'files' for everything that only needs copying."""
     actions = {}
