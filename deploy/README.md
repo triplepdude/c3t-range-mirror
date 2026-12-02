@@ -111,20 +111,24 @@ them to SL laptops before practice.
 
 ### Section Drill Boards
 
-Section Leaders do not author exercises. They push `sections/<date>/<section>.yml` to
-`c3t-lessons`; the XO merges, and the same three drills become that section's slide and its
-**Drill Board** for the 1715-1820 block.
+Section Leaders do not author exercises. They write a plan with `c3t plan`, or push
+`sections/<date>/<section>.yml` to `c3t-lessons` themselves; the XO merges, and the same
+three drills become that section's slide and its **Drill Board** for the 1715-1820 block. A
+section with no merged plan gets a board too, from the lesson's own default drills.
 
 ```sh
 sudo c3tctl sections --date today      # normally the c3t-sections.timer at 1545 does this
 ```
 
-A board is a `practices` row and three `tasks` rows and nothing else. It is deliberately
-never staged under `/srv/c3t/exercises`, so `runner.manifest()` cannot resolve it: `c3t start`
-returns 409, `c3t check` has nothing to run, and no plan-derived string can become an
-argument to bash, docker or virsh. Every task is `verify: manual`, `tier: all`, profile
-`none`, and is signed off by the Section Leader in the room. Boards carry no offline bundle,
-because there is nothing to distribute.
+A board is a `practices` row and three `tasks` rows. Each drill is `verify: manual`, signed
+off by the Section Leader in the room, `verify: answer`, graded against answers the Section
+Leader listed, or `verify: flag`, a per-cadet flag planted on a box.
+
+A plan that names no box is profile `none` and is never staged under `/srv/c3t/exercises`:
+`c3t start` returns 409 and `c3t check` has nothing to run. A plan that names a box names it
+by key from `deploy/targets/catalogue.yml`, and what is staged is written from the catalogue,
+so each cadet starts their own copy on their own /24. Either way no plan-derived string
+becomes an argument to bash, docker or virsh. Boards carry no offline bundle.
 
 Boards are created twice - by `c3tctl deploy --date tomorrow` at 0300 and by
 `c3t-sections.timer` at 1545 - and are refused once a drill has been signed off, like any
@@ -132,9 +136,10 @@ used instrument. They are section-scoped: a Section Leader can only record a com
 their own section's board. That is a grading boundary, not an access boundary - task text is
 readable by any cadet who names the id, here as everywhere else on the platform.
 
-They are reachable only with `--exercise`. A bare `c3t status` or `c3t start` at 1720 still
-answers about the night's team practice, and `c3t review` with no `--exercise` on a board
-night is refused rather than resolved, because task ids start at 1 on every instrument.
+A cadet reaches their own with `c3t drills`, or `--exercise board` in front of any command.
+A bare `c3t status` or `c3t start` at 1720 still answers about the night's team practice,
+and `c3t review` with no `--exercise` on a board night is refused rather than resolved,
+because task ids start at 1 on every instrument.
 
 Profiles: none/personal/shared/vm. Per-cadet flags are supported for personal/workspace
 targets; shared/VM tasks use script/artifact/manual checks. VM goldens must be verified
@@ -206,31 +211,48 @@ policy requires explicit selection. `/etc/c3t/visitor-overrides.json` takes prec
 those slots until the operator removes the override. Visitors expire at the start of the
 specified local date; their home and active instances are wiped, while training history stays.
 
-Timers stage tomorrow at 0300, reap every 10 minutes, sync rosters/check disk every 5 minutes,
-back up at 0200, copy off-host weekly and prune build cache weekly. The runner also reaps
-internally. `systemctl --failed` and `journalctl -u c3t-NAME` expose failures. Disk below 20%
-produces a journal/dashboard warning; below 15% refuses starts. Off-host backup deliberately
-fails visibly until its destination is configured.
+Timers stage tomorrow at 0300, compile boards at 1545, build decks at 1550 and 1705, run the
+canary login at 1500, reap every 10 minutes, sync rosters and check disk every 5 minutes,
+and on Sundays back up at 0200, refresh the public rebuild seed at 0300, copy off-host at
+0400 and prune build cache at 0430. The runner also reaps internally. `sudo c3tctl brief`
+lists whatever needs somebody, and `systemctl --failed` and `journalctl -u c3t-NAME` show
+why. Disk below 20% free is a journal and dashboard warning; below 15% the monitor takes
+space back and the runner refuses new instances. The off-host copy fails visibly until its
+destination is configured, or is switched off with `offhost_backup: disabled`.
 
 ## Backup, recovery and updates
 
 Completed backups contain a PostgreSQL custom dump, Gitea's supported live dump, artifacts,
-exercise/roster copies, the permanent identity ledger and a separate root-only secrets archive.
-Partial directories are not labelled complete; finished snapshots have SHA-256 manifests
-and two snapshots kept, which is the last two weeks. Off-host rsync uses pinned SSH host keys. Protect the backup destination:
-it contains flag/session credentials as well as training records.
+exercise/roster copies, each cadet's home as its own archive, the permanent identity ledger
+and a separate root-only secrets archive. A snapshot is labelled complete only after it has
+been restored: the dump into a scratch database and Gitea into a scratch directory, in
+containers with no network, with the row counts compared. Finished snapshots have SHA-256
+manifests, and the newest two are kept, which is the last two weeks. Off-host rsync uses
+pinned SSH host keys. Protect the backup destination: it contains flag/session credentials
+as well as training records.
 
-Restore on a fresh host: verify SHA256.json, recover `/etc/c3t` securely before services start,
-install matching platform/image versions, restore the PostgreSQL dump with `pg_restore`, and
-follow [Gitea's dump/restore procedure](https://docs.gitea.com/administration/backup-and-restore/).
-Recover artifacts and the identity ledger before roster sync. Reimport approved goldens/images,
-rebuild disposable workspaces and repeat acceptance. Preserve the original backup and test
-restore away from the active server. This is a runbook, not an automatically destructive restore.
+`sudo c3tctl restore --verify` rehearses the newest snapshot again at any time and touches
+nothing live. Restoring onto a fresh host is [`restore/RESTORE.md`](../restore/RESTORE.md),
+which `c3tctl offsite` writes beside the rebuild seed: recover `/etc/c3t` before anything
+starts, run `./deploy.sh`, restore the database with `pg_restore`, and put Gitea back with
+`sudo c3tctl restore --gitea-into`. Each of those commands is the one the weekly rehearsal
+runs. The whole procedure has not been run end to end on a spare host, and the document
+says so.
 
-Back up before updates and use a maintenance window. Stop target activity, copy reviewed
-source to `/opt/c3t`, rebuild/restart the affected services and run doctor. Existing databases
-are never implicitly dropped; future schema changes need explicit migrations. Keep compose.env
-and update image digests deliberately, not by deleting the complete lock/config file.
+Update with one command, from a checkout of the commit you want:
+
+```sh
+sudo c3tctl upgrade --from ~/ay27-practical-lessons --dry-run    # what it would do
+sudo c3tctl upgrade --from ~/ay27-practical-lessons
+```
+
+It refuses a checkout with uncommitted changes, builds every image it needs before it
+changes anything, will not restart the API or the runner while a practice is in progress,
+and finishes with the doctor and the canary. Never copy files into `/opt/c3t` by hand: the
+doctor compares what is installed with the commit it was stamped with. The compose file,
+the schema and the host's sshd and sudo configuration are applied by `bootstrap.sh` and by
+nothing else, and an upgrade that would need them says so and stops. Existing databases
+are never implicitly dropped; schema changes need explicit migrations.
 
 ## Validation and host acceptance
 
