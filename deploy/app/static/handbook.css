@@ -1,0 +1,27 @@
+/* The handbook pages. Reading, so a measure a line can be followed across, and print, so a
+   cadet can take the first two sections to the first practice on paper. */
+.handbook main{max-width:1180px}
+.handbook nav a.here{font-weight:700;text-decoration:none;border-bottom:3px solid var(--gold)}
+.eyebrow{font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:#59636b;margin:0 0 .3rem}
+.subtitle{font-size:1.15rem;color:#33414d;margin:.2rem 0 1.6rem;max-width:46rem}
+.reading{display:grid;grid-template-columns:15rem minmax(0,1fr);gap:2.5rem;align-items:start}
+.contents{position:sticky;top:1rem;font-size:.9rem;border-left:4px solid var(--gold);padding-left:1rem}
+.contents h2{font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;margin:0 0 .5rem;color:#59636b}
+.contents ol{list-style:none;margin:0 0 1rem;padding:0}.contents li{margin:.35rem 0}
+.contents a{text-decoration:none}.contents a:hover{text-decoration:underline}
+article{max-width:46rem;min-width:0}
+article h2{margin:2.4rem 0 .6rem;padding-top:.6rem;border-top:1px solid #cbc9c5;color:var(--navy);font-size:1.45rem;scroll-margin-top:1rem}
+article h2:first-child{margin-top:0;border-top:0;padding-top:0}
+article h3{margin:1.6rem 0 .4rem;font-size:1.12rem;scroll-margin-top:1rem}
+article p,article li{line-height:1.6}article ul,article ol{padding-left:1.3rem}article li{margin:.3rem 0}
+article code{background:#e9e7e2;padding:.05rem .3rem;border-radius:3px;font-size:.92em}
+article pre{background:#0B2545;color:#F4F2EE;border-radius:4px;font-size:.86rem;line-height:1.55;overflow-x:auto;white-space:pre}
+article .note{border-left:5px solid var(--gold);background:#fff2ce;padding:.8rem 1rem;color:#4d3a05}
+article table{font-size:.9rem}article td code{white-space:nowrap}
+.wide{overflow-x:auto}
+.manual-cadet .contents{border-color:#2F5D50}.manual-sl .contents{border-color:#8A5A2B}
+.manual-xo .contents{border-color:#2C4A6E}.manual-cic .contents{border-color:#6B2D3C}
+@media(max-width:860px){.reading{grid-template-columns:1fr}.contents{position:static}}
+@media print{header,nav,footer,.contents,.banner{display:none}body{background:white;font-size:11pt}
+  .handbook main{max-width:none;padding:0}article{max-width:none}article pre{background:white;color:black;border:1px solid #999}
+  article h2{break-after:avoid}article pre,article table{break-inside:avoid}}

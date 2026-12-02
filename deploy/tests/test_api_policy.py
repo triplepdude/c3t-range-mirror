@@ -803,3 +803,100 @@ def test_a_night_that_cannot_be_read_does_not_take_the_shell_page_down(monkeypat
     monkeypatch.setattr(web.queries, 'practice', broken)
     lesson, tasks = web.tonight_for(None, member())
     assert 'could not be read' in lesson and 'c3t tasks' in tasks
+
+
+# The handbook in a browser. The cadet handbook opens with how to get on the range for the
+# first time, and the only places to read it were a terminal on the range and a Word file.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'docs'))
+from app import handbook as handbooks                                # noqa: E402
+
+def test_the_small_vocabulary_becomes_the_obvious_html():
+    html, contents = handbooks.to_html(
+        '## Getting on\n\nFirst **generate** a key with `ssh-keygen`, wrapped\nonto a second line.\n\n'
+        '- one bullet that is\n  wrapped\n- and another\n\n1. first\n2. second\n\n'
+        '> A callout\n> on two lines.\n\n### If it fails\n')
+    assert '<h2 id="getting-on">Getting on</h2>' in html and contents == [('getting-on', 'Getting on')]
+    assert '<p>First <strong>generate</strong> a key with <code>ssh-keygen</code>, wrapped onto a second line.</p>' in html
+    assert '<ul><li>one bullet that is wrapped</li><li>and another</li></ul>' in html
+    assert '<ol><li>first</li><li>second</li></ol>' in html
+    assert '<p class="note">A callout on two lines.</p>' in html
+    assert '<h3 id="if-it-fails">If it fails</h3>' in html
+
+def test_a_command_block_is_kept_exactly_and_escaped():
+    html, _ = handbooks.to_html('```\nsudo c3tctl restore --verify   <- rehearse\n  indented & kept\n```\n')
+    assert '<pre>sudo c3tctl restore --verify   &lt;- rehearse\n  indented &amp; kept</pre>' in html
+
+def test_a_bar_inside_code_does_not_split_a_table_cell():
+    html, _ = handbooks.to_html("| Command | Does |\n|---|---|\n| `grep -E 'a|b' f` | finds either |\n")
+    assert html.count('<td>') == 2
+    assert "<code>grep -E &#x27;a|b&#x27; f</code>" in html
+    assert '<th>Command</th><th>Does</th>' in html
+
+def test_nothing_in_a_manual_can_become_markup():
+    html, _ = handbooks.to_html('## <script>alert(1)</script>\n\nA <b>paragraph</b> with `<img src=x>`.\n')
+    assert '<script>' not in html and '<b>' not in html and '<img' not in html
+    assert '&lt;script&gt;' in html
+
+def test_two_headings_with_the_same_words_get_different_anchors():
+    _, contents = handbooks.to_html('## The night\n\ntext\n\n## The night\n')
+    assert [name for name, _ in contents] == ['the-night', 'the-night-2']
+
+def test_every_real_manual_renders_with_square_tables_and_no_markup_left_over():
+    manuals = handbooks.load()
+    assert set(manuals) == {'cadet', 'sl', 'xo', 'cic'}
+    for key, manual in manuals.items():
+        for kind, payload in handbooks.blocks(manual['body']):
+            if kind == 'table':
+                assert len({len(row) for row in payload}) == 1, (key, payload[0])
+        html, contents = handbooks.to_html(manual['body'])
+        assert len(contents) >= 5, key
+        assert '```' not in html and '**' not in html.replace('**bold**', ''), key
+
+def test_the_browser_and_the_terminal_give_a_role_the_same_manual():
+    for roles in (['cic'], ['xo'], ['platform_owner'], ['section_leader'], ['coach'], [], ['guest'], None):
+        assert handbooks.manual_for(roles) == api.manual_for(roles), roles
+
+def anonymous(monkeypatch):
+    def nobody(request, conn):
+        raise HTTPException(401, 'Run c3t web from your SSH session to sign in.')
+    monkeypatch.setattr(web, 'db', _Connection)
+    monkeypatch.setattr(web, 'signed_actor', nobody)
+    return TestClient(web.app, base_url='https://172.31.1.2', follow_redirects=False)
+
+def test_a_cadet_who_cannot_log_in_yet_can_read_how_to(monkeypatch):
+    response = anonymous(monkeypatch).get('/handbook/cadet')
+    assert response.status_code == 200
+    assert 'Getting on the range, the first time' in response.text
+    assert 'You do not need to be signed in to read this' in response.text
+    assert '/handbook/xo' not in response.text, 'the staff manuals are not offered to somebody not signed in'
+    assert anonymous(monkeypatch).get('/handbook').status_code == 200
+
+def test_the_staff_manuals_take_an_account_and_say_how_to_get_one(monkeypatch):
+    for which in ('sl', 'xo', 'cic'):
+        response = anonymous(monkeypatch).get('/handbook/' + which)
+        assert response.status_code == 401
+        assert 'Run c3t web' in response.text and '/handbook/cadet' in response.text
+
+def test_signed_in_you_land_on_your_own_manual_and_may_read_the_rest(monkeypatch):
+    officer = {'uid': 'r.ott', 'full_name': 'OTT, R.', 'section': 'gold', 'roles': ['xo'], 'roster_index': 3}
+    client = signed_in(monkeypatch, officer)
+    mine = client.get('/handbook')
+    assert mine.status_code == 200 and '<h1>Executive Officer Manual</h1>' in mine.text
+    assert 'XO manual (yours)' in mine.text
+    assert all(f'href="/handbook/{key}"' in mine.text for key in ('cadet', 'sl', 'xo', 'cic'))
+    assert '<h1>Cadet Handbook</h1>' in client.get('/handbook/cadet').text
+    assert client.get('/handbook/nonsense').status_code == 404
+
+def test_the_handbook_page_lives_inside_the_same_content_policy(monkeypatch):
+    response = anonymous(monkeypatch).get('/handbook/cadet')
+    assert "default-src 'self'" in response.headers['content-security-policy']
+    assert '<style' not in response.text and '<script' not in response.text
+    assert not _re.search(r'\sstyle\s*=', response.text)
+    assert 'http-equiv="refresh"' not in response.text, 'a page being read must not reload itself'
+    assert (STATIC / 'handbook.css').is_file()
+
+def test_the_handbook_is_linked_from_where_a_new_cadet_would_look():
+    data = {'practice': None, 'sections': [], 'assessment': False,
+            'health': {'disk_free_percent': 80, 'running_instances': 0}}
+    assert 'href="/handbook/cadet"' in web.render('Tonight', data).body.decode()
+    assert '<a href="/handbook">Handbook</a>' in web.render('Cadet', {}, actor=cadet()).body.decode()

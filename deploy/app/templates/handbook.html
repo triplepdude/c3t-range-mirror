@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ manual.title }} · C3T BFE-Server</title>
+<link rel="stylesheet" href="/static/dashboard.css"><link rel="stylesheet" href="/static/handbook.css"><link rel="icon" type="image/svg+xml" href="/static/favicon.svg"></head>
+<body class="handbook manual-{{ which }}">
+<header><a href="/">C3T <span>BFE-Server</span></a><span>{{ manual.title }}</span></header>
+<nav>{% if actor %}<a href="/detail/">My record</a><a href="/console">Shell</a><a href="/desktop">Desktop</a>{% else %}<a href="/">Tonight</a>{% endif %}{% for key, label in shelf %}<a href="/handbook/{{ key }}"{% if key == which %} class="here" aria-current="page"{% endif %}>{{ label }} manual{% if key == yours and actor %} (yours){% endif %}</a>{% endfor %}{% if actor %}<span>{{ actor.uid }}</span>{% endif %}</nav>
+<main>
+<p class="eyebrow">{{ manual.eyebrow }}</p>
+<h1>{{ manual.title }}</h1>
+<p class="subtitle">{{ manual.subtitle }}</p>
+{% if not actor and which == 'cadet' %}<p class="banner">You do not need to be signed in to read this. The staff manuals open once you are: run <code>c3t web</code> in your SSH session.</p>{% endif %}
+<div class="reading">
+<aside class="contents" aria-label="Contents"><h2>Contents</h2><ol>{% for name, heading in contents %}<li><a href="#{{ name }}">{{ heading }}</a></li>{% endfor %}</ol>
+<p class="muted">The same text as <code>c3t howto{{ '' if which == 'cadet' else ' ' + which }}</code> in your terminal.</p></aside>
+<article>{{ article|safe }}</article>
+</div>
+</main><footer>{{ manual.footer }}</footer></body></html>

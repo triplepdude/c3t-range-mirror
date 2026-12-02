@@ -85,7 +85,7 @@ few weeks you will be typing them directly, which is the point.
 | `c3t desktop` | The same link, landing on your own Kali desktop in a browser tab |
 | `c3t console` | The same link, landing on your shell in a browser tab, tonight's tasks under it |
 | `c3t htb` | Where you are on your Hack The Box box |
-| `c3t howto` | This handbook, in your terminal. `c3t howto sl` reads another role's |
+| `c3t howto` | This handbook, in your terminal. `c3t howto sl` reads another role's. In a browser it is at `https://172.31.1.2/handbook`, and that page needs no login |
 | `c3t help` | The whole list |
 
 ### Which command hands in which task

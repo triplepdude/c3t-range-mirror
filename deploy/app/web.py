@@ -17,6 +17,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 import psycopg
 
 from .common import can_view, db, get_cadet, is_admin, is_staff, local_date, now, read_session, secret
+from . import handbook as handbooks
 from . import queries
 
 # Kept in step with deploy/host/firewall.py's CONSOLE_PORT by hand: the edge opens this
@@ -259,6 +260,46 @@ def console_tasks(request: Request):
         cadet = signed_actor(request, conn)
         lesson, tasks = tonight_for(conn, cadet)
     return JSONResponse({'lesson': lesson, 'tasks': tasks}, headers={'Cache-Control': 'no-store'})
+
+
+# The handbook, in a browser. The cadet one is open to anybody who can reach this address:
+# its first section is how to get on the range the first time, and a page you have to be
+# logged in to read cannot tell you how to log in. It says nothing the public repository
+# does not. The staff manuals take any signed-in account, the same rule as `c3t howto`.
+@app.get('/handbook')
+@app.get('/handbook/{which}')
+def handbook(request: Request, which: str | None = None):
+    redirect = tls_redirect(request)
+    if redirect:
+        return redirect
+    actor = None
+    try:
+        with db() as conn:
+            actor = signed_actor(request, conn)
+    except (HTTPException, psycopg.Error, OSError):
+        actor = None
+    try:
+        manuals = handbooks.load()
+    except ImportError:
+        return render('Handbook', error='The manuals are not installed in this image.', status=503)
+    yours = handbooks.manual_for(actor['roles']) if actor else 'cadet'
+    which = (which or yours).lower()
+    if which not in manuals:
+        return render('Handbook', actor=actor, status=404,
+                      error='There is no manual called that. There are four: ' + ', '.join(sorted(manuals)) + '.')
+    if which != 'cadet' and not actor:
+        return render('Sign in', status=401,
+                      error='The staff manuals open once you are signed in. Run c3t web from your SSH '
+                            'session. The cadet handbook needs no sign-in: /handbook/cadet')
+    manual = manuals[which]
+    article, contents = handbooks.to_html(manual['body'])
+    shelf = [(key, handbooks.SHORT[key]) for key in ('cadet', 'sl', 'xo', 'cic') if key in manuals
+             and (actor or key == 'cadet')]
+    html = templates.get_template('handbook.html').render(
+        manual=manual, which=which, yours=yours, actor=actor, article=article, contents=contents, shelf=shelf)
+    return HTMLResponse(html, headers={'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',
+                                       'X-Content-Type-Options': 'nosniff',
+                                       'Content-Security-Policy': "default-src 'self'; frame-ancestors 'none'; base-uri 'none'"})
 
 
 @app.get('/health')
