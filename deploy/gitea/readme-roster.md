@@ -61,7 +61,7 @@ somebody who has not sent a key yet.
 
 ## What is automatic, and what is not
 
-Nothing on this platform opens a pull request, and nothing merges one. Those are the two steps
+Nothing opens a pull request in this repository for you, and nothing merges one. Those are the two steps
 people sit and wait on, so they are the two worth stating outright.
 
 | Step | Who does it | When |
@@ -98,15 +98,21 @@ Nothing will do these for you:
 |---|---|---|
 | CI check | every 2 minutes | validates open pull requests and posts pass or fail |
 | roster sync | every 5 minutes | makes host accounts, keys and groups match merged `main` |
+| section plans | every 5 minutes | opens the pull request for a plan a Section Leader wrote with `c3t plan` |
 | Drill Boards | 1545 daily | compiles merged section plans into that night's boards |
-| exercise staging | 0300 daily | stages tomorrow's approved exercise |
+| decks | 1550 and 1705 daily | builds the next week's slides from merged plans and publishes them |
+| exercise staging | 0300 daily | stages tomorrow's approved exercise and compiles its boards |
+| canary | 1500 daily | logs in as a test account and walks the path a cadet takes |
 | reap | every 10 minutes | destroys expired instances and expired visitor slots |
 | monitor | every 5 minutes | records platform health |
-| demo reset | 0005 daily | wipes the shared demo account |
-| backup | Sundays, 0200 | snapshots the database, Gitea and the identity files; two kept |
-| prune | Sundays, 0430 | discards backups past the retention window |
+| demo reset | 0005 daily | wipes the shared demo account and rebuilds every workspace from the image |
+| archive | 0345 daily | folds nights that have passed into "earlier nights" on the decks page |
+| backup | Sundays, 0200 | snapshots the database, Gitea, the identity files and cadet homes, and proves the snapshot restores; two kept |
+| offsite | Sundays, 0300 | refreshes the rebuild seed in the public repository |
+| prune | Sundays, 0430 | clears build cache older than a week and superseded workspace images |
 
-None of them opens a pull request. None of them merges one. None of them grants anybody access.
+One of them opens a pull request, and only ever with a Section Leader's own plan in it. None
+of them merges one. None of them grants anybody access.
 
 
 ## Before your first clone

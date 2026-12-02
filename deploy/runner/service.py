@@ -37,19 +37,22 @@ OUTPUT_LIMIT = 16384
 # with it, so a cadet gets passwordless sudo in their own container and on their own /24.
 # What that costs is stated here rather than discovered later.
 #
-# Everything is dropped and this list added back. It is Docker's own default set, minus
-# MKNOD, plus NET_ADMIN. MKNOD goes because nothing here needs it and a device node created
-# in a bind-mounted home is the first half of a well-known escape; NET_ADMIN comes in so a
-# cadet can put an interface in promiscuous mode and configure their own network, which is
-# the exercise. Deliberately absent: SYS_ADMIN, SYS_MODULE, SYS_PTRACE, SYS_TIME.
+# Everything is dropped and this list added back. It is Docker's own default set, plus
+# NET_ADMIN, SYS_PTRACE, SYS_NICE and IPC_LOCK. NET_ADMIN is there so a cadet can put an
+# interface in promiscuous mode and configure their own network, which is the exercise;
+# SYS_PTRACE so gdb and strace work, which a team doing binary exploitation needs; the
+# other two because tools that set a priority or lock memory fail without them.
+# Deliberately absent: SYS_ADMIN, SYS_MODULE, SYS_TIME. Those are not root in a container,
+# they are root on this host.
 #
 # SETUID, SETGID and AUDIT_WRITE are not optional extras. sudo cannot change to root's gid
 # without them and fails with "Operation not permitted" before it reaches the command.
 #
-# What still holds the line: the default seccomp and AppArmor profiles, a read-only root
-# filesystem so the image cannot be altered and nothing persists outside their home, the
-# device cgroup, no Docker socket, and the host firewall, which decides where any of those
-# packets may actually go. What no longer holds: no-new-privileges is off, because it is
+# What still holds the line: the default seccomp and AppArmor profiles, the device cgroup,
+# no Docker socket, and the host firewall, which decides where any of those packets may
+# actually go. The root filesystem is writable, so a cadet can install a package; what
+# keeps that from accumulating is that the container is rebuilt from the image every night
+# and on `c3t reset`, and only the home directory survives. What no longer holds: no-new-privileges is off, because it is
 # exactly what stops the setuid sudo in the image working, and that re-arms the other
 # setuid binaries in the Kali image. The remaining gap is that this is root on a shared
 # kernel with no user namespace; userns-remap is the fix and it is a daemon-wide change.

@@ -20,6 +20,14 @@ Implementation clarifications confirmed on 5 September 2026:
 These clarifications take precedence over conflicting examples below. The executable
 installation and remaining host acceptance checks are in [`deploy/README.md`](../deploy/README.md).
 
+**How to read this, as of 1 December 2026.** This began as the design the platform was built
+from, and the reasoning in it is the reason to keep it. Where it describes how the platform
+works - identity, the workspace, the network, verification, the commands, the dashboard,
+deployment - it was reconciled with the code on 1 DEC 2026 and is meant to be true. Sections
+headed *September 2026 plan* are kept as they were written, because the reasoning still
+holds, and their details may not. For what to type, the role manuals are the reference:
+`c3t howto`, or `https://172.31.1.2/handbook`.
+
 This document plus the AY27 practice decks are sufficient to build the platform. The decks
 supply the content of every exercise; this document supplies the schema, the architecture,
 and the build order. Where the two overlap, the deck is authoritative for *what* cadets do
@@ -55,7 +63,9 @@ accountable for the result.
 
 1. **Terminal-first, no web CTF platform.** Cadets work from an SSH session on their team
    laptop. The interface is a command called `c3t`. There is no scoreboard website to log
-   into, no browser step, and no second set of credentials.
+   into and no second set of credentials: the browser pages that exist - a dashboard and,
+   since December 2026, each cadet's own shell and desktop - open from a single-use link
+   that command prints.
 2. **The team laptop is the only machine that touches the range.** Ubuntu or Kali, SSH,
    done. The cadet-issued laptop is never required for the PE block. This is a deliberate
    reinforcement of the two-laptop rule briefed on 21 SEP.
@@ -83,11 +93,13 @@ year-long training programme with roughly twenty-five known people, four skill t
 requirement to log attendance. The mismatch shows up in three places: attendance is not a
 concept a CTF platform has; skill-tiered task gating fights its data model; and the browser
 is the wrong place to be when the lesson is Linux CLI. What we give up is a polished
-scoreboard, and section 16 covers how that is replaced.
+scoreboard, and section 17 covers how that is replaced.
 
 ---
 
 ## 2. Baseline — what the server already is
+
+*September 2026 plan, kept as written. The reasoning holds; where a detail differs from the running platform, the platform is right.*
 
 Verified state as of the current tryout season:
 
@@ -151,9 +163,16 @@ Two host-level items to fix once, before any service goes up:
 
 ### The numbers
 
-**Twenty-five accounts** — 20 team members plus 5 reserved visitor slots — across twenty
-exercise nights, no Windows. "Ceiling" is every quota simultaneously maxed; "steady state" is
-what you should actually expect to see on `df`.
+**Measured, 1 DEC 2026, after a full semester:** 137 GB used of 501. Docker images are 55 GB
+of that and its build cache 17. The things that hold records are small: every cadet home
+together is 1 GB, the database 70 MB, Gitea 13 MB, the published decks 133 MB, and both
+backup snapshots 17 MB.
+
+The table below is the estimate this was planned against in September, for twenty-five
+accounts and twenty exercise nights. It is kept because the reasoning under it still holds;
+the range has since grown to 46 account slots, an 11 GiB quota and a desktop in every
+workspace, and the measured line above is the one to plan from. "Ceiling" is every quota
+simultaneously maxed; "steady state" is what was expected on `df`.
 
 | Component | Ceiling | Steady state |
 |---|---:|---:|
@@ -173,12 +192,12 @@ what you should actually expect to see on `df`.
 | Docker build cache, pruned weekly | 20 GB | 10 GB |
 | **Total** | **371 GB** | **203 GB** |
 
-At this headcount the per-user quota is set to **4 GB rather than 2** — the budget absorbs it
-easily, and it removes a real friction point where a cadet hits quota halfway through a
-forensics exercise. The 15%-free guard, not the quota, is what actually protects the disk.
+The per-user quota has since been raised to **11 GiB** (10 soft), because a cadet who hits
+quota halfway through a forensics exercise is a real cost and the disk has the room. With 34
+accounts on the roster the quotas alone could now ask for 374 GB, so the ceiling no longer
+fits and is not meant to: the 15%-free guard, not the quota, is what protects the disk.
 
-Against 501 GB, steady state leaves roughly 300 GB free and even the ceiling leaves 130 GB.
-**The existing disk is enough.**
+**The existing disk is enough.** A semester of real use took 137 GB of 501.
 
 ### The four things that actually blow this budget
 
@@ -193,20 +212,24 @@ Every one of these is a discipline problem, not a capacity problem:
    is 200 GB and there is no reason for it to ever happen.
 3. **Orphaned instances.** The reap timer is not optional. Test that it actually destroys
    overlays and container layers, not just the running container.
-4. **Docker build cache.** `docker system prune -af --filter "until=168h"` weekly, from a
-   timer.
+4. **Docker build cache.** `c3tctl prune` clears build cache older than a week and untags
+   superseded workspace images, from `c3t-prune.timer` at 0430 on Sundays. Do not reach for
+   `docker system prune -af` here: it also removes every image no container is using, which
+   includes staged targets and the rollback workspace images.
 
 ### Quotas without new hardware
 
-Enable ext4 user quotas on `/` and cap each account at 4 GB. This is the single highest-value
-guard because cadet home directories are the most likely runaway:
+ext4 user quotas on `/` cap each account at 11 GiB (10 soft) and 500,000 inodes. This is the
+single highest-value guard because cadet home directories are the most likely runaway.
+Bootstrap enables the quota and roster sync sets each account's from `quota_soft_kib` and
+`quota_hard_kib` in `config.yml`, which amounts to:
 
 ```bash
-# /etc/fstab: add usrquota,grpquota to the root filesystem options, then
-sudo quotacheck -cugm /
-sudo quotaon -v /
-sudo setquota -u l.sabetta 3600000 4000000 0 0 /   # 3.6 GB soft, 4 GB hard
+sudo setquota -u a.cadet 10485760 11534336 400000 500000 /   # 10 GiB soft, 11 GiB hard
 ```
+
+Two service accounts are capped the same way, so neither can take the whole disk: hand-ins
+at 24 GiB and Gitea at 10.
 
 This works because each workspace container runs as the cadet's own host UID against a
 bind-mounted home — one more reason to map UIDs that way rather than running every container
@@ -215,8 +238,9 @@ as the same user.
 Then add two cheap guards:
 
 - A monitoring timer that alerts the platform owner below 20% free.
-- `c3t start` refuses to spawn below 15% free and prints a clear message naming the owner.
-  Better to lose one night's PE than to fill the disk mid-practice and corrupt the database.
+- `c3t start` refuses to spawn below 15% free and tells the cadet to contact the platform
+  owner; the reason is in the runner's log and in `c3tctl monitor`. Better to lose one
+  night's PE than to fill the disk mid-practice and corrupt the database.
 
 ---
 
@@ -273,8 +297,9 @@ One Unix account per cadet on the host, named `firstinitial.lastname` (e.g. `l.s
 Section membership is a Unix group: `c3t-black`, `c3t-gold`, `c3t-grey`, `c3t-red`. Staff are
 in `c3t-staff` and additionally in `c3t-sl` if they are a Section Leader.
 
-Group membership is the *only* place section assignment lives. The November reassessment is
-therefore a `gpasswd` run, not a data migration.
+Section assignment lives in `roster.yml`. Roster sync derives the Unix group, the database
+row and a `section_history` entry from it, so the November reassessment is a roster pull
+request and not a `gpasswd` run: a group changed by hand is put back within five minutes.
 
 ### SSH keys, managed in git
 
@@ -292,7 +317,7 @@ c3t-roster/
 `roster.yml`:
 
 ```yaml
-# Indices are permanent and drive network allocation (section 12). 1-20 and 27-46 are
+# Indices are permanent and drive network allocation (section 13). 1-20 and 27-46 are
 # cadets, 21-25 the visitor slots, 26 the shared demo account.
 # Never reuse an index within an academic year, even after someone departs.
 cadets:
@@ -330,19 +355,22 @@ team is already living in, and it gives every roster change an audit trail with 
 sshd configuration:
 
 ```
-PasswordAuthentication no
-PubkeyAuthentication yes
-AuthorizedKeysFile /etc/ssh/authorized_keys.d/%u
-PermitRootLogin prohibit-password
-
-Match Group c3t-black,c3t-gold,c3t-grey,c3t-red
-    ForceCommand /usr/local/bin/c3t-shell
+Match Group c3t-users
+    AuthorizedKeysFile /etc/ssh/authorized_keys.d/%u
     AllowTcpForwarding no
+    AllowAgentForwarding no
     X11Forwarding no
     PermitTunnel no
+    PermitUserRC no
+
+Match Group c3t-users,!c3t-admin
+    ForceCommand /usr/local/bin/c3t-shell
+    DisableForwarding yes
 ```
 
-Staff accounts fall outside the `Match` block and get a normal shell.
+That is the heart of `deploy/host/sshd.conf`, which is the file to trust. Only members of
+`c3t-admin` - the XO, the CIC and the platform owner - fall outside the forced command and get
+a host shell. Section Leaders are force-shelled into their workspace like every cadet.
 
 ### The workspace shell is Kali, and so is the desktop
 
@@ -378,30 +406,36 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 Practical notes:
 
-- `kali-linux-headless` is the right metapackage — the full `kali-linux-default` pulls a
-  desktop nobody will see. Add per-exercise tools in the exercise's own image layer rather
-  than fattening the base.
+- `kali-linux-headless` is still the base metapackage. The desktop is added piece by piece
+  (XFCE, TigerVNC, noVNC, Firefox, Burp, Wireshark, Ghidra) rather than through
+  `kali-desktop-xfce`, which brings a screen locker that these passwordless accounts could
+  never unlock. Every command a lesson shows is installed in this image, and the build fails
+  if one is missing.
 - **Pin the base image by digest and rebuild it deliberately**, on a schedule you control.
   Kali rolling moves fast, and an unannounced tool version change on a practice night is the
   same failure mode as patching a target mid-block.
 - Cadets get a persistent home; the rest of the container is disposable. `c3t reset` rebuilds
   the container and keeps the home.
-- One image, twenty-five containers. The layers are shared, so the disk cost in section 3 is
-  the image once plus each cadet's home.
+- One image, one container per account. The layers are shared, so the disk cost is the image
+  once, each cadet's home, and whatever a cadet installs into their container's writable
+  layer, which is capped at 10 GiB and discarded at 0005 every night.
 
 ### The demo account
 
 One shared account, `demo`, exists permanently and is not tied to a person.
 
-It solves a specific failure that would otherwise happen on 10 SEP and again every time
+It solves a specific failure that would otherwise happen on the first night and again every time
 someone joins: a cadet whose key has not been merged yet cannot log in, so they sit out the
 practical exercise waiting on admin. That is the worst possible first impression of the
 platform. `demo` means nobody is ever blocked on paperwork.
 
-- Key: a shared keypair the Section Leaders hold, rotated at each reassessment.
-- Workspace: same Kali image as everyone, but wiped nightly by the reap timer.
+- Key: the platform's own keypair, made once in `/etc/c3t/demo-key` and reused. Its private
+  half is published as `keys/demo-key` in `c3t-roster`, so a cadet fetches it themselves.
+- Switch: `sudo c3tctl demo enable|disable|status`. It takes effect at once, and who turned
+  it on is recorded and sits in the brief for as long as it is on.
+- Workspace: same Kali image as everyone, wiped at 0005 every night by `c3t-demo-reset.timer`.
 - Attendance: `demo` sessions are recorded but never count as anyone's attendance. A cadet on
-  `demo` is marked present by their Section Leader by name, the same as on 10 SEP.
+  `demo` is marked present by their Section Leader by name.
 - Submissions: accepted so the cadet can work, and attributed to `demo` rather than to a
   person. Nothing done on `demo` reaches anyone's record.
 - `c3t status` on `demo` says so plainly, so nobody mistakes it for their own account.
@@ -409,6 +443,8 @@ platform. `demo` means nobody is ever blocked on paperwork.
 It is also the account to demo from on a projector, which is why it is named that.
 
 ### Client machines
+
+*September 2026 plan, kept as written. The reasoning holds; where a detail differs from the running platform, the platform is right.*
 
 Cadets reach BFE-Server from one of two setups, and the platform must not care which:
 
@@ -433,9 +469,15 @@ one command at 1625, not an account-provisioning exercise while thirty people wa
 c3tctl visitor enable visitor01 \
     --name "SMITH, J. (USNA exchange)" \
     --section gold \
-    --key ~/smith.pub \
-    --expires 2026-10-15
+    --generate \
+    --expires 2026-10-15 \
+    --approval immediate
 ```
+
+`--generate` makes a key pair for a guest who has none; `--key FILE` and `--key-text` take
+one they already have. Without `--approval immediate` the command follows `visitor_approval`
+in `config.yml`, and this range is set to `pr`: it then only opens a roster pull request,
+and the visitor cannot log in until somebody merges it.
 
 Enabling assigns a section, so the visitor lands in a tier and sees a coherent task list
 rather than an empty one. A timer disables the account and wipes its workspace on the expiry
@@ -457,6 +499,8 @@ entirely and makes revocation instant. Not worth the complexity for the fall bui
 
 ### Remote access
 
+*September 2026 plan, kept as written. The reasoning holds; where a detail differs from the running platform, the platform is right.*
+
 BFE-Server sits inside EECSNet, which provides a supported Cisco VPN. Cadets working from the
 barracks connect with that client and then reach `172.31.1.2` exactly as they would from the
 practice room. Onboarding on 10 SEP is SSH keys only — there is no BFE-specific VPN setup for
@@ -475,19 +519,19 @@ This is the acceptance criterion for the whole build. From the cadet's team lapt
 $ ssh l.sabetta@172.31.1.2
 
   C3T RANGE — Mon 21 SEP 2026
-  Networking & Linux CLI · Lead: LeaderB · Section: BLACK
+  Networking · Lead: LeaderB · Section: BLACK
 
-  Practice window 1630-1820. You are marked PRESENT (1631).
+  Attendance window 1620-1820. Your login is on the draft roster (1631); your SL confirms it.
   Tonight's PE: Recon a Box From the Shell Out — 6 tasks, 0 complete.
 
   `c3t start` to spin up your target.   `c3t help` for everything else.
 
-kali@ws-l.sabetta:~$ c3t start
+l.sabetta@ws-l.sabetta:~$ c3t start
   Starting your instance... ready.
-  Target: 172.24.14.20   (yours alone; destroyed at 2000)
+  Target: 172.24.2.20   (yours alone; destroyed at 2000)
   Tier: BLACK — all 6 tasks required.
 
-kali@ws-l.sabetta:~$ c3t tasks
+l.sabetta@ws-l.sabetta:~$ c3t tasks
   #  T      Task                                                    Status
   1  ALL    Report your user, groups, cwd and OS version             -
   2  ALL    List human accounts with awk on /etc/passwd              -
@@ -496,18 +540,18 @@ kali@ws-l.sabetta:~$ c3t tasks
   5  GREY+  Banner grab two services with curl and nc                -
   6  BLACK  Single script that runs all of the above                 -
 
-kali@ws-l.sabetta:~$ c3t submit 1 flag{c3t_9f2a71c04b8ee3d1}
+l.sabetta@ws-l.sabetta:~$ c3t submit 1 flag{c3t_9f2a71c04b8ee3d1}
   Task 1 complete (1754). 1/6.
 
-kali@ws-l.sabetta:~$ c3t check 4
-  Running verifier against 172.24.14.20 ... PASS
+l.sabetta@ws-l.sabetta:~$ c3t check 4
+  Running verifier against 172.24.2.20 ... PASS
   Task 4 complete (1806). 4/6.
 
-kali@ws-l.sabetta:~$ c3t notes
+l.sabetta@ws-l.sabetta:~$ c3t notes
   [opens $EDITOR; saved as your deliverable for tonight]
 
-kali@ws-l.sabetta:~$ c3t status
-  4/6 complete. Section BLACK: 6 of 9 cadets have finished tier minimum.
+l.sabetta@ws-l.sabetta:~$ c3t status
+  4/6 complete.
 ```
 
 Meanwhile the Section Leader, at 1635:
@@ -551,14 +595,14 @@ Source IP is recorded as evidence, not as a status. The network cannot tell you 
 is sitting, and the record should not pretend otherwise. The Section Leader is in the room and
 knows — which is the whole reason confirmation is a human act.
 
-Final statuses: `present`, `absent`, `excused`. `excused` carries a reason string. The XO's
+Final statuses: `present`, `late`, `absent`, `excused`. `excused` carries a reason string. The XO's
 weekly report aggregates by section.
 
 ---
 
 ## 8. Completion and verification model
 
-Four verification types. Every task in every exercise declares exactly one.
+Five verification types. Every task in every exercise declares exactly one.
 
 ### `flag` — per-cadet, unshareable
 
@@ -570,13 +614,21 @@ flag{c3t_<first 16 hex of HMAC-SHA256(server_secret, cadet_uid + ":" + exercise_
 
 Cadet A's flag is rejected for cadet B, and the rejection is logged. This makes flag-sharing
 fail silently and naturally rather than requiring a policy about it. The server secret lives
-in `/etc/c3t/secret`, mode 0600, and is backed up separately from the database.
+in `/etc/c3t/secret`, mode 0640 and owned `root:10001` so the API's own uid can read it,
+inside a root-only `/etc/c3t`.
+
+### `answer` — a typed answer
+
+`c3t submit <n> <answer>`. The task lists the answers it accepts, and the platform compares
+strings, ignoring case and spacing unless the task asks for an exact match. This is what a
+Section Leader's drill uses when the answer is a word and not a flag on a box.
 
 ### `script` — server-side verifier
 
 For tasks with no flag to find, especially defensive ones. A script in the exercise
-directory runs from a privileged runner container with network access to the cadet's
-instance:
+directory runs in a disposable, unprivileged checker container that the runner starts on the
+cadet's own /24 at `.30` - every capability dropped, a read-only root, the cadet's own uid,
+and thirty seconds to finish:
 
 ```bash
 #!/usr/bin/env bash
@@ -618,7 +670,8 @@ exactly the signal the November reassessment wants.
 ## 9. Asynchronous tracking: HTB and THM
 
 The 1750–1820 block is only half of what the team owes. The other half is asynchronous: a
-Hack The Box machine per section per two-week window, and a TryHackMe path with a rising
+Hack The Box machine per section per window - five windows this season, the first six weeks
+long and the rest one to two - and a TryHackMe path with a rising
 target percentage. Both live on platforms C3T does not control, and today both are tracked by
 a Section Leader asking people how they are getting on.
 
@@ -634,18 +687,18 @@ reassessment rather than during it.
 ### What a cadet does
 
 ```
-kali@ws-l.sabetta:~$ c3t htb
-  Window 20SEP-03OCT   BLACK   Snapped   Hard   AI: allowed
+l.sabetta@ws-l.sabetta:~$ c3t htb
+  Window 06SEP-19OCT   BLACK   Nimbus   Hard   AI: allowed
   Status: in progress (user flag 28SEP)     Notes: 1 entry
 
-kali@ws-l.sabetta:~$ c3t htb user
+l.sabetta@ws-l.sabetta:~$ c3t htb user
   User flag recorded 1954. Nice.
 
-kali@ws-l.sabetta:~$ c3t htb root --notes
+l.sabetta@ws-l.sabetta:~$ c3t htb root --notes
   [opens $EDITOR for your writeup, then marks the box complete]
   Root recorded. Snapped complete in 9 days. BLACK: 4 of 5 done.
 
-kali@ws-l.sabetta:~$ c3t thm 62
+l.sabetta@ws-l.sabetta:~$ c3t thm 62
   THM path CPTC now 62%. Target for this window is 42%. You are ahead.
 ```
 
@@ -698,20 +751,22 @@ third-party account, which is a bad habit to teach a room full of future cyber o
 The dashboard's `/async` view (section 18) becomes the honest picture of the asynchronous
 half of the programme:
 
-- HTB completion by section for the current window, and the trend across all six windows
+- HTB completion by section for the current window, and the trend across all five windows
 - THM percentage against the window target, per cadet, with the gap highlighted
 - Cadets whose box is `not_started` with fewer than four days left in the window
 - Confirmed versus self-reported HTB claims, and the source of every THM number
 
-The "stalled" list is the one that matters. A cadet who has not started their box by day ten
-of a fourteen-day window is the cadet the Section Leader should be talking to, and today
+The "stalled" list is the one that matters. A cadet who has not started their box with fewer
+than four days left in the window is the cadet the Section Leader should be talking to, and today
 nobody finds out until the window closes.
 
 ### Data
 
+*The original sketch. `deploy/schema.sql` is authoritative: it has since gained columns on most of these tables, and tables not shown here.*
+
 ```sql
 CREATE TABLE htb_windows (             -- from the biweekly assignment sheet
-  id            TEXT PRIMARY KEY,      -- 20SEP-03OCT
+  id            TEXT PRIMARY KEY,      -- 06SEP-19OCT
   opens         DATE NOT NULL,
   closes        DATE NOT NULL
 );
@@ -760,9 +815,11 @@ they are the same data the practice decks already print on the status slide.
 
 ### The nudge
 
-A weekly timer posts to each cadet's login banner: their box state, days left in the window,
-and their THM percentage against target. No email, no notification service — they see it when
-they SSH in, which is the only place they reliably look.
+There is no timer and no notification service. The login banner names the section's box and
+its window, and `c3t status` and `c3t async` show a cadet's own claim state, the days left,
+their THM percentage against target, and a STALLED marker when fewer than four days remain
+and the box has not been started. They see it when they SSH in, which is the only place they
+reliably look.
 
 ---
 
@@ -782,7 +839,7 @@ deck.
 ```
 c3t-exercises/
   exercises/
-    2026-09-21-linux-cli-networking/
+    2026-09-21-networking/
       exercise.yml
       targets/
         docker-compose.yml
@@ -793,7 +850,7 @@ c3t-exercises/
         04-sockets/check.sh
         06-script/check.sh
       files/                     # artifacts handed to the cadet at start
-      offline/                   # fallback bundle, see section 17
+      offline/                   # fallback bundle, see section 20
       README.md                  # SL's notes: how it works, expected solve path
     2026-09-23-http-web/
     ...
@@ -815,7 +872,10 @@ The platform does not try to enforce this technically — an SSH session cannot 
 a cadet's second monitor, and pretending otherwise would be theatre. What the platform does:
 
 - `c3t start` prints the rule once at the top of every practical exercise.
-- `mode: assessment` exercises require `c3t attest` before starting (section 16).
+- `mode: assessment` exercises require `c3t attest --agree` before starting (section 16).
+- The host records, and never blocks, a workspace's DNS lookups of and TLS connections to the
+  well-known AI platforms, and shows new records to the CIC (`sudo c3tctl aiwatch`). It is
+  evidence about a workspace, not a verdict about a person.
 - Section Leaders are in the room. That is the enforcement.
 
 ### `exercise.yml` schema
@@ -823,9 +883,9 @@ a cadet's second monitor, and pretending otherwise would be theatre. What the pl
 Fields marked **†** come straight off the Practical Exercise slide of that date's deck.
 
 ```yaml
-id: 2026-09-21-linux-cli-networking
+id: 2026-09-21-networking
 date: 2026-09-21
-lesson: "Networking & Linux CLI"        # deck title
+lesson: "Networking"        # deck title
 lead: LeaderB                            # deck main-lesson lead
 title: "PE: Recon a Box From the Shell Out"                              # †
 scenario: >                                                              # †
@@ -841,7 +901,7 @@ stretch: >                                                               # †
 
 mode: practice            # practice | review | assessment
 opens: "2026-09-21T17:50:00-04:00"
-closes: "2026-10-03T23:59:00-04:00"    # stays open until the HTB window closes
+closes: "2026-10-19T23:59:00-04:00"    # stays open until the HTB window closes
 
 target:
   profile: personal       # none | shared | personal | vm
@@ -900,7 +960,7 @@ hints:
     text: "Task 3: find has a -perm flag. Send errors to /dev/null."
 ```
 
-### How to build the other nineteen
+### How to build the others
 
 Open the deck for the date. The **Practical Exercise** slide gives you `title`, `scenario`,
 six `tasks`, `deliverable` and `stretch` verbatim. The **Section Training** slides give you
@@ -917,7 +977,7 @@ rendered twice**. They are not two competing sources.
 | Block | Owner | Lives in | Appears on the deck as |
 |---|---|---|---|
 | Main lesson (1635-1715) | Champion / lesson author | `content/<slug>.py` in the decks repo | Concept slides, demo, cheat sheet |
-| Section training (1715-1750) | **The Section Leader** | `section_drills` in that same lesson file | That section's slide |
+| Section training (1715-1820) | **The Section Leader** | `sections/<date>/<section>.yml` in `c3t-lessons`, or `c3t plan`; `section_drills` in the lesson file is the default when no plan is merged | That section's slide and its Drill Board |
 | Practical exercise (1750-1820) | Champion / XO, one per date for the whole team | `exercise.yml` here, mirrored in the lesson file | The PE slide |
 
 So a Section Leader is not writing around a deck that has already decided their content. They
@@ -931,13 +991,19 @@ is measured on a comparable instrument. Section Leaders shape *how their section
 during the 1715 block; they do not each write their own PE.
 
 What a section plan *does* produce is a **Drill Board**: the same three drills, compiled by
-the host into a database-only practice for that section's 1715-1750 block, with every task
-manually signed off by the Section Leader. It is never staged under `/srv/c3t/exercises`, so
-the runner cannot resolve it and nothing a Section Leader wrote can reach bash, docker or
-virsh - a plan is text, and a board is a scoring and sign-off record, not an environment.
+the host into a practice for that section, open 1715 to 1820. Each drill is signed off by the
+Section Leader, answered against a list the Section Leader wrote, or found as a per-cadet
+flag. A section that filed no plan still gets a board, built from the lesson's own three
+default drills.
 
-If a Section Leader wants a different PE for their section on a given date, or a target their
-section can actually start at 1715, that is a pull request against `exercise.yml` like
+A plan can name a box from the platform catalogue; the board is then staged from
+`deploy/targets/catalogue.yml` and each cadet can `c3t start` their own copy on their own
+/24. A plan that names none is a scoring record and is never staged. Either way a plan can
+name a box and never describe one, so nothing a Section Leader wrote reaches bash, docker or
+virsh.
+
+If a Section Leader wants a different PE for their section on a given date, or a target that
+is not in the catalogue, that is a pull request against `c3t-exercises` like
 anything else: `c3t-exercises`, the sealed CI worker and an XO merge. The mechanism exists;
 it is just not the default, and it is deliberately a different queue from the one that
 carries slide text.
@@ -946,12 +1012,14 @@ carries slide text.
 
 This deliberately rides on the approval chain the CONOPS already has:
 
-1. Section Leader creates a branch, writes `exercise.yml` and any checkers.
-2. `make test EXERCISE=2026-09-21-linux-cli-networking` builds the target, spawns a throwaway
-   instance, and runs every verifier against a known-good solution. **CI must pass before
-   review.** A verifier that has never been run against a real solve will fail at 1755 in
-   front of the whole team.
-3. Section Leader opens a pull request.
+1. The author creates a branch and writes `exercise.yml`, any checkers, and the two scripts
+   CI needs: `ci/solve.sh`, which plays a correct solve, and `ci/break.sh`, which plays a
+   wrong one.
+2. The author opens a pull request. Within two minutes the host's CI controller tests that
+   exact commit in a sealed, disposable KVM worker: it builds the target, starts an instance,
+   runs `solve.sh` and expects every verifier to pass, then `break.sh` and expects them to
+   fail. **CI must pass before a merge is possible.** A verifier that has never been run
+   against a real solve will fail at 1755 in front of the whole team.
 4. **"XO approves the section training plan" now means the XO merges the pull request.** Same
    authority, same decision, but it leaves a record and it is reviewable in advance.
 5. A systemd timer runs `c3tctl deploy --date tomorrow` nightly; a manual
@@ -993,6 +1061,8 @@ persistent state across a practice — otherwise use a container.
 
 ### Capacity plan
 
+*September 2026 plan, kept as written. The reasoning holds; where a detail differs from the running platform, the platform is right.*
+
 At twenty-five accounts, worst case (everyone on `personal` simultaneously):
 
 | Component | vCPU | RAM |
@@ -1031,8 +1101,8 @@ and NTDS directly. The question is only where cadets meet it.
 ### The split: the server is Linux, HTB supplies Windows
 
 This is already true in the assignment sheet and it is worth making deliberate. Look at the
-HTB windows: Black draws Garfield, Odyssey, DarkZeroReturns and TrustFall — all Windows. Grey
-draws Checkpoint, Overwatch and Logging — all Windows. **Cadets get their real Windows and
+HTB windows: Black draws Nimbus, Snapped, Garfield, Odyssey and DarkZeroReturns, and Grey
+draws Checkpoint, Browsed, Overwatch, Logging and VariaType. **Cadets get their real Windows and
 real AD exposure asynchronously through Hack The Box, which is licensed, maintained and free
 to us.** The server does not need to duplicate it.
 
@@ -1097,15 +1167,24 @@ document assumes it.
 
 Rules, enforced in `DOCKER-USER` and the libvirt network filters, not in ufw:
 
-1. A cadet network may reach its own target and `c3t-api`. Nothing else.
-2. Cadet networks may not reach each other. **Verify this with nmap, do not assume it.**
-3. `172.23.0.0/24` is reachable from all cadet networks only while a `shared` exercise is open.
-4. **No target network has egress.** No route to the campus LAN, no internet, no DNS beyond
-   the range resolver. A vulnerable box that can reach the campus network is an incident.
-5. `tcp/22`, `tcp/80` and `tcp/443` are the only ports published on the host. Everything
-   else binds to loopback.
-6. The host itself is not a target. Cadets have no shell on it and no route to its services
-   other than `c3t-api` and the dashboard.
+1. A workspace (`.10`) may reach its own target, `c3t-api` on `172.21.0.10:8000`, and the
+   public internet, masqueraded behind the server: that is how a cadet reaches Hack The Box
+   and installs a package. It may reach no private address - not campus, not another cadet,
+   not this host or its dashboard.
+2. Cadet networks may not reach each other. **Verify this, do not assume it:** `sudo c3tctl
+   canary` runs live probes for it every afternoon.
+3. `172.23.0.0/24` is reachable only from the workspace of a cadet who has started that
+   `shared` exercise, and only until their instance expires.
+4. **No target has egress.** Nothing at `.20` and above, on `172.23.0.0/24` or on
+   `172.22.0.0/24` reaches campus or the internet, and a target has no working resolver. Only
+   the workspace address is let out. A vulnerable box that can reach the campus network is
+   an incident.
+5. `tcp/22`, and `tcp/80` and `tcp/443` on `172.31.1.2`, are the only ports reachable from off
+   the host. The API and Gitea bind loopback. The runner, and each workspace's browser shell
+   and desktop (`17000+index` and `18000+index`), bind the control gateway `172.21.0.1`, which
+   nothing off the host and nothing on a cadet network can reach.
+6. The host itself is not a target. Cadets have no shell on it and no route to any of its
+   services but `c3t-api`.
 
 For 3 NOV specifically, the attack/defend range needs Black section's network to reach the
 other sections' VMs. Model that as an explicit, time-boxed exception in the exercise
@@ -1114,6 +1193,8 @@ definition — `network.attack_from: black` — rather than a permanent hole.
 ---
 
 ## 14. Data model
+
+*The original sketch. `deploy/schema.sql` is authoritative: it has since gained columns on most of these tables, and tables not shown here.*
 
 PostgreSQL. Enough to answer every question the XO and the reassessment will ask.
 
@@ -1135,11 +1216,11 @@ CREATE TABLE section_history (               -- the reassessment moves people; k
 );
 
 CREATE TABLE practices (
-  id            TEXT PRIMARY KEY,           -- 2026-09-21-linux-cli-networking
+  id            TEXT PRIMARY KEY,           -- 2026-09-21-networking
   date          DATE NOT NULL,
   lesson        TEXT NOT NULL,
   lead          TEXT,
-  kind          TEXT NOT NULL,              -- lesson|review|assessment|workshop|intro
+  kind          TEXT NOT NULL,              -- intro|lesson|reassessment|review|workshop
   window_start  TIMESTAMPTZ NOT NULL,
   window_end    TIMESTAMPTZ NOT NULL
 );
@@ -1157,7 +1238,7 @@ CREATE TABLE attendance_events (             -- raw, automatic
 CREATE TABLE attendance (                    -- confirmed by a human
   practice_id   TEXT REFERENCES practices(id),
   uid           TEXT REFERENCES cadets(uid),
-  status        TEXT NOT NULL,              -- present|absent|excused
+  status        TEXT NOT NULL,              -- present|late|absent|excused
   reason        TEXT,
   confirmed_by  TEXT REFERENCES cadets(uid),
   confirmed_at  TIMESTAMPTZ NOT NULL,
@@ -1169,7 +1250,7 @@ CREATE TABLE tasks (
   task_id       INT NOT NULL,
   tier          TEXT NOT NULL,              -- all|gold+|grey+|black
   text          TEXT NOT NULL,
-  verify        TEXT NOT NULL,              -- flag|script|artifact|manual
+  verify        TEXT NOT NULL,              -- flag|answer|script|artifact|manual
   points        INT NOT NULL DEFAULT 10,
   PRIMARY KEY (practice_id, task_id)
 );
@@ -1280,51 +1361,27 @@ codebase ends up emitting raw escapes into a logfile.
 
 ### `c3t` with no arguments is the menu
 
-Nobody memorises a command list. `c3t` on its own prints everything the caller can do, in the
-order they will need it, with their current state at the top. New cadets are told exactly one
-thing on 10 SEP: type `c3t`.
-
-```
-  C3T  BFE-Server            l.sabetta   BLACK   Mon 21 SEP
-
-  Today   Networking & Linux CLI          PE opens 1750
-  You     4 of 6 tasks       HTB Snapped: in progress (9 days left)
-
-  START HERE
-    c3t start              spin up your target for today
-    c3t tasks              what you have to do, and what is done
-    c3t submit <n> <flag>  hand in a task
-    c3t check <n>          have the server test your work
-    c3t notes              write your deliverable, required before release
-
-  ASYNCHRONOUS
-    c3t htb                your box, its state, days left
-    c3t thm <percent>      report your path progress
-    c3t async              how your section is doing
-
-  ANY TIME
-    c3t status             this header, on its own
-    c3t history            everything you have completed
-    c3t reset              rebuild your target (logged)
-    c3t help <command>     detail on one command
-
-  Section Leader commands are hidden. Run: c3t help sl
-```
+Nobody memorises a command list. `c3t` on its own prints where you stand tonight and then
+opens a menu, driven by the arrow keys or a number: My exercise, Hack The Box and TryHackMe,
+My record, Rebuild my workspace, Help, with the Section Leader and platform branches added
+for the people who have them. New cadets are told exactly one thing on the first night: type
+`c3t`.
 
 Rules that keep it useful:
 
-- **Grouped by when you need it, not alphabetically.** "START HERE" is the 1750 block.
-- **State first.** The header answers "where am I" before it offers verbs.
-- **Role-aware.** A cadet does not see Section Leader commands; the footer tells a Section
-  Leader where to find theirs. Nobody scrolls past commands they cannot run.
-- **`c3t help <command>`** gives the detail, so the menu never grows into a manual.
-- It is coloured (see below), and it is the same text with `NO_COLOR` set.
+- **State first.** The lines above the menu answer "where am I" before it offers verbs.
+- **Every item is a real command,** and the menu prints the command before it runs it, so
+  the menu teaches the command line and does not replace it.
+- **Role-aware.** A cadet's menu has no Section Leader branch. `c3t help` lists every command
+  to everyone, grouped by when you need it.
+- **Piped, or with `--plain`,** it prints that grouped list and draws nothing, and it is the
+  same text with `NO_COLOR` set.
 
 ### Cadet
 
 | Command | Effect |
 |---|---|
-| `c3t status` | Tonight's exercise, your tier, your progress, section summary |
+| `c3t status` | Tonight's exercise, your tier and your progress |
 | `c3t start` | Records attendance event, spawns your instance, prints target IP |
 | `c3t tasks` | Task list with tier and completion state |
 | `c3t submit <n> <flag>` | Submit a flag |
@@ -1332,7 +1389,7 @@ Rules that keep it useful:
 | `c3t upload <n> <file>` | Submit an artifact |
 | `c3t notes` | Open `$EDITOR` for tonight's written deliverable |
 | `c3t hint <n>` | Release a hint if the exercise allows and enough time has passed |
-| `c3t reset` | Destroy and respawn your instance (counts, and is visible to your SL) |
+| `c3t reset` | Rebuild your workspace from the image, any night: your home is kept, anything installed outside it is lost. A running target is destroyed and respawned too, which counts and is visible to your SL |
 | `c3t extend` | Extend TTL by 60 min, up to the exercise close time |
 | `c3t history` | Everything you have completed this semester |
 | `c3t htb` | Your window's box, its state, and days remaining |
@@ -1361,13 +1418,14 @@ Rules that keep it useful:
 
 | Command | Effect |
 |---|---|
-| `c3tctl deploy --date D` | Build and stage the exercise for date D |
+| `c3tctl deploy --date D` | Stage the approved, CI-tested exercise for date D. It loads the tested images and never builds |
 | `c3tctl teardown --date D` | Destroy all instances for D |
 | `c3tctl roster sync` | Re-render authorized_keys and group membership from the roster repo |
 | `c3tctl report --week` | Whole-team report for the XO |
-| `c3tctl export --semester fall26` | CSV/JSON dump for the reassessment |
-| `c3tctl htb load <sheet>` | Seed windows and per-section assignments from the biweekly sheet |
-| `c3tctl thm set <cadet> <percent>` | Set any cadet's THM percentage, any section |
+| `c3tctl export --semester fall26` | Every record as JSON on stdout. The semester is a label stamped into the file, not a filter |
+| `c3tctl schedule sync` | Load the practice calendar, HTB windows and section assignments from `schedule.py` |
+| `c3tctl htb load <file.json>` | Load windows, assignments and THM targets from a reviewed JSON export |
+| `c3tctl thm set <cadet> <percent> --path NCL` | Set any cadet's THM percentage, any section. The path is required |
 | `c3tctl thm import <csv>` | Bulk-set THM percentages, e.g. after a review session |
 | `c3tctl backup` | A snapshot: Postgres, Gitea, artifacts, secrets and every cadet's home, restored in scratch containers before it is called complete |
 | `c3tctl restore --verify` | Rehearse restoring a snapshot. Touches nothing live |
@@ -1377,7 +1435,9 @@ Rules that keep it useful:
 | `c3tctl brief` | Everything waiting on the XO and the CIC. Also on the dashboard's Range page |
 
 **Run `c3tctl doctor` at 1700 on every practice day.** It is the difference between finding a
-broken verifier at 1700 and finding it at 1755.
+dead service, a full disk, a timer that stopped or a login that does not work at 1700 and
+finding it at 1755. `sudo c3tctl --help` lists every command; this table is the ones you
+will use most.
 
 ---
 
@@ -1410,6 +1470,8 @@ next time they log in.
 
 ## 17. Reporting — replacing the scoreboard
 
+*September 2026 plan, kept as written. The reasoning holds; where a detail differs from the running platform, the platform is right.*
+
 What a web CTF platform gave you was a leaderboard. Replace it with three terminal-first things, plus a read-only dashboard:
 
 **`c3t progress`** — live during practice, for Section Leaders. Who has started, who is
@@ -1422,9 +1484,9 @@ that skeleton pre-filled: attendance by night, completion by cadet and task, med
 time-to-tier-minimum, and a "behind" list. The Section Leader adds judgement and sends it.
 This one command probably saves more Section Leader time than everything else combined.
 
-**Section standings on the login banner.** Review days and the informal PT competition both
-score by section. Print a four-line section summary in the MOTD — it satisfies the
-competitive instinct a scoreboard served without anybody opening a browser.
+**Section standings on the projector.** Review days and the informal PT competition both
+score by section. The four section tiles on the dashboard's `/` page carry them. The login
+banner carries none: it is built without the database, so a login can never hang on it.
 
 The fourth is the **web dashboard** (section 18), which turns `c3t progress` into something
 the whole room can see on the projector during the PE block. It is display-only and changes
@@ -1434,20 +1496,21 @@ nothing about how cadets work.
 
 ## 18. The web dashboard
 
-Served at **`http://172.31.1.2:80`**. One rule governs the whole design:
+Served at **`https://172.31.1.2`**. The one page that needs no sign-in, `/`, is also served
+over plain HTTP for the projector. One rule governs the whole design:
 
 > **The dashboard displays. The CLI acts.**
 
-No cadet ever completes a task, submits a flag, or confirms a roster in a browser. The
-dashboard exists so that Section Leaders, the XO and the CIC can see state at a glance, and
-so the room has something to look at on the projector during the PE block. It reads the same
-PostgreSQL the API writes and holds no state of its own. This keeps the terminal-first
-workflow intact rather than reintroducing the web CTF platform through the back door.
+The dashboard process never writes: it connects with `SELECT`-only credentials and has no
+route that changes a record. It exists so that Section Leaders, the XO and the CIC can see
+state at a glance, and so the room has something to look at on the projector during the PE
+block. Roster confirmation stays in the CLI.
 
-### Port 80 is currently occupied
-
-The tryout stack publishes `docker-proxy` on `0.0.0.0:80` and `:443`. Free them when the
-tryout event is archived after 10 SEP; the dashboard takes over both.
+A browser is nonetheless a way on to the range now. `/console` and `/desktop` are a cadet's
+own shell and desktop, proxied by the edge to their workspace, so `c3t submit` can be typed
+in a browser tab; and `/drop`, the link `c3t evidence` prints, hands a file in against a task
+through the API. What has not come back is a web CTF platform: the work is still done with
+the same commands, on the same machine.
 
 ### Two zones, and why
 
@@ -1471,7 +1534,7 @@ Cadets already prove who they are with an SSH key. Reuse it rather than building
 store:
 
 ```
-kali@ws-l.sabetta:~$ c3t web
+l.sabetta@ws-l.sabetta:~$ c3t web
   Open this within 5 minutes, single use:
   https://172.31.1.2/auth/9f2a71c04b8ee3d1a7...
   Session lasts 12 hours and is bound to your account.
@@ -1516,22 +1579,22 @@ per cadet with the gap highlighted; and the stalled list — anyone `not_started
 four days left. Every claim shows its source — self, Section Leader or admin — so nobody
 reads one as another. Behind auth on `:443`; the `:80` view shows section aggregates only.
 
-**`/season`** — attendance rate by section over time, completion by lesson (which lessons
-landed and which did not), and the tier-minimum trend. This is the page that tells the CIC
+**`/season`** — the after-action report for every practice date, one after another: who was
+there, what each section finished, what was signed off. This is the page that tells the CIC
 what to change in the spring lesson plan.
 
-**`/range`** — the platform owner's ops view: disk and quota usage, running instances and
-their TTLs, last deploy and its result, verifier CI status, orphaned overlays. Whoever owns
-the server should have this open on practice days.
+**`/range`** — the platform owner's ops view: the brief, then disk free, running instances
+and when each expires, and the last deployment. Whoever owns the server should have this
+open on practice days.
 
-**`/exercises`** — what is deployed, what is open, close dates, and which exercises have
-verifiers that have never passed CI. Deployment surprises belong here, not at 1755.
+**`/exercises`** — what is deployed, what is open, and close dates. Deployment surprises
+belong here, not at 1755.
 
 ### Projector mode
 
 `/?projector=1` drops all chrome, sets large type, and auto-refreshes every 15 seconds. Put
 it on the room screen at 1750. It satisfies the competitive instinct a scoreboard served —
-sections can see each other move — without a browser ever entering a cadet's workflow.
+sections can see each other move — without the scoreboard becoming the thing cadets work in.
 
 Use the deck palette so the dashboard and the slides read as one system:
 
@@ -1607,15 +1670,18 @@ Uses `/srv/c3t` on the existing root filesystem; a second volume is not required
 
 ### Services
 
-Docker Compose project `c3t`, all bound to `127.0.0.1` except where noted:
+Docker Compose project `c3t`, six services:
 
-- `c3t-db` — postgres:16, volume on `/srv/c3t`
-- `c3t-api` — the daemon; reachable from cadet networks only on its internal address
-- `c3t-gitea` — exercise and roster repos
-- `c3t-runner` — privileged, runs verifier scripts against instances
+- `c3t-db` — PostgreSQL, volume on `/srv/c3t`
+- `c3t-api` — the daemon; reachable from workspaces only on its internal address
 - `c3t-web` — the dashboard (section 18). Same image as `c3t-api`, different entrypoint,
-  connects with a `SELECT`-only database role. **Publishes on `0.0.0.0:80` and `:443`** —
-  the only service in the project bound outside loopback besides sshd.
+  a `SELECT`-only database role. Publishes nothing.
+- `c3t-edge` — nginx. Publishes `172.31.1.2:80` and `:443`, the only ports in the project on
+  the campus address, and proxies the dashboard, Gitea at `/git/`, the decks, the drop page
+  and each cadet's browser shell and desktop.
+- `c3t-gitea` — the exercise, lesson and roster repositories
+- `c3t-runner` — host network, `NET_ADMIN`, and the Docker and libvirt sockets. It creates
+  workspaces, targets and VMs and owns the per-instance firewall rules. Not privileged.
 
 Host-side systemd:
 
@@ -1638,10 +1704,9 @@ OnCalendar=Sun *-*-* 02:00:00
 OnCalendar=*-*-* 15:00:00
 ```
 
-That is three of seventeen. `deploy/host/systemd/` holds them all, `sudo c3tctl doctor` fails
-if one that should be enabled is not, and the XO manual lists what each does and when.
-
-Plus a `systemd.path` unit watching `/srv/c3t/roster` that triggers `c3tctl roster sync`.
+That is four of the seventeen scheduled units: fifteen timers and two path units,
+`c3t-roster.path` and `c3t-deck-upload.path`. `deploy/host/systemd/` holds them all, and
+`sudo c3tctl doctor` fails if one that should be enabled is not.
 
 ### Backups
 
@@ -1667,13 +1732,16 @@ snapshot of this range is on the disk the range runs on. That is the largest rem
 
 ## 20. Failure modes to design for
 
+*September 2026 plan, kept as written. The reasoning holds; where a detail differs from the running platform, the platform is right.*
+
 **The server is down at 1750.** Twenty cadets, no exercise, thirty minutes. Every exercise
 directory carries an `offline/` bundle — a tarball with the task list, any needed files, and
 a plain README — that Section Leaders keep a current copy of on their own laptops. The PE
 task list is already printed on the deck, so the fallback is degraded, not absent. Test the
 fallback once, in October, deliberately.
 
-**A verifier is broken.** Caught by CI and by `c3tctl doctor` at 1700. If one slips through,
+**A verifier is broken.** Caught by CI, which runs every verifier against the exercise's
+known-good and deliberately broken solves before a merge is possible. If one slips through,
 `c3t check` failing must not block the cadet: it records an attempt with the verifier error,
 and the Section Leader can mark the task manually. **Never let platform failure look like
 cadet failure.**
@@ -1688,6 +1756,8 @@ For the `vm` profile, pre-create the overlays at 1700 rather than on demand.
 ---
 
 ## 21. Build order against the AY27 calendar
+
+*September 2026 plan, kept as written. The reasoning holds; where a detail differs from the running platform, the platform is right.*
 
 The platform does not have to be finished on 21 SEP. It has to be *useful* on 21 SEP and grow
 along the lesson plan. This ordering is chosen so each new capability lands the week before
@@ -1719,6 +1789,8 @@ hints, no VM profile, no reporting, no dashboard — those all have later deadli
 ---
 
 ## 22. Acceptance tests
+
+*September 2026 plan, kept as written. The reasoning holds; where a detail differs from the running platform, the platform is right.*
 
 Run these before declaring any milestone done.
 
@@ -1758,6 +1830,8 @@ Run these before declaring any milestone done.
 
 ## 23. Decisions of record and what remains
 
+*September 2026 plan, kept as written. The reasoning holds; where a detail differs from the running platform, the platform is right.*
+
 ### Settled
 
 | Question | Answer |
@@ -1770,7 +1844,7 @@ Run these before declaring any milestone done.
 | Workspace shell | Kali Linux, matching what cadets compete in (section 5). |
 | HTB / THM tracking | Cadet self-report through `c3t`, Section Leader spot-check, surfaced on the dashboard. No scraping, no cadet API tokens (section 9). |
 | Challenge hosting | Exercise definitions and challenge sources live in the BFE Gitea instance. |
-| Terminal output | Colour over SSH is a requirement, with monochrome and non-TTY fallbacks (section 14). |
+| Terminal output | Colour over SSH is a requirement, with monochrome and non-TTY fallbacks (section 15). |
 | Windows licensing | Avoided entirely. Samba 4 AD DC plus Linux domain members on the range; Windows and real AD exposure comes from Hack The Box, which every section is already assigned (section 12). |
 
 C3T holds both the approval authority and general network permission, so the constraint on

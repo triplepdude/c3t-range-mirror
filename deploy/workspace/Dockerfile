@@ -27,8 +27,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Passwordless sudo inside the workspace. A cyber team that cannot run tcpdump in its own
 # lab works around the platform instead of with it, and the range is the point. The rules
 # name ALL rather than a username because the uid differs per cadet and each container holds
-# exactly one of them. timestamp_timeout=-1 with a tmpfs at /run/sudo keeps sudo off the
-# read-only root filesystem; !lecture stops it explaining itself every first use.
+# exactly one of them. timestamp_timeout=-1 means sudo never keeps a timestamp to expire;
+# !lecture stops it explaining itself every first use.
 RUN install -d -m 0755 /run/sudo \
     && printf 'Defaults !lecture\nDefaults timestamp_timeout=-1\nALL ALL=(ALL) NOPASSWD: ALL\n' \
        > /etc/sudoers.d/c3t-cadet \

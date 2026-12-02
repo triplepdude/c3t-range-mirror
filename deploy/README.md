@@ -86,8 +86,8 @@ this fits the design's headroom, and provisioning checks current resources. The 
 worker receives candidate source, approved images and a trusted harness over host-initiated
 SSH. Disposable jobs cannot initiate network connections or obtain approval credentials.
 
-`make export` creates the platform calendar/HTB seed and 24 **authoring drafts** preserving
-the exact deck PE text. All 26 practice dates are seeded; the workshop has no platform PE.
+`make export` creates the platform calendar/HTB seed and 26 **authoring drafts** that start
+from the deck's PE text. All 27 practice dates are seeded; the workshop has no platform PE.
 Drafts require authored targets, tiers, verifiers, known-good/bad fixtures and offline assets
 before `draft: false`. The source contains no numeric THM targets: import the real values,
 never substitute invented percentages. See [exercise authoring](gitea/exercise-guide.md)

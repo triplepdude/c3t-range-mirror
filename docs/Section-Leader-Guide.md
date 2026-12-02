@@ -8,15 +8,16 @@ creates your Drill Board on the range.
 
 ## What you own
 
-You own **1715–1750, your section, every practice day**. That is thirty-five minutes, roughly
-five cadets, at one skill level. Nobody else can write it, because nobody else knows where
-your people actually are.
+You own **1715–1820, your section, every practice day**: thirty-five minutes of your own
+drills, then from 1750 the team PE, worked under you. Roughly five cadets, at one skill
+level. Nobody else can write those drills, because nobody else knows where your people
+actually are.
 
 | Block | Who writes it |
 |---|---|
 | 1635–1715 main lesson | Champion or the assigned lesson lead |
-| **1715–1750 section training** | **You** |
-| 1750–1820 practical exercise | Champion / XO — one PE for the whole team, tiered by task |
+| **1715–1750 section drills** | **You** |
+| 1750–1820 practical exercise, still in your section | Champion / XO — one PE for the whole team, tiered by task |
 
 A common misread of the practice decks: the section slide already has three drills on it, so
 it looks like your training has been decided for you. It has not. **The deck is printed from
@@ -127,7 +128,9 @@ validation.
 python3 check.py
 ```
 
-That is the same validator the pull request runs, so if it passes locally it passes CI. It
+That is the same validator the pull request runs, so if it passes locally it passes CI -
+with one exception: only CI knows the calendar, so a plan filed under a date that is not a
+practice night passes here and fails there. It
 catches the things that would otherwise be found at 1700 on the day: wrong number of drills,
 a line too long for the slide, smart quotes pasted from a document, a filename that is not
 one of `black gold grey red`. It also prints the board id each plan will create.
@@ -148,8 +151,8 @@ c3t plan
 ```
 
 It asks which night, whether you want a box, your three drills and how each one is graded,
-and a focus line. It shows you the file it is about to write, and you confirm. That is the
-whole of it: no clone, no branch, no YAML, no git.
+a focus line, and a note for the XO. It reads the plan back to you in words, and you confirm.
+That is the whole of it: no clone, no branch, no YAML, no git.
 
 Your workspace cannot reach Gitea, and that is deliberate — nothing on a cadet network gets
 a route back to the server. So the platform holds what you wrote and opens the pull request
@@ -176,7 +179,8 @@ git push -u origin black-2026-10-14
 
 Open the PR against `main`. The XO reviews and merges. **Merge is the approval** — there is no
 separate email. `c3t plan --file plan.yml --date 2026-10-14` is the middle road: your own
-YAML, carried over by the platform.
+YAML, carried over by the platform. It carries your drills, box, focus and notes. It does not
+carry `range: false`; for a night off the range, open the pull request yourself.
 
 Notes on the pull request itself:
 
@@ -192,7 +196,7 @@ Notes on the pull request itself:
 
 Unless your plan says `range: false`, a merged plan also creates a **Drill Board** on
 BFE-Server: an exercise whose three tasks are your three drills, scoped to your section,
-open 1715–1750. Its id is on your section slide, and it is always:
+open 1715–1820. Its id is on your section slide, and it is always:
 
 ```
 section-<date>-<your section>          e.g. section-2026-10-14-black
@@ -208,9 +212,10 @@ c3t --exercise board tasks
 night and it is always the one you want, so nobody types a date. The full id still works,
 and so does a number from `c3t exercises` for the team practice.
 
-**You sign each drill off.** Nothing on a board is machine-graded — there is no target to
-start, no flag to submit and no checker to run. `c3t start` on a board is refused, and that
-is the design, not a gap. The verifier is you, standing in the room:
+**You sign off every drill you did not ask the platform to grade.** A drill graded by an
+answer or a flag is marked the moment the cadet runs `c3t submit`; the rest wait for you. On
+a board with no box, `c3t start` is refused, because there is nothing to start. For the
+drills that are yours, the verifier is you, standing in the room:
 
 ```
 c3t --exercise board progress
@@ -226,7 +231,7 @@ the default of present one press of `l` is late.
 Typed out, for a script or a hurry:
 
 ```
-c3t --exercise board review c25smith --task 2 --accept --reason "explained the flags"
+c3t --exercise board review a.cadet --task 2 --accept --reason "explained the flags"
 ```
 
 If you type `c3t review ...` with no `--exercise` on a night that has boards, it is refused
@@ -274,8 +279,8 @@ another's: they cannot break each other's, and nothing they do to it reaches the
 saw". Nothing beats standing there.
 
 **They answer a question.** You type what a correct answer looks like, and `c3t submit`
-compares what the cadet types against it. Up to five accepted answers, capitalisation and
-spacing ignored unless you ask for exact. This is the one that changes what a board can do:
+compares what the cadet types against it. Up to five accepted answers, capitalisation
+ignored unless you ask for exact; extra spaces never matter. This is the one that changes what a board can do:
 "name the SUID binary that is not stock" is machine-graded by you typing the answer, and it
 needs no box at all. It is also not a pattern or a script — you write the answers, the
 platform compares strings — which is exactly why you are allowed to write it.
@@ -327,9 +332,11 @@ way, and it needs no XO action.
 ## What happens on the day
 
 Your slide is generated from your file — it is not retyped by anyone, and there is no
-separate step where your plan gets copied into the deck. The XO builds the deck against a
-clone of this repository (`C3T_PLAN_DIR=.../c3t-lessons/sections make ...`), so the slide
-and the board come from the same merged commit.
+separate step where your plan gets copied into the deck. The range builds the deck itself
+from the merged `main` of this repository, at 1550 and again at 1705, and publishes it at
+`https://172.31.1.2/decks/`. The board is compiled from the same `main` at 1545. So a plan
+merged by 1545 is on the slide and on the range; one merged between 1545 and 1705 is on the
+slide only, until the XO runs `sudo c3tctl sections --date today`.
 
 Three things follow from that:
 
@@ -337,7 +344,7 @@ Three things follow from that:
   file, and `DEFAULT - NOT YET SUBMITTED` when it did not. The XO can see who has submitted
   without asking.
 - **A missing plan never breaks anything.** The deck falls back to the default drills for
-  that section and no board is created. So does a malformed file — the build warns loudly and
+  that section, and those same defaults become its board. So does a malformed file — the build warns loudly and
   carries on rather than taking down the whole run at 1700. That is a safety net, not a plan:
   an unsubmitted section is a section teaching last term's defaults.
 - **One bad plan never costs the other three sections their board.** Each is loaded, reported
@@ -367,7 +374,7 @@ would have before boards existed. Nothing about your night depends on the range 
 
 Deliberately open, so nobody builds around a guess:
 
-- What else belongs in the target catalogue. Two boxes is a start, not an answer; the
+- What else belongs in the target catalogue. Ten boxes is a start, not an answer; the
   gap you hit while writing a drill is the one worth reporting.
 - Whether a drill should be able to check work that is not a flag - a file in the right
   place, a port closed that was open. The mechanism would be a named check with arguments,

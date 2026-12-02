@@ -63,7 +63,7 @@ Phases, in order:
               or VMs on it, and deletes nothing if it does.
   gitea       deploy/gitea/bootstrap.py - the c3t org, c3t-roster, c3t-exercises and
               c3t-lessons, branch protection and the pre-receive hook.
-  schedule    c3tctl schedule sync - the 25 practice dates and their HTB windows.
+  schedule    c3tctl schedule sync - the practice dates and their HTB windows.
   doctor      c3tctl doctor --network - live checks. Non-zero exit on any failure.
 
 Options:
@@ -173,7 +173,7 @@ phase_gitea() {
 phase_schedule() {
     head1 schedule
     run c3tctl schedule sync || return 1
-    ok "25 practice dates and their HTB windows are in the database"
+    ok "the practice dates and their HTB windows are in the database"
 }
 
 phase_doctor() {
@@ -204,7 +204,7 @@ next_steps() {
      also authoring runnable exercises - that repository runs the CI worker).
   3. Trust /etc/c3t/tls/server.crt on team laptops. It expires in a year.
   4. Have the Section Leaders open roster pull requests with real cadets and their public
-     keys. Once the XO merges, c3t-roster.path syncs it within five minutes - you do not
+     keys. Once the XO merges, c3t-roster.timer syncs it within five minutes - you do not
      run roster sync by hand.
   5. Load the approved CI image digests into /etc/c3t/ci-images.lock, then follow
      deploy/ci/README.md to provision the sealed KVM CI worker.

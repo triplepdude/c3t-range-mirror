@@ -16,8 +16,10 @@ USMA West Point Cyber Competition Team (C3T). Practice runs 1630-1820:
   experienced cadets something they did not already know (an edge case, an internals detail, a
   competition-grade trick, a "why it actually works" note). Never write a concept that is only
   remedial, and never write one that loses a beginner in the first sentence.
-- **1715-1750 — Section lesson, each Section Leader teaches their OWN section.** This is
-  `section_drills`. These are level-matched and must NOT be interchangeable:
+- **1715-1820 — Section Leader's time, each Section Leader with their OWN section.** The
+  first thirty-five minutes are `section_drills`. A Section Leader who files a plan replaces
+  them for their section; with no plan, these are what goes on the slide and on that
+  section's Drill Board. These are level-matched and must NOT be interchangeable:
   - `black` — Team 1, SL LeaderA, THM path CPTC. **Very experienced.** Assume total fluency with
     the main lesson. Drills should be adversarial, chained, automated, or introduce the next
     layer entirely (evasion, tooling they write themselves, real engagement tradecraft).
@@ -27,7 +29,8 @@ USMA West Point Cyber Competition Team (C3T). Practice runs 1630-1820:
     execution of the lesson's core techniques, with evidence and a clear expected outcome.
   - `red` — Team 4, SL LeaderD, THM path NCL. **Mostly new.** Guided, concrete reps with exact
     commands and a known-good target. Build muscle memory and confidence. No ambiguity.
-- **1750-1820 — Mandatory Practical Exercise (`pe`), worked within sections.** Tasks are ordered
+- **1750-1820 — Mandatory Practical Exercise (`pe`), worked within sections, inside that same
+  block.** Tasks are ordered
   so task 1 is achievable by a Red cadet and the last task stretches a Black cadet.
 
 Sections form one cumulative skill ladder: **Red -> Grey -> Gold -> Black**. A higher section
@@ -72,11 +75,20 @@ LESSON = {
     "cheatsheet": [                           # 9 or 10: (command/pattern <= 34 chars, what it does <= 55 chars)
         ("cmd", "desc"), ...
     ],
-    "section_drills": {                       # 1715-1750. Exactly 3 per section, each <= 105 chars.
+    "section_target": "linux-box",            # OPTIONAL: the catalogue box under the default drills
+    "section_drills": {                       # From 1715. Exactly 3 per section, each <= 105 chars.
         "black": ["...", "...", "..."],       # very experienced - see audience notes above
         "gold":  ["...", "...", "..."],       # upper intermediate, combined techniques
         "grey":  ["...", "...", "..."],       # intermediate, independent execution
         "red":   ["...", "...", "..."],       # mostly new - exact commands, known-good target
+        # A drill is a string, which the Section Leader signs off, or a mapping that says
+        # how the range grades it:
+        #   {"text": "...", "verify": "answer", "answers": ["...", ...], "exact": False}
+        #       1 to 5 accepted answers, each <= 80 chars
+        #   {"text": "...", "verify": "flag", "where": "<a flag place on section_target>"}
+        #       needs section_target
+        # No accepted answer may appear in another drill's text: every section reads every
+        # slide.
     },
     "pe": {                                   # 1750-1820 mandatory Practical Exercise
         "title": "...",                       # <= 45 chars
@@ -148,9 +160,13 @@ range builds decks from its installed tree and never fetches anything.
 `make check` validates this contract. Code examples may contain blank lines, for example
 the required separator between HTTP headers and a body. Optional `diagrams` entries follow
 the existing editable diagram format: `title`, `nodes` (2-6), optional `kind` (`flow`, `stack`,
-`split`), `eyebrow`, `edges`, `notes`, and `caption`.
+`split`), `eyebrow`, `edges`, `notes`, and `caption`. At most 6 diagrams a lesson; `title`
+<= 45 chars, `eyebrow` <= 110, `caption` <= 120, each node <= 40, at most one edge fewer than
+there are nodes and each <= 22, at most 4 notes and each <= 120.
 
 `make export` writes PE authoring drafts and the platform calendar seed to `out/range/`.
 Drafts preserve this source's exact task text and are not deployable. Supply targets,
 verifiers, task tiers and an offline bundle in the Gitea exercise repository. Before release,
-run `python export_lessons.py --verify /path/to/c3t-exercises/exercises` to detect text drift.
+run `python export_lessons.py --verify /path/to/c3t-exercises/exercises`: it checks that each
+exercise still carries this file's title, scenario, deliverable and stretch, and has at
+least one `tier: all` task. Task text is not compared; the authored exercise tiers its own.

@@ -45,7 +45,10 @@ headers only from that address. The `/` view is unauthenticated and contains onl
 section aggregates. All individual views and authentication exchanges require
 HTTPS. Authentication links are single use and expire in five minutes; cookies
 are Secure, HttpOnly, SameSite=Strict, expire after 12 hours, and contain a signed
-account/version/expiry tuple. No browser mutations of training records exist.
+account/version/expiry tuple. The dashboard process makes no changes: it has no POST
+route and a SELECT-only database role. Two browser pages served by the API do write:
+`/drop`, where a cadet hands in a file from a laptop, and `/decks/upload`, where a Section
+Leader or above replaces a published deck.
 
 Every detail page reads PostgreSQL directly when the API is down, with a stale
 banner. If the database itself is down, detail views fail closed because account
@@ -64,7 +67,13 @@ which accepts only the separate web token. JSON shapes:
 | `POST /internal/login` | `{uid,source_ip,key_fp,session_id}`; returns `{token,expires_at,uid,section}` and records draft attendance only within scheduled practice windows |
 | `POST /internal/async-load` | `{windows:[{id,opens,closes}],assignments:[{window_id,section,machine,category,difficulty,ai_allowed}],targets:[{window_id,section,path,percent}]}`; targets may be absent until known |
 | `POST /internal/thm` | `{uid,percent,path?,note?,set_by?}`; admin attribution, with optional invoking cadet account |
-| `POST /internal/health-state` | `{name:'range' or 'verifier_ci',data:{...}}`; range public keys are only `disk_free_percent` and `running_instances` |
+| `POST /internal/health-state` | `{name:'range', 'deployment' or 'brief',data:{...}}`; the public page shows only `disk_free_percent` and `running_instances` from `range` and a count of platform problems from `brief` |
+| `GET /internal/plans` | Section plans written with `c3t plan` and waiting to become pull requests |
+| `POST /internal/plans/result` | `{state:'submitted' or 'failed',...}`; what the host did with one of those plans |
+| `GET /internal/target-requests` | Boxes Section Leaders have asked for |
+| `POST /internal/target-requests/decide` | `{state:'open','building','done' or 'declined',...}` for one request |
+| `GET`, `POST /internal/thm-exemptions` | Sections excused from the TryHackMe target, and the reason |
+| `POST /internal/retire-exercise` | Remove a deployed exercise the calendar no longer contains |
 | `POST /internal/instances-destroyed` | `{exercise_id?,uid?,reason?}` after a successful runner teardown; requires at least one scope filter, and applies both if supplied |
 | `GET /internal/report?week=true&date=YYYY-MM-DD` | Team AAR JSON and ready-to-copy `text` |
 | `GET /internal/export?semester=fall26` | Full record export; semester is a label for this single academic-year database, not a filter |
@@ -76,9 +85,13 @@ from first deployment. Copy them to a new ID when changing the instrument.
 
 The runner contract is `/start` and `/reset` with
 `{uid:<account name>,index,unix_uid,unix_gid,section,exercise:<definition>}`,
-`/verify` with `{uid,exercise_id,task_id,artifact_path?}`, and `/extend` with
-`{uid,exercise_id,expires_at}`. The runner reloads trusted staged manifests and
-enforces isolation; the API owns authorization, schedule, attestation, and records.
+`/verify` (also answered at `/check`) with `{uid,exercise_id,task_id,artifact_path?}`, and
+`/extend` with `{uid,exercise_id,expires_at}`. Around those sit the calls that manage what a
+target runs beside: `/workspace` and `/rebuild` for a cadet's own container, `/stage` for an
+approved exercise, `/reap` and `/teardown` for instances, `/disable` for an account, and
+`GET /health`. `deploy/runner/service.py` is the reference for their bodies. The runner
+reloads trusted staged manifests and enforces isolation; the API owns authorization,
+schedule, attestation, and records.
 
 Per-cadet flags are planted in `personal` targets or a `none` profile's workspace.
 Shared targets cannot safely hold personalized flags, and VM guest flag planting
@@ -87,20 +100,23 @@ the deploy validator rejects unsupported flag configurations explicitly.
 
 ## Cadet and staff workflow
 
-The stdlib-only `c3t` CLI is copied into the Kali workspace. Host injection supplies
+The `c3t` CLI is copied into the Kali workspace. It is stdlib-only apart from
+`c3t plan --file`, which needs PyYAML. Host injection supplies
 `C3T_API_URL=http://172.21.0.10:8000` and `C3T_TOKEN_FILE=/run/c3t/token`. No arguments
 shows the menu. Global options precede commands:
 
 ```bash
-c3t --exercise 2026-09-21-linux-cli-networking tasks
+c3t --exercise 2026-09-21-networking tasks
 c3t --color never progress
 c3t --json status
 c3t help sl
 ```
 
-`status`, `tasks`, `start`, `submit`, `check`, `upload`, `notes`, `hint`, `reset`,
-`extend`, `history`, `exercises`, `attest --agree`, `web`, `htb`, `thm`, and `async`
-are implemented. Assessment starts require the explicit attestation; hints are
+Every command is listed by `c3t help`, and documented for the person who types it in the
+role manuals (`c3t howto`). For a cadet they are `status`, `tasks`, `start`, `submit`,
+`check`, `upload`, `evidence`, `notes`, `hint`, `reset`, `extend`, `history`, `exercises`,
+`boards`, `drills`, `decks`, `attest --agree`, `web`, `console`, `desktop`, `htb`, `thm`,
+`async`, `profile`, `welcome`, `howto` and `help`. Assessment starts require the explicit attestation; hints are
 disabled, the projector suppresses assessment standings, and task timing is kept.
 Red → Grey → Gold → Black is the tier ladder. Cadets may attempt any task; required
 minimums follow `all`, `grey+`, `gold+`, and `black`. Required notes are reflected in
@@ -112,16 +128,18 @@ have team scope. Guests always retain self-only access and are excluded from tea
 aggregates and timing; demo work is excluded from every personal report.
 
 Attendance confirmation accepts `--present USER` for a person working on demo,
-as well as `--absent USER` and `--excused USER REASON`. Seen logins produce the
+as well as `--late USER`, `--absent USER` and `--excused USER REASON`. Seen logins produce the
 draft, never the confirmed record. HTB `root --notes` requires a writeup. Staff
 confirmation and self-reports remain distinct, and THM retains every change.
 
-Manual decisions use:
+Manual decisions name the exercise, because task numbers start at 1 on every one of them:
+on a night with Drill Boards a sign-off with no `--exercise` is refused.
 
 ```bash
-c3t review alice --task 4 --accept --reason 'Method and evidence reviewed'
-c3t review alice --download SHA256 --output submitted-report.txt
-c3t htb review alice --confirm
+c3t --exercise 7 review a.cadet --task 4 --accept --reason 'Method and evidence reviewed'
+c3t --exercise board review a.cadet --task 2 --accept --reason 'Explained the flags'
+c3t review a.cadet --download SHA256 --output submitted-report.txt
+c3t htb review a.cadet --confirm
 c3t report --week
 ```
 
@@ -139,7 +157,7 @@ C3T_TEST_DATABASE_URL=postgresql://... python -m pytest deploy/tests/test_api_in
 ```
 
 Integration tests create and drop isolated random schemas in a disposable test
-database. They exercise actual SQL transactions, all four verifier paths,
+database. They exercise actual SQL transactions, all five verifier paths,
 attendance confirmation, authorization, key revocation, HTB/THM provenance,
 single-use web tokens, API-down rendering, and assessment gates. Runner calls
 are replaced at the HTTP boundary; actual container/VM isolation and campus egress

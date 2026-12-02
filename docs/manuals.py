@@ -29,16 +29,34 @@ and one command: `c3t`.
 
 ## Getting on the range, the first time
 
-1. Connect to the EECSNet VPN. Nothing below works without it.
-2. Make an SSH key if you have not: `ssh-keygen -t ed25519`. The file ending `.pub` is the
-   public half - that is the one you hand over. The other one never leaves your laptop.
-3. Open a pull request adding your `.pub` file to the `c3t-roster` repository in Gitea.
-4. Wait for it to merge. Within five minutes of the merge your account exists.
-5. `ssh yourname@172.31.1.2`
+You do this once. It takes about ten minutes, and the last step waits on a person. Your
+username is your first initial, a dot, and your surname: `a.cadet`.
 
-Your username is your first initial, a dot, and your surname: `a.cadet`. If your key has not
-merged yet, ask your Section Leader for the shared demo account so you can do the work
-tonight - it just does not count toward your record.
+1. Connect to the EECSNet VPN. Nothing below works without it.
+2. Make an SSH key on the laptop you bring to practice: `ssh-keygen -t ed25519`, and press
+   Return at each question. It writes two files. `~/.ssh/id_ed25519.pub` is the public half
+   and the one you hand over. The other never leaves your laptop.
+3. Open `https://172.31.1.2/git/` in a browser and sign in with the account on your handout.
+   The browser warns about the certificate, which is expected on this address, and Gitea has
+   you choose a new password the first time.
+4. In the `c3t-roster` repository, open the `keys` folder and choose **Add File**, then
+   **New File**. Name it after your username, `a.cadet.pub`, and paste in the one line from
+   your `.pub` file. Underneath, choose **Create a new branch for this commit and start a
+   pull request**, press **Propose file change**, then **Create Pull Request**.
+5. Go back to the repository, switch to your new branch with the branch menu above the file
+   list, open `roster.yml`, press the pencil, and change `enabled: false` to `enabled: true`
+   on your own line. Commit it **directly to your branch**, not to a new one.
+6. Tell your Section Leader it is there. A person has to read it and press Merge; nothing
+   does that for you.
+7. Within five minutes of the merge: `ssh a.cadet@172.31.1.2`
+
+> Step 5 is the one people miss. A key with `enabled: false` beside it lets nobody in, and
+> the pull request still looks finished.
+
+If your key has not merged by practice, ask your Section Leader for the shared demo account.
+You can do the whole night on it; it just does not count toward your record. If you would
+rather use git than the web page, the README in `c3t-roster` has the same steps for the
+command line.
 
 ### If the login fails
 
@@ -49,44 +67,85 @@ tonight - it just does not count toward your record.
 | Account disabled or roster out of sync | Your row left the roster. Ask the XO |
 | Range unavailable | The platform is down. Your Section Leader has the paper version |
 
+## A practice night, step by step
+
+1. By **1620**, `ssh a.cadet@172.31.1.2`. Logging in is what records that you were there.
+2. Read the card that appears. It says what tonight is and how much of it you have done.
+3. `c3t tasks` lists tonight's tasks. Under each one is the exact command that hands it in.
+4. Do a task and hand it in. Then the next. Hand each one in as you finish it, not all at
+   the end.
+5. At **1715** your section's block starts. `c3t drills` is your Section Leader's board for
+   it, and it works the same way.
+6. Before you leave, `c3t status` shows what is still open. If the night asks for a written
+   deliverable, `c3t notes` writes it.
+
+That is the whole night. Everything below is detail.
+
 ## The one command
 
-Type `c3t` and press Return. You get a menu. Move with the **arrow keys** or **h j k l**, or
-just press the **number** beside the thing you want. Escape goes back, `q` quits.
+Type `c3t` and press Return. You get a menu. Move with the **arrow keys** or **j** and **k**
+and press Return, or just press the **number** beside the thing you want. Escape or `q` goes
+back a level, and leaves the menu from the top.
 
 Every menu item is a real command, and the menu prints the command before it runs it. After a
-few weeks you will be typing them directly, which is the point.
+few weeks you will be typing them directly, which is the point. `c3t help` prints all of
+them; these are the same commands, in the order you will meet them.
+
+### Tonight
 
 | Command | What it does |
 |---|---|
-| `c3t welcome` | The card you get at login: tonight, where you are, and where to start |
 | `c3t status` | Tonight at a glance: are you marked present, what is open, what is left |
+| `c3t tasks` | The task list, which ones you have finished, and how to hand each one in |
 | `c3t start` | Starts tonight's exercise and brings up your target if it has one |
-| `c3t tasks` | The task list, and which ones you have finished |
-| `c3t drills` | Tonight's Drill Board for your own section, and how to hand each one in |
-| `c3t boards` | Every section's Drill Board tonight, and the number that opens each |
-| `c3t decks` | The published slide decks and the link to each, to open on your laptop |
-| `c3t decks --all` | Those, plus every night that has already gone by |
 | `c3t submit 3 FLAG` | Hand in a flag or a one-line answer for task 3 |
 | `c3t check 3` | Run the automated checker against your work on task 3 |
 | `c3t upload 3 file` | Hand in a file for task 3 |
 | `c3t notes` | Write the deliverable. Opens your editor |
-| `c3t evidence` | A link to upload a screenshot from your laptop |
+| `c3t hint 1` | Read the night's first hint, once it has unlocked. The number is the hint, not the task, and taking one is recorded |
 | `c3t extend` | Buy your target more time |
 | `c3t reset` | Rebuild your workspace. Your files survive |
+| `c3t attest --agree` | Records the no-AI affirmation an assessment night asks for before `c3t start`. `c3t attest` alone only prints it |
+
+### Your section's block
+
+| Command | What it does |
+|---|---|
+| `c3t drills` | Tonight's Drill Board for your own section, and how to hand each one in |
+| `c3t boards` | Every section's Drill Board tonight, and the id that opens each |
+
+### In a browser
+
+| Command | What it does |
+|---|---|
+| `c3t desktop` | A link to your own Kali desktop in a browser tab |
+| `c3t console` | A link to your shell in a browser tab, with tonight's tasks under it |
+| `c3t web` | A link to your record. Each of these links works once, for five minutes |
+| `c3t evidence` | A link to upload a screenshot from your laptop |
+
+### Your record, and other nights
+
+| Command | What it does |
+|---|---|
 | `c3t history` | Every submission and every night you have trained |
+| `c3t async` | Everything asynchronous: HTB, TryHackMe, what is due |
+| `c3t htb` | Where you are on your Hack The Box box |
 | `c3t exercises` | Tonight and everything still ahead, and the short number that names each |
 | `c3t exercises --all` | Those, plus the nights already behind you |
 | `c3t --exercise 7 tasks` | Work a different night by its number |
-| `c3t hint 2` | Take a hint on a task, recorded against your work |
-| `c3t attest` | The no-AI affirmation, before an assessment night |
-| `c3t async` | Everything asynchronous: HTB, TryHackMe, what is due |
-| `c3t web` | A single-use link to your record in a browser, good for five minutes |
-| `c3t desktop` | The same link, landing on your own Kali desktop in a browser tab |
-| `c3t console` | The same link, landing on your shell in a browser tab, tonight's tasks under it |
-| `c3t htb` | Where you are on your Hack The Box box |
-| `c3t howto` | This handbook, in your terminal. `c3t howto sl` reads another role's. In a browser it is at `https://172.31.1.2/handbook`, and that page needs no login |
-| `c3t help` | The whole list |
+| `c3t decks` | The published slide decks and the link to each, to open on your laptop |
+| `c3t decks --all` | Those, plus every night that has already gone by |
+
+### Reading
+
+| Command | What it does |
+|---|---|
+| `c3t welcome` | The card you get at login, again |
+| `c3t howto` | This handbook, in your terminal. `c3t howto sl` reads another role's |
+| `c3t help` | Every command, in one list |
+
+This handbook is also at `https://172.31.1.2/handbook` in a browser, and that page needs no
+login.
 
 ### Which command hands in which task
 
@@ -127,41 +186,38 @@ Kali tools, `sudo` without a password, and a home directory that is yours.
   in your home tells you what is big.
 - **You cannot reach another cadet.** Not their workspace, not their target. That is enforced
   in the firewall, not by politeness.
-- **scp and sftp are closed.** Use `c3t evidence` to get a file in, and
-  `c3t review --download <hash> --output name` to get one back out.
+- **scp and sftp are closed.** To get a file from your laptop onto the range, `c3t evidence`
+  gives you a page to drop it on, and `c3t review --download <hash> --output name` then
+  copies it into your workspace. To get your work off the range, hand it in with
+  `c3t upload` and download it from **My record** in a browser.
 
-### A desktop, when the night needs one
+## Your desktop and your shell, in a browser
 
 Most nights are the shell. Some are not: Burp on the web nights, Wireshark for packet
-analysis, Ghidra for reversing, and a browser to drive them. For those your workspace has a
-desktop, and you reach it from the browser you already have.
+analysis, Ghidra for reversing. For those your workspace has a desktop, and it opens in the
+browser you already have. There is nothing to install and no second password.
 
-```
-c3t desktop
-```
+1. In your SSH session, run `c3t desktop`. It prints a link.
+2. Open the link on your laptop within five minutes. It works once.
+3. Your Kali desktop is in the tab: the same machine as your shell, with the same files. The
+   tab stays signed in for twelve hours.
 
-prints a link. Open it on your laptop within five minutes and your Kali desktop is in the
-tab: the same machine as your shell, the same files, the same account. There is nothing to
-install and no second password. The link works once; the tab stays signed in for twelve
-hours.
+`c3t console` does the same for the shell alone, with tonight's tasks underneath it, for a
+laptop with no SSH client. **Shell**, **Desktop** and **My record** are tabs across the top
+of both pages.
 
-- **It fits the window.** Resize the browser and the desktop follows. **Fullscreen** also
-  hands it the keys a browser normally keeps, such as Ctrl+W, in Chrome and Edge.
-- **The tools are on the panel.** Terminal, Firefox, Burp, Wireshark and Ghidra are one
-  click each across the top, and everything else is under the Kali menu at the left end.
-- **Tonight's tasks** opens the task list beside the desktop, and it keeps itself current.
-- **Copy and paste** between your laptop and the desktop goes through the clipboard panel
-  in the handle on the left edge of the screen.
-- **Its browser reaches the internet, not the range.** Hack The Box and documentation
-  open in the desktop's Firefox. The dashboard and the slide decks do not, on purpose: keep
-  those in your laptop's browser, beside this tab.
-- **There is no screen lock**, because your account has no password to unlock one with.
-  Close the tab when you are done. The desktop keeps running until the nightly rebuild.
-- **Shell, Desktop and My record** are tabs across the top. `c3t console` lands on Shell:
-  your terminal on top and tonight underneath, for a laptop with no SSH client.
-- If the page says your workspace is not running, log in over SSH once and reload.
-- If the desktop looks wrong or stops answering, `c3t reset` rebuilds the workspace under
-  it. Your files are kept.
+| On the desktop | How it works |
+|---|---|
+| The tools | Terminal, Firefox, Burp, Wireshark and Ghidra are one click each on the panel. Everything else is under the Kali menu at its left end |
+| Tonight's tasks | The button at the top opens the task list beside the desktop, and it keeps itself current |
+| Size | It follows the browser window. **Fullscreen** also hands it the keys a browser keeps, such as Ctrl+W, in Chrome and Edge |
+| Copy and paste | Through the clipboard panel, in the handle on the left edge of the screen |
+| Its browser | Reaches the internet, not the range. Keep the dashboard and the slide decks in your laptop's browser, beside this tab |
+| No screen lock | Your account has no password to unlock one with. Close the tab when you are done; the desktop runs until the nightly rebuild |
+
+If the page says your workspace is not running, log in over SSH once and reload. If the
+desktop looks wrong or stops answering, `c3t reset` rebuilds the workspace under it and
+keeps your files.
 
 ## Flags are yours alone
 
@@ -306,17 +362,18 @@ that is evidence, not a guess - and you correct it.
 | Key | What it does |
 |---|---|
 | arrows or `j` `k` | Move between cadets |
-| `p` `l` `x` `a` | Present, late, excused, absent |
-| left / right or `h` `l` | Cycle through the four |
+| `p` `x` `a` | Present, excused, absent |
+| left / right or `h` `l` | Step through present, late, excused, absent. From present, one press of `l` is late |
 | `e` | Write a note - required for excused, and read by the XO |
 | a digit | Jump straight to that row |
 | `u` | Undo a row back to what the platform had |
-| `s` | Save |
+| `s` | Save and confirm. This is your signature |
 | Escape | Leave without saving |
 
-Then `c3t roster confirm`. Until you confirm, nothing is signed.
+Until you press `s`, nothing is signed. Rows you did not touch are confirmed as the platform
+had them, from who logged in.
 
-Typed, when you are in a hurry:
+Typed, when you are in a hurry, `c3t roster confirm` does the same without the screen:
 
 ```
 c3t roster confirm --present a.cadet --late s.smith \
@@ -333,33 +390,18 @@ You have two ways to run it, and they are not equal.
 ### Just teach it
 
 Show up and teach. The deck already has three default drills for your section, written for
-your level. Nothing is required of you in advance. This is a perfectly good week.
+your level, and the same three are your section's Drill Board: your cadets run `c3t drills`
+and hand them in. Nothing is required of you in advance. This is a perfectly good week.
 
 ### Write a plan
 
-A plan replaces those three drills with your own, puts them on the projector, and becomes a
-**Drill Board** on the range at 1715 - a real thing your cadets run `c3t` against, that you
-sign off individually.
+A plan replaces those three drills with your own, on the projector and on the **Drill
+Board** your cadets run `c3t drills` against at 1715. You choose, drill by drill, whether you
+sign it off or the platform grades it.
 
 ```
 c3t plan
 ```
-
-Merge it and then do nothing. Nobody rebuilds anything for you and you send nobody a file.
-Every lesson in the next seven days has a deck on the web already, built from whatever is
-merged at the time - so you can read ahead, and see what the main lesson will cover before
-you write drills against it. Your board is compiled at 1545, and your slide is rebuilt at
-1550 and **again at 1705**, so
-merging at 1650 on the day still puts your drills on the projector before the block. Every
-deck is published at **https://172.31.1.2/decks/** as it is built, which is where you open it
-on the night and where a cadet who missed it goes afterwards. Your drills and your name are
-on your section's slide; the accepted answers for a graded drill are never rendered into a
-deck. If you merge later than 1705, ask the XO for `sudo c3tctl deck --date today`.
-
-When you teach the main lesson, present from PowerPoint: the lesson slides build one bullet per
-click, and the video slides play their clip in the slide (the laptop needs the internet; the
-link under each clip opens it in a browser if not). The speaker notes say how many clicks each
-slide takes.
 
 That is the whole interface. It asks you questions - the date, your three drills, what each
 one is checked by, whether you want a box - and writes the answer. It validates before it
@@ -401,25 +443,54 @@ target: web-box         a login, a search box, and an export that reads files
 ```
 
 Your cadets each get their own copy, on their own network, for the block. Each box's entry in
-`sections/TARGETS.yml` lists the places a flag can be hidden on it, and every one of those
-places is somewhere a cadet can actually get a file out of over the network - your cadets
-never get a shell on a box, so the label on each place tells you the route to write the drill
-to. If you want
-something the catalogue does not have, describe it in words - `c3t` has a box request that
-goes to the CIC, who builds it. You never write a Dockerfile and you never name an image.
-That is the line: we trust you with the training, and the platform keeps you away from the
-parts where a typo takes the range down.
+`sections/TARGETS.yml` lists the places a flag can be hidden on it. Every one of those
+places is somewhere a cadet can get a file out of over the network. Your cadets never get a
+shell on a box, so the label on each place tells you the route to write the drill to.
+
+If you want something the catalogue does not have, describe it in words: `c3t plan` offers a
+box request that goes to the CIC, who builds it. You never write a Dockerfile and you never
+name an image. That is the line: we trust you with the training, and the platform keeps you
+away from the parts where a typo takes the range down.
 
 ### What happens after you write one
 
 1. You run `c3t plan`. It is stored.
 2. Within five minutes the platform opens a pull request in `c3t-lessons`.
-3. The XO reads it and merges it.
+3. The XO reads it and merges it. After that you do nothing: nobody rebuilds anything for
+   you and you send nobody a file.
 4. At 1545 the platform compiles it into your Drill Board.
-5. At 1715 your cadets run `c3t --exercise board tasks`.
+5. At 1550, and **again at 1705**, your section's slide is rebuilt with your drills and your
+   name on it. Merging at 1650 on the day still gets them on the projector.
+6. At 1715 your cadets run `c3t drills`.
 
-A plan that is not merged is not a board. If it is 1600 and yours has not merged, ask the XO
-now, and teach it off the projector if it does not land - the block runs either way.
+A plan that is not merged is not your board: at 1545 your section gets the lesson's three
+default drills instead, on the slide and on the range. If it is 1500 and yours has not
+merged, ask the XO now. A plan that merges late needs the XO to type something:
+
+| Your plan merged | Ask the XO for |
+|---|---|
+| After 1545 | `sudo c3tctl sections --date today`. Without it the range still has the default drills while the slide has yours |
+| After 1705 | That, and `sudo c3tctl deck --date today` for the slide |
+
+The accepted answers for a graded drill are never rendered into a deck.
+
+## The decks
+
+Every lesson in the next seven days already has a deck at **https://172.31.1.2/decks/**, built
+from whatever is merged at the time. Read ahead there to see what the main lesson will cover
+before you write drills against it. It is also where a cadet who missed a night goes
+afterwards.
+
+Each night on that page opens to three choices:
+
+- **Watch the slideshow** presents it in the browser. Click or press space to advance, F for
+  fullscreen. Bullets build one per click and video slides play their clip, the same as
+  PowerPoint, and there is nothing to download.
+- **Download .pptx** is the same deck for PowerPoint.
+- **PDF, all at once** is for reading afterwards, not presenting: it shows every build at once.
+
+The presenting laptop needs the internet for the video clips. The speaker notes say how many
+clicks each slide takes.
 
 ## Grading the PE
 
@@ -427,11 +498,15 @@ now, and teach it off the projector if it does not land - the block runs either 
 already knows which one is yours.
 
 ```
-c3t review                  pick a cadet, pick a task, accept, reject or part marks
+c3t --exercise 7 review     the team PE, by its number in c3t exercises: pick a cadet, pick a task
+c3t --exercise board review your own section's Drill Board, on the same screen
 c3t --exercise board review a.cadet --task 2 --accept --reason "explained the flags"
-c3t --exercise board review a.cadet --task 8 --accept --score 12 --reason "no SUID section"
+c3t --exercise board review a.cadet --task 3 --accept --score 6 --reason "found it, could not explain it"
 c3t report --week           your section's week, for the AAR you owe the XO
 ```
+
+Name the exercise every time. Task numbers start at 1 on the PE and on every board, so on a
+night with boards a sign-off with no `--exercise` is refused and told to name one.
 
 Say what you saw. The reason is the record, and in three months it is the only thing that
 tells anybody why.
@@ -441,9 +516,11 @@ and you are right more often than it is.
 
 ### The offline bundle
 
-Every exercise has one, and it is also your answer key: what a correct answer looks like for
-each task, the usual place cadets get stuck, and what to collect at the end. Read it before
-1750. If the range is down, that sheet **is** the night - the block goes ahead on paper.
+Every exercise has one: the tasks on paper, what a correct answer looks like for each, the
+usual place cadets get stuck, and what to collect at the end. It is the answer key, so you
+do not hold it - you are graded on the same exercise. The XO, the CIC and the coaches do.
+If the range is down, one of them hands you that sheet and it **is** the night: the block
+goes ahead on paper.
 
 ## Hack The Box
 
@@ -454,16 +531,16 @@ confirm or reject.
 - Any new claim clears an existing sign-off, so a cadet cannot re-claim their way past you.
 - Whether AI was allowed is set per window and per section. Check it before you confirm.
 
-## The five things that go wrong
+## When something goes wrong
 
 | It happens | You do |
 |---|---|
 | A cadet's key never merged | Shared demo account tonight, chase the pull request tomorrow |
-| Your plan did not merge | Teach off the projector. The block does not depend on the range |
+| Your plan did not merge | The slide and the board carry the lesson's default drills. Run those. The block does not depend on your plan |
 | A target will not start | `c3t reset` then `c3t start`. Then tell the XO |
-| A verifier is wrong | `c3t review ... --accept --reason` and move on |
+| A verifier is wrong | `c3t --exercise N review ... --accept --reason` and move on |
 | The work is most of the way there | `--score N` awards part of the task's points; `accepted` still says whether they met the bar |
-| The range is down entirely | The offline bundle. Collect names against tasks on paper, give it to the XO the same night |
+| The range is down entirely | Ask the XO for the offline bundle. Collect names against tasks on paper, and give it back to the XO the same night |
 
 > Nothing on this page requires the range to be up. That is deliberate. The range makes the
 > night better; it is not what makes the night happen.
@@ -504,41 +581,14 @@ sudo c3tctl brief --restore       bring it all back
 An acknowledgement is keyed to what the item says, so a renamed pull request or a disk warning
 crossing the next threshold comes back on its own.
 
-## The 1700 check
+### The same list, in a browser
 
-```
-sudo c3tctl doctor
-```
+Sign in with `c3t web` and open **Range**. It carries the same list, and every page you open
+shows a red banner while something needs action now.
 
-Services, this host, tonight. It checks the compose project, the API, the runner, free disk,
-sshd, user quotas, the firewall hook, the workspace image, whether any C3T unit has failed,
-how old the newest backup is and whether it has been restored, and how the last canary went.
-It takes about five seconds and it is the single highest value thing on this page.
+### Being told, instead of looking
 
-The canary is the one check that uses the range and does not merely ask after it:
-
-```
-sudo c3tctl canary
-```
-
-It logs in as the demo account the way a cadet does - ssh, the login card, a sign-in link, the
-browser shell, the browser desktop - types a command into the shell and reads the answer. Then
-it runs the live isolation probes, so "two cadets cannot reach each other" is proven daily
-and not only when somebody remembers `doctor --network`. It runs by itself at 1500 every
-day, eighty minutes before the first cadet tries the same thing.
-If it stops at any step, that step is in the brief and on the dashboard as action required
-now, in words that say where a cadet would be stopped. With the demo account switched off it
-has nobody to log in as, says so, and is not a failure.
-
-After changing anything a browser draws, run `sudo c3tctl canary --browser`. It opens the
-shell and the desktop in headless Chromium, types into one and looks at the other, and fails
-on anything the browser itself objects to. It takes about half a minute.
-
-Everything else that needs you is on the dashboard as well as in the terminal. Sign in with
-`c3t web` and the **Range** page carries the same list as `sudo c3tctl brief`, with a red
-banner on every page while something needs action now.
-
-All of that waits to be looked at. To be told instead, give the range a Discord or Slack
+Everything above waits to be looked at. To be told, give the range a Discord or Slack
 incoming webhook:
 
 ```
@@ -546,16 +596,43 @@ sudo nano /etc/c3t/config.yml          alert_webhook: https://discord.com/api/we
 sudo c3tctl brief --test-alert         one message that says it is a test
 ```
 
-It is one-way and it says very little: when the platform itself starts needing somebody - a
-failed unit, a stale backup, a full disk, a canary that could not log in - it posts that
-item's one-line summary, once, and posts again when everything is clear. Nothing about a
-cadet is ever sent. The URL is a credential, so it stays in `/etc/c3t` and is never written
-into the public rebuild seed. Set it to `disabled` if you would rather not be told, and the
-brief stops asking.
+When the platform itself starts needing somebody - a failed unit, a stale backup, a full
+disk, a canary that could not log in - it posts that item's one-line summary, once, and
+posts again when everything is clear. It is one-way, and nothing about a cadet is ever sent.
+The URL is a credential: it stays in `/etc/c3t` and is never written into the public rebuild
+seed. Set it to `disabled` if you would rather not be told, and the brief stops asking.
 
-`sudo c3tctl doctor --network` additionally proves the isolation properties live: that two
-cadets cannot reach each other, that a workspace reaches the API and nothing else, and that a
-target has no route off the host. It needs at least one cadet workspace to exist.
+## The 1700 check
+
+```
+sudo c3tctl doctor
+```
+
+Services, this host, tonight, in about a second. It asks each part whether it is well - the
+containers, the API, the runner, disk, sshd, quotas, the firewall, whether what is installed
+still matches its commit, the workspace image, the timers, the next deck - and reads two
+results that come from using the range and not from asking after it: whether the newest
+backup has been restored, and how the last canary went.
+
+### The canary
+
+```
+sudo c3tctl canary
+```
+
+It logs in as the demo account the way a cadet does: ssh, the login card, a sign-in link, the
+browser shell, the browser desktop. It types a command into the shell and reads the answer,
+then proves that two cadets cannot reach each other. It runs by itself at 1500 every day,
+eighty minutes before the first cadet tries the same thing.
+
+If it stops anywhere, that step goes into the brief as action required now, in words that say
+where a cadet would be stopped. With the demo account switched off it has nobody to log in
+as, says so, and is not a failure.
+
+| Also | When |
+|---|---|
+| `sudo c3tctl canary --browser` | After changing anything a browser draws. It opens the shell and the desktop in headless Chromium and fails on anything the browser objects to. Half a minute |
+| `sudo c3tctl doctor --network` | The isolation probes on their own, without the login. It needs nobody logged in |
 
 ## Your week
 
@@ -568,7 +645,7 @@ target has no route off the host. It needs at least one cadet workspace to exist
 | Weekly | Collect award nominations from Section Leaders |
 | Per practice | Deploy tonight's exercise if the 0300 timer has not |
 
-## Two queues, and they are not the same queue
+## Three queues, and they are not the same queue
 
 | Repository | A pull request causes | Who reads it |
 |---|---|---|
@@ -590,8 +667,10 @@ It is a real review under your own account, recorded on the pull request, and CI
 green. It needs your own Gitea token in `/etc/c3t/gitea-approver-token`, made once. Run it
 with no arguments and it tells you how.
 
-> You cannot approve your own work, at any privilege level. That is Gitea's rule and it is not
-> one the platform can or should route around. Your own changes go to the CIC or a coach.
+> Gitea never lets anybody approve their own pull request. On this range a merge authority
+> needs no approval to merge, so `approve` will still merge your own once CI is green, and
+> nobody else will have read it. For anything that matters, ask the CIC or a coach to read
+> it first.
 
 ## Is tonight ready?
 
@@ -616,10 +695,18 @@ The lesson slides build as you click: each bullet on its own, then the terminal,
 at the bottom. Diagrams arrive one step at a time, and check questions one at a time. Ask the
 room before you click; the speaker notes on every such slide say how many clicks it takes.
 
-A video slide plays its clip inside PowerPoint when you click the frame, and stops on its own at
-the end of the clip. The presenting laptop needs the internet for that. If a clip will not play,
-the link under it opens the same clip in a browser. Present from PowerPoint: other viewers may
-show every build at once and the video as a still picture.
+A video slide plays its clip when you click the frame, and stops on its own at the end of the
+clip. The presenting laptop needs the internet for that. If a clip will not play, the link
+under it opens the same clip in a browser.
+
+There are two ways to present, and they behave the same:
+
+- **In a browser.** Open `https://172.31.1.2/decks/`, find tonight, and choose **Watch the
+  slideshow**. Click or press space to advance and F for fullscreen. Nothing to download.
+- **In PowerPoint.** Choose **Download .pptx** on the same page and present it.
+
+**PDF, all at once** on that page is for reading afterwards. It shows every build at once and
+each video as a still picture, so do not present from it.
 
 ## Replacing tonight's deck
 
@@ -641,8 +728,9 @@ Three things worth knowing before you do:
 
 ## Staging a night
 
-A merge is not a deployment. `c3t-deploy.timer` stages tomorrow at 0300; anything merged after
-that is yours to stage:
+A merge is not a deployment. `c3t-deploy.timer` stages tomorrow's exercise and boards at
+0300, and `c3t-sections.timer` compiles today's merged plans again at 1545. An exercise
+merged after 0300, or a plan merged after 1545, is yours to stage:
 
 ```
 sudo c3tctl sections --date 21SEP      compile merged plans into Drill Boards
@@ -670,14 +758,15 @@ sudo c3tctl visitor list
 sudo c3tctl demo status                              the shared demo account
 ```
 
-The roster syncs itself within five minutes of a merge; that command is for when you do not
-want to wait. Visitor slots are indices 21 to 25 and they expire on the date you set - the
-reaper wipes the home. A guest usually has no key on this range, so `--generate` makes a pair
-and prints the private half for you to hand them. `--key-text 'ssh-ed25519 AAAA... them'`
-takes a line they pasted to you, and `--key FILE` reads one off disk. All three end at the
-same place: a bare public key, validated by the roster's own checker. The shared demo account takes effect at once: who turned it on is
-written to `/etc/c3t/demo-account.json` and to the journal, and it sits in your brief for as
-long as it is on.
+- **The roster** syncs itself within five minutes of a merge. `roster sync` is for when you
+  do not want to wait.
+- **Visitor slots** are indices 21 to 25, and each expires on the date you set, when the
+  reaper wipes its home. A guest usually has no key on this range, so `--generate` makes a
+  pair and prints the private half for you to hand over. `--key-text 'ssh-ed25519 AAAA...'`
+  takes a line they pasted to you, and `--key FILE` reads one off disk.
+- **The shared demo account** takes effect at once. Who turned it on is written to
+  `/etc/c3t/demo-account.json` and to the journal, and it sits in your brief for as long as
+  it is on.
 
 ## The reports
 
@@ -685,20 +774,37 @@ long as it is on.
 sudo c3tctl report --week          the consolidated report for the CIC
 sudo c3tctl report --date 21SEP    one night
 sudo c3tctl export --semester fall26 > fall26.json
-sudo c3tctl plans                  carry section plans to Gitea now
 sudo c3tctl key                    tonight's answers, for whoever is marking
+```
+
+The paper version of a night is `/srv/c3t/offline/<exercise id>.tar.gz`, written when the
+exercise was staged: the tasks, their files and the answer key. Section Leaders do not hold
+it, because they are graded on the same exercise, so on a night the range is down they come
+to you. It lives on this host, and a host that is down cannot hand it over: copy tonight's
+to your laptop at the 1700 check.
+
+## Everything else, by what you are trying to do
+
+```
+Tonight's content
+sudo c3tctl plans                  carry section plans to Gitea now
 sudo c3tctl deck --date today      rebuild tonight's slides from the merged plans
 sudo c3tctl deck list              what is published at /decks/, and when it was built
-sudo c3tctl backup                 a snapshot now, rather than waiting for Sunday
-sudo c3tctl restore --verify       rehearse restoring the newest snapshot; touches nothing live
-sudo c3tctl monitor                take a health reading for the dashboard
-sudo c3tctl canary                 log in as the demo account and use the shell and desktop
-sudo c3tctl upgrade --from DIR     move the range to the commit checked out in DIR
-sudo c3tctl prune                  old build cache and superseded workspace images
+
+Asynchronous training
 sudo c3tctl htb load FILE          load a reviewed Hack The Box export
 sudo c3tctl thm set a.cadet 55 --path NCL     record a TryHackMe percentage
+
+The calendar
 sudo c3tctl schedule sync          teach the range a changed calendar
 sudo c3tctl retire --exercise ID   drop a staged exercise the calendar dropped
+
+The machine
+sudo c3tctl backup                 a snapshot now, rather than waiting for Sunday
+sudo c3tctl restore --verify       rehearse restoring the newest snapshot; touches nothing live
+sudo c3tctl upgrade --from DIR     move the range to the commit checked out in DIR
+sudo c3tctl monitor                take a health reading for the dashboard
+sudo c3tctl prune                  old build cache and superseded workspace images
 ```
 
 ### When the calendar changes
@@ -816,7 +922,7 @@ attendance and notes all survive it.
 The range looks after itself first. Below 15% free the monitor clears Docker's build cache
 and resets any workspace holding more than 1 GiB outside its home; homes are never touched,
 so a cadet loses what they installed and nothing they wrote. Below 10% free, uploads are
-refused with a message telling the cadet to come to you. Hand-ins and Gitea each have their
+refused with a message telling the cadet to tell their Section Leader. Hand-ins and Gitea each have their
 own disk quota, so neither can take the whole disk.
 
 If it is still filling, `sudo du -xsh /srv/c3t/* /var/lib/docker /tmp | sort -h` shows
@@ -958,12 +1064,14 @@ a cadet asking a question. Use it to start a conversation, never to end one.
 
 Five accounts may merge: you, the XO, and the three coaches. Everybody else opens a pull
 request one of those five has to read. Repository administration - the power to rewrite that
-rule - stays with you and the coaches.
+rule - is held by the same five.
 
-Gitea refuses self-approval at every privilege level, which means the merge allowlist is the
-whole gate and there is no configuration in which somebody merges their own work. When you
-change a rule, change it in `/etc/c3t/config.yml` so a re-bootstrap cannot revert it, and say
-in the comment when and on whose decision.
+Gitea refuses self-approval at every privilege level, and this range asks for no approval:
+`merge_approvals: 0` in `/etc/c3t/config.yml`. So the merge allowlist is the whole gate.
+Anybody not on it needs one of the five to read and merge their work, and each of the five
+can merge their own unread. Set it to 1 and every change needs a second person, the five
+included. When you change a rule, change it in `/etc/c3t/config.yml` so a re-bootstrap
+cannot revert it, and say in the comment when and on whose decision.
 
 ## The thing most likely to hurt you
 
@@ -976,6 +1084,10 @@ that is not.
   the platform so it cannot drift. Read it once while nothing is wrong.
 - Make the XO run `c3tctl doctor` and a merge themselves, every week, from the beginning. The
   first time somebody does either should not be the week you are unavailable.
+- Two settings in `/etc/c3t/config.yml` are decisions only you can make, and the range runs
+  without either. `alert_webhook` is where it says so when the platform breaks; unset, a
+  failure waits for somebody to look. `offhost_backup` is where a copy of each snapshot goes;
+  set to `disabled`, every backup is on the same disk as the thing it backs up.
 
 > The range is not the programme. It makes a good night better and it makes a bad night
 > survivable. Every role manual here can run a practice with the range switched off, and that

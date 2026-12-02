@@ -142,10 +142,11 @@ def export(directory):
             "Before XO approval, author and rehearse the target, assign task tiers on the cumulative "
             "Red -> Grey -> Gold -> Black ladder, and replace manual checks where machine verification "
             "is appropriate. Set points deliberately. Add offline/ assets and instructions sufficient "
-            "to run this PE without BFE-Server. Document the solve path and run c3tctl doctor. "
-            "Only then set draft: false and merge.\n\n"
-            "Keep all task text synchronized with the deck source. Run export_lessons.py --verify "
-            "against this exercises checkout before deployment.\n", encoding="utf-8")
+            "to run this PE without BFE-Server. Write ci/solve.sh and ci/break.sh so CI can prove "
+            "the verifiers. Only then set draft: false and open the pull request.\n\n"
+            "Keep the title, scenario, deliverable and stretch the deck source gives, and at least "
+            "one tier: all task. export_lessons.py --verify checks both against this checkout.\n",
+            encoding="utf-8")
         count += 1
     return count
 
@@ -153,14 +154,16 @@ def export(directory):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=ROOT / "out" / "range")
-    parser.add_argument("--verify", type=Path, help="compare an exercises directory to the deck's exact PE text")
+    parser.add_argument("--verify", type=Path, help="check an exercises directory still carries each deck's title, scenario, "
+                             "deliverable and stretch, and has a tier: all task")
     args = parser.parse_args(argv)
     if args.verify:
         errors = verify_exercises(args.verify)
         for error in errors:
             print(f"FAIL {error}")
         if not errors:
-            print("All exercise task text matches the practice decks.")
+            print("Every exercise carries its deck's title, scenario, deliverable and stretch, "
+                  "and has a tier: all task.")
         return int(bool(errors))
     count = export(args.out)
     print(f"Exported {count} authoring drafts and platform-seed.json to {args.out}.")

@@ -3,7 +3,7 @@
 **BFE-Server and the AY27 training programme.** Everything behind C3T's training, in one
 repository:
 
-1. **The slide deck generator** — source for all 26 synchronous practice decks. The decks are
+1. **The slide deck generator** — source for all 27 synchronous practice decks. The decks are
    build artifacts and are not tracked; edit the content here and rebuild.
 2. **The whole of BFE-Server** (BitsForEveryone, `172.31.1.2`) — the attendance and
    practical-exercise platform: its design in [`docs/`](docs/) and every line that runs it in
@@ -41,9 +41,9 @@ into `c3t-lessons`; once tryouts are over, section plans are authored there and 
 
 ```bash
 pip install -r requirements.txt
-make                       # all 26 decks into out/
+make                       # all 27 decks into out/
 make one DATE=2026-09-21   # just one
-make check                 # validate submitted section plans
+make check                 # validate section plans, the calendar and every lesson file
 make clean
 ```
 
@@ -54,13 +54,15 @@ deck itself, from the same merged plans that become the section **Drill Boards**
 
 | | When | Unit |
 |---|---|---|
-| Drill Boards | 1545, and 0300 the night before | `c3t-sections.timer` |
+| Drill Boards | 1545 on the day, and 0300 the night before | `c3t-sections.timer`, and `c3t-deploy.timer` at 0300 |
 | The decks, at **https://172.31.1.2/decks/** | 1550, and again at 1705 — every lesson in the next 7 days | `c3t-decks.timer` |
 
 The second deck run is the one that matters: a Section Leader who merges at 1650 still gets
 their drills on the projector before the 1715 block. Later than that,
-`sudo c3tctl deck --date today` takes a few seconds. `sudo c3tctl deck list` says what is
-published. The deck carries the drill text and the Section Leader's name; the accepted
+`sudo c3tctl deck --date today` rebuilds it - allow a couple of minutes, because it renders
+the browser slideshow too. That second run rebuilds decks only: a plan merged after 1545
+also needs `sudo c3tctl sections --date today` to reach the range. `sudo c3tctl deck list`
+says what is published. The deck carries the drill text and the Section Leader's name; the accepted
 answers for a graded drill are never rendered into one.
 
 Building here is the fallback — a projector with no network, or authoring a new lesson.
@@ -102,8 +104,9 @@ which are what `c3t-lessons` is seeded with.
 
 ## How a deck is assembled
 
-Title, tonight's sequence, accountability, objectives and vocabulary, 5–6 main-lesson slides,
-live demo, cheat sheet and pitfalls, check on learning, section breakout board, one slide per
+Title, tonight's sequence, accountability, an equipment slide when the day needs one, a recap
+of the previous lesson, objectives and vocabulary, 5–6 main-lesson slides each followed by
+its video clips, any diagrams, live demo, cheat sheet and pitfalls, check on learning, section breakout board, one slide per
 section, practical exercise, HTB/THM status, awards (only on the last practice of a week,
 month or semester), closeout.
 
@@ -132,7 +135,7 @@ sudo ./deploy.sh             # install, provision Gitea, seed the schedule, run 
 `deploy.sh` is a driver over `deploy/host/bootstrap.sh` and the three follow-ups the
 runbook lists. It stops after the installer to make you confirm a second SSH session still
 works, because the installer has just rewritten sshd's configuration. It does not sync the
-roster (`c3t-roster.path` does that within five minutes of the XO merging one) and it does
+roster (`c3t-roster.timer` does that within five minutes of the XO merging one) and it does
 not invent the operator inputs — Gitea approvers, real cadet keys, golden image digests —
 that it prints at the end.
 
@@ -153,14 +156,16 @@ read-only dashboard, PostgreSQL, Gitea, isolated target runner, Kali workspaces,
 provisioning, KVM/AD tooling and a separate CI worker. Installation targets the confirmed
 Ubuntu 22.04 host at `172.31.1.2`.
 
-`make export` produces the calendar/HTB seed and **authoring drafts** preserving each
-deck's exact PE text. It does not invent executable challenges or passing verifiers.
+`make export` produces the calendar/HTB seed and **authoring drafts** that start from each
+deck's PE text. It does not invent executable challenges or passing verifiers.
 Those still belong in the private Gitea exercise repository. See the
 [exercise authoring contract](deploy/gitea/exercise-guide.md).
 
 Run `python -m pytest tests deploy/tests` after installing the app requirements and
-pytest. PostgreSQL integration tests require `C3T_TEST_DATABASE_URL` pointing to a test
-database; they create isolated schemas. Live Docker/KVM and network acceptance require
+pytest. The PostgreSQL integration tests are skipped unless `C3T_TEST_DATABASE_URL` points
+to a disposable database; they create isolated schemas. A throwaway one is enough:
+`docker run -d --rm -e POSTGRES_PASSWORD=x -p 127.0.0.1:55432:5432 postgres:16`, then
+`C3T_TEST_DATABASE_URL=postgresql://postgres:x@127.0.0.1:55432/postgres`. Live Docker/KVM and network acceptance require
 the Ubuntu host and are listed in the deployment runbook.
 
 ## Changing things
@@ -192,7 +197,8 @@ pull request against `c3t-lessons`. See
 [`docs/Section-Leader-Guide.md`](docs/Section-Leader-Guide.md), which is seeded into that
 repository as its `AUTHORING.md`. A submitted plan overrides the defaults, the slide is
 marked as submitted, and the same three drills become the section's Drill Board; a missing or
-malformed one falls back to the defaults, creates no board, and never breaks the build.
+malformed one falls back to the defaults on the slide and on the range - the lesson's own
+three drills become that section's board - and never breaks the build.
 
 **A new lesson** — add the file to `content/`, add a `DAYS` entry in `schedule.py` with its
 `slug`, rebuild.
@@ -247,7 +253,7 @@ drifting, and what next term should look like. Nobody else is looking at that.
 | Weekly | Collect award nominations from Section Leaders |
 | Weekly | Submit the PT practice schedule NLT recall, built around section-vs-section competition |
 | Monthly | With the CIC, select the coin |
-| Per practice day | `c3tctl doctor` at 1700. Deploy tonight's exercise. This is five minutes that prevents the most common failure |
+| Per practice day | `sudo c3tctl doctor` at 1700, and stage tonight's exercise only if the 0300 timer has not. This is five minutes that prevents the most common failure |
 
 The XO is the approval authority for both queues, and they are not the same queue. A section
 plan in `c3t-lessons` causes a YAML parse and becomes a Drill Board; an exercise in
@@ -259,11 +265,11 @@ whole block.
 
 | When | What |
 |---|---|
-| Daily, 1630 | `c3t roster`, then `c3t roster confirm` — with absences and excusals by name. **You are not confirming a screen, you are signing for your people** |
+| Daily, 1630 | `c3t roster`, correct it, and press `s` to confirm — with absences and excusals by name. **You are not confirming a screen, you are signing for your people** |
 | Daily, 1630 | Report to the XO: roster, uniform and equipment, AAR status, plan status, award nomination |
 | Daily, 1715–1820 | Your block, start to finish: teach your own section at your own section's level, then the PE. Everyone works, nobody watches |
 | Daily, 1750–1820 | Conditional release. `c3t progress` shows who has not started — that cadet is your job tonight |
-| Daily, before release | `c3t review <cadet>` for anything needing judgement. Mark `manual` tasks honestly |
+| Daily, before release | `c3t --exercise N review <cadet>` for anything needing judgement (N is the night's number in `c3t exercises`; `--exercise board` for a drill). Mark `manual` tasks honestly |
 | Weekly | Write next week's section drills and open the pull request — see [`docs/Section-Leader-Guide.md`](docs/Section-Leader-Guide.md) |
 | Weekly | AAR to the XO for any practice or competition since last week |
 | Weekly | `c3t htb review <cadet>` — read the writeups, confirm or reject the claims |

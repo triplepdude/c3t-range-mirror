@@ -8,7 +8,7 @@
     python3 practices.py remove 16SEP
     python3 practices.py lead 21SEP LeaderC
 
-WHY THIS EXISTS. schedule.py is the source of truth for all 26 practice dates, and it has to
+WHY THIS EXISTS. schedule.py is the source of truth for every practice date, and it has to
 be, because the decks, the exercise ids, the HTB windows and the platform's own calendar are
 all derived from it. But moving one date by hand means editing a dict literal, remembering
 that `day` has to match the new weekday, remembering that `htb` is an index into a list of

@@ -26,7 +26,8 @@ part of the trust boundary. The host runs the installed platform validation harn
 independent of files in this repository. A changed checker cannot redefine passing CI.
 
 Keep large artifacts outside git and reference paths with SHA-256 hashes. Pushes containing
-new blobs larger than 10 MB fail. Keep the task text in sync with the practice deck using
+new blobs larger than 10 MB fail. Keep the title, scenario, deliverable and stretch in step
+with the practice deck, and at least one `tier: all` task; this checks both:
 python export_lessons.py --verify /path/to/this/repository/exercises.
 
 This repository is for things that run. A pull request here is tested by executing its
