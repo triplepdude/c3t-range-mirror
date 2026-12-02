@@ -2894,3 +2894,224 @@ class TheCanaryAlsoProvesCadetsAreSeparated(unittest.TestCase):
             rows = [row for row in attention.platform() if 'separated' in row['summary']]
         self.assertEqual([(row['urgency'], row['summary']) for row in rows],
                          [('now', 'Cadets are not provably separated from each other')])
+
+
+upgrade = module('upgrade', ROOT / 'deploy/host/upgrade.py')
+sys.modules['upgrade'] = upgrade
+
+
+class AnUpgradeKnowsWhatEachChangeMeans(unittest.TestCase):
+    def test_a_file_means_what_has_to_happen_for_it_to_take_effect(self):
+        actions = upgrade.plan(['deploy/app/web.py', 'deploy/nginx.conf', 'deploy/runner/service.py',
+                                'deploy/host/systemd/c3t-canary.timer', 'deploy/host/firewall.py',
+                                'deploy/workspace/Dockerfile', 'docs/IDEAS.md', 'deploy/host/admin.py'])
+        self.assertEqual(sorted(actions), ['edge', 'files', 'firewall', 'platform', 'runner', 'units', 'workspace'])
+        self.assertEqual(actions['files'], ['docs/IDEAS.md', 'deploy/host/admin.py'])
+
+    def test_the_cadet_cli_is_in_two_images_and_rebuilds_both(self):
+        actions = upgrade.plan(['deploy/app/cli.py'])
+        self.assertEqual(sorted(actions), ['platform', 'workspace'])
+
+    def test_the_handbook_is_in_the_platform_image(self):
+        # Installing deploy/ alone left `c3t howto` serving a handbook three commits old.
+        self.assertIn('platform', upgrade.plan(['docs/manuals.py']))
+
+    def test_what_only_bootstrap_applies_is_named_as_such(self):
+        for name in ('deploy/compose.yml', 'deploy/schema.sql', 'deploy/host/sshd.conf', 'deploy/host/sudoers'):
+            self.assertIn('system', upgrade.plan([name]), name)
+
+    def test_only_the_api_and_the_runner_interrupt_a_cadet(self):
+        self.assertEqual(upgrade.INTERRUPTS, {'platform', 'runner'})
+
+    def test_the_plan_reads_in_the_order_it_will_happen(self):
+        lines = upgrade.describe(upgrade.plan(['deploy/nginx.conf', 'deploy/app/web.py', 'README.md']))
+        self.assertIn('platform image', lines[0])
+        self.assertIn('deploy/app/web.py', lines[1])
+        self.assertIn('nginx', lines[2])
+        self.assertIn('1 other file', lines[-1])
+
+
+class AnUpgradeInstallsFilesTheWayRootNeedsThem(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.checkout, self.installed = self.tmp / 'checkout', self.tmp / 'opt'
+        self.checkout.mkdir()
+        self.installed.mkdir()
+        self.git('init', '-q')
+        self.git('config', 'user.email', 't@example.invalid')
+        self.git('config', 'user.name', 'T')
+
+    def git(self, *args):
+        subprocess.run(['git', '-C', str(self.checkout), *args], check=True, capture_output=True)
+
+    def commit(self, files, executable=()):
+        for name, body in files.items():
+            path = self.checkout / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(body)
+            path.chmod(0o775 if name in executable else 0o664)
+        self.git('add', '-A')
+        self.git('commit', '-q', '-m', 'x')
+
+    def test_it_finds_what_differs_and_what_is_missing_and_nothing_else(self):
+        self.commit({'deploy/nginx.conf': 'new', 'deploy/host/admin.py': 'same', 'docs/new.md': 'x',
+                     'restore/summary.json': '{}'})
+        (self.installed / 'deploy/host').mkdir(parents=True)
+        (self.installed / 'deploy/nginx.conf').write_text('old')
+        (self.installed / 'deploy/host/admin.py').write_text('same')
+        self.assertEqual(sorted(upgrade.changed(self.checkout, self.installed)),
+                         ['deploy/nginx.conf', 'docs/new.md'])
+
+    def test_an_existing_file_is_written_in_place_and_keeps_its_mode(self):
+        # nginx.conf is bind-mounted into the edge by inode. admin.py is 755 on disk and 644
+        # in git, and the mode on disk is the one sudoers depends on.
+        self.commit({'deploy/nginx.conf': 'new config\n', 'deploy/host/admin.py': 'new tool\n'})
+        (self.installed / 'deploy/host').mkdir(parents=True)
+        proxy, tool = self.installed / 'deploy/nginx.conf', self.installed / 'deploy/host/admin.py'
+        proxy.write_text('old config that is longer than the new one\n')
+        tool.write_text('old\n')
+        tool.chmod(0o755)
+        inode = proxy.stat().st_ino
+        upgrade.install(self.checkout, ['deploy/nginx.conf', 'deploy/host/admin.py'], self.installed)
+        self.assertEqual(proxy.read_text(), 'new config\n')
+        self.assertEqual(proxy.stat().st_ino, inode)
+        self.assertEqual(tool.stat().st_mode & 0o777, 0o755)
+
+    def test_a_new_file_is_never_writable_by_anybody_but_its_owner(self):
+        self.commit({'deploy/workspace/desktop.sh': '#!/bin/sh\n', 'deploy/workspace/panel.xml': '<x/>\n'},
+                    executable=('deploy/workspace/desktop.sh',))
+        upgrade.install(self.checkout, ['deploy/workspace/desktop.sh', 'deploy/workspace/panel.xml'], self.installed)
+        self.assertEqual((self.installed / 'deploy/workspace/desktop.sh').stat().st_mode & 0o777, 0o755)
+        self.assertEqual((self.installed / 'deploy/workspace/panel.xml').stat().st_mode & 0o777, 0o644)
+
+    def test_it_will_not_write_through_a_symlink_or_install_one(self):
+        self.commit({'deploy/host/admin.py': 'tool\n'})
+        elsewhere = self.tmp / 'elsewhere'
+        elsewhere.write_text('precious')
+        (self.installed / 'deploy/host').mkdir(parents=True)
+        (self.installed / 'deploy/host/admin.py').symlink_to(elsewhere)
+        with self.assertRaises(ValueError):
+            upgrade.install(self.checkout, ['deploy/host/admin.py'], self.installed)
+        self.assertEqual(elsewhere.read_text(), 'precious')
+
+    def test_a_checkout_with_uncommitted_changes_is_noticed(self):
+        self.commit({'deploy/host/admin.py': 'tool\n'})
+        self.assertEqual(upgrade.uncommitted(self.checkout), [])
+        (self.checkout / 'deploy/host/admin.py').write_text('edited and not committed\n')
+        self.assertEqual(upgrade.uncommitted(self.checkout), ['deploy/host/admin.py'])
+
+
+class AnUpgradeChangesNothingUntilItHasProvenItCan(unittest.TestCase):
+    """The order is the point: prove, refuse, apply, check."""
+
+    def run_upgrade(self, names, *, dirty=(), live=None, build_fails=None, checks_fail=False, **flags):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        (tmp / 'checkout/.git').mkdir(parents=True)
+        (tmp / 'checkout/deploy').mkdir()
+        (tmp / 'checkout/deploy/nginx.conf').write_text('server {}')
+        self.events = []
+        note = self.events.append
+
+        def fake_build(action, checkout):
+            note(f'build {action}')
+            if action == build_fails:
+                raise ValueError(f'c3t-{action} does not build from this commit, so nothing was changed.')
+
+        def fake_checks():
+            note('doctor')
+            if checks_fail:
+                raise ValueError('Failed checks: API')
+        quiet = type('R', (), {'stdout': 'edge-id\n', 'stderr': '', 'returncode': 0})()
+        with patch.object(upgrade, 'uncommitted', lambda c: list(dirty)), \
+             patch.object(upgrade, 'commit_of', lambda c: 'c' * 40), \
+             patch.object(upgrade, 'changed', lambda c, i: list(names)), \
+             patch.object(upgrade, 'install', lambda c, n, i: note('install')), \
+             patch.object(admin, 'SOURCE', tmp / 'opt'), \
+             patch.object(admin, 'build_candidate', fake_build), \
+             patch.object(admin, 'test_proxy', lambda candidate: note('test proxy') or 'edge-id'), \
+             patch.object(admin, 'place_units', lambda units: note('place ' + ' '.join(units))), \
+             patch.object(admin, 'practice_in_progress', lambda: live), \
+             patch.object(admin, 'compose', lambda *a, **k: note('compose ' + ' '.join(a)) or quiet), \
+             patch.object(admin, 'run', lambda argv, **k: note(' '.join(str(a) for a in argv[:3])) or quiet), \
+             patch.object(admin, 'wait_until', lambda what, probe, **k: note(f'wait {what}')), \
+             patch.object(admin, 'atomic_write', lambda path, body, mode=0o600: note('stamp')), \
+             patch.object(admin, 'doctor', fake_checks), \
+             patch.object(admin, 'run_canary', lambda: note('canary')), \
+             patch.object(admin, 'read_config', lambda: {'server_ip': '172.31.1.2'}), \
+             patch('builtins.print', lambda *a, **k: None):
+            return admin.upgrade_range(tmp / 'checkout', **flags)
+
+    def changed_the_range(self):
+        return [event for event in self.events
+                if event.startswith(('install', 'compose up', 'docker tag', 'stamp', 'systemctl', 'docker exec'))]
+
+    def test_everything_is_built_and_tested_before_anything_is_installed(self):
+        self.run_upgrade(['deploy/app/web.py', 'deploy/runner/service.py', 'deploy/nginx.conf'])
+        order = self.events
+        for proof in ('build platform', 'build runner', 'test proxy'):
+            self.assertLess(order.index(proof), order.index('install'), proof)
+        self.assertLess(order.index('install'), order.index('compose up -d c3t-api c3t-web'))
+        self.assertLess(order.index('wait the API'), order.index('compose up -d c3t-runner'),
+                        'the API is waited for before the next thing is restarted')
+        self.assertEqual(order[-2:], ['doctor', 'canary'])
+        self.assertLess(order.index('stamp'), order.index('doctor'))
+
+    def test_a_commit_that_does_not_build_leaves_the_range_exactly_as_it_was(self):
+        with self.assertRaises(ValueError) as caught:
+            self.run_upgrade(['deploy/app/web.py', 'deploy/workspace/Dockerfile'], build_fails='platform')
+        self.assertIn('nothing was changed', str(caught.exception))
+        self.assertEqual(self.changed_the_range(), [])
+
+    def test_it_will_not_restart_the_api_under_cadets_who_are_working(self):
+        practice = {'id': '2026-12-01-vpn-config', 'lesson': 'WireGuard / OpenVPN Config'}
+        with self.assertRaises(ValueError) as caught:
+            self.run_upgrade(['deploy/app/web.py'], live=practice)
+        self.assertIn('a practice is in progress', str(caught.exception))
+        self.assertIn('WireGuard', str(caught.exception))
+        self.assertEqual(self.events, [], 'refused before a single build')
+
+    def test_during_a_practice_it_still_does_what_interrupts_nobody(self):
+        self.run_upgrade(['deploy/nginx.conf', 'docs/IDEAS.md', 'deploy/workspace/panel.xml'],
+                         live={'id': 'p', 'lesson': 'Nmap'})
+        self.assertIn('install', self.events)
+        self.assertFalse(any(event.startswith('compose up') for event in self.events))
+
+    def test_it_can_be_told_to_go_ahead_and_then_it_does(self):
+        self.run_upgrade(['deploy/app/web.py'], live={'id': 'p', 'lesson': 'Nmap'}, during_practice=True)
+        self.assertIn('compose up -d c3t-api c3t-web', self.events)
+
+    def test_a_dry_run_builds_installs_and_restarts_nothing(self):
+        self.run_upgrade(['deploy/app/web.py', 'deploy/nginx.conf'], dry_run=True)
+        self.assertEqual(self.events, [])
+
+    def test_uncommitted_work_is_refused_because_the_stamp_names_a_commit(self):
+        with self.assertRaises(ValueError) as caught:
+            self.run_upgrade(['deploy/app/web.py'], dirty=['deploy/app/web.py'])
+        self.assertIn('uncommitted', str(caught.exception))
+        self.assertEqual(self.events, [])
+
+    def test_what_only_bootstrap_applies_stops_it_before_anything_is_touched(self):
+        with self.assertRaises(ValueError) as caught:
+            self.run_upgrade(['deploy/app/web.py', 'deploy/host/sshd.conf'])
+        self.assertIn('deploy/host/sshd.conf', str(caught.exception))
+        self.assertIn('Nothing was changed', str(caught.exception))
+        self.assertEqual(self.events, [])
+
+    def test_new_timers_are_enabled_but_not_the_ones_config_decides(self):
+        self.run_upgrade(['deploy/host/systemd/c3t-canary.timer', 'deploy/host/systemd/c3t-canary.service',
+                          'deploy/host/systemd/c3t-offsite.timer'])
+        enabled = [event for event in self.events if event.startswith('systemctl enable')]
+        self.assertEqual(len(enabled), 1, enabled)
+        self.assertIn('systemctl daemon-reload', self.events)
+
+    def test_an_upgrade_that_fails_its_own_checks_says_how_to_go_back(self):
+        with self.assertRaises(ValueError) as caught:
+            self.run_upgrade(['docs/IDEAS.md'], checks_fail=True)
+        self.assertIn('does not pass its own checks', str(caught.exception))
+        self.assertIn('rollback', str(caught.exception))
+
+    def test_nothing_to_do_is_said_plainly_and_restamps(self):
+        self.run_upgrade([])
+        self.assertEqual(self.events, ['stamp'])

@@ -674,6 +674,7 @@ sudo c3tctl backup                 a snapshot now, rather than waiting for Sunda
 sudo c3tctl restore --verify       rehearse restoring the newest snapshot; touches nothing live
 sudo c3tctl monitor                take a health reading for the dashboard
 sudo c3tctl canary                 log in as the demo account and use the shell and desktop
+sudo c3tctl upgrade --from DIR     move the range to the commit checked out in DIR
 sudo c3tctl prune                  old build cache and superseded workspace images
 sudo c3tctl htb load FILE          load a reviewed Hack The Box export
 sudo c3tctl thm set a.cadet 55 --path NCL     record a TryHackMe percentage
@@ -702,6 +703,32 @@ refuses the moment anybody's work is attached, and names what it holds.
 
 Sections are replayed from the section a cadet was in on the night in question, not the one
 they are in today, so an old report does not change when the roster does.
+
+## Updating the range
+
+The platform is a git repository and the range runs a copy of one commit of it, installed
+under `/opt/c3t`. To move the range to a newer commit:
+
+```
+cd ~/ay27-practical-lessons && git pull
+sudo c3tctl upgrade --from ~/ay27-practical-lessons --dry-run     what differs, and what it means
+sudo c3tctl upgrade --from ~/ay27-practical-lessons               do it
+```
+
+It works out what each changed file means - an image to rebuild, a service to restart, the
+proxy to reload - and then builds every image that would change from your checkout before it
+touches anything, so a commit that does not build costs you nothing. It will not restart the
+API or the runner while a practice is in progress or about to start. When it has finished it
+runs `doctor` and `canary` and tells you if the range it left behind does not pass.
+
+Three things it will not do, each on purpose. It refuses a checkout with uncommitted changes,
+because the range is stamped with the commit it runs. It stops, having changed nothing, if the
+commit alters what only bootstrap applies: the compose file, the database schema, sshd,
+sudoers. And it does not push the rebuild seed; run `sudo c3tctl offsite --push` afterwards
+so the seed names the commit you are now on.
+
+Do not copy files into `/opt/c3t` by hand. That is how the handbook `c3t howto` prints came to
+be three commits behind the one in the repository.
 
 ## Backups, and what they are for
 

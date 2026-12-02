@@ -1204,6 +1204,174 @@ def restore(verify=False, snapshot=None, gitea_into=None, compare=False):
     print('Nothing in use was touched: both restores ran in containers with no network.')
 
 
+IMAGES = {'workspace': ('c3t-workspace', 'deploy/workspace/Dockerfile', 'KALI_IMAGE'),
+          'platform': ('c3t-platform', 'deploy/app/Dockerfile', 'PYTHON_IMAGE'),
+          'runner': ('c3t-runner', 'deploy/runner/Dockerfile', 'PYTHON_IMAGE')}
+# Timers bootstrap enables only when config.yml gives them somewhere to send things.
+CONDITIONAL_UNITS = frozenset({'c3t-offhost-backup.timer', 'c3t-offsite.timer'})
+
+
+def practice_in_progress():
+    """The practice cadets are in right now, or about to be, or None."""
+    rows = sql_rows("SELECT id, lesson, window_end FROM practices "
+                    "WHERE window_start - interval '15 minutes' <= now() AND window_end >= now() "
+                    "ORDER BY window_end DESC LIMIT 1")
+    return rows[0] if rows else None
+
+
+def wait_until(what, probe, seconds=90, pause=1.0):
+    """Poll `probe` until it stops raising. A restart is not done when the container starts."""
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            return probe()
+        except Exception as problem:                               # noqa: BLE001
+            if time.monotonic() > deadline:
+                raise ValueError(f'{what} did not come back within {seconds}s: {problem}') from None
+            time.sleep(pause)
+
+
+def build_candidate(action, checkout):
+    """Build one image from the checkout under a candidate tag. Nothing uses it yet."""
+    name, dockerfile, pin = IMAGES[action]
+    print(f'  building {name} from the checkout' + (' (the slow one)' if action == 'workspace' else '') + ' ...',
+          flush=True)
+    built = run(['docker', 'build', '--build-arg', f'{pin}={restorecheck.pinned_image(pin)}',
+                 '-f', checkout / dockerfile, '-t', f'{name}:candidate', checkout],
+                capture_output=True, check=False)
+    if built.returncode:
+        said = [line for line in ((built.stderr or '') + (built.stdout or '')).splitlines() if line.strip()]
+        raise ValueError(f'{name} does not build from this commit, so nothing was changed. '
+                         + (said[-1].strip()[:300] if said else 'docker build failed'))
+
+
+def test_proxy(candidate):
+    """Load a candidate nginx configuration in the running edge without switching to it."""
+    edge = compose('ps', '-q', 'c3t-edge', capture_output=True).stdout.strip()
+    if not edge:
+        raise ValueError('the edge is not running, so the new proxy configuration cannot be tested')
+    script = ("cat > /tmp/c3t-candidate.conf && "
+              "sed 's#/etc/nginx/conf.d/\\*.conf#/tmp/c3t-candidate.conf#' /etc/nginx/nginx.conf "
+              "> /tmp/c3t-nginx-test.conf && nginx -t -c /tmp/c3t-nginx-test.conf")
+    with Path(candidate).open() as stream:
+        tested = run(['docker', 'exec', '-i', edge, 'sh', '-c', script], stdin=stream,
+                     capture_output=True, check=False)
+    if tested.returncode:
+        said = [line for line in (tested.stderr or '').splitlines() if 'emerg' in line or 'error' in line]
+        raise ValueError('the new proxy configuration does not load, so nothing was changed. '
+                         + (said[0].strip()[:300] if said else 'nginx -t failed'))
+    return edge
+
+
+def place_units(units):
+    """Copy unit files from the installed tree to where systemd reads them."""
+    for unit in units:
+        target = Path('/etc/systemd/system') / unit
+        shutil.copyfile(SOURCE / 'deploy/host/systemd' / unit, target)
+        os.chmod(target, 0o644)
+
+
+def upgrade_range(checkout, dry_run=False, during_practice=False):
+    """Bring this range up to the commit checked out at `checkout`. See upgrade.py for why."""
+    import upgrade as up
+    checkout = Path(checkout).resolve()
+    if not (checkout / '.git').exists():
+        raise ValueError(f'{checkout} is not a git checkout')
+    dirty = up.uncommitted(checkout)
+    if dirty:
+        raise ValueError('the checkout has uncommitted changes (' + ', '.join(dirty[:4])
+                         + '). The range is stamped with a commit, so commit them or stash them first.')
+    commit = up.commit_of(checkout)
+    names = up.changed(checkout, SOURCE)
+    stamp = SOURCE / '.platform-commit'
+    if not names:
+        if not stamp.is_file() or stamp.read_text().strip() != commit:
+            atomic_write(stamp, commit + '\n', mode=0o644)
+        print(f'The range is already at {commit[:12]}. Nothing to install.')
+        return
+    actions = up.plan(names)
+    print()
+    print('  ' + tint('C3T UPGRADE', 'heading') + '   '
+          + tint(f'to {commit[:12]}, {len(names)} file(s) differ', 'muted'))
+    print('  ' + tint('-' * 74, 'muted'))
+    for line in up.describe(actions):
+        print('    ' + line)
+    if 'system' in actions:
+        raise ValueError('this commit also changes what only bootstrap applies: '
+                         + ', '.join(actions['system'])
+                         + '. Nothing was changed. Read deploy/host/bootstrap.sh for what those need.')
+    if dry_run:
+        print('  ' + tint('Dry run: nothing was built, installed or restarted.', 'warn'))
+        print()
+        return
+    live = practice_in_progress()
+    interrupting = sorted(set(actions) & up.INTERRUPTS)
+    if live and interrupting and not during_practice:
+        raise ValueError(f"a practice is in progress ({live.get('lesson') or live.get('id')}) and this would "
+                         f"restart the {' and the '.join(interrupting)}. Nothing was changed. Run it after "
+                         'the window closes, or say --during-practice and mean it.')
+    print('  ' + tint('-' * 74, 'muted'))
+    # Prove it first. Everything below this block changes the range; nothing in it does.
+    for action in ('workspace', 'platform', 'runner'):
+        if action in actions:
+            build_candidate(action, checkout)
+    edge = test_proxy(checkout / 'deploy/nginx.conf') if 'edge' in actions else None
+
+    up.install(checkout, names, SOURCE)
+    print(f'  installed {len(names)} file(s) into {SOURCE}')
+    day = dt.datetime.now().strftime('%Y%m%d')
+    for action in ('workspace', 'platform', 'runner'):
+        if action in actions:
+            name = IMAGES[action][0]
+            keep = f'{name}:rollback-{day}' if action == 'workspace' else f'{name}:rollback'
+            run(['docker', 'tag', f'{name}:local', keep], capture_output=True, check=False)
+            run(['docker', 'tag', f'{name}:candidate', f'{name}:local'])
+            run(['docker', 'image', 'rm', f'{name}:candidate'], capture_output=True, check=False)
+            print(f'  {name}:local is the new image; the one before it is {keep}')
+    if 'platform' in actions:
+        compose('up', '-d', 'c3t-api', 'c3t-web', capture_output=True)
+        wait_until('the API', check_api)
+        import canary
+        address = read_config().get('server_ip') or '172.31.1.2'
+
+        def dashboard():
+            status, _, _ = canary.get(address, '/', canary.trust())
+            if status != 200:
+                raise ValueError(f'the dashboard answered {status}')
+        wait_until('the dashboard', dashboard)
+        print('  the API and the dashboard are back')
+    if 'runner' in actions:
+        compose('up', '-d', 'c3t-runner', capture_output=True)
+        wait_until('the runner', check_runner)
+        print('  the runner is back')
+    if edge:
+        run(['docker', 'exec', edge, 'nginx', '-s', 'reload'], capture_output=True)
+        print('  nginx reloaded')
+    if 'firewall' in actions:
+        run(['systemctl', 'reload', 'c3t-firewall.service'])
+        print('  firewall reloaded')
+    if 'units' in actions:
+        units = [Path(name).name for name in actions['units']]
+        place_units(units)
+        run(['systemctl', 'daemon-reload'])
+        for unit in units:
+            if unit.endswith(('.timer', '.path')) and unit not in CONDITIONAL_UNITS:
+                run(['systemctl', 'enable', '--now', unit], capture_output=True)
+        print('  units installed: ' + ', '.join(units))
+    atomic_write(stamp, commit + '\n', mode=0o644)
+    print('  ' + tint('-' * 74, 'muted'))
+    print('  ' + tint(f'The range is at {commit[:12]}. Checking it.', 'ok'))
+    try:
+        doctor()
+        run_canary()
+    except ValueError as problem:
+        raise ValueError(f'the upgrade is installed and the range does not pass its own checks: {problem}. '
+                         'The images before it are tagged rollback; `sudo c3tctl upgrade --from` a checkout of '
+                         'the previous commit puts the files back.') from None
+    print('  Next: sudo c3tctl offsite --push   # so the rebuild seed names this commit')
+    print()
+
+
 def git_environment():
     """The environment git needs to reach the public repository, or None if it cannot.
 
@@ -2842,6 +3010,39 @@ does not run is visible on the Monday."""
         ).add_argument('--offhost', action='store_true',
                        help='also rsync the finished snapshot to offhost_backup in config.yml')
 
+    upgrading = add('upgrade', 'bring this range up to a commit, safely', """\
+Install a checkout of the platform repository onto this range, and prove the result.
+
+It works out what differs between the checkout and what is installed, and what each
+difference means: an image to rebuild, a service to restart, a proxy to reload. Then, in
+an order that makes a failure harmless:
+
+  prove    every image that would change is built from the checkout under a candidate tag,
+           and the new proxy configuration is loaded in test. Nothing on the range has
+           changed yet, so a commit that does not build costs nothing.
+  refuse   if a practice is in progress, or starts within fifteen minutes, and the plan
+           restarts the API or the runner. Workspaces and the proxy are not interrupted by
+           an upgrade; a cadet in the middle of `c3t submit` is.
+  apply    install the files, promote the images, restart what the plan named, and wait
+           for each to answer before going on.
+  check    `doctor`, then `canary`, against the range as it now is.
+
+The checkout must have no uncommitted changes, because the range is stamped with the commit
+it was installed from. Changes to the compose file, the database schema, sshd, sudoers and
+the other things only bootstrap applies stop it before anything is touched.
+
+The image that was running is kept under a rollback tag. Workspaces already running keep
+the image they started with until they are next created, which is nightly.""", """\
+examples:
+  sudo c3tctl upgrade --from ~/ay27-practical-lessons --dry-run     what would happen
+  sudo c3tctl upgrade --from ~/ay27-practical-lessons               do it""")
+    upgrading.add_argument('--from', dest='source', required=True, metavar='CHECKOUT',
+                           help='a clean git checkout of the platform repository')
+    upgrading.add_argument('--dry-run', action='store_true',
+                           help='say what differs and what it would mean, and change nothing')
+    upgrading.add_argument('--during-practice', action='store_true',
+                           help='restart the API or runner even though a practice is in progress')
+
     add('canary', 'log in as the demo account and use the shell and the desktop', """\
 Walk the path a cadet takes, end to end, and say how far it got.
 
@@ -3277,6 +3478,8 @@ The CIC gets the new records in their login banner; this is the whole file.""")
         restore(args.verify, args.snapshot, args.gitea_into, args.compare)
     elif args.command == 'canary':
         run_canary()
+    elif args.command == 'upgrade':
+        upgrade_range(args.source, args.dry_run, args.during_practice)
     elif args.command == 'monitor':
         monitor(args.json)
     elif args.command == 'prune':
@@ -4445,7 +4648,7 @@ def answer_key(args):
 CHANGES_THE_BRIEF = frozenset({
     'deploy', 'teardown', 'sections', 'roster', 'schedule', 'reap', 'approve',
     'visitor', 'demo', 'retire', 'htb', 'thm', 'backup', 'plans', 'targets', 'deck',
-    'canary',
+    'canary', 'upgrade',
 })
 
 
