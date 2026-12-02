@@ -344,7 +344,20 @@ Match Group c3t-black,c3t-gold,c3t-grey,c3t-red
 
 Staff accounts fall outside the `Match` block and get a normal shell.
 
-### The workspace shell is Kali
+### The workspace shell is Kali, and so is the desktop
+
+Since 1 DEC 2026 a workspace is a desktop as well as a shell. `c3t desktop` prints a sign-in
+link and the cadet's own XFCE session opens in a browser tab, with Firefox, Burp, Wireshark
+and Ghidra on the panel; `c3t console` does the same for the shell alone. TigerVNC serves the
+session to the loopback inside the workspace, noVNC bridges it on the workspace address, and
+the edge is the only thing the firewall lets open that port. A workspace gets 3 GB, two CPUs
+and 2048 processes; an idle desktop measures about 310 MB.
+
+Two contracts hold the image to the lessons. Every command a slide shows is listed in
+`deploy/workspace/lesson-commands.txt`, generated from the lessons, and the image build stops
+if one does not resolve. And the build refuses a desktop that would open on a dialog or a
+black screen. Both exist because of what was found by looking: twenty-nine commands on slides
+that the image did not have, `gdb` and `wg` among them.
 
 Every cadet's workspace container runs **Kali Linux** (`kalilinux/kali-rolling` plus the
 metapackage set the exercises need).
@@ -1326,6 +1339,10 @@ Rules that keep it useful:
 | `c3t htb user` / `c3t htb root --notes` | Record a flag; root requires a writeup |
 | `c3t htb evidence <file>` | Attach a profile screenshot to the claim |
 | `c3t thm <percent>` | Report your path percentage against the window target |
+| `c3t web` | A single-use sign-in link to your record in a browser |
+| `c3t desktop` | The same link, landing on your own Kali desktop in a browser tab |
+| `c3t console` | The same link, landing on your shell in a browser tab, tonight's tasks under it |
+| `c3t howto` | The handbook for your role, in the terminal. Also at `/handbook` in a browser |
 
 ### Section Leader (`c3t-sl` group)
 
@@ -1352,8 +1369,12 @@ Rules that keep it useful:
 | `c3tctl htb load <sheet>` | Seed windows and per-section assignments from the biweekly sheet |
 | `c3tctl thm set <cadet> <percent>` | Set any cadet's THM percentage, any section |
 | `c3tctl thm import <csv>` | Bulk-set THM percentages, e.g. after a review session |
-| `c3tctl backup` | pg_dump + artifact rsync |
-| `c3tctl doctor` | Pre-flight: disk, images, verifiers, network isolation |
+| `c3tctl backup` | A snapshot: Postgres, Gitea, artifacts, secrets and every cadet's home, restored in scratch containers before it is called complete |
+| `c3tctl restore --verify` | Rehearse restoring a snapshot. Touches nothing live |
+| `c3tctl doctor` | Pre-flight: services, disk, quotas, firewall, units, backups, the last canary |
+| `c3tctl canary` | Log in as the demo account, use the shell and the desktop, run the isolation probes |
+| `c3tctl upgrade --from DIR` | Move the range to the commit checked out in DIR: build, refuse during practice, install, restart, check |
+| `c3tctl brief` | Everything waiting on the XO and the CIC. Also on the dashboard's Range page |
 
 **Run `c3tctl doctor` at 1700 on every practice day.** It is the difference between finding a
 broken verifier at 1700 and finding it at 1755.
@@ -1537,6 +1558,20 @@ These are not stylistic preferences. This platform will be handed to a new cadet
   clear stale-data banner. A dashboard that shows a stack trace during practice is worse
   than no dashboard.
 
+**`/console` and `/desktop`** (any signed-in account)
+
+- The cadet's own shell with tonight's tasks under it, and their own Kali desktop with the
+  tasks in a drawer beside it. Both are frames onto the workspace, proxied by the edge after
+  a subrequest to the dashboard that reads the session cookie and names the workspace
+
+**`/handbook`** (the cadet handbook is public; the staff manuals take any account)
+
+- The four role manuals, rendered from `docs/manuals.py`: the same text as `c3t howto`
+
+**`/range`** (command staff) now opens with the brief: everything waiting on the XO and the
+CIC, the same list as `sudo c3tctl brief`, with a banner on every page while something needs
+action now.
+
 ### Deliberately not in the dashboard
 
 Roster confirmation stays in the CLI. It is the one act in this system that carries real
@@ -1594,20 +1629,39 @@ Persistent=true
 [Timer]
 OnCalendar=*:0/10
 
-# /etc/systemd/system/c3t-backup.timer  — pg_dump + artifact rsync
+# /etc/systemd/system/c3t-backup.timer  — the weekly snapshot, restored before it counts
 [Timer]
-OnCalendar=*-*-* 02:00:00
+OnCalendar=Sun *-*-* 02:00:00
+
+# /etc/systemd/system/c3t-canary.timer  — log in as a cadet would, every afternoon
+[Timer]
+OnCalendar=*-*-* 15:00:00
 ```
+
+That is three of seventeen. `deploy/host/systemd/` holds them all, `sudo c3tctl doctor` fails
+if one that should be enabled is not, and the XO manual lists what each does and when.
 
 Plus a `systemd.path` unit watching `/srv/c3t/roster` that triggers `c3tctl roster sync`.
 
 ### Backups
 
-Nightly `pg_dump` plus an rsync of `artifacts/` and both git checkouts to a directory on the
-second volume, and a weekly copy off the host entirely. The database is the attendance and
+Weekly, at 0200 on Sunday, into `/var/lib/c3t/backups`: a Postgres dump, Gitea's own dump,
+the artifacts, the exercise and roster checkouts, `/etc/c3t`, and one archive per cadet of
+their home directory. The newest two are always kept. The database is the attendance and
 completion record for the year — losing it in April costs you the evidence for every
-reassessment decision you made. The exercise repo lives in Gitea *and* on every Section
-Leader's laptop as a git clone, so it is the least of your worries.
+reassessment decision you made.
+
+A snapshot is not called complete until it has been restored. `c3tctl backup` puts the
+database back into a scratch PostgreSQL and counts every table against counts taken beside
+the dump, lays the Gitea dump out and has Gitea read it, has git check every repository, and
+reads every home archive to its last byte, all in containers with no network. This was added
+on 1 DEC 2026, the day backups were found to have been failing for three weeks behind one
+half-written file, and the first rehearsal showed the written restore procedure was wrong in
+three places. `restore/RESTORE.md` in the public repository is the procedure now, rewritten
+around the commands the rehearsal runs.
+
+The off-host copy is a decision recorded in `config.yml` and is currently `disabled`: every
+snapshot of this range is on the disk the range runs on. That is the largest remaining gap.
 
 ---
 
