@@ -153,6 +153,9 @@ def test_parse_time_accepts_what_postgres_and_authors_actually_write():
     the API turns into a 422 blaming the caller for the platform's own value."""
     for text in ('2026-09-21 17:50:00+00',            # Postgres timestamptz::text
                  '2026-09-21 17:50:00.123456+00',     # ... with microseconds
+                 '2026-09-21 17:50:00.12345+00',      # ... which it prints without trailing zeros,
+                 '2026-09-21T17:50:00.5+00:00',       # so one in ten is not six digits long
+                 '2026-09-21T17:50:00.123456789Z',    # and Go, which Gitea is written in, prints nine
                  '2026-09-21T17:50:00Z',              # hand-authored YAML
                  '2026-09-21T17:50:00+00:00',
                  '2026-09-21 17:50:00-0400'):

@@ -253,6 +253,8 @@ def local_clock(value, fmt='%Y-%m-%d %H:%M'):
         # restated rather than imported. Getting this wrong is why the first version of this
         # function silently fell back to printing UTC.
         stamp = re.sub(r'([+-])(\d{2})$', r'\1\2:00', stamp)
+        # It also drops trailing zeros from the seconds, and 3.10 takes three digits or six.
+        stamp = re.sub(r'\.(\d+)', lambda found: '.' + (found.group(1) + '000000')[:6], stamp, count=1)
         moment = _dt.datetime.fromisoformat(stamp)
         if moment.tzinfo is None:
             moment = moment.replace(tzinfo=_dt.timezone.utc)

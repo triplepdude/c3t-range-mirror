@@ -32,6 +32,14 @@ def now():
 # request" - blaming the caller for the platform's own stored value. Hand-authored YAML
 # also tends to use "Z". Normalise both before parsing.
 _OFFSET = re.compile(r'([+-])(\d{2})(:?)(\d{2})?$')
+# Postgres also drops trailing zeros from the seconds - "17:50:00.5+00", "17:50:00.12345+00" -
+# and 3.10 takes exactly three digits after the point or exactly six. One stored timestamp in
+# ten ends in a zero, so this failed for one in ten and passed every time anybody looked.
+_FRACTION = re.compile(r'\.(\d+)')
+
+def six_digits(text):
+    """The same timestamp with its fraction of a second written the one way 3.10 reads."""
+    return _FRACTION.sub(lambda found: '.' + (found.group(1) + '000000')[:6], text, count=1)
 
 def parse_time(value):
     """An ISO-8601 timestamp that must carry an explicit UTC offset."""
@@ -42,7 +50,7 @@ def parse_time(value):
     if match and not match.group(3):
         sign, hours, _, minutes = match.groups()
         text = text[:match.start()] + f'{sign}{hours}:{minutes or "00"}'
-    parsed = datetime.fromisoformat(text)
+    parsed = datetime.fromisoformat(six_digits(text))
     if parsed.tzinfo is None:
         raise ValueError('All timestamps require an explicit timezone offset')
     return parsed

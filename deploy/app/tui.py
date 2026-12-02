@@ -340,6 +340,12 @@ def moment(value):
             text = text[:10] + 'T' + text[11:]
         if len(text) > 3 and text[-3] in '+-' and text[-6] not in '+-':
             text += ':00'                             # a bare +00 offset
+        point = text.find('.')
+        if point > 0:                                 # "59.5" or "59.72222": six digits, always
+            end = point + 1
+            while end < len(text) and text[end].isdigit():
+                end += 1
+            text = text[:point + 1] + (text[point + 1:end] + '000000')[:6] + text[end:]
         try:
             parsed = dt.datetime.fromisoformat(text)
         except ValueError:

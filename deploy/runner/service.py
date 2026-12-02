@@ -150,6 +150,8 @@ def timestamp(value):
     if match and not match.group(3):
         sign, hours, _, minutes = match.groups()
         text = text[: match.start()] + f"{sign}{hours}:{minutes or '00'}"
+    # It also drops trailing zeros from the seconds, and 3.10 takes three digits or six.
+    text = re.sub(r"\.(\d+)", lambda found: "." + (found.group(1) + "000000")[:6], text, count=1)
     result = dt.datetime.fromisoformat(text)
     if result.tzinfo is None:
         raise RunnerError("Timestamp must include a UTC offset")

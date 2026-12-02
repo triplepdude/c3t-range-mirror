@@ -371,6 +371,15 @@ class WorkspacesCanRunTheHtbVpn(unittest.TestCase):
 
 
 class CommandTests(unittest.TestCase):
+    def test_a_timestamp_out_of_the_database_is_read_whatever_its_precision(self):
+        # Postgres prints a fraction without its trailing zeros and with a two-digit offset.
+        from runner.service import timestamp
+        want = timestamp("2026-09-21T21:56:59.500000+00:00")
+        for text in ("2026-09-21 21:56:59.5+00", "2026-09-21T21:56:59.5Z", "2026-09-21T17:56:59.50000-04:00"):
+            self.assertEqual(timestamp(text), want, text)
+        with self.assertRaises(RunnerError):
+            timestamp("2026-09-21T21:56:59")
+
     def test_output_is_bounded_without_pipe_deadlock(self):
         code, output = run([sys.executable, "-c", "import sys; sys.stdout.write('x'*2000000)"], timeout=5)
         self.assertEqual(code, 0)

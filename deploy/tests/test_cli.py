@@ -106,6 +106,10 @@ class ViewportTests(unittest.TestCase):
 
     def test_clock_survives_whatever_the_api_called_a_timestamp(self):
         self.assertEqual(tui.clock('2026-09-21T17:02:11-04:00'), '17:02')
+        # Postgres prints a fraction without its trailing zeros, and 3.10 reads three digits
+        # or six: one first-seen time in ten came out as "2026-".
+        self.assertEqual(tui.clock('2026-09-21 21:02:11.5+00'), '17:02')
+        self.assertEqual(tui.clock('2026-09-21T21:02:11.72222+00:00'), '17:02')
         self.assertEqual(tui.clock(None), '-')
 
     def test_timestamps_land_on_the_teams_clock_not_the_containers(self):
@@ -774,6 +778,8 @@ class ScreensShowLocalTimeAndEveryMarkAwarded(unittest.TestCase):
         # A hand-in made at 1756 during the 1715 block was displayed as 2156: Postgres writes
         # "+00", 3.10's fromisoformat refuses it, and the fallback sliced the string.
         for raw, want in (('2026-09-21 21:56:59.722226+00', '2026-09-21 17:56'),
+                          ('2026-09-21 21:56:59.72222+00', '2026-09-21 17:56'),   # a trailing zero dropped
+                          ('2026-09-21T21:56:59.5Z', '2026-09-21 17:56'),
                           ('2026-11-02T22:15:00+00:00', '2026-11-02 17:15'),  # EST
                           ('2026-10-14T21:22:00Z', '2026-10-14 17:22'),
                           ('2026-09-21 21:56:59', '2026-09-21 17:56')):       # naive = UTC
