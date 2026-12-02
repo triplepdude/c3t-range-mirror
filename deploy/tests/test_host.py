@@ -2928,7 +2928,8 @@ class AnUpgradeInstallsFilesTheWayRootNeedsThem(unittest.TestCase):
 class AnUpgradeChangesNothingUntilItHasProvenItCan(unittest.TestCase):
     """The order is the point: prove, refuse, apply, check."""
 
-    def run_upgrade(self, names, *, dirty=(), live=None, build_fails=None, checks_fail=False, **flags):
+    def run_upgrade(self, names, *, dirty=(), live=None, build_fails=None, checks_fail=False,
+                    failed=((), ()), **flags):
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tmp, True)
         (tmp / 'checkout/.git').mkdir(parents=True)
@@ -2956,6 +2957,7 @@ class AnUpgradeChangesNothingUntilItHasProvenItCan(unittest.TestCase):
              patch.object(admin, 'test_proxy', lambda candidate: note('test proxy') or 'edge-id'), \
              patch.object(admin, 'place_units', lambda units: note('place ' + ' '.join(units))), \
              patch.object(admin, 'practice_in_progress', lambda: live), \
+             patch.object(admin, 'failed_units', lambda held=iter(failed): set(next(held, failed[-1]))), \
              patch.object(admin, 'compose', lambda *a, **k: note('compose ' + ' '.join(a)) or quiet), \
              patch.object(admin, 'run', lambda argv, **k: note(' '.join(str(a) for a in argv)) or quiet), \
              patch.object(admin, 'wait_until', lambda what, probe, **k: note(f'wait {what}')), \
@@ -3032,6 +3034,15 @@ class AnUpgradeChangesNothingUntilItHasProvenItCan(unittest.TestCase):
         self.assertEqual(enabled, ['systemctl enable --now c3t-canary.timer'],
                          'c3t-offsite.timer is on or off by config, and bootstrap decides it')
         self.assertIn('systemctl daemon-reload', self.events)
+
+    def test_a_job_the_restart_knocked_over_is_run_again_and_an_older_failure_is_left_alone(self):
+        # The monitor fired while the API was restarting. The backup had failed hours before.
+        self.run_upgrade(['deploy/app/web.py'],
+                         failed=({'c3t-backup.service'}, {'c3t-backup.service', 'c3t-monitor.service'}))
+        again = [event for event in self.events if event.startswith('systemctl start')]
+        self.assertEqual(again, ['systemctl start c3t-monitor.service'])
+        self.assertLess(self.events.index(again[0]), self.events.index('doctor'),
+                        'before the check that would otherwise fail on it')
 
     def test_a_second_upgrade_in_a_day_does_not_take_the_first_ones_rollback_tag(self):
         # The workspace image is the one that takes an hour to rebuild, so it is the one whose

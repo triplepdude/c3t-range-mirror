@@ -1331,6 +1331,8 @@ def upgrade_range(checkout, dry_run=False, during_practice=False):
             build_candidate(action, checkout)
     edge = test_proxy(checkout / 'deploy/nginx.conf') if 'edge' in actions else None
 
+    # What systemd already holds as failed, before this upgrade restarts anything.
+    failed_before = failed_units() if interrupting else set()
     up.install(checkout, names, SOURCE)
     print(f'  installed {len(names)} file(s) into {SOURCE}')
     # To the minute. A second upgrade on the same day used to take the first one's tag, and
@@ -1375,6 +1377,17 @@ def upgrade_range(checkout, dry_run=False, during_practice=False):
                 run(['systemctl', 'enable', '--now', unit], capture_output=True)
         print('  units installed: ' + ', '.join(units))
     atomic_write(stamp, commit + '\n', mode=0o644)
+    # A timer that fired while the API or the runner was down found nobody home, and systemd
+    # holds that against the unit until it next runs. On 1 DEC an upgrade restarted both at
+    # 21:00:04, the monitor and the reaper fired at 21:00:04 and 21:00:11, and the upgrade
+    # then failed its own check on two units that had nothing wrong with them. That is this
+    # command's doing and not a fault in the range, so each is run again now. One that fails
+    # a second time is a real failure and the doctor below says so; one that had already
+    # failed before the upgrade began is left exactly as it was.
+    if interrupting:
+        for unit in sorted(failed_units() - failed_before):
+            run(['systemctl', 'start', unit], capture_output=True, check=False)
+            print(f'  ran {unit} again: it fired while a service was restarting')
     print('  ' + tint('-' * 74, 'muted'))
     print('  ' + tint(f'The range is at {commit[:12]}. Checking it.', 'ok'))
     try:
@@ -1907,6 +1920,13 @@ def check_workspace_image():
     created = run(['docker', 'image', 'inspect', '--format', '{{.Created}}', 'c3t-workspace:local'],
                   capture_output=True).stdout.strip()
     return 'built ' + created[:10]
+
+
+def failed_units():
+    """The C3T services systemd currently holds as failed."""
+    listed = run(['systemctl', 'list-units', '--state=failed', '--no-legend', '--plain', 'c3t-*'],
+                 capture_output=True, check=False).stdout.split()
+    return {word for word in listed if word.startswith('c3t-') and word.endswith('.service')}
 
 
 def check_units():
