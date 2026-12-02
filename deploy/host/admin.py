@@ -1372,6 +1372,47 @@ def upgrade_range(checkout, dry_run=False, during_practice=False):
     print()
 
 
+# What config.yml may say in a public repository.
+#
+# This was a list of three keys to leave out, with everything else published as written. A
+# list of what to hide is only right until the day somebody adds a key, and the key added on
+# 1 DEC 2026 was a webhook URL, which is a credential: whoever holds it can post to the
+# team's channel. So it is a list of what to publish, and a key nobody has thought about
+# is hidden until somebody does.
+SEED_PUBLIC = frozenset({
+    'server_ip', 'timezone', 'data_root', 'source_root', 'quota_mount', 'quota_soft_kib',
+    'quota_hard_kib', 'quota_soft_inodes', 'quota_hard_inodes', 'workspace_layer_kib',
+    'exercise_branch', 'roster_branch', 'lesson_branch', 'backup_retention_days',
+    'visitor_approval', 'merge_approvals'})
+# Published as the decision they record - unset, or disabled - and never as the value, which
+# names a host, a path or a secret.
+SEED_DECISIONS = {
+    'offhost_backup': 'SET THIS: an rsync destination for the off-host copy, or disabled',
+    'offsite_repo': 'SET THIS: a checkout of the public platform repository, or disabled',
+    'alert_webhook': 'SET THIS: a Discord or Slack webhook URL, or disabled'}
+SEED_NAMES = {
+    'owner': 'SET THIS: the platform owner, named in every disk warning',
+    'merge_authorities': 'SET THIS: the accounts allowed to merge, from c3t-roster'}
+
+
+def seed_config(config):
+    """config.yml as the public rebuild seed may carry it: the shape, and nothing private."""
+    published = {}
+    for key, value in config.items():
+        if key in SEED_PUBLIC:
+            published[key] = value
+        elif key in SEED_DECISIONS:
+            published[key] = value if value in (None, 'disabled') else SEED_DECISIONS[key]
+        elif key == 'platform_admins':
+            published[key] = []
+        else:
+            published[key] = SEED_NAMES.get(key, 'SET THIS: not published; copy it from the old host')
+    for key, prompt in SEED_NAMES.items():
+        published.setdefault(key, prompt)
+    published.setdefault('platform_admins', [])
+    return published
+
+
 def git_environment():
     """The environment git needs to reach the public repository, or None if it cannot.
 
@@ -1450,16 +1491,8 @@ def offsite(target, push=False):
         run(['git', '-C', target, 'rebase', '--quiet', 'origin/main'], check=False)
     restore = target / 'restore'
     restore.mkdir(exist_ok=True)
-    config = read_config()
-    # Structural configuration only. The three keys that carry a person's name come out:
-    # who the owner is and who may merge is exactly the kind of thing that belongs in the
-    # Gitea side of the split, and a restore does not need them to come up.
-    redacted = {key: value for key, value in config.items()
-                if key not in ('owner', 'merge_authorities', 'platform_admins')}
-    redacted['owner'] = 'SET THIS: the platform owner, named in every disk warning'
-    redacted['merge_authorities'] = 'SET THIS: the accounts allowed to merge, from c3t-roster'
-    redacted['platform_admins'] = []
-    atomic_write(restore / 'config.yml', yaml.safe_dump(redacted, sort_keys=False), mode=0o644)
+    atomic_write(restore / 'config.yml', yaml.safe_dump(seed_config(read_config()), sort_keys=False),
+                 mode=0o644)
 
     # The exact images this range is running, by digest. Without these a rebuild is a
     # different range that happens to have the same shape.
@@ -3380,6 +3413,8 @@ examples:
                                'back if what it says changes, which is what you want')
     briefing.add_argument('--restore', action='store_true',
                           help='bring back everything cleared or removed')
+    briefing.add_argument('--test-alert', action='store_true',
+                          help='send one test message to alert_webhook and say whether it was accepted')
 
     add('plans', 'open pull requests for plans written with `c3t plan`', """\
 Turn every section training plan a Section Leader wrote at the shell into a pull request.
@@ -3486,6 +3521,9 @@ The CIC gets the new records in their login banner; this is the whole file.""")
         prune()
     elif args.command == 'brief':
         import attention
+        if args.test_alert:
+            print(attention.test_alert())
+            return
         if args.restore:
             print(f'{attention.restore()} acknowledged item(s) restored.')
         wanted = args.clear if args.clear is not None else args.remove

@@ -534,6 +534,21 @@ Everything else that needs you is on the dashboard as well as in the terminal. S
 `c3t web` and the **Range** page carries the same list as `sudo c3tctl brief`, with a red
 banner on every page while something needs action now.
 
+All of that waits to be looked at. To be told instead, give the range a Discord or Slack
+incoming webhook:
+
+```
+sudo nano /etc/c3t/config.yml          alert_webhook: https://discord.com/api/webhooks/...
+sudo c3tctl brief --test-alert         one message that says it is a test
+```
+
+It is one-way and it says very little: when the platform itself starts needing somebody - a
+failed unit, a stale backup, a full disk, a canary that could not log in - it posts that
+item's one-line summary, once, and posts again when everything is clear. Nothing about a
+cadet is ever sent. The URL is a credential, so it stays in `/etc/c3t` and is never written
+into the public rebuild seed. Set it to `disabled` if you would rather not be told, and the
+brief stops asking.
+
 `sudo c3tctl doctor --network` additionally proves the isolation properties live: that two
 cadets cannot reach each other, that a workspace reaches the API and nothing else, and that a
 target has no route off the host. It needs at least one cadet workspace to exist.

@@ -26,6 +26,8 @@ from common import DATA, atomic_write, read_config, request
 
 STATE = DATA / 'attention.json'
 BACKUPS = Path('/var/lib/c3t/backups')
+# What has already been said to the alert channel, so each thing is said once.
+ALERTED = DATA / 'attention-alerted.json'
 # Acknowledged items. A brief is computed, never stored, so "clear this" cannot mean delete a
 # row - there is no row. It means: I have seen this one, stop showing it to me until it
 # changes. The key is the kind and the summary together, so a pull request that gets a new
@@ -468,7 +470,7 @@ def credentials():
 
 def gather(today=None):
     everything = []
-    for source in (pull_requests, plans_and_boxes, platform, unused, credentials):
+    for source in (pull_requests, plans_and_boxes, platform, alert_health, unused, credentials):
         try:
             everything.extend(source())
         except Exception as exc:                                   # noqa: BLE001
@@ -496,6 +498,10 @@ def refresh(today=None):
     except (KeyError, PermissionError, OSError):
         pass
     publish(payload)
+    try:
+        notify(payload)
+    except Exception:                                              # noqa: BLE001
+        pass
     return payload
 
 
@@ -520,6 +526,129 @@ def publish(payload):
         return True
     except Exception:                                              # noqa: BLE001
         return False
+
+
+# Telling somebody.
+#
+# Every other surface this list has waits to be looked at: a login banner, a menu, a command,
+# a dashboard. In November 2026 "c3t-backup.service failed" sat on all of them for three
+# weeks. This one goes to where the team already is. It is one-way on purpose - the range
+# does not take instructions from a chat client - and it says very little: only that the
+# platform itself needs somebody now, in the item's own summary line.
+#
+# Only items of kind "platform" at urgency "now" are ever sent, and only their summary. Those
+# are a failed unit, a stale backup, a full disk, a login that does not work. They name no
+# cadet. Everything else in the brief is about people and stays on this host.
+
+def alert_destination():
+    try:
+        return read_config().get('alert_webhook')
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def post_webhook(url, text):
+    """One message to a Discord or Slack incoming webhook. Raises on anything but success."""
+    import urllib.parse
+    import urllib.request
+    host = urllib.parse.urlparse(url).hostname or ''
+    if not url.startswith('https://'):
+        raise ValueError('the alert webhook must be an https URL')
+    # Discord wants "content" and Slack wants "text". Anything else gets both.
+    body = ({'content': text} if host.endswith(('discord.com', 'discordapp.com'))
+            else {'text': text} if host.endswith('slack.com') else {'content': text, 'text': text})
+    request_ = urllib.request.Request(url, data=json.dumps(body).encode(),
+                                      headers={'Content-Type': 'application/json',
+                                               'User-Agent': 'c3t-range-alert'})
+    with urllib.request.urlopen(request_, timeout=8) as response:
+        if response.status >= 300:
+            raise ValueError(f'the webhook answered {response.status}')
+
+
+def alertable(payload):
+    """{key: summary} for what may leave this host: platform items that need action now."""
+    shown, _ = visible(payload)
+    return {key(row): row['summary'] for row in shown
+            if row.get('kind') == 'platform' and row.get('urgency') == 'now'}
+
+
+def notify(payload, send=None):
+    """Say each new platform problem once, and say when there are none left.
+
+    Never raises and never blocks a refresh for long. A webhook that is refusing messages
+    is remembered, and shows up in the brief, because an alert channel that has quietly
+    died is the same silence this exists to end.
+    """
+    url = alert_destination()
+    if not url or url == 'disabled':
+        return None
+    try:
+        state = json.loads(ALERTED.read_text())
+    except (OSError, ValueError):
+        state = {}
+    told = state.get('keys') or {}
+    current = alertable(payload)
+    fresh = [digest for digest in current if digest not in told]
+    host = os.uname().nodename
+    if fresh:
+        text = (f'C3T range {host}: action required now\n'
+                + '\n'.join('- ' + current[digest] for digest in fresh)
+                + '\nOn the host: sudo c3tctl brief')
+    elif told and not current:
+        text = f'C3T range {host}: all clear. Nothing on the platform needs action now.'
+    else:
+        text = None
+    stamp = dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')
+    if text:
+        try:
+            (send or post_webhook)(url, text)
+        except Exception as problem:                               # noqa: BLE001
+            # Not recorded as told, so the next refresh tries again.
+            state['error'] = f'{type(problem).__name__}: {problem}'[:200]
+            state['error_at'] = stamp
+            atomic_write(ALERTED, json.dumps(state, indent=2), mode=0o640)
+            return False
+    state = {'keys': {digest: told.get(digest, stamp) for digest in current}}
+    atomic_write(ALERTED, json.dumps(state, indent=2), mode=0o640)
+    return bool(text)
+
+
+def alert_health():
+    """Brief items about the alert channel itself."""
+    url = alert_destination()
+    if url is None:
+        return [item('later', 'platform', 'Nothing tells anybody when the platform breaks',
+                     'The brief waits to be looked at, here and on the dashboard. In November a '
+                     'failed backup waited three weeks.',
+                     'set alert_webhook in /etc/c3t/config.yml to a Discord or Slack webhook URL, '
+                     'or to disabled')]
+    if url == 'disabled':
+        return []
+    try:
+        state = json.loads(ALERTED.read_text())
+    except (OSError, ValueError):
+        return []
+    if state.get('error'):
+        return [item('soon', 'platform', 'The alert webhook is not accepting messages',
+                     state['error'], 'sudo c3tctl brief --test-alert')]
+    return []
+
+
+def test_alert(send=None):
+    """Send one message that says it is a test. Returns a sentence; raises with the reason."""
+    url = alert_destination()
+    if not url or url == 'disabled':
+        raise ValueError('alert_webhook is not set in /etc/c3t/config.yml, so there is nowhere to send a test')
+    (send or post_webhook)(url, f'C3T range {os.uname().nodename}: this is a test of the alert channel. '
+                                'Nothing is wrong.')
+    try:
+        state = json.loads(ALERTED.read_text())
+    except (OSError, ValueError):
+        state = {}
+    if state.pop('error', None):
+        state.pop('error_at', None)
+        atomic_write(ALERTED, json.dumps(state, indent=2), mode=0o640)
+    return 'Sent. If it did not arrive, the webhook URL is for a different channel.'
 
 
 def stored():

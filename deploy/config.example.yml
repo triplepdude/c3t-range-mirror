@@ -35,6 +35,15 @@ offhost_backup: null
 # or to the string disabled to record that this range deliberately keeps no public seed. Left
 # null, c3t-offsite.timer fails loudly rather than believing in a seed that does not exist.
 offsite_repo: null
+# Where to say so when the platform itself needs somebody: a Discord or Slack incoming
+# webhook URL. One-way, and it carries very little - a failed unit, a stale backup, a full
+# disk, a login that does not work, by its one-line summary. Nothing about a cadet is ever
+# sent. Everything the brief shows waits to be looked at; in November 2026 a failed backup
+# waited three weeks. null means nobody has decided, and the brief says so until somebody
+# does. Set it to the string disabled to record a decision not to be told.
+# Test it with: sudo c3tctl brief --test-alert
+# This is a credential. It is never written into the public rebuild seed.
+alert_webhook: null
 platform_admins: []
 # Explicit policy choice required before enabling visitors: immediate or pr.
 # immediate records a root-owned audit log; pr waits for XO review and CI.

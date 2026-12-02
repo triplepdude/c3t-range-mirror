@@ -3115,3 +3115,169 @@ class AnUpgradeChangesNothingUntilItHasProvenItCan(unittest.TestCase):
     def test_nothing_to_do_is_said_plainly_and_restamps(self):
         self.run_upgrade([])
         self.assertEqual(self.events, ['stamp'])
+
+
+class ThePublicSeedPublishesOnlyWhatSomebodyChoseTo(unittest.TestCase):
+    """It hid three keys and published the rest as written. Then a key was added that is a
+    credential: the alert webhook, which lets whoever holds it post to the team's channel."""
+
+    CONFIG = {'server_ip': '172.31.1.2', 'timezone': 'America/New_York', 'owner': 'CDT Somebody',
+              'backup_retention_days': 14, 'offhost_backup': 'backup@vault.example:/srv/bfe',
+              'offsite_repo': '/opt/c3t-public', 'alert_webhook': 'https://discord.com/api/webhooks/1/SECRET',
+              'platform_admins': ['l.sabetta'], 'merge_authorities': ['r.ott'], 'visitor_approval': 'pr',
+              'a_key_added_next_year': 'something nobody has reviewed'}
+
+    def test_a_webhook_url_never_reaches_the_public_repository(self):
+        published = yaml.safe_dump(admin.seed_config(self.CONFIG))
+        self.assertNotIn('SECRET', published)
+        self.assertNotIn('discord.com', published)
+        self.assertIn('alert_webhook', published, 'the key is there so a rebuild knows to set it')
+
+    def test_names_hosts_and_paths_are_not_published(self):
+        published = yaml.safe_dump(admin.seed_config(self.CONFIG))
+        for private in ('Somebody', 'l.sabetta', 'r.ott', 'vault.example', '/opt/c3t-public'):
+            self.assertNotIn(private, published)
+
+    def test_a_key_nobody_has_thought_about_is_hidden_until_somebody_does(self):
+        published = admin.seed_config(self.CONFIG)
+        self.assertTrue(published['a_key_added_next_year'].startswith('SET THIS'))
+        self.assertNotIn('nobody has reviewed', yaml.safe_dump(published))
+
+    def test_the_shape_a_rebuild_needs_is_still_there(self):
+        published = admin.seed_config(self.CONFIG)
+        self.assertEqual(published['server_ip'], '172.31.1.2')
+        self.assertEqual(published['backup_retention_days'], 14)
+        self.assertEqual(published['visitor_approval'], 'pr')
+        self.assertEqual(published['platform_admins'], [])
+
+    def test_a_decision_is_published_as_a_decision(self):
+        decided = admin.seed_config({'offhost_backup': 'disabled', 'alert_webhook': None, 'offsite_repo': 'disabled'})
+        self.assertEqual(decided['offhost_backup'], 'disabled')
+        self.assertIsNone(decided['alert_webhook'])
+        self.assertEqual(decided['offsite_repo'], 'disabled')
+        self.assertIn('owner', decided, 'a rebuild is told to set it even when the old config had none')
+
+
+class TheRangeSaysSoWhenItNeedsSomebody(unittest.TestCase):
+    """Every other surface the brief has waits to be looked at. A failed backup sat on all of
+    them for three weeks."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.sent = []
+
+    def payload(self, *rows):
+        return {'at': 'now', 'items': [dict(urgency=u, kind=k, summary=s, detail=d, do='')
+                                       for u, k, s, d in rows]}
+
+    BACKUP = ('now', 'platform', 'c3t-backup.service failed', 'The unit will not retry.')
+    REVIEW = ('now', 'review', '1 hand-in(s) waiting for a sign-off', 's.leaderb task 1')
+    DEMO = ('later', 'platform', 'Shared demo account is enabled', 'Enabled by lettucec')
+
+    def notify(self, payload, url='https://discord.com/api/webhooks/1/x', fails=False, hidden=()):
+        def send(target, text):
+            if fails:
+                raise OSError('Name or service not known')
+            self.sent.append((target, text))
+        live = {attention.key(row): {'until': None} for row in payload['items'] if row['summary'] in hidden}
+        with patch.object(attention, 'ALERTED', self.tmp / 'alerted.json'), \
+             patch.object(attention, 'read_config', lambda: {'alert_webhook': url}), \
+             patch.object(attention, 'acknowledged', lambda now=None: live):
+            return attention.notify(payload, send=send)
+
+    def test_a_platform_problem_is_said_once_and_not_again_five_minutes_later(self):
+        self.assertTrue(self.notify(self.payload(self.BACKUP)))
+        self.assertFalse(self.notify(self.payload(self.BACKUP)))
+        self.assertEqual(len(self.sent), 1)
+        self.assertIn('c3t-backup.service failed', self.sent[0][1])
+        self.assertIn('sudo c3tctl brief', self.sent[0][1])
+
+    def test_nothing_about_a_person_ever_leaves_the_host(self):
+        self.notify(self.payload(self.BACKUP, self.REVIEW, self.DEMO))
+        text = self.sent[0][1]
+        self.assertNotIn('leaderb', text)
+        self.assertNotIn('hand-in', text, 'only platform items')
+        self.assertNotIn('demo account', text, 'only what needs action now')
+        self.assertNotIn('will not retry', text, 'only the summary line, never the detail')
+        self.assertNotIn('lettucec', text)
+
+    def test_a_second_problem_is_said_without_repeating_the_first(self):
+        self.notify(self.payload(self.BACKUP))
+        self.notify(self.payload(self.BACKUP, ('now', 'platform', 'Disk at 12.0% free', '')))
+        self.assertIn('Disk at 12.0% free', self.sent[1][1])
+        self.assertNotIn('backup', self.sent[1][1])
+
+    def test_it_says_when_everything_is_clear_again_and_then_is_quiet(self):
+        self.notify(self.payload(self.BACKUP))
+        self.notify(self.payload())
+        self.notify(self.payload())
+        self.assertEqual(len(self.sent), 2)
+        self.assertIn('all clear', self.sent[1][1])
+
+    def test_a_problem_that_comes_back_is_said_again(self):
+        for payload in (self.payload(self.BACKUP), self.payload(), self.payload(self.BACKUP)):
+            self.notify(payload)
+        self.assertEqual(len(self.sent), 3)
+
+    def test_an_item_somebody_cleared_is_not_announced(self):
+        self.assertFalse(self.notify(self.payload(self.BACKUP), hidden=('c3t-backup.service failed',)))
+        self.assertEqual(self.sent, [])
+
+    def test_unset_or_disabled_sends_nothing_at_all(self):
+        for url in (None, 'disabled', ''):
+            self.assertIsNone(self.notify(self.payload(self.BACKUP), url=url))
+        self.assertEqual(self.sent, [])
+
+    def test_a_webhook_that_refuses_is_retried_and_is_itself_reported(self):
+        self.assertFalse(self.notify(self.payload(self.BACKUP), fails=True))
+        with patch.object(attention, 'ALERTED', self.tmp / 'alerted.json'), \
+             patch.object(attention, 'read_config', lambda: {'alert_webhook': 'https://hooks.slack.com/x'}):
+            rows = attention.alert_health()
+        self.assertEqual([(row['urgency'], row['summary']) for row in rows],
+                         [('soon', 'The alert webhook is not accepting messages')])
+        self.assertTrue(self.notify(self.payload(self.BACKUP)), 'the next refresh tries again')
+        self.assertEqual(len(self.sent), 1)
+
+    def test_with_no_decision_made_the_brief_asks_for_one(self):
+        with patch.object(attention, 'read_config', lambda: {}):
+            rows = attention.alert_health()
+        self.assertEqual(rows[0]['urgency'], 'later')
+        self.assertIn('alert_webhook', rows[0]['do'])
+        with patch.object(attention, 'read_config', lambda: {'alert_webhook': 'disabled'}):
+            self.assertEqual(attention.alert_health(), [])
+
+    def test_each_service_is_spoken_to_in_its_own_dialect_over_tls_only(self):
+        seen = []
+
+        class Answer:
+            status = 204
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+
+        def fake_open(request_, timeout=0):
+            seen.append((request_.full_url, json.loads(request_.data)))
+            return Answer()
+        import urllib.request
+        with patch.object(urllib.request, 'urlopen', fake_open):
+            attention.post_webhook('https://discord.com/api/webhooks/1/x', 'hello')
+            attention.post_webhook('https://hooks.slack.com/services/T/B/x', 'hello')
+            with self.assertRaises(ValueError):
+                attention.post_webhook('http://discord.com/api/webhooks/1/x', 'hello')
+        self.assertEqual(seen[0][1], {'content': 'hello'})
+        self.assertEqual(seen[1][1], {'text': 'hello'})
+
+    def test_a_test_message_says_it_is_one(self):
+        with patch.object(attention, 'ALERTED', self.tmp / 'alerted.json'), \
+             patch.object(attention, 'read_config', lambda: {'alert_webhook': 'https://discord.com/api/webhooks/1/x'}):
+            attention.test_alert(send=lambda url, text: self.sent.append(text))
+        self.assertIn('this is a test', self.sent[0])
+        with patch.object(attention, 'read_config', lambda: {}):
+            with self.assertRaises(ValueError):
+                attention.test_alert(send=lambda url, text: None)
+
+    def test_every_refresh_notifies_and_cannot_be_broken_by_it(self):
+        source = (ROOT / 'deploy/host/attention.py').read_text()
+        body = source.split('def refresh(', 1)[1].split('\ndef ', 1)[0]
+        self.assertIn('notify(payload)', body)
+        self.assertIn('except Exception', body.split('publish(payload)', 1)[1])
