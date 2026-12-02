@@ -356,7 +356,7 @@ def deploy_exercise(body: dict):
                 raise HTTPException(409,'A used or assessment exercise is immutable. Copy it forward to a new ID.')
         zone = __import__('zoneinfo').ZoneInfo(os.getenv('C3T_TIMEZONE','America/New_York'))
         if d.get('origin')=='section-plan':
-            # 1715-1750, the block it belongs to, so attendance and the AAR stay honest.
+            # 1715-1820, the block it belongs to, so attendance and the AAR stay honest.
             begin,end = validate_time(d['opens']),validate_time(d['closes'])
         else:
             # 1620, matching the schedule seed, and not 1630 which this said for months.
@@ -666,7 +666,16 @@ def read_command(command: str, exercise_id: str | None = None, uid: str | None =
         if command=='artifact':
             if not artifact_hash or not re.fullmatch(r'[a-f0-9]{64}',artifact_hash):
                 raise HTTPException(404,'Unknown artifact')
-            owners = conn.execute('SELECT DISTINCT c.* FROM cadets c JOIN submissions s ON c.uid=s.uid WHERE s.artifact_hash=%s UNION SELECT c.* FROM cadets c JOIN htb_progress h ON c.uid=h.uid WHERE h.evidence_path=%s',(artifact_hash,artifact_hash)).fetchall()
+            # Three ways a file belongs to somebody: handed in against a task, filed against
+            # their HTB box, or dropped from their laptop as "just keep it". The third leaves
+            # only an audit row, and without it the drop page promised a download - "fetch it
+            # on the box with c3t review --download" - that this answered with 403.
+            owners = conn.execute(
+                'SELECT DISTINCT c.* FROM cadets c JOIN submissions s ON c.uid=s.uid WHERE s.artifact_hash=%s'
+                ' UNION SELECT c.* FROM cadets c JOIN htb_progress h ON c.uid=h.uid WHERE h.evidence_path=%s'
+                " UNION SELECT c.* FROM cadets c JOIN audit_log l ON c.uid=l.actor"
+                " WHERE l.action='evidence.drop' AND l.data->>'artifact_hash'=%s",
+                (artifact_hash,artifact_hash,artifact_hash)).fetchall()
             if not any(can_view(a,c) for c in owners):
                 raise HTTPException(403,'Artifact is outside your authorized record')
             path = Path(os.getenv('C3T_ARTIFACTS','/srv/c3t/artifacts'))/artifact_hash

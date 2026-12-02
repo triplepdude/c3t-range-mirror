@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 import re
 
-from common import DATA, CONFIG_DIR, atomic_write, read_config, request, run
+from common import ADMIN_ROLES, DATA, CONFIG_DIR, atomic_write, read_config, request, run
 
 SECTIONS = ('red', 'grey', 'gold', 'black')
 # Permanent network identities. 21-25 and 26 were allocated to the visitor slots and
@@ -207,7 +207,7 @@ def _sync():
             groups.append('c3t-staff')
         if 'section_leader' in entry['roles']:
             groups.append('c3t-sl')
-        if set(entry['roles']) & {'xo', 'cic', 'platform_owner'}:
+        if set(entry['roles']) & ADMIN_ROLES:
             groups.append('c3t-admin')
         # Keep only unrelated supplementary groups; c3t groups follow roster exactly.
         existing = [g.gr_name for g in grp.getgrall() if user in g.gr_mem and not g.gr_name.startswith('c3t-')]

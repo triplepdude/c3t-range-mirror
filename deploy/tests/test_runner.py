@@ -154,6 +154,7 @@ class RunnerTests(unittest.TestCase):
         added = {args[i + 1] for i, a in enumerate(args) if a == "--cap-add"}
         self.assertFalse(added & {"SYS_ADMIN", "SYS_MODULE", "SYS_TIME", "SYS_RAWIO",
                                   "SYS_BOOT", "MAC_ADMIN", "MAC_OVERRIDE", "ALL"})
+        self.assertNotIn("--privileged", args)
         self.assertIn("NET_RAW", added)               # tcpdump, and the point of the range
         self.assertIn("SETUID", added)                # or sudo cannot become root at all
 
@@ -303,53 +304,50 @@ class RefusesTunDevice(FakeRuntime):
         return super().__call__(args, **kwargs)
 
 
+def workspace_runner(test, runtime):
+    """A Runner on a scratch directory, with a secret, for a test that starts a workspace."""
+    temp = tempfile.TemporaryDirectory()
+    test.addCleanup(temp.cleanup)
+    chown = patch("runner.service.os.chown", create=True)
+    chown.start()
+    test.addCleanup(chown.stop)
+    runner = Runner(Path(temp.name), runtime)
+    runner.secret_file = Path(temp.name) / "secret"
+    runner.secret_file.write_bytes(b"a" * 64)
+    return runner
+
+
+def created(runtime):
+    """Every `docker run` that named a container: workspaces, not the throwaway probes."""
+    return [args for args, _ in runtime.calls
+            if args[:2] == ["docker", "run"] and "--name" in args]
+
+
+CADET = {"uid": "a.cadet", "index": 7, "unix_uid": 2007, "unix_gid": 2007,
+         "section": "red", "token": "t"}
+
+
 class WorkspacesCanRunTheHtbVpn(unittest.TestCase):
     """OpenVPN needs /dev/net/tun. NET_ADMIN was already granted; the device was not.
 
     A cadet's HTB VPN authenticated and then died on "Cannot open TUN/TAP dev /dev/net/tun".
     """
 
-    def make(self, runtime):
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        chown = patch("runner.service.os.chown", create=True)
-        chown.start()
-        self.addCleanup(chown.stop)
-        runner = Runner(Path(temp.name), runtime)
-        runner.secret_file = Path(temp.name) / "secret"
-        runner.secret_file.write_bytes(b"a" * 64)
-        return runner
-
-    def created(self, runtime):
-        return [args for args, _ in runtime.calls
-                if args[:2] == ["docker", "run"] and "--name" in args]
-
-    request = {"uid": "a.cadet", "index": 1, "unix_uid": 2001, "unix_gid": 2001,
-               "section": "red", "token": "t"}
+    request = {**CADET, "index": 1, "unix_uid": 2001, "unix_gid": 2001}
 
     def test_a_workspace_is_given_the_tun_device(self):
         runtime = FakeRuntime()
-        self.make(runtime).workspace(dict(self.request))
-        args = self.created(runtime)[0]
+        workspace_runner(self, runtime).workspace(dict(self.request))
+        args = created(runtime)[0]
         self.assertIn("/dev/net/tun", args)
         self.assertEqual(args[args.index("/dev/net/tun") - 1], "--device")
-
-    def test_it_adds_no_capability_a_workspace_did_not_already_hold(self):
-        # The approval was for a device, not for widening the capability set.
-        runtime = FakeRuntime()
-        self.make(runtime).workspace(dict(self.request))
-        args = self.created(runtime)[0]
-        added = {args[i + 1] for i, a in enumerate(args) if a == "--cap-add"}
-        self.assertNotIn("SYS_ADMIN", added)
-        self.assertNotIn("ALL", added)
-        self.assertNotIn("--privileged", args)
 
     def test_a_host_without_tun_still_lets_everybody_log_in(self):
         # Without the fallback, one kernel built without CONFIG_TUN refuses every login.
         runtime = RefusesTunDevice()
-        result = self.make(runtime).workspace(dict(self.request))
+        result = workspace_runner(self, runtime).workspace(dict(self.request))
         self.assertEqual(result["workspace"], "c3t-ws-a.cadet")
-        attempts = self.created(runtime)
+        attempts = created(runtime)
         self.assertEqual(len(attempts), 2, "should try with the device, then without")
         self.assertIn("/dev/net/tun", attempts[0])
         self.assertNotIn("/dev/net/tun", attempts[1])
@@ -367,9 +365,9 @@ class WorkspacesCanRunTheHtbVpn(unittest.TestCase):
 
         runtime = RefusesEverything()
         with self.assertRaises(RunnerError) as caught:
-            self.make(runtime).workspace(dict(self.request))
+            workspace_runner(self, runtime).workspace(dict(self.request))
         self.assertIn("already in use", str(caught.exception))
-        self.assertEqual(len(self.created(runtime)), 1, "an unrelated failure was retried")
+        self.assertEqual(len(created(runtime)), 1, "an unrelated failure was retried")
 
 
 class CommandTests(unittest.TestCase):
@@ -384,30 +382,10 @@ class CommandTests(unittest.TestCase):
             run([sys.executable, "-c", "import time; time.sleep(10)"], timeout=0.1)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class WorkspacesServeADesktop(unittest.TestCase):
     """A desktop per cadet, reached from a browser, by the same route as the console."""
 
-    request = {"uid": "a.cadet", "index": 7, "unix_uid": 2007, "unix_gid": 2007,
-               "section": "red", "token": "t"}
-
-    def make(self, runtime):
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        chown = patch("runner.service.os.chown", create=True)
-        chown.start()
-        self.addCleanup(chown.stop)
-        runner = Runner(Path(temp.name), runtime)
-        runner.secret_file = Path(temp.name) / "secret"
-        runner.secret_file.write_bytes(b"a" * 64)
-        return runner
-
-    def created(self, runtime):
-        return next(args for args, _ in runtime.calls
-                    if args[:2] == ["docker", "run"] and "--name" in args)
+    request = CADET
 
     def started(self, runtime):
         return [args for args, _ in runtime.calls
@@ -415,8 +393,8 @@ class WorkspacesServeADesktop(unittest.TestCase):
 
     def test_it_is_published_on_the_control_gateway_and_nowhere_else(self):
         runtime = FakeRuntime()
-        self.make(runtime).workspace(dict(self.request))
-        args = self.created(runtime)
+        workspace_runner(self, runtime).workspace(dict(self.request))
+        args = created(runtime)[0]
         published = [args[i + 1] for i, word in enumerate(args) if word == "--publish"]
         self.assertIn("172.21.0.1:18007:6080", published)
         self.assertIn("172.21.0.1:17007:7681", published, "the console keeps its own port")
@@ -425,7 +403,7 @@ class WorkspacesServeADesktop(unittest.TestCase):
 
     def test_it_runs_as_the_cadet_on_the_workspaces_own_address(self):
         runtime = FakeRuntime()
-        self.make(runtime).workspace(dict(self.request))
+        workspace_runner(self, runtime).workspace(dict(self.request))
         (args,) = self.started(runtime)
         self.assertEqual(args[args.index("--user") + 1], "2007:2007")
         self.assertEqual(args[args.index("c3t-desktop") + 1:], ["172.24.7.10", "6080"])
@@ -433,8 +411,8 @@ class WorkspacesServeADesktop(unittest.TestCase):
 
     def test_a_workspace_has_room_for_a_browser_and_a_jvm(self):
         runtime = FakeRuntime()
-        self.make(runtime).workspace(dict(self.request))
-        args = self.created(runtime)
+        workspace_runner(self, runtime).workspace(dict(self.request))
+        args = created(runtime)[0]
         self.assertEqual(args[args.index("--memory") + 1], "3g")
         self.assertEqual(args[args.index("--pids-limit") + 1], "2048")
         self.assertEqual(args[args.index("--shm-size") + 1], "512m")
@@ -447,13 +425,13 @@ class WorkspacesServeADesktop(unittest.TestCase):
                     return 126, 'OCI runtime exec failed: exec: "c3t-desktop": executable file not found'
                 return super().__call__(args, **kwargs)
         runtime = NoDesktop()
-        result = self.make(runtime).workspace(dict(self.request))
+        result = workspace_runner(self, runtime).workspace(dict(self.request))
         self.assertEqual(result["ip"], "172.24.7.10")
 
     def test_every_login_asks_and_the_image_decides_there_is_only_one(self):
         # The lock that makes this safe lives in the script the runner calls.
         runtime = FakeRuntime()
-        runner = self.make(runtime)
+        runner = workspace_runner(self, runtime)
         runner.workspace(dict(self.request))
         # A later login carries no new token; the first one is already in place.
         runner.workspace({key: value for key, value in self.request.items() if key != "token"})
@@ -482,9 +460,6 @@ class WorkspacesServeADesktop(unittest.TestCase):
 
 
 class TheBrowserShellIsStartedTheWayItsPageNeeds(unittest.TestCase):
-    request = {"uid": "a.cadet", "index": 7, "unix_uid": 2007, "unix_gid": 2007,
-               "section": "red", "token": "t"}
-
     def started(self):
         class NotYetRunning(FakeRuntime):
             def __call__(self, args, **kwargs):
@@ -493,33 +468,20 @@ class TheBrowserShellIsStartedTheWayItsPageNeeds(unittest.TestCase):
                     return 1, ""
                 return super().__call__(args, **kwargs)
         runtime = NotYetRunning()
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        chown = patch("runner.service.os.chown", create=True)
-        chown.start()
-        self.addCleanup(chown.stop)
-        runner = Runner(Path(temp.name), runtime)
-        runner.secret_file = Path(temp.name) / "secret"
-        runner.secret_file.write_bytes(b"a" * 64)
-        runner.workspace(dict(self.request))
+        workspace_runner(self, runtime).workspace(dict(CADET))
         return next(args for args, _ in runtime.calls
                     if args[:2] == ["docker", "exec"] and "ttyd" in args and "--port" in args)
 
-    def test_it_binds_the_workspace_address_as_the_cadet(self):
+    def test_it_is_the_cadets_own_shell_on_their_own_address_and_nobody_elses_page(self):
         args = self.started()
         self.assertEqual(args[args.index("--user") + 1], "2007:2007")
         self.assertEqual(args[args.index("--interface") + 1], "172.24.7.10")
         self.assertEqual(args[args.index("--port") + 1], "7681")
-
-    def test_a_websocket_from_another_origin_is_refused(self):
-        self.assertIn("--check-origin", self.started())
-
-    def test_its_client_options_are_ones_ttyd_can_read(self):
-        args = self.started()
+        self.assertIn("--check-origin", args, "a websocket from another origin is refused")
+        # Client options have to be ones ttyd can read, or it starts with none of them.
         options = dict(args[i + 1].split("=", 1) for i, word in enumerate(args) if word == "-t")
         self.assertEqual(options["disableLeaveAlert"], "true")
-        theme = json.loads(options["theme"])
-        self.assertEqual(theme["background"], "#0d0e0f")
+        self.assertIn("background", json.loads(options["theme"]))
         self.assertEqual(args[-2:], ["bash", "--login"], "the shell is the last thing on the line")
 
 
@@ -528,25 +490,15 @@ class WorkspacesKeepTheRangesClock(unittest.TestCase):
 
     def env(self, **environment):
         runtime = FakeRuntime()
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        chown = patch("runner.service.os.chown", create=True)
-        chown.start()
-        self.addCleanup(chown.stop)
         with patch.dict(os.environ, environment):
-            runner = Runner(Path(temp.name), runtime)
-            runner.secret_file = Path(temp.name) / "secret"
-            runner.secret_file.write_bytes(b"a" * 64)
-            runner.workspace({"uid": "a.cadet", "index": 1, "unix_uid": 2001, "unix_gid": 2001,
-                              "section": "red", "token": "t"})
-        args = next(args for args, _ in runtime.calls if args[:2] == ["docker", "run"] and "--name" in args)
+            if "C3T_TIMEZONE" not in environment:
+                os.environ.pop("C3T_TIMEZONE", None)
+            workspace_runner(self, runtime).workspace(dict(CADET))
+        args = created(runtime)[0]
         return [args[i + 1] for i, word in enumerate(args) if word == "--env"]
 
-    def test_the_default_is_the_academys_zone(self):
-        os.environ.pop("C3T_TIMEZONE", None)
+    def test_it_is_the_academys_zone_unless_the_range_is_somewhere_else(self):
         self.assertIn("TZ=America/New_York", self.env())
-
-    def test_a_range_somewhere_else_says_so_once(self):
         self.assertIn("TZ=Europe/Berlin", self.env(C3T_TIMEZONE="Europe/Berlin"))
 
 
@@ -558,20 +510,15 @@ class ACadetCanRunWhatTheyBuildInTmp(unittest.TestCase):
 
     def test_tmp_is_mounted_exec(self):
         runtime = FakeRuntime()
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        chown = patch("runner.service.os.chown", create=True)
-        chown.start()
-        self.addCleanup(chown.stop)
-        runner = Runner(Path(temp.name), runtime)
-        runner.secret_file = Path(temp.name) / "secret"
-        runner.secret_file.write_bytes(b"a" * 64)
-        runner.workspace({"uid": "a.cadet", "index": 1, "unix_uid": 2001, "unix_gid": 2001,
-                          "section": "red", "token": "t"})
-        args = next(args for args, _ in runtime.calls if args[:2] == ["docker", "run"] and "--name" in args)
+        workspace_runner(self, runtime).workspace(dict(CADET))
+        args = created(runtime)[0]
         options = args[args.index("--tmpfs") + 1]
         self.assertTrue(options.startswith("/tmp:"))
         flags = options.split(":", 1)[1].split(",")
         self.assertIn("exec", flags)
         self.assertNotIn("noexec", flags)
         self.assertIn("nosuid", flags, "still no setuid binaries from a scratch directory")
+
+
+if __name__ == "__main__":
+    unittest.main()

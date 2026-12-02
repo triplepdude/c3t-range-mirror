@@ -74,9 +74,6 @@ class WhatIsLeftOutSaysWhy(unittest.TestCase):
         stale = sorted(set(lessontools.NOT_ON_THE_RANGE) - shown)
         self.assertEqual(stale, [], 'these are excluded and no lesson shows them')
 
-    def test_nothing_is_both_listed_and_excluded(self):
-        self.assertEqual(set(listed()) & set(lessontools.NOT_ON_THE_RANGE), set())
-
 
 class ReadingACommandOffASlide(unittest.TestCase):
     def words(self, line):

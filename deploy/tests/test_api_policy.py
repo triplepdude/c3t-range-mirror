@@ -95,14 +95,6 @@ def test_drafts_shared_flags_and_weak_assessments_are_rejected():
     d['tasks'].append({'id':2,'tier':'all','text':'Explain method','verify':'manual','points':5})
     api.validate_definition(d)
 
-def test_public_template_contains_no_individual_fields():
-    data = {'practice':None,'sections':[{'section':'black','members':5,'started':2,'minimum':1,'points':10}],
-            'assessment':False,'health':{'disk_free_percent':80,'running_instances':2}}
-    html = web.render('Tonight',data).body.decode()
-    assert 'Attendance</h2>' not in html
-    assert '/cadet/' not in html
-    assert 'Run <code>c3t web</code>' in html
-
 def test_html_escapes_cadet_notes():
     html = web.render('Cadet',{'notes':[{'practice_id':'test','body':'<script>alert(1)</script>'}]},actor=cadet()).body.decode()
     assert '<script>alert(1)</script>' not in html
@@ -126,13 +118,21 @@ def test_web_cookie_has_tls_privacy_flags(keys,monkeypatch):
     assert 'Secure' in cookie and 'HttpOnly' in cookie and 'SameSite=strict' in cookie
 
 def test_monochrome_overrides_and_non_tty(monkeypatch):
-    monkeypatch.setenv('NO_COLOR','1')
-    assert '\033[' not in colours.colour('complete','ok')
-    assert '\033[' in colours.colour('complete','ok','always')
-    monkeypatch.delenv('NO_COLOR')
-    assert not colours.supports_colour(stream=io.StringIO())
+    # A stream that says it is a terminal, because pytest's never is: without one, every
+    # "no colour here" below would pass whatever the rule said.
+    class Terminal(io.StringIO):
+        def isatty(self): return True
+    monkeypatch.setenv('TERM','xterm')
+    monkeypatch.delenv('NO_COLOR',raising=False)
+    assert colours.supports_colour(stream=Terminal())
+    assert not colours.supports_colour(stream=io.StringIO()), 'a pipe is not a terminal'
     monkeypatch.setenv('TERM','dumb')
-    assert not colours.supports_colour()
+    assert not colours.supports_colour(stream=Terminal())
+    monkeypatch.setenv('TERM','xterm')
+    monkeypatch.setenv('NO_COLOR','1')
+    assert not colours.supports_colour(stream=Terminal())
+    assert '\033[' not in colours.colour('complete','ok')
+    assert '\033[' in colours.colour('complete','ok','always'), 'asked for outright, it is given'
 
 def test_unauthenticated_detail_fails_closed(keys,monkeypatch):
     class Connection:
@@ -205,13 +205,8 @@ def targeted(section='black',date='2026-10-14'):
                      'points':10,'flag_location':'/opt/drill/flags/drill3.txt'}
     return d
 
-def test_a_board_definition_is_accepted_and_carries_no_executable_field():
+def test_a_board_is_accepted_with_no_box_and_with_one_from_the_catalogue():
     api.validate_definition(board())
-    for task in board()['tasks']:
-        assert task['verify']=='manual' and 'check' not in task
-    assert board()['target']['profile']=='none'
-
-def test_a_board_may_name_a_catalogue_target():
     api.validate_definition(targeted())
 
 def test_a_board_may_never_name_its_own_machine():
@@ -239,8 +234,10 @@ def test_a_board_can_never_carry_a_checker_path():
     d = targeted(); d['tasks'][0]['check'] = 'checks/run.sh'
     with pytest.raises(ValueError, match='checker path'):
         api.validate_definition(d)
-    d = targeted(); d['tasks'][0]['verify'] = 'script'; d['tasks'][0]['check'] = 'x.sh'
-    with pytest.raises(ValueError):
+    # Nor a way of grading that needs one. An artifact carries no path, so this is the rule
+    # about verifiers and not the rule about paths answering a second time.
+    d = targeted(); d['tasks'][0]['verify'] = 'artifact'
+    with pytest.raises(ValueError, match='signed off by hand'):
         api.validate_definition(d)
 
 def test_a_board_with_a_target_can_be_started():
@@ -437,28 +434,20 @@ def test_the_cic_may_still_name_any_section():
     assert [c['uid'] for c in rows]==['a.one']
 
 
-def test_late_is_an_attendance_status(monkeypatch):
+def test_late_is_an_attendance_status_and_an_invented_one_is_not(monkeypatch):
     import contextlib
     roster = {'roster':[{'uid':'a.one','section':'gold','first_seen':None,'confirmed':None}]}
     conn = FakeConn({'INSERT INTO attendance':[], 'INSERT INTO audit_log':[]})
     monkeypatch.setattr(api.queries,'roster',lambda *a,**k: roster)
     monkeypatch.setattr(api.queries,'practice',lambda *a,**k: {'id':'2026-09-21-pe','definition':None})
     monkeypatch.setattr(api,'db',lambda: contextlib.nullcontext(conn))
-    out = api.write_command('roster/confirm',{'statuses':{'a.one':{'status':'late'}}},
-                            cadet('sl','gold',['section_leader']))
-    assert out['count']==1
-
-
-def test_an_invented_status_is_still_refused(monkeypatch):
-    import contextlib
-    roster = {'roster':[{'uid':'a.one','section':'gold','first_seen':None,'confirmed':None}]}
-    conn = FakeConn({'INSERT INTO attendance':[], 'INSERT INTO audit_log':[]})
-    monkeypatch.setattr(api.queries,'roster',lambda *a,**k: roster)
-    monkeypatch.setattr(api.queries,'practice',lambda *a,**k: {'id':'2026-09-21-pe','definition':None})
-    monkeypatch.setattr(api,'db',lambda: contextlib.nullcontext(conn))
+    def confirm(status):
+        return api.write_command('roster/confirm',{'statuses':{'a.one':{'status':status}}},
+                                 cadet('sl','gold',['section_leader']))
+    assert confirm('late')['count']==1
     with pytest.raises(ValueError):
-        api.write_command('roster/confirm',{'statuses':{'a.one':{'status':'tardy'}}},
-                          cadet('sl','gold',['section_leader']))
+        confirm('tardy')
+
 
 
 def test_a_number_names_a_practice_and_a_board_is_never_numbered():
@@ -532,27 +521,22 @@ def test_things_that_are_not_presentations_are_refused(payload, because):
     assert complaint, f'{because} was accepted as a deck'
     assert 'pptx' in complaint or 'presentation' in complaint
 
-def test_a_zip_that_is_not_a_presentation_is_refused():
+def test_a_zip_that_only_resembles_a_presentation_is_refused():
     import zipfile
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, 'w') as bundle:
         bundle.writestr('notes.txt', 'nothing to see')
-    assert api.looks_like_a_deck(buf.getvalue())
-
-def test_the_declared_content_type_has_to_agree_with_the_filenames():
-    # A docx renamed, or a zip built to carry the right member names. The names alone are
-    # attacker-chosen; the declared type is the part Office actually writes.
-    spoofed = a_presentation(declared='wordprocessingml.document.main+xml')
-    assert api.looks_like_a_deck(spoofed)
-
-def test_a_zip_bomb_is_refused_without_decompressing_it():
+    whole = a_presentation()
     bomb = a_presentation(extra={'payload': b'\0' * (600 * 1024 * 1024)})
     assert len(bomb) < 2 * 1024 * 1024, 'the fixture should be small on disk'
-    assert api.looks_like_a_deck(bomb)
-
-def test_a_truncated_upload_is_a_sentence_not_a_traceback():
-    whole = a_presentation()
-    assert api.looks_like_a_deck(whole[:len(whole) // 2])
+    for payload, because in (
+            (buf.getvalue(), 'a zip of something else'),
+            # A docx renamed, or a zip built to carry the right member names. The names alone
+            # are attacker-chosen; the declared type is the part Office actually writes.
+            (a_presentation(declared='wordprocessingml.document.main+xml'), 'the wrong declared type'),
+            (bomb, 'a zip bomb, refused without decompressing it'),
+            (whole[:len(whole) // 2], 'a truncated upload, a sentence and not a traceback')):
+        assert api.looks_like_a_deck(payload), because
 
 @pytest.mark.parametrize('headers,allowed', [
     ({}, True),
@@ -717,8 +701,9 @@ def signed_in(monkeypatch, who=None, tonight=('2026-12-01  -  WireGuard', '<li>o
     monkeypatch.setattr(web, 'tonight_for', lambda conn, cadet: tonight)
     return TestClient(web.app, base_url='https://172.31.1.2', follow_redirects=False)
 
-def test_neither_page_carries_a_line_of_inline_style_or_script():
-    for template in (web.CONSOLE_HTML, web.DESKTOP_HTML):
+def test_neither_page_carries_a_line_of_inline_style_or_script(monkeypatch):
+    client = signed_in(monkeypatch)
+    for template in (client.get('/console').text, client.get('/desktop').text):
         assert '<style' not in template
         assert not _re.search(r'<script(?![^>]*\bsrc=)[^>]*>', template), 'an inline script the policy would drop'
         assert not _re.search(r'\sstyle\s*=', template) and not _re.search(r'\son[a-z]+\s*=', template)
@@ -789,7 +774,7 @@ def test_the_task_list_can_be_asked_for_again_and_is_escaped(monkeypatch):
     monkeypatch.setattr(web.queries, 'practice', lambda conn: {'id': 'p', 'date': '2026-12-01', 'lesson': 'VPN <b>'})
     monkeypatch.setattr(web.queries, 'task_grid', lambda conn, p, c: [
         {'task_id': 1, 'text': 'Find <script>alert(1)</script>', 'status': 'complete'},
-        {'task_id': 2, 'text': 'Hand in the config', 'awaiting': True},
+        {'task_id': 2, 'text': 'Hand in the config', 'status': 'awaiting_review'},
         {'task_id': 3, 'text': 'Stretch'}])
     data = client.get('/console/tasks').json()
     assert data['lesson'] == '2026-12-01  -  VPN <b>', 'plain text; the page sets it with textContent'
@@ -898,5 +883,7 @@ def test_the_handbook_page_lives_inside_the_same_content_policy(monkeypatch):
 def test_the_handbook_is_linked_from_where_a_new_cadet_would_look():
     data = {'practice': None, 'sections': [], 'assessment': False,
             'health': {'disk_free_percent': 80, 'running_instances': 0}}
-    assert 'href="/handbook/cadet"' in web.render('Tonight', data).body.decode()
+    public = web.render('Tonight', data).body.decode()
+    assert 'href="/handbook/cadet"' in public
+    assert 'Run <code>c3t web</code>' in public, 'the public page says how to sign in'
     assert '<a href="/handbook">Handbook</a>' in web.render('Cadet', {}, actor=cadet()).body.decode()

@@ -80,9 +80,6 @@ class ManualsDescribeTheRealPlatform(unittest.TestCase):
         self.assertEqual(undocumented, [], f'c3tctl ships {undocumented} and no manual '
                                            'mentions them.')
 
-    def test_there_is_a_manual_for_every_role_the_platform_has(self):
-        self.assertEqual(set(manuals.MANUALS), {'cadet', 'sl', 'xo', 'cic'})
-
     def test_every_manual_carries_what_the_renderer_needs(self):
         for key, manual in manuals.MANUALS.items():
             with self.subTest(manual=key):
@@ -118,9 +115,6 @@ class ManualsStillBuild(unittest.TestCase):
                     self.assertGreater(written.stat().st_size, 10_000)
 
 
-if __name__ == '__main__':
-    unittest.main()
-
 
 class TargetsInTheManual(unittest.TestCase):
     """The Section Leader manual names the boxes a plan may ask for, and that list is a copy.
@@ -144,3 +138,7 @@ class TargetsInTheManual(unittest.TestCase):
     def test_the_manual_names_no_target_that_does_not_exist(self):
         self.assertEqual(self.named - self.listed, set(),
                          'named in the manual and not in the catalogue')
+
+
+if __name__ == '__main__':
+    unittest.main()

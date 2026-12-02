@@ -807,7 +807,7 @@ def menu(state, mode, screens=False):
     """
     display(state, mode)
     if screens:
-        print('\n  ' + colour('Arrow keys or h j k l, or press the number. ', 'muted', mode)
+        print('\n  ' + colour('Arrow keys or j and k, or press the number. ', 'muted', mode)
               + colour('q', 'accent', mode) + colour(' quits, ', 'muted', mode)
               + colour('c3t help', 'accent', mode) + colour(' lists every command.', 'muted', mode))
         return
@@ -1889,14 +1889,14 @@ def ctl_leaf(argv):
 
 
 def cadet_tree():
+    # No branch is longer than nine. A digit acts at once only when no longer number could
+    # be meant, so a tenth entry makes 1 - Start tonight's exercise - wait for Return.
     return [
         ('My exercise', 'tonight, and the deliverable', [
             ("Start tonight's exercise", 'brings up your target', cli_leaf(['start'])),
             ('Task list', 'and where you are on it', cli_leaf(['tasks'])),
             ("Tonight's Drill Board", "your section's drills, and how to hand each one in",
              cli_leaf(['drills'])),
-            ("Every section's board", 'what the other sections are working tonight',
-             cli_leaf(['boards'])),
             ('The slides', 'tonight\'s deck and the ones coming, to open on your laptop',
              cli_leaf(['decks'])),
             ('Hand in a flag or an answer', '', cli_leaf('submit')),
@@ -1925,6 +1925,8 @@ def cadet_tree():
             ('Read your manual', 'the handbook for your role, in this terminal',
              cli_leaf(['howto'])),
             ('Every exercise', 'and the number that names it', cli_leaf(['exercises'])),
+            ("Every section's board", 'what the other sections are working tonight',
+             cli_leaf(['boards'])),
         ]),
         ('Rebuild my workspace', 'any night; your home directory survives', cli_leaf('reset')),
         ('Help', 'the commands behind all of this', cli_leaf(['help'])),
@@ -2032,9 +2034,10 @@ def main(argv=None):
             print("""Most of these open a screen you drive with the arrow keys. You never have to
 learn the flags, and they are all still there when you want them.
 
-  c3t roster        take attendance. left/right or p l x a set present, late,
-                    excused, absent; e writes a note; s saves. Rows you did not
-                    touch are filled in from login evidence and can still change.
+  c3t roster        take attendance. p x a set present, excused, absent; left/right
+                    or h l step through all four, and from present one press of l
+                    is late. e writes a note; s saves and confirms. Rows you did
+                    not touch are filled in from login evidence and can still change.
   c3t review        pick a cadet, pick a task, accept or reject, say what you saw.
   c3t htb review    the same, for a Hack The Box claim.
   c3t progress      your section, task by task. You never pass --section: your own
@@ -2045,7 +2048,7 @@ The same things, typed, for a script or a hurry:
 
   c3t roster confirm --present a.cadet --late s.smith --excused z.ning "ACFT retest"
   c3t --exercise board review a.cadet --task 2 --accept --reason "explained the flags"
-  c3t --exercise board review a.cadet --task 8 --accept --score 12 --reason "no SUID section"
+  c3t --exercise board review a.cadet --task 3 --accept --score 6 --reason "found it, could not explain it"
   c3t htb review a.cadet --confirm | --reject --reason TEXT
   c3t thm set a.cadet 55 --path NCL
 

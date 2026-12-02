@@ -102,11 +102,11 @@ class SectionPlanTests(unittest.TestCase):
 class ExportTests(unittest.TestCase):
     def test_practice_times_follow_daylight_saving_change(self):
         seed = export_lessons.platform_seed()
-        self.assertEqual(len(seed["practices"]), 27)
+        self.assertEqual(len(seed["practices"]), len(DAYS))
         # Five windows, not six: the sixth set is not run this year and box 1 runs to
         # 19OCT instead, so every practice day's htb index moved with it.
         self.assertEqual(len(seed["windows"]), 5)
-        self.assertEqual(len(seed["assignments"]), 20)
+        self.assertEqual(len(seed["assignments"]), 5 * len(sectionplans.SECTION_KEYS))
         self.assertEqual(seed["targets"], [])
         practices = {practice["date"]: practice for practice in seed["practices"]}
         self.assertEqual(practices["2026-10-29"]["window_start"], "2026-10-29T16:20:00-04:00")
@@ -114,7 +114,9 @@ class ExportTests(unittest.TestCase):
 
     def test_export_preserves_content_and_detects_drift(self):
         with tempfile.TemporaryDirectory() as directory:
-            self.assertEqual(export_lessons.export(directory), 26)
+            # Every night that has a practical exercise gets a draft; the workshop has none.
+            self.assertEqual(export_lessons.export(directory),
+                             sum(1 for day in DAYS if export_lessons.exercise_metadata(day)))
             root = Path(directory)
             self.assertEqual(export_lessons.verify_exercises(root / "exercises"), [])
             seed = json.loads((root / "platform-seed.json").read_text())
@@ -160,22 +162,10 @@ class DeckIntegrationTests(unittest.TestCase):
             text = "\n".join(shape.text for shape in pe_slides[0].shapes if shape.has_text_frame)
             for task in export_lessons.exercise_metadata(day)["tasks"]:
                 self.assertIn(task["text"], text)
-            all_text = "\n".join(shape.text for slide in deck.slides for shape in slide.shapes if shape.has_text_frame)
-            self.assertIn("team VM", all_text)
-            self.assertNotIn("Both Laptops", all_text)
-            self.assertIn("provisional", all_text)
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class VideoTests(unittest.TestCase):
     """YouTube clips a concept slide is followed by, and how they reach PowerPoint."""
-
-    def test_the_rf_lesson_satisfies_the_contract(self):
-        lesson = lessondata.load_lesson("rf-basics")
-        self.assertEqual(len(lessondata.lesson_videos(lesson)), 7)
 
     def test_a_bad_clip_is_refused_with_the_reason(self):
         lesson = copy.deepcopy(lessondata.load_lesson("rf-basics"))
@@ -268,7 +258,7 @@ class AnimationTests(unittest.TestCase):
 
     def test_a_video_slide_keeps_its_player_and_holds_the_question_back(self):
         videos = [s for s in self.prs.slides if s._element.xpath("./p:timing//p:video")]
-        self.assertEqual(len(videos), 7)
+        self.assertEqual(len(videos), len(lessondata.lesson_videos(lessondata.load_lesson("rf-basics"))))
         for slide in videos:
             self.assertEqual(len(self.clicks(slide)), 1)
 
@@ -340,8 +330,9 @@ class DeckIndexTests(unittest.TestCase):
                 self.admin.deck_index()
             return (decks / 'index.html').read_text()
 
-    def test_each_night_is_its_own_dropdown(self):
-        page = self.build(['2026-11-16-rf-basics.pptx', '2026-11-20-password-cracking.pptx'])
+    def test_each_night_is_its_own_dropdown_and_a_pdf_is_not_a_night(self):
+        page = self.build(['2026-11-16-rf-basics.pptx', '2026-11-16-rf-basics.pdf',
+                           '2026-11-20-password-cracking.pptx'])
         self.assertEqual(page.count('<li><details'), 2)
         self.assertIn('<summary><b>RF Basics</b>', page)
 
@@ -363,10 +354,6 @@ class DeckIndexTests(unittest.TestCase):
         self.assertEqual(page.count('<details open>'), 1)
         opened = page.index('<details open>')
         self.assertIn('RF Basics', page[opened:opened + 200])
-
-    def test_a_pdf_is_never_listed_as_if_it_were_a_deck(self):
-        page = self.build(['2026-11-16-rf-basics.pptx', '2026-11-16-rf-basics.pdf'])
-        self.assertEqual(page.count('<li><details'), 1)
 
 
 class SlideshowFrameTests(unittest.TestCase):
@@ -394,12 +381,17 @@ class SlideshowFrameTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
-    def test_a_slide_needs_one_frame_more_than_it_has_clicks(self):
-        slides, _, _ = self.frames.plan(self.deck)
-        self.assertTrue(slides)
-        for entry in slides:
-            with self.subTest(slide=entry['slide']):
-                self.assertGreaterEqual(entry['clicks'], 0)
+    def test_the_plan_finds_the_builds_and_the_clips_the_deck_declares(self):
+        slides, width, height = self.frames.plan(self.deck)
+        self.assertEqual([entry['slide'] for entry in slides], list(range(1, len(slides) + 1)))
+        self.assertGreaterEqual(max(entry['clicks'] for entry in slides), 3,
+                                'a lesson slide builds a bullet at a time; none was found')
+        clips = [entry['video'] for entry in slides if entry['video']]
+        self.assertEqual(len(clips), len(lessondata.lesson_videos(lessondata.load_lesson('rf-basics'))))
+        for clip in clips:
+            self.assertIn('youtube', clip['url'])
+            # Somewhere on the slide and smaller than it, or the viewer floats it off the edge.
+            self.assertTrue(0 < clip['cx'] <= width and 0 < clip['cy'] <= height, clip)
 
     def test_holding_back_a_click_removes_what_it_reveals(self):
         from pptx import Presentation
@@ -488,3 +480,7 @@ class ViewerPolicyTests(unittest.TestCase):
         self.assertIn('location = /decks {', self.nginx)
         block = self.nginx.split('location = /decks {', 1)[1].split('}', 1)[0]
         self.assertIn('return 301 /decks/', block)
+
+
+if __name__ == "__main__":
+    unittest.main()

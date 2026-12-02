@@ -238,15 +238,19 @@ class SeededLessonRepoTests(unittest.TestCase):
     fix with an edit; it is a bug you fix with a pull request against a protected branch.
     """
 
-    SEEDED = ('sections/README.md', 'sections/TEMPLATE.yml', 'sections/EXAMPLE-black.yml',
-              'sections/TARGETS.yml')
+    def seeded(self):
+        """What bootstrap writes under sections/, asked of bootstrap itself: a list typed
+        into this file would agree with CI and not with what is installed."""
+        written = []
+        with patch.object(bootstrap, 'seed_file', lambda repository, name, body: written.append(name)), \
+             patch.object(bootstrap, 'seed_readme', lambda repository: None):
+            bootstrap.seed_repository('c3t-lessons')
+        return sorted(name for name in written if name.startswith('sections/'))
 
     def test_ci_recognises_exactly_the_files_bootstrap_seeds(self):
         # A seeded file CI does not know about is rejected as "not a plan" on every pull
         # request, forever, on a branch nobody can push to.
-        self.assertEqual(set(controller.PLAN_FIXTURES), set(self.SEEDED))
-        for name in self.SEEDED:
-            self.assertTrue((ROOT / name).is_file(), name)
+        self.assertEqual(sorted(controller.PLAN_FIXTURES), self.seeded())
 
     def test_a_section_leader_can_validate_a_plan_with_only_the_seeded_files(self):
         # c3t-lessons holds plans and check.py. It has no schedule.py, no Makefile and no
@@ -255,7 +259,7 @@ class SeededLessonRepoTests(unittest.TestCase):
             root = Path(directory)
             (root / 'sections/2026-10-14').mkdir(parents=True)
             (root / 'check.py').write_text((ROOT / 'sectionplans.py').read_text())
-            for name in self.SEEDED:
+            for name in self.seeded():
                 (root / name).write_text((ROOT / name).read_text())
             good = root / 'sections/2026-10-14/black.yml'
             good.write_text((ROOT / 'sections/EXAMPLE-black.yml').read_text())

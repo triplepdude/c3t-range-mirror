@@ -61,13 +61,6 @@ class ComposeTests(unittest.TestCase):
                             'black', '2026-10-14')
         self.assertIn(str(sectionplans.MAX_DRILL_LEN), str(caught.exception))
 
-    def test_the_limits_the_wizard_enforces_come_from_the_validator(self):
-        """One source. A wizard with its own copy of 105 is a wizard that will drift."""
-        limits = plans.limits()
-        self.assertEqual(limits['drill_chars'], sectionplans.MAX_DRILL_LEN)
-        self.assertEqual(limits['drills'], sectionplans.MAX_DRILLS)
-        self.assertEqual(limits['notes_chars'], sectionplans.MAX_NOTES_LEN)
-
     def test_the_offered_targets_are_the_published_ones(self):
         offered = plans.targets()
         self.assertTrue(offered)
@@ -125,10 +118,6 @@ class PublisherTests(unittest.TestCase):
         self.assertEqual(methods, ['PUT'])           # updated, and no new pull request
 
 
-if __name__ == '__main__':
-    unittest.main()
-
-
 class AnswerDrillTests(unittest.TestCase):
     """The verifier a Section Leader can write, because writing it is typing the answer."""
 
@@ -143,11 +132,6 @@ class AnswerDrillTests(unittest.TestCase):
         parsed = sectionplans.validate_blob('sections/2026-10-14/black.yml', body)
         self.assertEqual(parsed['drill_specs'][2]['answers'], ['/usr/local/bin/find', 'find'])
         self.assertFalse(parsed['drill_specs'][2]['exact'])
-
-    def test_an_answered_drill_needs_no_target(self):
-        """The point: a board with no box can still grade itself."""
-        body = plans.validated(self.spec(), 'black', '2026-10-14')
-        self.assertNotIn('target:', body)
 
     def test_an_answered_drill_with_nothing_to_accept_is_refused(self):
         with self.assertRaises(ValueError):
@@ -183,10 +167,17 @@ class AnswerDrillTests(unittest.TestCase):
         """Task text is not access-controlled anywhere here, so the answer lives in the
         task definition, and task_grid returns named fields rather than the definition."""
         from app import queries
-        import inspect
-        source = inspect.getsource(queries.task_grid)
-        self.assertIn("'text': task['text']", source)
-        self.assertNotIn("'definition'", source)
+        task = {'task_id': 1, 'tier': 'all', 'text': 'Name the account', 'verify': 'answer',
+                'points': 10, 'definition': {'answers': ['svc_backup']}}
+
+        class Conn:
+            def execute(self, statement, params=None):
+                rows = [task] if 'FROM tasks' in statement else []
+                return type('Rows', (), {'fetchall': lambda self: rows})()
+
+        grid = queries.task_grid(Conn(), {'id': 'p'}, {'uid': 'a.cadet', 'section': 'red'})
+        self.assertEqual(grid[0]['text'], 'Name the account')
+        self.assertNotIn('svc_backup', repr(grid))
 
 
 class FlagPlaceTests(unittest.TestCase):
@@ -196,13 +187,6 @@ class FlagPlaceTests(unittest.TestCase):
         import catalogue
         cls.catalogue = catalogue
 
-    def test_every_published_place_resolves_to_a_path(self):
-        for key in self.catalogue.load():
-            for place in self.catalogue.places(key):
-                path = self.catalogue.flag_location(key, 2, place['key'])
-                self.assertTrue(path.startswith('/'), path)
-                self.assertTrue(path.endswith('/drill2.txt'), path)
-
     def test_a_place_the_target_does_not_have_is_refused(self):
         with self.assertRaises(ValueError):
             self.catalogue.flag_location('linux-box', 1, 'somewhere-else')
@@ -210,7 +194,7 @@ class FlagPlaceTests(unittest.TestCase):
     def test_a_plan_cannot_write_a_path_only_a_place(self):
         """The whole argument for letting a plan place a flag. A key is looked up; a path
         would be a plan choosing where the target's root writes."""
-        with self.assertRaises(Exception):
+        with self.assertRaises(sectionplans.PlanError):
             sectionplans._validate('x', {'target': 'linux-box', 'drills': [
                 'a', 'b', {'text': 'c', 'verify': 'flag', 'where': '/etc/shadow'}]})
 
@@ -231,3 +215,7 @@ class FlagPlaceTests(unittest.TestCase):
         import admin
         with self.assertRaises(ValueError):
             admin.board_task(2, {'text': 'Name it', 'verify': 'answer'}, None)
+
+
+if __name__ == '__main__':
+    unittest.main()

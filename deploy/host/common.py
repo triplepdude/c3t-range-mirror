@@ -10,6 +10,10 @@ import urllib.error
 CONFIG_DIR = Path(os.environ.get('C3T_CONFIG_DIR', '/etc/c3t'))
 DATA = Path('/srv/c3t')
 SOURCE = Path('/opt/c3t')
+# The roles that administer the range. One set, read by two things that must agree: the
+# roster sync fills the c3t-admin group from it, which is who sudoers lets run c3tctl, and
+# `c3tctl key` checks it again before printing tonight's answers.
+ADMIN_ROLES = frozenset({'xo', 'cic', 'platform_owner'})
 
 
 def run(args, **kwargs):

@@ -22,6 +22,17 @@ from fastapi.testclient import TestClient
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from app import api,common,queries,web
 
+def opened(minutes):
+    """A window that opened this many minutes ago, but never before today began.
+
+    An exercise has to open on its own date. Half an hour before 00:10 is yesterday, so for
+    the first half hour of every day this file failed on a rule that was working.
+    """
+    instant = common.now()
+    zone = __import__('zoneinfo').ZoneInfo(os.getenv('C3T_TIMEZONE','America/New_York'))
+    midnight = instant.astimezone(zone).replace(hour=0,minute=0,second=0,microsecond=0)
+    return max(instant-timedelta(minutes=minutes),midnight).isoformat()
+
 @pytest.fixture
 def platform(tmp_path,monkeypatch):
     url = os.getenv('C3T_TEST_DATABASE_URL')
@@ -53,7 +64,7 @@ def platform(tmp_path,monkeypatch):
         assert response.status_code==200,response.text
         instant = common.now()
         exercise = {'id':'test-exercise','date':str(common.local_date()),'lesson':'Test practice','title':'Test tasks','mode':'practice',
-                    'opens':(instant-timedelta(minutes=30)).isoformat(),'closes':(instant+timedelta(hours=2)).isoformat(),
+                    'opens':opened(30),'closes':(instant+timedelta(hours=2)).isoformat(),
                     'target':{'profile':'personal','ttl_minutes':90},'notes_required':True,
                     'tasks':[{'id':i,'tier':'all','text':'Task '+str(i),'verify':v,'points':10,**({'check':'check.sh'} if v=='script' else {})} for i,v in enumerate(('flag','script','artifact','manual'),1)]}
         assert client.post('/internal/exercises',json={'definition':exercise},headers=host).status_code==200
@@ -375,6 +386,17 @@ def test_the_web_drop_can_hand_a_file_to_a_task(platform, monkeypatch):
     assert '<option value="3">' in page.text and '<option value="4">' in page.text
     assert '<option value="1">' not in page.text and '<option value="2">' not in page.text
 
+    # "Just keep it" files nothing against anything, and its message tells the cadet to fetch
+    # the file on the box. So the cadet who dropped it can, and nobody else can.
+    kept = client.post('/drop', json={**payload,'data':base64.b64encode(b'kept for later\n').decode(),
+                                      'purpose':'keep'}, headers=headers)
+    assert kept.status_code == 200, kept.text
+    wanted = {'artifact_hash': kept.json()['artifact_hash']}
+    mine = client.get('/v1/artifact', params=wanted, headers=tokens['alice'])
+    assert mine.status_code == 200, mine.text
+    assert base64.b64decode(mine.json()['data']) == b'kept for later\n'
+    assert client.get('/v1/artifact', params=wanted, headers=tokens['bob']).status_code == 403
+
 def test_a_section_with_no_thm_licences_is_exempt_for_the_semester(platform):
     """Exemption is section-level and window-independent, so it survives new windows."""
     client,host,tokens,test_db,exercise,cadets = platform
@@ -541,7 +563,7 @@ def test_a_targetless_board_can_still_hand_in_its_graded_drills(platform):
     instant = common.now()
     board = {'id':f'section-{today}-gold','date':today,'lesson':'Docker',
              'title':'Gold drills','mode':'practice','origin':'section-plan','section':'gold',
-             'opens':(instant-timedelta(minutes=10)).isoformat(),
+             'opens':opened(10),
              'closes':(instant+timedelta(hours=2)).isoformat(),
              'target':{'profile':'none','ttl_minutes':65},'notes_required':False,
              'tasks':[{'id':1,'tier':'all','text':'Name the port','verify':'answer',

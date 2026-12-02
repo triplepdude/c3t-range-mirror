@@ -20,9 +20,6 @@ from .common import can_view, db, get_cadet, is_admin, is_staff, local_date, now
 from . import handbook as handbooks
 from . import queries
 
-# Kept in step with deploy/host/firewall.py's CONSOLE_PORT by hand: the edge opens this
-# port on a workspace and nothing else may, and the two files cannot import each other.
-CONSOLE_PORT = 7681
 # The runner publishes each workspace's console on the control gateway at CONSOLE_BASE +
 # roster index, because the edge has no route into a cadet network and should not gain one.
 CONSOLE_HOST = '172.21.0.1'
@@ -107,7 +104,6 @@ def tls_redirect(request):
 # console put its styles and its drag handler in the page. Every line of both was dropped,
 # the shell rendered in a frame 150 pixels high, and it shipped, because it had only ever
 # been fetched with curl. The policy is the right one. The page has to live inside it.
-DESKTOP_PORT = 6080
 DESKTOP_BASE = 18000
 WORKSPACE_POLICY = "default-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'"
 
@@ -200,7 +196,7 @@ def tonight_for(conn, cadet):
                 state, css = 'open', ''
                 if task.get('status') == 'complete':
                     state, css = 'done', ' done'
-                elif task.get('awaiting'):
+                elif task.get('status') == 'awaiting_review':
                     state, css = 'awaiting sign-off', ' wait'
                 rows.append('<li><span class="n">{n}</span><span>{text}</span>'
                             '<span class="state{css}">{state}</span></li>'.format(

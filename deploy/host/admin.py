@@ -27,7 +27,7 @@ import yaml
 
 import catalogue
 import restorecheck
-from common import (CONFIG_DIR, DATA, SOURCE, atomic_write, compose, meter, read_config,
+from common import (ADMIN_ROLES, CONFIG_DIR, DATA, SOURCE, atomic_write, compose, meter, read_config,
                     request, run, tint)
 
 
@@ -2817,19 +2817,22 @@ down what is running. Expired instances are collected by reap on their own anywa
     add('sections', 'compile merged section plans into Drill Boards', """\
 Turn the section training plans the XO has merged into that night's Drill Boards.
 
-A board is one practices row and its drills, on a 1715 to 1750 window rather than the
-team's 1630 to 1820. A board that already has a signed-off drill is frozen and will not
-be rewritten.
+A board is one practices row and its drills, open 1715 to 1820 where the team's practice
+opens at 1620. A board that already has a signed-off drill is frozen and will not be
+rewritten.
 
-A plan that names no target is database-only: every task is verify: manual, tier: all,
-profile none, nothing is staged under /srv/c3t/exercises and `c3t start` is a deliberate
-409, because there is nothing to start. A plan that names a target from the catalogue is
-staged, and then the section gets a real box on each cadet's own /24 and a drill may be
-verify: answer or verify: flag. Either way no text from a plan becomes an argument to
-bash, docker or virsh: what is staged is written from deploy/targets/catalogue.yml.
+A plan that names no target is database-only: profile none, nothing is staged under
+/srv/c3t/exercises and `c3t start` is a deliberate 409, because there is nothing to
+start. Its drills are signed off by the Section Leader or graded against answers the
+Section Leader wrote. A plan that names a target from the catalogue is staged, and then
+the section gets a real box on each cadet's own /24 and a drill may also be verify: flag.
+Either way no text from a plan becomes an argument to bash, docker or virsh: what is
+staged is written from deploy/targets/catalogue.yml.
 
-c3t-sections.timer does this at 1545. Run it by hand when a plan is merged after that.
-A date with no merged plans is not an error - the 1715 block runs off the projector."""
+A section with no merged plan gets a board too, from the lesson's own default drills.
+
+c3t-sections.timer does this at 1545, and c3t-deploy.timer at 0300 the night before.
+Run it by hand when a plan is merged after 1545."""
         ).add_argument('--date', type=date_arg, required=True, metavar='DATE',
                        help='practice date. ' + DATES)
 
@@ -2861,8 +2864,8 @@ examples:
     deck_parser = add('deck', "build the night's slides and put them on the web", """\
 Build one practice deck from the section plans the XO has merged, and publish it.
 
-This is the other half of `sections`. A merged plan becomes a Drill Board within five
-minutes; this is what puts the same plan on the projector. Before it existed somebody had
+This is the other half of `sections`. A merged plan becomes a Drill Board at 1545; this
+is what puts the same plan on the projector. Before it existed somebody had
 to notice the merge, copy the YAML out to an authoring checkout, build it there and carry
 the file back, which is three chances to project last week's drills.
 
@@ -2935,7 +2938,7 @@ leader on the night.""")
     add('schedule', 'load the practice calendar into the database', """\
 Rebuild the calendar seed from schedule.py and load it.
 
-Seeds all 26 practice dates with their windows and leads, plus the HTB windows, section
+Seeds all 27 practice dates with their windows and leads, plus the HTB windows, section
 assignments and THM targets. Also writes the per-date authoring drafts under
 out/range, which preserve each deck's exact PE text and deliberately invent no targets,
 tiers or verifiers.
@@ -3020,17 +3023,20 @@ c3t-monitor.timer runs this every five minutes."""
     add('doctor', 'check the platform, and the range if asked', """\
 The 1700 check. Five minutes that prevents the most common failure.
 
-Without --network it checks the compose project, the runner, the API and its database,
-free disk, the sshd configuration, user quotas, the firewall hook and the workspace
-image, and reports each one pass or fail.
+Without --network it checks, and reports pass or fail for each: the compose project, the
+API and the runner; free disk, the sshd configuration, user quotas, the firewall hook and
+whether the installed tree still matches its commit stamp; the workspace image, whether
+any C3T unit has failed or is not scheduled, whether the next practice has a current
+deck, how old the newest backup is and whether it was restored, and how the last canary
+login went.
 
 --network additionally proves the isolation properties live: that two cadets cannot reach
-each other, that a workspace can reach the API and nothing else, and that a target has no
-route off this host. Those probes need at least one cadet workspace to exist, so they
-cannot pass on a host where nobody has logged in yet.
+each other, that a workspace can reach the API, and that a target cannot reach this host.
+It needs nobody logged in: with no workspace running it stands one up for the probe.
 
 It is not a substitute for the acceptance pass in the design: packet captures during a
-target's egress attempt, and a restore from backup, are still done by hand."""
+target's egress attempt, and a rebuild of the whole host from restore/RESTORE.md, are
+still done by hand."""
         ).add_argument('--network', action='store_true',
                        help='also run the live isolation probes (needs a logged-in cadet workspace)')
 
@@ -4099,7 +4105,7 @@ def build_deck(day, force=False):
     """Build one practice deck from the XO-merged section plans and publish it.
 
     WHY THIS EXISTS. A Section Leader's plan merges into c3t-lessons and becomes a Drill
-    Board within five minutes, and the board is what the range grades. The deck is the other
+    Board at 1545, and the board is what the range grades. The deck is the other
     half - the thing on the projector at 1630 - and until now nothing carried a merged plan
     into it. Somebody had to notice the merge, copy the YAML out of the checkout into an
     authoring tree on their own laptop, run the build there and carry the file back. That is
@@ -4311,9 +4317,9 @@ def deck(args):
 
 # Who may read an answer key. The same set the c3t-admin group carries, and the same set the
 # sudoers rule lets run c3tctl at all - so this is defence in depth rather than the gate. It is
-# restated here because a sudoers file is edited by people who are thinking about sudo, not
-# about who should see tonight's answers, and the two must not drift apart silently.
-KEY_ROLES = frozenset({'xo', 'cic', 'platform_owner'})
+# checked again here because a sudoers file is edited by people who are thinking about sudo,
+# not about who should see tonight's answers. One name for the set, so the two cannot drift.
+KEY_ROLES = ADMIN_ROLES
 
 
 def caller():
