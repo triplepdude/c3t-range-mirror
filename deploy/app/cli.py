@@ -658,6 +658,11 @@ def welcome(args):
     print('  ' + colour('Lost?', 'muted', mode) + ' ' + colour('c3t howto', 'accent', mode)
           + colour('     Every command: ', 'muted', mode) + colour('c3t help', 'accent', mode)
           + colour('     This card again: ', 'muted', mode) + colour('c3t welcome', 'accent', mode))
+    # One line for the half of the range that is not in this terminal. A feature a cadet has
+    # to be told about is a feature seven of fifteen will never use; this card is the one
+    # thing every one of them reads.
+    print('  ' + colour('Need a GUI?', 'muted', mode) + ' ' + colour('c3t desktop', 'accent', mode)
+          + colour('   Kali in your browser: Burp, Wireshark, Ghidra', 'muted', mode))
     if state.get('demo_warning'):
         print('  ' + colour(state['demo_warning'], 'warning', mode))
     print()

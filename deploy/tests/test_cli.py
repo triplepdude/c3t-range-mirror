@@ -947,3 +947,35 @@ class BrowserLinksLandWhereTheyAreAskedTo(unittest.TestCase):
         self.assertIn('c3t desktop', section)
         self.assertIn('c3t console', section)
         self.assertIn('Burp', section)
+
+
+class TheLoginCardPointsAtTheDesktop(unittest.TestCase):
+    """A feature a cadet has to be told about is one most of them never use.
+
+    On 16 SEP seven of fifteen cadets logged in and typed nothing. The card is the one thing
+    every one of them reads, so the half of the range that is not in the terminal gets a
+    line on it.
+    """
+
+    def card(self, practice):
+        args = type('Args', (), {'color': 'never'})()
+        out = io.StringIO()
+        state = {'account': {'uid': 'a.cadet', 'section': 'red'}, 'practice': practice,
+                 'progress': {'required_complete': 0, 'required_total': 4}, 'attendance': 'present'}
+        with patch.object(cli, 'request', lambda *a, **k: state), redirect_stdout(out):
+            cli.welcome(args)
+        return out.getvalue()
+
+    def test_it_is_there_on_a_practice_night_and_on_a_quiet_one(self):
+        for practice in ({'id': 'p', 'date': '2027-01-12', 'lesson': 'Linux and the shell'}, {}):
+            printed = self.card(practice)
+            with self.subTest(practice=bool(practice)):
+                self.assertIn('c3t desktop', printed)
+                self.assertIn('Burp', printed)
+
+    def test_it_comes_after_start_here_and_does_not_crowd_it(self):
+        printed = self.card({'id': 'p', 'date': '2027-01-12', 'lesson': 'Linux and the shell'})
+        self.assertLess(printed.index('START HERE'), printed.index('c3t desktop'))
+        self.assertLess(printed.index('c3t tasks'), printed.index('c3t desktop'))
+        self.assertLessEqual(max(len(line) for line in printed.splitlines()), 80,
+                             'the card has to fit a terminal nobody resized')
