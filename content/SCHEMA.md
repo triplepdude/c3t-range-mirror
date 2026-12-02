@@ -105,6 +105,24 @@ LESSON = {
 - Count characters. Every string must be within its limit.
 - The file contains nothing but `LESSON = {...}` (comments are fine).
 
+## Every command you show has to work on the range
+
+A cadet types what the slide says. Every program that starts a line in a `code` block or on
+the cheat sheet is checked against the workspace image:
+
+- `python3 deploy/workspace/lessontools.py --write` regenerates
+  `deploy/workspace/lesson-commands.txt` from the lessons. Run it after adding or changing a
+  command, and commit the result. `make test` fails until you do.
+- The image build then refuses to finish unless every command in that file resolves inside
+  the image. If yours does not, add its package to `deploy/workspace/Dockerfile`.
+- If the line is not a shell command at all - a Wireshark filter, a line of Python, a Windows
+  command, sample output - add its first word to `NOT_ON_THE_RANGE` in `lessontools.py` with
+  the reason. That list is for things a workspace should not have, never for a tool that is
+  merely missing.
+
+This exists because for the whole of the fall the decks showed twenty-nine commands the image
+did not carry, `gdb` on the reversing night and `wg` on the WireGuard night among them.
+
 ## Videos
 
 A concept may be followed by one or two YouTube clips. Each becomes its own slide that plays

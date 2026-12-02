@@ -82,6 +82,40 @@ COPY deploy/workspace/panel.xml /etc/xdg/xfce4/panel/default.xml
 COPY deploy/workspace/terminal.xml /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-terminal.xml
 COPY deploy/workspace/desktop-defaults.py /usr/local/lib/c3t-desktop-defaults.py
 RUN python3 /usr/local/lib/c3t-desktop-defaults.py
+# What the slides tell a cadet to type.
+#
+# For a semester the lessons and this image were written by people who did not compare
+# notes. The WireGuard night's tasks begin `wg genkey` and there was no wg. The reversing
+# deck steps through gdb and there was no gdb; the privilege escalation deck compiles an
+# exploit and there was no compiler; two decks run `crontab -l`. Twenty-nine commands shown
+# on slides answered "command not found".
+#
+# The names matter as much as the tools. A deck that says secretsdump.py or crackmapexec is
+# naming what the cadet will type, so those names resolve here even where Kali has since
+# renamed the tool. rockyou is unpacked because every slide that uses it says rockyou.txt.
+#
+# volatility3 and git-dumper are not packaged by Kali and come from PyPI.
+#
+# The last line reads lesson-commands.txt, which is generated from the lessons themselves,
+# and stops the build if any command in it does not resolve. A test keeps that list equal
+# to what the lessons show, so the two cannot drift apart again without something failing.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc libc6-dev make gdb checksec ncat gnupg cron imagemagick wtmpdb \
+    wireguard-tools wireguard-go \
+    foremost steghide hexedit pngcheck reglookup python3-evtx debsums \
+    auditd ufw gitleaks pyinstxtractor python3-pwntools \
+    sox minimodem rtl-433 hackrf \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip3 install --no-cache-dir --break-system-packages volatility3 git-dumper \
+    && ln -sf /usr/bin/nxc /usr/local/bin/crackmapexec \
+    && ln -sf /usr/bin/impacket-secretsdump /usr/local/bin/secretsdump.py \
+    && ln -sf /usr/bin/evtx_dump /usr/local/bin/evtx_dump.py \
+    && ln -sf /usr/bin/pyinstxtractor /usr/local/bin/pyinstxtractor.py \
+    && ln -sf /usr/share/peass/linpeas/linpeas.sh /usr/local/bin/linpeas.sh \
+    && gunzip -k /usr/share/wordlists/rockyou.txt.gz
+COPY deploy/workspace/lessontools.py /usr/local/lib/c3t-lessontools.py
+COPY deploy/workspace/lesson-commands.txt /usr/local/share/c3t/lesson-commands.txt
+RUN python3 /usr/local/lib/c3t-lessontools.py --check /usr/local/share/c3t/lesson-commands.txt
 COPY deploy/app/cli.py deploy/app/colours.py deploy/app/tui.py deploy/app/preferences.py /opt/c3t/app/
 COPY deploy/app/c3t /usr/local/bin/c3t
 RUN chmod 755 /usr/local/bin/c3t && touch /opt/c3t/app/__init__.py

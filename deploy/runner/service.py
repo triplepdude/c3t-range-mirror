@@ -601,7 +601,13 @@ class Runner:
                     # workspace. overlay2 on ext4 cannot take a per-container size limit, so
                     # what stands between here and that is the 15% free floor that refuses
                     # new instances, the monitor timer, and reset.
-                    "--tmpfs", "/tmp:rw,nosuid,nodev,size=256m",
+                    # exec, said out loud. Docker mounts a --tmpfs noexec unless told not to,
+                    # so for a semester `gcc exploit.c -o /tmp/x && /tmp/x` answered
+                    # "Permission denied" on a machine whose whole purpose is that line. It
+                    # was never a boundary: the cadet is root here and can run a file from
+                    # their home or anywhere else. 512 MB because a desktop's tools unpack
+                    # themselves into /tmp; it counts against the workspace's memory.
+                    "--tmpfs", "/tmp:rw,exec,nosuid,nodev,size=512m",
                     "--env", "HOME=/home/cadet", "--env", f"USER={user}",
                     # The range's clock, not UTC. Every time a cadet is given is local -
                     # 1630, 1715, "closes at 1820" - and the desktop's clock and `date` in

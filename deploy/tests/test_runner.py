@@ -548,3 +548,30 @@ class WorkspacesKeepTheRangesClock(unittest.TestCase):
 
     def test_a_range_somewhere_else_says_so_once(self):
         self.assertIn("TZ=Europe/Berlin", self.env(C3T_TIMEZONE="Europe/Berlin"))
+
+
+class ACadetCanRunWhatTheyBuildInTmp(unittest.TestCase):
+    """`gcc x.c -o /tmp/x && /tmp/x` is the first line of half the privilege escalation deck.
+
+    Docker mounts a --tmpfs noexec unless told otherwise, and nobody told it.
+    """
+
+    def test_tmp_is_mounted_exec(self):
+        runtime = FakeRuntime()
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        chown = patch("runner.service.os.chown", create=True)
+        chown.start()
+        self.addCleanup(chown.stop)
+        runner = Runner(Path(temp.name), runtime)
+        runner.secret_file = Path(temp.name) / "secret"
+        runner.secret_file.write_bytes(b"a" * 64)
+        runner.workspace({"uid": "a.cadet", "index": 1, "unix_uid": 2001, "unix_gid": 2001,
+                          "section": "red", "token": "t"})
+        args = next(args for args, _ in runtime.calls if args[:2] == ["docker", "run"] and "--name" in args)
+        options = args[args.index("--tmpfs") + 1]
+        self.assertTrue(options.startswith("/tmp:"))
+        flags = options.split(":", 1)[1].split(",")
+        self.assertIn("exec", flags)
+        self.assertNotIn("noexec", flags)
+        self.assertIn("nosuid", flags, "still no setuid binaries from a scratch directory")

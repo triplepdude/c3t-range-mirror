@@ -117,6 +117,12 @@ Kali tools, `sudo` without a password, and a home directory that is yours.
   crash. Anything in `/home/cadet` is kept.
 - **Anything you install does not.** The container is rebuilt from the image every night, so
   a package you `apt install` is gone in the morning. Reinstall it, or script it.
+- **What a slide shows is installed.** Every command in a lesson's code blocks and cheat
+  sheet is checked against the image when it is built, `gdb`, `gcc`, `wg` and `vol` included.
+  If one answers `command not found`, that is a fault in the range and not in you: tell your
+  Section Leader.
+- **/tmp is scratch.** 512 MB, in memory, gone at the rebuild. You can build and run things
+  there.
 - **You have 10 GB.** At 10 GB you get a warning; at 11 GB writes start failing. `du -sh *`
   in your home tells you what is big.
 - **You cannot reach another cadet.** Not their workspace, not their target. That is enforced

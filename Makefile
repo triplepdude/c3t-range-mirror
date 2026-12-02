@@ -19,6 +19,7 @@ check:
 
 test:
 	$(PY) -m unittest discover -s tests -p 'test_generator*.py'
+	$(PY) -m unittest discover -s tests -p 'test_lessontools*.py'
 
 ## Show the practice calendar. Change it with: python3 practices.py move 21SEP 22SEP
 dates:
