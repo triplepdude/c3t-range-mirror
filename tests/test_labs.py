@@ -163,6 +163,20 @@ class TheContract(ALabInATemporaryTree):
         compose.write_text(yaml.safe_dump({'services': {'box': {
             'image': 'c3t-exercise/lab-demo-lab-box:local', 'build': 'box'}}}))
         self.assertEqual(labtools.problems('demo-lab'), [])
+        # Everybody's box is up at once, and the runner's ceiling is for the whole room.
+        service = {'image': 'c3t-exercise/lab-demo-lab-box:local', 'build': 'box'}
+        for services, expected in (
+                ({'box': dict(service, cpus=0.75), 'two': dict(service, cpus=0.75, mem_limit='128m')}, '1.5 CPUs'),
+                ({'box': dict(service, cpus=0.2), 'two': dict(service, cpus=0.2), 'three': dict(service, cpus=0.2)},
+                 '1536 MB'),
+                ({'box': dict(service, cpus=0.5, mem_limit='2g')}, '2048 MB')):
+            with self.subTest(expected=expected):
+                compose.write_text(yaml.safe_dump({'services': services}))
+                self.assertTrue(any(expected in line and 'in the same minute' in line
+                                    for line in labtools.problems('demo-lab')), labtools.problems('demo-lab'))
+        compose.write_text(yaml.safe_dump({'services': {
+            'box': dict(service, cpus=0.5, mem_limit='512m'), 'two': dict(service, cpus=0.5, mem_limit='512m')}}))
+        self.assertEqual(labtools.problems('demo-lab'), [])
         # A box that says it is up before it is listening fails a proof one time in five.
         (self.lab / 'target/box/Dockerfile').write_text('ARG BASE_IMAGE\nFROM ${BASE_IMAGE}\n')
         self.assertTrue(any('needs a HEALTHCHECK' in line for line in labtools.problems('demo-lab')))

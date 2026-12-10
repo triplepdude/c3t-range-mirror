@@ -184,9 +184,20 @@ services:
   in the service named by `target.hostname` (the first service if you name none), as root,
   once the box is healthy. Read the file when it is asked for, never at start-up. A lab
   with several services plants every flag in that one service.
-- **Up to eight services**, each 64 to 4096 MB and 0.1 to 4 CPUs. They sit at `.20`, `.21`
-  and so on in the cadet's `/24` and reach each other by service name. No privileged
-  containers, no host mounts, no published ports, no extra capabilities.
+- **Up to eight services.** They sit at `.20`, `.21` and so on in the cadet's `/24` and
+  reach each other by service name. No privileged containers, no host mounts, no published
+  ports, no extra capabilities.
+- **1 CPU and 1024 MB for the whole box**, across all its services. Everybody's box is up
+  at once and the runner's ceiling, 32 CPUs and 32 GB, is for the room. Set `cpus` and
+  `mem_limit` on every service: one that says nothing is counted as 1 CPU and 512 MB.
+- **`read_only: true` is worth saying.** That service's root filesystem is then read-only
+  and it has 128 MB at `/tmp` to write in, so nothing a cadet does to the box outlives a
+  restart. A flag is planted wherever its `flag_location` says, so on a read-only service
+  put that under `/tmp`, or make it a link there.
+- **A box that keeps connections open** sets `disable_nagle_algorithm = True` on its
+  handler. Without it every answer on a kept-alive connection waits forty milliseconds,
+  and a task that needs three thousand requests takes four minutes instead of fourteen
+  seconds.
 - **Expect to be scanned.** Twenty cadets run `nmap -p-` at once. Cap sessions and line
   lengths, and time idle connections out.
 
@@ -228,6 +239,9 @@ ordinary account, with:
 | `$C3T_TARGET` | the box's address, or empty |
 | `answer N VALUE` | hand in VALUE for task N |
 | `$HOME` | where a checked task's work goes, exactly where the checker will look |
+
+Its standard input is empty, so a command in it that reads standard input (ssh does) reads
+nothing and not the rest of the solver.
 
 It has to **find** every answer with the tools in the workspace. A solver that echoes the
 answers proves nothing and will be found the first time the evidence is rebuilt.

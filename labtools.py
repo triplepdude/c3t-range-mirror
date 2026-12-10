@@ -64,6 +64,7 @@ MAX_FILE, MAX_LAB = 10 * 1024 * 1024, 60 * 1024 * 1024
 NOT_STAGED = ('build.py', '__pycache__', '.gitkeep')
 PLACEHOLDER = re.compile(r'\b(todo|lorem|fixme|tbd|xxx+)\b', re.I)
 OPENS, CLOSES_AFTER = '16:30', 6
+BOX_CPUS, BOX_MEMORY = 1.0, 1024       # what one cadet's whole box may reserve: compose_problems
 
 
 class LabError(ValueError):
@@ -362,6 +363,23 @@ def compose_problems(lab, path):
             # a cadet's first scan - or the proof's - sees half the box.
             out.append(f'{name}: target/{build}/Dockerfile needs a HEALTHCHECK that passes only once '
                        'every port is listening')
+
+    # One lab for everyone means everyone's box at once. The runner reserves what a box asks
+    # for, for every box that is up, against a ceiling for the whole range (32 CPUs, 32 GB),
+    # and refuses the start that would cross it: the thirtieth person in the room is told the
+    # range is full. What a service does not say, the runner takes as 1 CPU and 512 MB.
+    def megabytes(text):
+        size = re.fullmatch(r'(\d+)([mg])', str(text).strip().lower())
+        return int(size.group(1)) * (1024 if size.group(2) == 'g' else 1) if size else 512
+    try:
+        cpus = sum(float((service or {}).get('cpus', 1)) for service in services.values())
+    except (TypeError, ValueError):
+        cpus = 0.0                                          # the runner refuses that itself
+    memory = sum(megabytes((service or {}).get('mem_limit', '512m')) for service in services.values())
+    if cpus > BOX_CPUS + 1e-9 or memory > BOX_MEMORY:
+        out.append(f'the box asks for {cpus:g} CPUs and {memory} MB across its services. Thirty people '
+                   f'start one in the same minute, and the range has room for {BOX_CPUS:g} CPU and '
+                   f'{BOX_MEMORY} MB each: set cpus and mem_limit on every service to fit')
     return out
 
 
