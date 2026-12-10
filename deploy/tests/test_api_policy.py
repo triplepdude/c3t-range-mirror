@@ -939,3 +939,32 @@ def test_a_lab_night_is_drawn_as_one_lab_and_a_task_board():
     data['practice']['kind'], data['board'] = 'lesson', []
     html = web.render('Tonight', data).body.decode()
     assert 'at tier minimum' in html and 'task by task' not in html
+
+
+def test_the_lab_guide_says_the_same_thing_in_a_browser_as_in_a_terminal():
+    # Two copies of the front of the guide: one in the CLI, one in the read-only web tier.
+    # Held to each other here, because a command the terminal names and the page does not is
+    # a cadet reading the wrong one.
+    import io, contextlib, importlib.util
+    spec = importlib.util.spec_from_file_location('c3t_cli_for_guide', Path(web.__file__).parent / 'cli.py')
+    sys.path.insert(0, str(Path(web.__file__).parent))
+    cli = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cli)
+    tasks = [{'id': 1, 'tier': 'all'}, {'id': 2, 'tier': 'all'}, {'id': 3, 'tier': 'stretch'}]
+    practice = {'id': 'sp27-kickoff', 'lesson': 'Kickoff', 'date': '2027-01-05', 'definition': {
+        'scenario': 'Tonight you touch every part of the range once.', 'objectives': ['Open a lab'],
+        'guide': '## The evidence\n\nRead-only, and the same for everybody.\n', 'has_files': True,
+        'target': {'profile': 'personal'}, 'tasks': tasks}}
+    page = web.lab_markup(practice)
+    printed = io.StringIO()
+    with contextlib.redirect_stdout(printed):
+        cli.show_lab({'title': 'Range check', 'lesson': 'Kickoff', 'date': '2027-01-05',
+                      'scenario': practice['definition']['scenario'], 'objectives': ['Open a lab'],
+                      'files': '~/exercises/sp27-kickoff/', 'target': True, 'tasks': 3, 'core': 2,
+                      'body': practice['definition']['guide']},
+                     type('Args', (), {'color': 'never', 'exercise': None})())
+    terminal = ' '.join(printed.getvalue().split())
+    for said in ('c3t start', '~/exercises/sp27-kickoff/', 'It is yours alone', '3 of them, and the first 2 are the core',
+                 'c3t submit 3 <answer>', 'c3t hint 3', 'After tonight you can', 'Open a lab', 'Read-only, and the same'):
+        assert said in page, said
+        assert said in terminal, said

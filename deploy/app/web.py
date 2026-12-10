@@ -301,8 +301,9 @@ def handbook(request: Request, which: str | None = None):
 def lab_markup(practice, prefix='c3t '):
     """A staged lab as one page of the manuals' markup: the night, the commands, the guide.
 
-    The same front matter `c3t lab` prints, built here a second time because the CLI is not
-    in this image; a test holds the two to the same commands.
+    The same front matter `c3t lab` prints. Built a second time here rather than shared,
+    because the CLI is a terminal program that draws screens and this process only reads;
+    a test holds the two to the same commands.
     """
     definition = practice['definition'] or {}
     tasks = definition.get('tasks') or []
@@ -316,7 +317,7 @@ def lab_markup(practice, prefix='c3t '):
              ('Hand one in', f'`{prefix}submit 3 <answer>`, as you finish it and not at the end'),
              ('Stuck', f'`{prefix}hint 3` is the hint for task 3')]
     front = ['## Tonight', '', ' '.join(str(definition.get('scenario') or '').split()), '',
-             '| | |', '|---|---|'] + [f'| {name} | {what} |' for name, what in rows]
+             '| To | Type |', '|---|---|'] + [f'| {name} | {what} |' for name, what in rows]
     if definition.get('objectives'):
         front += ['', '## After tonight you can', ''] + [f'- {line}' for line in definition['objectives']]
     return '\n'.join(front) + '\n\n' + str(definition.get('guide') or '')

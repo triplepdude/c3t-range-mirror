@@ -1761,7 +1761,7 @@ def show_lab(lab, args):
              ('Hand one in', f'`{prefix}submit 3 <answer>`, as you finish it and not at the end'),
              ('Stuck', f'`{prefix}hint 3` is the hint for task 3')]
     front = ['## Tonight', '', ' '.join(str(lab.get('scenario') or '').split()), '',
-             '| | |', '|---|---|'] + [f'| {name} | {what} |' for name, what in rows]
+             '| To | Type |', '|---|---|'] + [f'| {name} | {what} |' for name, what in rows]
     if lab.get('objectives'):
         front += ['', '## After tonight you can', ''] + [f'- {line}' for line in lab['objectives']]
     show_manual({'title': lab['title'], 'subtitle': f"{lab.get('lesson', '')}  {lab.get('date', '')}".strip(),
