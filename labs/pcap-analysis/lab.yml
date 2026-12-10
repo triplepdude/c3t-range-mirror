@@ -1,0 +1,422 @@
+title: 'Packet analysis: one bad day at a small office'
+summary: Two captures from a nine-person office. Find the phish, the stolen password, the implant, and what left.
+syllabus: >-
+  Wireshark/tshark filters, follow-stream & file carving, DNS/HTTP/SMB anomalies, pulling
+  creds & IOCs from traffic
+scenario: >-
+  Orrinvale Land Survey is nine people and one switch, and the switch keeps a copy of every
+  frame that crosses it. On Wednesday morning somebody there signed in to a timesheet page
+  that looked right and felt wrong. That afternoon the backup server logged a visitor nobody
+  will own up to. You have been handed two slices of that day, twenty-five minutes of the
+  morning and thirty of the afternoon, and the note the office sent with them. Nobody is
+  asking you to fix anything. They want to know what happened, in order, and what to block.
+objectives:
+  - Size up a capture with capinfos and tshark statistics before reading a single packet
+  - Write display filters that cut thousands of packets down to the few that matter
+  - Follow a stream, carve a file out of a capture, and prove what you carved with a hash
+  - Recognise a beacon and a DNS tunnel by their shape, without reading what they carry
+  - Pull credentials and indicators out of traffic and say which machine each came from
+tools: [tshark, capinfos, wireshark, sha256sum, file, cat, ls, mkdir, head, tail, less, wc, sort, uniq, comm,
+        cut, tr, sed, awk, grep, xxd, base32, unzip]
+target:
+  profile: none
+opens: '16:30'
+closes_after_days: 6
+solve_seconds: 300
+guide: |
+  ## Start here
+
+  `c3t start` prints a line that begins `The evidence`, and on it the `cd` to type. Go
+  there. You have two captures and a note from the office that says which machine is which.
+  Read the note first: you cannot spot what is wrong until you know what is normal.
+
+  ```
+  cat README.txt
+  capinfos morning.pcap
+  tshark -r morning.pcap | head -20
+  ```
+
+  `capinfos` is the first command for any capture: how many packets, how long, when.
+  `tshark -r` prints the capture one packet to a line: its number, the seconds since the
+  first packet, who sent it, who it was for, the protocol, the length, and a summary.
+  `tshark -t ad -r` prints the time of day instead of the seconds.
+
+  Everything tonight can be done in this shell with `tshark` or on your Kali desktop with
+  Wireshark. They are the same program underneath and take the same filters. The evidence
+  directory is read-only, so anything you save goes in your home directory.
+
+  ## What is in it, and who is talking
+
+  Do not start by reading packets. Ask the capture for a table.
+
+  ```
+  tshark -r morning.pcap -q -z io,phs
+  tshark -r morning.pcap -q -z endpoints,ip
+  tshark -r morning.pcap -q -z conv,tcp | head -20
+  ```
+
+  `-q` keeps the packets off the screen and `-z` names a table. `io,phs` is the protocol
+  hierarchy: every protocol in the file and how much of it there is. `endpoints,ip` is every
+  address with its packets and bytes. `conv,tcp` is every TCP conversation, busiest first.
+  The story of a capture is usually in the first ten lines of its conversations.
+
+  A line that says `data` directly under `tcp` is traffic tshark could not name. Most often
+  it is an ordinary protocol on a port tshark does not expect it on, and
+  `-d tcp.port==8021,ftp` tells tshark to read port 8021 as FTP.
+
+  ## Display filters
+
+  A display filter is a sentence that is true or false of each packet, and `-Y` keeps the
+  packets it is true of. Put it in single quotes or the shell takes the `&&` for itself.
+
+  ```
+  tshark -r morning.pcap -Y 'ip.addr == 10.77.4.104 && dns'
+  tshark -r morning.pcap -Y 'http.request.method == POST'
+  tshark -r afternoon.pcap -Y 'tcp.flags.syn == 1 && tcp.flags.ack == 0' | wc -l
+  ```
+
+  Six filters do most of the work:
+
+  | Filter | Keeps |
+  |---|---|
+  | `ip.addr == 10.77.4.104` | one machine, sending or receiving |
+  | `tcp.port == 445` | one service, both directions |
+  | `http.request` | only packets with that field |
+  | `dns.flags.response == 0` | DNS questions, not answers |
+  | `tcp.flags.syn == 1 && tcp.flags.ack == 0` | the first packet of a connection |
+  | `frame contains "Sign in"` | those bytes, anywhere in it |
+
+  Join them with `&&` and `||`, and reverse one with `!( )`.
+
+  This is not the capture filter that `tcpdump` takes, the kind written `tcp port 80`. A
+  capture filter decides what is written to the file at all, and nobody can put back what it
+  left out. You already have the file, so everything tonight is a display filter.
+
+  One trap: `ip.addr != 10.77.4.5` does not hide that machine. A packet has two addresses
+  and one of them always differs. Write `!(ip.addr == 10.77.4.5)`.
+
+  ## Columns of your own
+
+  `-T fields` prints only the fields you name with `-e`, one packet to a line, with a tab
+  between them. That is something `sort`, `uniq` and `awk` can work on.
+
+  ```
+  tshark -r morning.pcap -Y http.request -T fields \
+      -e ip.src -e http.host -e http.request.uri | head
+  tshark -r morning.pcap -Y http.request -T fields -e http.host \
+      | sort | uniq -c | sort -n
+  ```
+
+  `sort | uniq -c | sort -n` turns a column into a count of each value, rarest first. The
+  odd one out is near the top, and that list is worth reading one character at a time.
+  `239.255.255.250:1900` in it is SSDP, machines asking the LAN what else is on it. SSDP is
+  HTTP carried in UDP, so `http.request` matches it.
+
+  Every field has a name. In Wireshark, click a line in the middle pane and its name is in
+  the status bar. In the shell, `tshark -G fields | grep http.cookie` searches them all.
+
+  ## Follow a stream
+
+  tshark numbers every TCP connection in a capture: `tcp.stream`. Following a stream prints
+  what each side said, in order, with the packets taken away. Find the number, then follow
+  it. These are the mail deliveries to the office, and then the first of them:
+
+  ```
+  tshark -r morning.pcap -Y smtp -T fields -e tcp.stream | sort -nu
+  tshark -r morning.pcap -q -z follow,tcp,ascii,3
+  ```
+
+  Lines with a tab in front are the server's side. In Wireshark, right-click any packet of
+  the conversation and choose Follow, then TCP Stream.
+
+  `raw` in place of `ascii` prints the same bytes as hex, and `xxd -r -p` turns hex back
+  into bytes. That is how a file comes out of a protocol tshark has no exporter for.
+
+  ## Carve a file
+
+  When a file crossed the wire in the clear it is in the capture, and tshark will write it
+  back out. Hash what you carve: the hash is how you tell somebody else which file it was.
+
+  ```
+  mkdir -p ~/pcap-analysis
+  tshark -r morning.pcap -q --export-objects http,$HOME/pcap-analysis/web
+  ls ~/pcap-analysis/web | wc -l
+  file ~/pcap-analysis/web/logo.png
+  sha256sum ~/pcap-analysis/web/logo.png
+  ```
+
+  It writes every object at once, each named after the last part of its address. A second
+  file with the same name becomes `name(1)`. Run `file` on what comes out: a name is only
+  what the server chose to call it.
+
+  `http` is one exporter of several. `smb`, `imf` (mail), `tftp` and `ftp-data` work the
+  same way.
+
+  ## What a beacon looks like
+
+  A program that calls home does it on a timer, and a timer is a pattern no person makes.
+  Print when one machine spoke to one place and look at the gaps. This is the office
+  monitor pinging the router:
+
+  ```
+  tshark -r afternoon.pcap -Y 'ip.src == 10.77.4.5 && ip.dst == 10.77.4.1' \
+      -T fields -e frame.time_relative -e frame.time_delta_displayed | head
+  ```
+
+  The first column is the seconds since the capture began. The second is the seconds since
+  the previous packet the filter kept, which is the gap itself.
+
+  One call home is a handful of small packets, so it is never near the top of a table
+  sorted by bytes. Count instead: forty short connections from one machine to one address
+  is not a person browsing.
+
+  ## What a DNS tunnel looks like
+
+  DNS gets out of every network, so it is where data is hidden. The thief runs the name
+  server for a domain, and the stolen bytes are the names a program asks it for. Three
+  signs: names far longer than anybody types, hundreds of different names under one domain,
+  and labels that are an encoding and not words. See what normal looks like first:
+
+  ```
+  tshark -r morning.pcap -Y 'dns.flags.response == 0' -T fields \
+      -e dns.qry.name.len -e dns.qry.name | sort -n | tail -5
+  ```
+
+  Tunnels like base32, which is the letters and the digits 2 to 7, because DNS ignores
+  capitals. They send it in lower case and `base32 -d` only reads capitals, so
+  `tr a-z A-Z` comes first.
+
+  ## Credentials, and what else to write down
+
+  Anything typed into a protocol with no encryption is in the capture as typed.
+
+  | Where | How to see it |
+  |---|---|
+  | A web form | `http.request.method == POST`, `-e urlencoded-form.value` |
+  | FTP, Telnet, mail | follow the stream and read it |
+  | A Windows logon | `-e ntlmssp.auth.username`: who, never the password |
+  | A session | `-e http.cookie`: good until it expires |
+
+  An indicator is anything somebody else could search their own network for: an address, a
+  host name, a user agent, the hash of a file. Write each one down with the machine it came
+  from and the time.
+
+  What wrong looks like, protocol by protocol:
+
+  - **HTTP**: a user agent that is not a browser, a request to a bare address nobody looked
+    up, a form posted to a server outside the office, a program coming down to a workstation.
+  - **DNS**: a tunnel, or a name one character away from a name you trust.
+  - **SMB** is Windows file sharing on port 445, and normally it is a person opening
+    documents. A connection to `ADMIN$` or `C$`, a program written to a share, or an account
+    signing in from a machine that is not its owner's is none of those.
+
+  Two more columns worth having: the share each machine asks for, and the server each
+  TLS connection names.
+
+  ```
+  tshark -r morning.pcap -Y 'smb2.cmd == 3 && smb2.tree' -T fields \
+      -e ip.src -e smb2.tree | sort | uniq -c
+  tshark -r morning.pcap -Y 'tls.handshake.type == 1' -T fields \
+      -e ip.src -e tls.handshake.extensions_server_name | head
+  ```
+
+  `smb2.cmd == 3` is a tree connect, a client asking for a share, and `-T fields` prints
+  every backslash twice. The second command is for everything you cannot read: TLS hides
+  what was said, but its first packet names the server it wants in the clear.
+
+  ## The same file in Wireshark
+
+  `c3t desktop` prints a link to your Kali desktop. It is this machine with a screen: the
+  same files in the same places. Start Wireshark from the panel and open the capture with
+  File, Open: it is under `exercises` in your home directory. Every filter on this page
+  goes in the bar at the top exactly as written.
+
+  | In tshark | In Wireshark |
+  |---|---|
+  | `-Y 'a filter'` | the filter bar: green is valid, red is not |
+  | `-q -z io,phs` | Statistics, Protocol Hierarchy |
+  | `-q -z conv,tcp` | Statistics, Conversations |
+  | `-q -z follow,tcp,ascii,3` | right-click a packet, Follow, TCP Stream |
+  | `--export-objects http,DIR` | File, Export Objects, HTTP |
+  | `-T fields -e a.field` | right-click the field, Apply as Column |
+
+  Wireshark is quicker for looking. tshark is quicker for counting, and its output goes
+  into a pipe.
+
+  ## When something is wrong
+
+  | It says | Do this |
+  |---|---|
+  | `"morning.pcap" doesn't exist` | `cd` to the evidence directory first |
+  | `Read-only file system` | Save in your home directory instead |
+  | `is not a valid protocol` | A name in the filter is misspelt |
+  | Nothing at all | The filter is fine and matches nothing |
+  | Four thousand lines | Pipe it into `less` or `head -20` |
+tasks:
+  - id: 1
+    title: Size up the capture
+    text: >-
+      Before you read any packet, ask how many there are. Hand in the number of packets in
+      morning.pcap.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: capinfos morning.pcap prints a line that begins "Number of packets".
+    solution: Removed from the public mirror.
+  - id: 2
+    title: The password that was phished
+    text: >-
+      In morning.pcap one workstation is sent to a copy of the intranet's sign-in page on a
+      server outside the office, and its user types a password into it. Hand in that
+      password.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      A sign-in form goes out as an HTTP POST. Filter on http.request.method == POST and
+      print ip.dst and urlencoded-form.value for each one. Three sign-ins go to the real
+      intranet at 10.77.4.20. One goes somewhere else.
+    solution: Removed from the public mirror.
+  - id: 3
+    title: Where the password went
+    text: >-
+      Hand in the IP address of the server that password was sent to. It is the first thing
+      the office should block.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: It is ip.dst on the packet you found for task 2.
+    solution: Removed from the public mirror.
+  - id: 4
+    title: Carve what it sent back
+    text: >-
+      Seconds after it took the password, the same server handed that workstation a program
+      to run. Carve the program out of morning.pcap and hash it. Hand in the first 12
+      characters of its SHA-256.
+    tier: all
+    points: 15
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      tshark -r morning.pcap -q --export-objects http,DIR writes every file HTTP carried into
+      DIR. Make DIR in your home directory, because the evidence is read-only. The requests to
+      the address from task 3 tell you the file's name.
+    solution: Removed from the public mirror.
+  - id: 5
+    title: The program that is not a browser
+    text: >-
+      Every web request names the program that sent it, in its User-Agent header. In
+      afternoon.pcap one of those programs is not a browser. Hand in its user agent.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      Print http.user_agent for every request with -T fields, then sort | uniq -c. A
+      browser's begins Mozilla/5.0, whichever browser it is.
+    solution: Removed from the public mirror.
+  - id: 6
+    title: Time the beacon
+    text: >-
+      That program calls home on a timer. Hand in the gap between one of its requests and
+      the next, to the nearest whole second.
+    tier: all
+    points: 15
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      Filter on http.user_agent == "what you found" and print frame.time_relative: one line
+      minus the line before is the gap. -e frame.time_delta_displayed does the subtraction
+      for you.
+    solution: Removed from the public mirror.
+  - id: 7
+    title: Name the tunnel
+    text: >-
+      In afternoon.pcap something leaves the office hidden in DNS questions: long names that
+      are not words, all under one domain. Hand in that domain, which is the last two labels
+      of every one of those names.
+    tier: all
+    points: 15
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      Print dns.qry.name.len and dns.qry.name for every question (dns.flags.response == 0)
+      and sort -n. The longest names all end the same way.
+    solution: Removed from the public mirror.
+  - id: 8
+    title: The port the sweep found
+    text: >-
+      In afternoon.pcap the workstation from task 2 tries several hundred TCP ports on
+      another machine within a few seconds. Exactly one of them is open. Hand in that port
+      number.
+    tier: stretch
+    points: 20
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      An open port answers a SYN with SYN and ACK both set. A closed one answers with a
+      reset. Filter for tcp.flags.syn == 1 && tcp.flags.ack == 1 coming from the machine
+      that was swept.
+    solution: Removed from the public mirror.
+  - id: 9
+    title: The share nobody opens
+    text: >-
+      Most SMB traffic in afternoon.pcap is staff opening documents on the file server. One
+      session connects to an administrative share instead and writes a file there. Hand in
+      the name of that file.
+    tier: stretch
+    points: 20
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      smb2.cmd == 3 is a tree connect: a client asking for a share. Print ip.src, tcp.stream
+      and smb2.tree for those. Projects is ordinary, and so is IPC$, which Windows opens
+      first. Take the stream number of the one that is neither and read its Create request
+      (smb2.cmd == 5).
+    solution: Removed from the public mirror.
+  - id: 10
+    title: The name nobody asked for
+    text: >-
+      Every TLS connection names the server it wants in its first packet. One name in
+      afternoon.pcap was never asked of DNS by any machine. Hand in that name.
+    tier: stretch
+    points: 25
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      Write every tls.handshake.extensions_server_name to one sorted file and every
+      dns.qry.name to another. comm -23 prints the lines that are only in the first.
+    solution: Removed from the public mirror.
+  - id: 11
+    title: What was taken
+    text: >-
+      The port from task 8 is a file service. The intruder signs in to it and takes one
+      file. Rebuild that file from afternoon.pcap and hand in the first 12 characters of
+      its SHA-256.
+    tier: stretch
+    points: 30
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      Follow the stream on that port to read the session. The file crosses on a second
+      connection, to the port the server names in its last 227 reply: the fifth number
+      times 256, plus the sixth. Follow that stream as raw and pipe the hex through
+      xxd -r -p.
+    solution: Removed from the public mirror.
+  - id: 12
+    title: Put back what left
+    text: >-
+      Rebuild exactly what the DNS tunnel carried out: decoded, in order, every piece once.
+      Save it as ~/pcap-analysis/exfil.txt and run c3t check 12.
+    tier: stretch
+    points: 40
+    verify: script
+    check: checks/exfil.sh
+    hint: >-
+      The first label is a piece number and the second is the piece, in base32. Some pieces
+      were asked twice and two arrive late, so sort -u the names before you cut the data
+      out of them. base32 -d reads capitals only.
+    solution: Removed from the public mirror.

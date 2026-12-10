@@ -1,0 +1,442 @@
+title: 'Log analysis: two machines, one timeline'
+summary: One intrusion, written down by a web server and a file server. Find who got in, how and when, on one clock.
+syllabus: >-
+  Windows event IDs (4624/4625/4688), Sysmon, Linux auth/syslog, web access logs; grep/jq
+  pivots; timeline building
+scenario: >-
+  You are the analyst on call for Dunmarrow Cold Storage, a company that does not exist. On
+  Friday night somebody got into its public web server and went from there to the file
+  server behind it. They tidied up as they left: the script they uploaded is gone from the
+  disk. What is left is what the two machines wrote down while it happened: the web
+  server's access log, its auth log and syslog, and the file server's Security and Sysmon
+  logs. Nobody has read them yet. Work out who got in, how, and in what order.
+objectives:
+  - Read a web access log, a Linux auth log and Windows events, and say what a line means
+  - Count and filter text logs with grep, awk, sort and uniq, and JSON events with jq
+  - Decode an encoded PowerShell command and say what it does
+  - Put events from machines on different clocks onto one timeline in UTC
+tools: [cat, less, head, wc, grep, awk, sed, cut, sort, uniq, jq, base64, iconv, date, mkdir, nano, vim]
+target:
+  profile: none
+opens: '16:30'
+closes_after_days: 6
+solve_seconds: 120
+guide: |
+  ## Five files, two clocks
+
+  `c3t start` prints where the evidence is. `cd` there: every command on this page is
+  typed from that directory. Read `README.txt` first. It says which machine wrote which
+  file, what the addresses are, and which clock each machine keeps.
+
+  ```
+  cat README.txt
+  wc -l web/access.log linux/auth.log linux/syslog windows/*.jsonl
+  less -S web/access.log
+  ```
+
+  A log line is long. `less -S` keeps each one on one row of the screen: the arrow keys
+  move sideways, `/` searches, `q` leaves.
+
+  | Log | A stamp in it | Its clock |
+  |---|---|---|
+  | `access.log` | `[05/Jan/2027:21:14:03 -0500]` | local, offset shown |
+  | `auth.log`, `syslog` | `Jan  5 21:14:03` | local, no year or zone |
+  | `security.jsonl` | `2027-01-06T02:14:03.552104Z` | UTC |
+  | `sysmon.jsonl` | `2027-01-06 02:14:03.552` | UTC |
+
+  Those four stamps are one moment. The web server says it is the evening of the 5th, the
+  file server says it is the morning of the 6th, and both are right.
+
+  Sysmon stamps an event twice. `UtcTime`, inside `EventData`, is when the thing happened;
+  `TimeCreated` is when Sysmon wrote it down. Here they are milliseconds apart. On a
+  machine that is struggling they are not.
+
+  ## Text logs: grep, awk, cut, sort, uniq
+
+  A text log is one event to a line, and the same few tools read every one of them. `grep`
+  keeps the lines you want. `awk` and `cut` keep the field you want. `sort | uniq -c`
+  counts what is left, and `sort -rn | head` puts the biggest count on top. In an access
+  log the client is field 1, the path is field 7 and the status the server answered with
+  is field 9.
+
+  ```
+  awk '{print $1}' web/access.log | sort | uniq -c | sort -rn | head
+  awk '{print $9}' web/access.log | sort | uniq -c | sort -rn
+  awk '$9 == 302 {print $7}' web/access.log | sort | uniq -c
+  cut -d: -f2 web/access.log | sort | uniq -c
+  grep '"POST ' web/access.log | awk '{print $7, $9}' | sort | uniq -c
+  ```
+
+  The first is who talks most and the second is what the server said. The third is awk
+  testing a field before it prints one. The fourth is requests by hour: `cut -d: -f2` keeps
+  what lies between the first two colons of a line, and in an access log that is the hour.
+  The fifth keeps the requests that sent the server something: a login, a form, a file.
+
+  The loudest client is rarely the one that got in. A scanner asks for hundreds of things
+  that are not there and is told 404. Whoever got in asked for a few, and the
+  answer was 200. Read the status before the volume.
+
+  sshd writes sentences, so the word you want is not always in the same place. `grep -o`
+  prints only the part of a line that matched, wherever it was:
+
+  ```
+  grep -c 'Failed password' linux/auth.log
+  grep 'Failed password' linux/auth.log | grep -o 'for .* from' |
+    sort | uniq -c | sort -rn | head
+  grep 'session opened' linux/auth.log | grep -o 'for user [a-z]*' |
+    sort | uniq -c
+  grep -o 'DPT=[0-9]*' linux/syslog | sort | uniq -c | sort -rn | head -5
+  ```
+
+  A brute force is many passwords at one account. A **spray** is one password at many
+  accounts, then the next password: in the log, one address walking down a list of names,
+  round after round. `Accepted` is sshd's word for a logon that worked. A `sudo:` line
+  carries `COMMAND=`, which is what somebody ran as root. `syslog` is everything that is
+  not a logon: cron's `CMD` lines, systemd, and a `UFW BLOCK` line for every packet the
+  firewall dropped, with `SRC=` and `DPT=` saying who sent it and at which port.
+
+  Two things bend a count. rsyslog folds a run of identical lines into one that says
+  `message repeated 5 times`, so lines are not attempts. And awk splits on spaces: nine
+  lines in that status count are not a status, because the client sent no request awk
+  could split, and every field after it moved.
+
+  ## Windows events worth knowing by heart
+
+  | Event | What happened | Read first |
+  |---|---|---|
+  | 4624 | A logon worked | `TargetUserName`, `LogonType`, `IpAddress` |
+  | 4625 | A logon failed | the same three |
+  | 4688 | A process started | `CommandLine`, `ParentProcessName` |
+  | 4720 | An account was made | `TargetUserName`, `SubjectUserName` |
+  | 4732 | Added to a group | `TargetUserName` is the group |
+  | Sysmon 1 | A process started | `CommandLine`, `ParentImage` |
+  | Sysmon 3 | A connection | `Image`, `DestinationIp` |
+  | Sysmon 11 | A file was created | `Image`, `TargetFilename` |
+  | Sysmon 13 | A registry value set | `TargetObject`, `Details` |
+
+  `Target` is who it was done to and `Subject` is who did it. 4688 and Sysmon 1 are the
+  same process seen twice. `LogonType` says how somebody came in:
+
+  | LogonType | Name | Seen when |
+  |---|---|---|
+  | 2 | Interactive | somebody at the keyboard |
+  | 3 | Network | a share, WinRM, the first step of RDP |
+  | 4 | Batch | a scheduled task |
+  | 5 | Service | a service starts |
+  | 10 | RemoteInteractive | an RDP desktop |
+
+  RDP shows up as two logons a second apart from one address: a type 3, then the type 10.
+  And a logon is not the end of the trail. Each 4624 has a `TargetLogonId`; every 4688
+  that session starts carries the same number as `SubjectLogonId`, and Sysmon calls it
+  `LogonId`. That number is how you get from a logon to what was done with it.
+
+  ## JSON lines: jq
+
+  Each line of a `.jsonl` file is one event, and `jq` takes them one at a time. The filter
+  `.` prints the event, `.EventData.IpAddress` takes one field out of it, and `select( )`
+  keeps the events that match. `-r` prints plain text with no quotes, `-c` one result to a
+  line.
+
+  ```
+  head -1 windows/security.jsonl | jq .
+  jq -r '.EventID' windows/sysmon.jsonl | sort | uniq -c
+  ```
+
+  When the filter is long, put the file first and the filter on a line of its own:
+
+  ```
+  cat windows/security.jsonl |
+    jq -r 'select(.EventID==4625) | .EventData.IpAddress' |
+    sort | uniq -c | sort -rn | head
+  cat windows/security.jsonl |
+    jq -r 'select(.EventID==4624) | .EventData.LogonType' | sort | uniq -c
+  cat windows/security.jsonl |
+    jq -c 'select(.EventID==4624 and .EventData.LogonType==4) | .EventData'
+  ```
+
+  Text is matched with `test`, a search that can ignore case, and a string is built out of
+  fields with `\( )`:
+
+  ```
+  cat windows/security.jsonl |
+    jq -r 'select(.EventID==4688) | .EventData
+           | select(.CommandLine | test("scripts"; "i"))
+           | "\(.ParentProcessName) started \(.NewProcessName)"' |
+    sort | uniq -c
+  ```
+
+  `-s` reads the whole file as one list, which is what counting inside jq needs:
+
+  ```
+  cat windows/sysmon.jsonl |
+    jq -c -s 'group_by(.EventID) | map({id: .[0].EventID, n: length})'
+  ```
+
+  A number is not a string. `.EventData.LogonType==3` matches; `=="3"` matches nothing
+  and says nothing. Look at one event before you filter. And `@tsv` doubles every
+  backslash in a Windows path, so build strings with `\( )` when the path matters.
+
+  ## An encoded PowerShell command
+
+  PowerShell will take a whole script as one base64 argument, `-EncodedCommand`, and
+  attackers like it because nothing readable lands in the log. Two layers come off:
+  base64, and under it UTF-16LE, which spends two bytes on a letter. `base64 -d` alone
+  leaves an empty byte after every character: it can look right on the screen, and
+  `grep` still finds nothing in it. `iconv` takes the second layer off.
+
+  ```
+  echo 'dwBoAG8AYQBtAGkA' | base64 -d | iconv -f UTF-16LE -t UTF-8
+  ```
+
+  That prints `whoami`. In a log the base64 is the last word of the command line, and
+  `awk '{print $NF}'` keeps the last word of whatever it is given.
+
+  PowerShell accepts any beginning of that flag: `-e`, `-ec`, `-enc` and `-EncodedCommand`
+  are one thing. Search for a long run of base64 after a short flag, not for one spelling.
+
+  ## One clock
+
+  Two machines agree about nothing until their times are on one clock. Use UTC. The
+  Windows logs are in it already. The web server is not: the README says how far behind it
+  runs, and `date` does the sum, carrying the day past midnight when it has to.
+
+  ```
+  date -u -d '2027-01-05 21:14:03 -0500'
+  date -u -d '05 Jan 2027 21:14:03 -0500' +%Y-%m-%dT%H:%M:%SZ
+  date -u -d 'Jan 5 2027 21:14:03 -0500' '+%Y-%m-%d %H:%M:%S'
+  ```
+
+  `-u` answers in UTC and `-d` is the time to convert, with its offset on the end. The
+  second line is an access log stamp with its slashes and first colon made into spaces.
+  The third is a syslog stamp with the year put in.
+
+  The classic syslog stamp has no year and no zone. Whoever collects the log has to write
+  both down, or nobody can place it afterwards.
+
+  ## A timeline
+
+  A timeline is one line to an event, the time first, every time in UTC, sorted. Written
+  like `2027-01-06T02:14:03Z`, times sort correctly as plain text, so `sort` is the whole
+  method. jq will write the lines for you; `[0:19]` keeps the first nineteen characters of
+  a stamp, which drops the fraction of a second:
+
+  ```
+  cat windows/security.jsonl |
+    jq -r 'select(.EventID==4625)
+           | "\(.TimeCreated[0:19])Z failed \(.EventData.IpAddress)"' |
+    head -3
+  ```
+
+  Task 12 is five lines in `~/log-analysis/timeline.txt`, oldest first. Each is a UTC
+  time, one of five stage words, and one detail, with a space between:
+
+  ```
+  2027-01-06T02:14:03Z shell 192.0.2.7
+  ```
+
+  | Stage | The moment | The detail |
+  |---|---|---|
+  | `account` | the new account is made | its name |
+  | `lateral` | after `ssh`, first logon from web01 | the account |
+  | `rdp` | the RDP logon from outside | where from |
+  | `shell` | first command sent to the web shell | where from |
+  | `ssh` | the sprayed password is accepted | the account |
+
+  `lateral` is on the file server. The web server logs on to it every night to push a
+  backup, and that is not the attacker: take the first successful logon from the web
+  server's address that comes after `ssh`.
+
+  ```
+  mkdir -p ~/log-analysis
+  nano ~/log-analysis/timeline.txt
+  sort -c ~/log-analysis/timeline.txt
+  ```
+
+  `vim` works as well. `sort -c` says nothing when the file is in order. `c3t check 12`
+  names the first line it does not like. A time may be a second out, and anything after
+  the detail is yours to write.
+
+  ## When it goes wrong
+
+  | It says | What happened |
+  |---|---|
+  | jq prints nothing | a number met a string, or a field is misspelt |
+  | jq: `cannot be matched` | `test` on a missing field: select the EventID first |
+  | `base64: invalid input` | not all base64, or not all of it: let awk cut it |
+  | a thing is counted twice | `uniq -c` with no `sort` in front of it |
+  | `date: invalid date` | put the year after the day: `Jan 5 2027 21:14:03` |
+tasks:
+  - id: 1
+    title: Find the spraying address
+    text: >-
+      linux/auth.log holds a password spray: one outside address trying password after
+      password across a list of account names. Hand in that address.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      grep 'Failed password' linux/auth.log keeps the failures. Add grep -o 'from [0-9.]*'
+      to keep only the address in each one, then sort | uniq -c | sort -rn | head puts the
+      loudest on top.
+    solution: Removed from the public mirror.
+  - id: 2
+    title: Name the account that fell
+    text: >-
+      The spray worked once. Hand in the name of the account it logged in to.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      sshd writes Accepted when a logon works. grep 'Accepted' linux/auth.log shows every
+      one that day. Most are staff, from 10.x addresses. One is from the spraying address.
+    solution: Removed from the public mirror.
+  - id: 3
+    title: Put that logon on UTC
+    text: >-
+      When did that logon happen? auth.log is on the web server's clock, which is not UTC,
+      and it prints no year. Hand in the moment in UTC, written YYYY-MM-DD HH:MM:SS.
+    tier: all
+    points: 15
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      README.txt says how far web01 runs behind UTC. Add that to the stamp on the Accepted
+      line, or let date do it: date -u -d 'Jan 5 2027 21:14:03 -0500' with your own month,
+      day, time and offset. Look at the date you get back as well as the time.
+    solution: Removed from the public mirror.
+  - id: 4
+    title: Find the web shell
+    text: >-
+      Somebody uploaded a script to the web server and ran commands through it: each
+      request carried a command in its query string. Hand in the script's path, from the
+      first slash to the end of its file name.
+    tier: all
+    points: 15
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      A scanner asks for shells that are not there and is told 404. A shell that works
+      answers 200. A query string starts at a question mark, so:
+      awk '$9 == 200 {print $7}' web/access.log | grep '?' | sort | uniq -c
+    solution: Removed from the public mirror.
+  - id: 5
+    title: Name the account they made
+    text: >-
+      On the file server the attacker created an account of their own to come back with.
+      Hand in its name.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      An account being created is event 4720 in the Security log. Print it with
+      jq 'select(.EventID==4720) | .EventData' windows/security.jsonl and read
+      TargetUserName, which is the new account. SubjectUserName is who made it.
+    solution: Removed from the public mirror.
+  - id: 6
+    title: Name the Run key value
+    text: >-
+      The attacker made their program start again at every logon by setting a value under
+      a registry Run key, and Sysmon recorded it. Hand in the value's name, which is the
+      last part of the registry path.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      A registry value being set is Sysmon event 13. TargetObject is the whole path and
+      Details is what was put there. List the paths and keep the one with Run in it:
+      jq 'select(.EventID==13) | .EventData.TargetObject' windows/sysmon.jsonl | grep -i run
+    solution: Removed from the public mirror.
+  - id: 7
+    title: Find the PowerShell's parent
+    text: >-
+      One process on the file server was PowerShell handed an encoded command: a short
+      flag, then a long run of base64. Which program started it? Hand in that parent's
+      file name, like example.exe.
+    tier: all
+    points: 15
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      A process starting is event 4688. CommandLine is what ran and ParentProcessName is
+      what started it. This finds the command:
+      jq -r 'select(.EventID==4688) | .EventData.CommandLine' windows/security.jsonl | grep -i ' -enc '
+      Then print ParentProcessName for that same event.
+    solution: Removed from the public mirror.
+  - id: 8
+    title: Decode the PowerShell
+    text: >-
+      Decode that encoded command. It downloads one file. Hand in the full URL it
+      downloads it from.
+    tier: all
+    points: 15
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      The base64 is the last word of the command line, and awk '{print $NF}' keeps the
+      last word. base64 -d takes off one layer. What is left is UTF-16LE, so finish with
+      iconv -f UTF-16LE -t UTF-8.
+    solution: Removed from the public mirror.
+  - id: 9
+    title: Count the names sprayed
+    text: >-
+      How many different account names did the spraying address try, counting the one that
+      worked? Hand in the number.
+    tier: stretch
+    points: 20
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      sshd writes the name two ways: "Failed password for NAME from" when the account
+      exists, and "Failed password for invalid user NAME from" when it does not. Taking
+      the same field from both counts the wrong thing. sed -E can cut the name out of
+      either, and sort -u | wc -l counts what is left.
+    solution: Removed from the public mirror.
+  - id: 10
+    title: Find where it calls home
+    text: >-
+      The PowerShell started the program it had just downloaded, and Sysmon recorded the
+      network connections that program made. Hand in where they go, as ADDRESS:PORT.
+    tier: stretch
+    points: 25
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      Sysmon event 1 with PowerShell as its ParentImage gives you the program's Image
+      (not conhost.exe, which every console program is given). Event 3 is a network
+      connection: keep the ones with that Image and print DestinationIp and
+      DestinationPort. The PowerShell's own connection is the download, not this.
+    solution: Removed from the public mirror.
+  - id: 11
+    title: Follow the address to Windows
+    text: >-
+      The address that drove the web shell turns up on the file server too, opening an RDP
+      desktop. Find that logon in the Security log and hand in its TargetLogonId.
+    tier: stretch
+    points: 30
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      Every request to the web shell came from one client. Put that address in a filter on
+      4624 events: select(.EventID==4624 and .EventData.IpAddress=="ADDRESS"). It logs on
+      twice, a second apart, and the desktop is the one with LogonType 10.
+    solution: Removed from the public mirror.
+  - id: 12
+    title: Build the timeline
+    text: >-
+      Write ~/log-analysis/timeline.txt: five lines, oldest first, each a UTC time, a stage
+      and a detail, the way the guide sets out under "A timeline". Then run c3t check 12.
+      It names the first line it does not like.
+    tier: stretch
+    points: 40
+    verify: script
+    check: checks/timeline.sh
+    hint: >-
+      Two of the five moments are in web01's logs and have to be converted. Three are in
+      the Security log and are UTC already. Start each line with a time like
+      2027-01-06T02:14:03Z and sort will order them. The lateral logon is the one that
+      follows the failed logons from the same address.
+    solution: Removed from the public mirror.

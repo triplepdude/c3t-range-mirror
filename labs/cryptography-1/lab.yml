@@ -1,0 +1,459 @@
+title: 'Cryptography I: encoded, hashed or encrypted'
+summary: Tell an encoding from a hash from a cipher, then decode the first, crack the second and break the third.
+syllabus: >-
+  Encoding vs hashing vs encryption, classical ciphers, XOR, hashcat/John cracking,
+  CyberChef recipes
+scenario: >-
+  You are the crypto desk for a response team tonight. A laptop from a harbour office has
+  given up a folder: three strings from a notes file, two messages somebody enciphered by
+  hand, password hashes from four systems and a locked archive. A small box of your own
+  hands you three more pieces that nobody else on the range gets. None of it is protected
+  by anything modern. For each piece, decide whether it is encoded, hashed or encrypted,
+  because that decides what you do next. Then read it.
+objectives:
+  - Tell an encoding, a hash and a cipher apart on sight, and say how each is beaten
+  - Peel layered encodings in the shell and with a CyberChef recipe
+  - Break a Caesar shift and a one-byte XOR by trying every key
+  - Recover a repeating key from plaintext you already know
+  - Identify a hash and crack it with hashcat or john, a wordlist and a rule
+tools: [curl, mkdir, cp, rm, sleep, head, grep, sed, awk, wc, sort, uniq, fold, seq, tr, base64, base32,
+        xxd, md5sum, python3, cyberchef, hashid, nth, hash-identifier, hashcat, john, zip2john,
+        unzip, openssl]
+target:
+  profile: personal
+  ttl_minutes: 150
+opens: '16:30'
+closes_after_days: 6
+solve_seconds: 480
+guide: |
+  ## Three words that are not the same
+
+  Everything tonight is one of three things, and what you do next depends on which.
+
+  | Word | What it is | Getting the original back |
+  |---|---|---|
+  | Encoding | Same data, another alphabet | Decode it. No key |
+  | Hashing | A fixed-length fingerprint | Never. Guess and compare |
+  | Encryption | Data scrambled with a key | The key, or a broken cipher |
+
+  Base64 is an encoding. Anybody can undo it, so it protects nothing, and calling it
+  encryption in a report costs you the reader. A hash cannot be undone by anybody, which is
+  why passwords are stored as hashes. A cipher is undone by whoever holds the key, and
+  tonight's ciphers are weak enough that you can work the key out.
+
+  ## Tell them apart on sight
+
+  Look at the alphabet, the length and the punctuation before you reach for a tool.
+
+  | What you see | What it probably is |
+  |---|---|
+  | Only `0-9 a-f`, even length | Hex. Two digits are one byte |
+  | `A-Z a-z 0-9 + /`, may end in `=` | Base64. Length divides by 4 |
+  | Only `A-Z 2-7`, may end in `=` | Base32. Length divides by 8 |
+  | Exactly 32 hex digits | MD5, or NTLM if it is from Windows |
+  | Exactly 40 or 64 hex digits | SHA-1 or SHA-256 |
+  | Starts `$6$` | sha512crypt, from a Linux shadow file |
+  | Base64 that starts `U2FsdGVkX1` | Encrypted by openssl. Needs its key |
+  | Text with the letters wrong | A letter cipher: Caesar or Vigenere |
+
+  `U2FsdGVkX1` is base64 for `Salted__`, the first bytes openssl writes when it encrypts
+  with a passphrase. An encoding on the outside does not mean an encoding all the way down.
+  And 32 hex digits is what any sixteen bytes look like in hex, so decode and look: readable
+  text was only encoded, and noise is a hash or ciphertext.
+
+  ## Decode in the shell
+
+  `c3t start` prints where the evidence is and the address of your box. The evidence is
+  read-only, so copy it to a directory of your own and work there:
+
+  ```
+  mkdir -p ~/crypto1 && cd ~/crypto1
+  cp -r ~/exercises/*cryptography-1/. .
+  curl http://172.24.7.20/
+  ```
+
+  Use your own box's address; that one is an example. One command undoes each encoding, and
+  each of these prints `hello`:
+
+  ```
+  echo 'aGVsbG8=' | base64 -d
+  echo 'NBSWY3DP' | base32 -d
+  echo '68656c6c6f' | xxd -r -p
+  echo 'uryyb' | tr 'A-Za-z' 'N-ZA-Mn-za-m'
+  ```
+
+  The last one is ROT13. Decoded text has no newline of its own, so your prompt lands right
+  behind it. For a file, name it instead of the echo: `base32 -d note.txt`.
+
+  Layers come off in the reverse of the order they went on. Take one off, look at what came
+  out, and only then choose the next tool. A pipe chains them, and `xxd` on the end shows
+  you bytes that are not text. The last line here saves a page from your box to a file:
+
+  ```
+  echo 'Njg2NTZjNmM2Zg==' | base64 -d | xxd -r -p
+  echo 'Njg2NTZjNmM2Zg==' | base64 -d | xxd | head
+  curl -s http://172.24.7.20/layers > layers.txt
+  ```
+
+  Every base32 character is also a base64 character, so `base64 -d` takes base32 text
+  without complaint and hands you noise. Check the alphabet first.
+
+  ## CyberChef
+
+  CyberChef does the same work in a browser page. It is on your Kali desktop and needs no
+  internet.
+
+  1. `c3t desktop`, and open the link it prints on your laptop.
+  2. Open a terminal on that desktop, top left of the panel, and type `cyberchef`. It opens in the desktop's Firefox.
+  3. Paste into **Input**, drag an operation from **Operations** into **Recipe**, read **Output**.
+
+  A recipe is a pipeline that runs top to bottom: `From Base64` above `From Hex` is the pipe
+  you just typed. Find operations with the search box. `Magic` is the one for when you do
+  not know what you are holding: it tries the common decodings and shows what each gives,
+  and you click a row to load that recipe. It stops at anything it does not recognise, so
+  read what it leaves you. The others for tonight are `From Base32`, `ROT13` (it has an
+  Amount box), `ROT13 Brute Force`, `XOR Brute Force` and `Vigenere Decode` (search `Vigen`).
+
+  The desktop is the same machine as your shell, with the same files. Run `curl` in the
+  desktop's terminal and copy from there, or save to a file and use **Open file as input**,
+  the third icon above Input. **Save recipe**, the disk icon above Recipe, shows a recipe as
+  one line of text you can paste to a teammate, and **Load recipe** beside it takes one.
+
+  ## Caesar and Vigenere
+
+  A Caesar cipher moves every letter the same distance along the alphabet. ROT13 is the one
+  that moves it 13. There are only 25 possible shifts, so try them all and read:
+
+  ```
+  a=abcdefghijklmnopqrstuvwxyz; A=${a^^}
+  rot() { tr "$a$A" "${a:$1}${a:0:$1}${A:$1}${A:0:$1}"; }
+  for n in $(seq 1 25); do echo "$n: $(head -c 60 note.txt | rot $n)"; done
+  rot 7 < note.txt
+  ```
+
+  The second line makes `rot`, which moves what it reads along by the number you give it.
+  The loop tries every number on the start of the file, and the last line decodes the whole
+  file once you know which number read as English. Counting letters finds the shift without
+  trying anything, because the commonest letter in English is e:
+
+  ```
+  tr -cd 'a-zA-Z' < note.txt | tr 'A-Z' 'a-z' | fold -w1 \
+      | sort | uniq -c | sort -rn | head -3
+  ```
+
+  If the commonest letter in a note is h, then e was moved three places.
+
+  Vigenere is a Caesar shift that changes with each letter of a key word. Counting letters
+  fails on the text as a whole, but known plaintext does not: ciphertext minus plaintext is
+  the key, a letter at a time.
+
+  ```
+  python3 -c "
+  c, p = 'LXFOPVEFRN', 'ATTACKATDA'
+  print(''.join(chr((ord(x) - ord(y)) % 26 + 65) for x, y in zip(c, p)))"
+  ```
+
+  That prints `LEMONLEMON`: the key, repeating. When you do not know where in the message
+  the known words sit, try every position and keep the one that leaves a repeating word.
+  With no known words at all, repeated chunks of ciphertext sit a multiple of the key length
+  apart, and every key-length-th letter is a Caesar cipher whose letters you can count. The
+  same counting breaks a cipher that swaps each letter for another in no order at all: e, t,
+  a, o, i and n are still the commonest six, whatever they have been turned into.
+
+  ## A hash is guessed, never reversed
+
+  A hash is a fingerprint. The same input always gives the same digits, and any other input
+  gives different ones:
+
+  ```
+  echo -n hunter2 | md5sum
+  ```
+
+  The `-n` matters: without it `echo` adds a newline and you have hashed a different
+  password. Nothing turns those 32 digits back into `hunter2`. All anybody can do is hash a
+  guess and compare, and when there are few possible answers you can guess every one:
+
+  ```
+  python3 -c "
+  import hashlib
+  want = 'c2e38e55597ae43748ae552b614f5317'
+  for n in range(10000):
+      pin = '%04d' % n
+      if hashlib.md5(pin.encode()).hexdigest() == want: print(pin)"
+  ```
+
+  That prints `0042`. It is all cracking is. hashcat and john do the same thing with a list
+  of passwords real people chose, a million guesses a second.
+
+  ## hashcat and john
+
+  First name the hash. These read its shape and list what it could be, with the hashcat
+  mode and the john format beside each:
+
+  ```
+  hashid -m -j h.txt
+  nth -f h.txt
+  ```
+
+  `hash-identifier` does the same, asks you to paste the hash, and keeps asking until you
+  press Ctrl-C. Shape is not proof: 32 hex digits is MD5 out of a web application and NTLM
+  out of a Windows machine. Where it came from decides.
+
+  | Hash | hashcat | john |
+  |---|---|---|
+  | MD5 | `-m 0` | `--format=raw-md5` |
+  | SHA-1 | `-m 100` | `--format=raw-sha1` |
+  | NTLM | `-m 1000` | `--format=nt` |
+  | sha512crypt | `-m 1800` | `--format=sha512crypt` |
+
+  ```
+  hashcat -m 0 h.txt /usr/share/wordlists/rockyou.txt
+  hashcat -m 0 h.txt --show
+  john --format=raw-md5 --wordlist=/usr/share/wordlists/rockyou.txt h.txt
+  john --format=raw-md5 --show h.txt
+  ```
+
+  rockyou.txt is fourteen million passwords that real people chose, commonest first. A
+  wordlist is attack mode 0, `-a 0`, and it is the default. hashcat spends ten seconds on
+  `Initializing` the first time it meets a mode; it is not stuck. While it runs, `s` shows
+  its progress and `q` quits. A crack is printed as `hash:password` just above the status
+  block. Both tools remember what they have cracked and will not crack it twice, which is
+  what `--show` is for. Without `--format` john guesses, and for 32 hex digits it guesses
+  LM, which is wrong.
+
+  People change a word before they use it: a capital, a digit on the end, a 3 for an e. A
+  rule file makes those changes to every word in the list:
+
+  ```
+  hashcat -m 100 h.txt /usr/share/wordlists/rockyou.txt \
+      -r /usr/share/hashcat/rules/best66.rule
+  john --format=raw-sha1 --rules=best64 \
+      --wordlist=/usr/share/wordlists/rockyou.txt h.txt
+  ```
+
+  Every writeup calls that file best64.rule. hashcat renamed it best66 in version 7, and
+  john still ships its own copy as best64. hashcat tries every rule on a word before it
+  moves to the next word; john runs one rule down the whole list before the next rule, so
+  the same crack can take john a minute or two longer.
+
+  A file that is not a hash at all goes through a converter first, and john knows what the
+  converter wrote without being told a format:
+
+  ```
+  zip2john archive.zip > zip.hash
+  john --wordlist=/usr/share/wordlists/rockyou.txt zip.hash
+  ```
+
+  Your workspace has two CPUs and no GPU. MD5 still runs at a million guesses a second.
+  sha512crypt is slow on purpose: a few hundred a second here, not a million. If one has
+  not finished in two minutes, look for a mistake before you wait longer.
+
+  | It says | What it means |
+  |---|---|
+  | `Status: Exhausted` | Wrong mode, or it is not in the list |
+  | `No hashes loaded` | That mode does not fit that file |
+  | `All hashes found as potfile` | Cracked already. Run it with `--show` |
+  | `No password hashes left to crack` | The same, from john. `--show` |
+  | john cracks an empty password | It guessed LM. Give it `--format` |
+
+  ## XOR
+
+  XOR flips the bits of the data wherever the key has a 1. Do it twice with the same key
+  and you are back where you started, so one operation both encrypts and decrypts. In
+  Python it is `^`:
+
+  ```
+  python3 -c "
+  data = bytes.fromhex('4c464b4d514f524b475a464f57')
+  print(bytes(b ^ 0x2a for b in data))"
+  ```
+
+  A key of one byte has only 256 values. Try them all and keep what you recognise:
+
+  ```
+  python3 -c "
+  data = bytes.fromhex('4c464b4d514f524b475a464f57')
+  for key in range(256):
+      out = bytes(b ^ key for b in data)
+      if b'flag{' in out: print(key, out)"
+  ```
+
+  Known plaintext breaks XOR the way it breaks Vigenere: ciphertext XOR plaintext is the
+  key. Every flag begins `flag{c3t_`, which is nine bytes you know before you start:
+
+  ```
+  python3 -c "
+  data = bytes.fromhex('2d29382c3e3a7831062e3d382635352e38')
+  print(bytes(c ^ p for c, p in zip(data, b'flag{c3t_')))
+  key = b'KEY'
+  print(bytes(c ^ key[i % len(key)] for i, c in enumerate(data)))"
+  ```
+
+  The first line it prints is the key, over and over, and where it starts again is its
+  length. The second is the message. A key as long as the message and never used twice
+  cannot be broken this way. Every shorter key can.
+tasks:
+  - id: 1
+    title: Read the encoded one
+    text: >-
+      three-strings.txt holds three strings: one is encoded, one is hashed and one is
+      encrypted. Only the encoded one can be read with no key and no guessing. Decode it and
+      hand in the check word it gives.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      Look at the alphabet each string uses before you pick a tool. Capital letters and the
+      digits 2 to 7, ending in = signs, is not hex and is not base64.
+    solution: Removed from the public mirror.
+  - id: 2
+    title: Peel four layers
+    text: >-
+      Your box serves /layers: a flag of your own under four encodings, one inside the next,
+      with no key anywhere. Take them off in the right order and hand in the flag.
+    tier: all
+    points: 15
+    verify: flag
+    flag_location: /opt/lab/flags/layers
+    hint: >-
+      Take one layer off, then look at what came out before you choose the next tool. The
+      last layer already has the shape of a flag, with the letters wrong.
+    solution: Removed from the public mirror.
+  - id: 3
+    title: Break a shift cipher
+    text: >-
+      caesar.txt is a note with every letter moved the same distance along the alphabet.
+      Find the distance, read the note, and hand in the word for tonight that it gives.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      There are only 25 shifts. Try every one on the first line and read down the list for
+      the one that is English. CyberChef calls this ROT13 Brute Force.
+    solution: Removed from the public mirror.
+  - id: 4
+    title: Guess a PIN from its hash
+    text: >-
+      String A in three-strings.txt is the MD5 hash of a four-digit PIN. A hash cannot be
+      decoded, only guessed. Hash every PIN from 0000 to 9999 and hand in the one that
+      matches.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      The guide has a loop that hashes all ten thousand PINs and prints the one whose hash
+      matches. Put string A where its example hash is.
+    solution: Removed from the public mirror.
+  - id: 5
+    title: Crack the web app hash
+    text: >-
+      hashes/webapp.txt is one unsalted password hash from a web application's users table.
+      Work out what kind of hash it is, crack it with rockyou.txt and hand in the password.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      hashid -m hashes/webapp.txt lists what 32 hex digits could be, with a hashcat mode
+      beside each. The guide says which of them a web application nearly always means.
+    solution: Removed from the public mirror.
+  - id: 6
+    title: Crack the Windows hash
+    text: >-
+      hashes/sam.txt is one account from a Windows SAM dump. Its hash is 32 hex digits like
+      the last one, and it is not the same kind. Crack the account's password and hand it in.
+    tier: all
+    points: 15
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      A pwdump line reads name:RID:LM hash:NT hash. The last of those is the one to crack,
+      and Windows does not make it with MD5. The guide's table has its mode.
+    solution: Removed from the public mirror.
+  - id: 7
+    title: One byte of key
+    text: >-
+      Your box serves /xor/single: a flag of your own, XORed with one byte it does not tell
+      you, written as hex. There are only 256 keys. Try them all and hand in the flag.
+    tier: all
+    points: 15
+    verify: flag
+    flag_location: /opt/lab/flags/single
+    hint: >-
+      Turn the hex into bytes, XOR every byte with one candidate key, and print the result
+      only if it contains flag{. The guide has that loop. CyberChef: From Hex, then XOR
+      Brute Force.
+    solution: Removed from the public mirror.
+  - id: 8
+    title: Crack the shadow file
+    text: >-
+      hashes/shadow.txt is the shadow file of a Linux server. One account in it has a real
+      password hash. Crack it with rockyou.txt and hand in the password. This kind of hash
+      is slow on purpose.
+    tier: stretch
+    points: 20
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      Most lines hold ! or * where a hash would be: those accounts cannot log in. The one
+      that starts $6$ is the hash, and john reads the whole file as it stands.
+    solution: Removed from the public mirror.
+  - id: 9
+    title: Open the archive
+    text: >-
+      hashes/backup.zip is encrypted with a password that is in rockyou.txt. Turn the
+      archive into a hash a cracker can read, crack it, and hand in the password.
+    tier: stretch
+    points: 20
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      zip2john hashes/backup.zip > zip.hash writes the hash, somewhere you are allowed to
+      write. john recognises it with no --format, and unzip -P then proves that it opens.
+    solution: Removed from the public mirror.
+  - id: 10
+    title: Bend the wordlist
+    text: >-
+      hashes/forum.txt is one unsalted hash. rockyou.txt as it stands will not crack it:
+      the owner took a word that is in rockyou and changed it the way people do. Crack it
+      and hand in the password.
+    tier: stretch
+    points: 25
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      Forty hex digits is SHA-1. A rule file rewrites every word in the list a few dozen
+      ways. hashcat takes one with -r, and its rule files are in /usr/share/hashcat/rules/.
+    solution: Removed from the public mirror.
+  - id: 11
+    title: Find the repeating key
+    text: >-
+      Your box serves /xor/repeating: a flag of your own, XORed with a secret key a few
+      bytes long that is used over and over, in hex. You know how every flag begins.
+      Recover the key and hand in the flag.
+    tier: stretch
+    points: 30
+    verify: flag
+    flag_location: /opt/lab/flags/repeating
+    hint: >-
+      XOR the first nine bytes of the ciphertext with flag{c3t_ and look at what comes out.
+      It repeats, and where it starts again tells you how long the key is.
+    solution: Removed from the public mirror.
+  - id: 12
+    title: Find the Vigenere key
+    text: >-
+      vigenere.txt is a report enciphered with a Vigenere key word and written in groups of
+      five letters. Somewhere in its plaintext are the words ARRIVES ON THE MORNING TRAIN.
+      Recover the key word and hand it in.
+    tier: stretch
+    points: 35
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      Take out the spaces. Slide the 24 letters you know along the ciphertext and subtract
+      them at every position. At the right one, what is left repeats every few letters. That
+      is the key word, though it need not begin at its first letter.
+    solution: Removed from the public mirror.

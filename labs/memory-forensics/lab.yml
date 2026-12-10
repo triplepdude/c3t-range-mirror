@@ -14,7 +14,7 @@ objectives:
   - Tell a process that is hiding from one that is merely odd, using its parent, its path and its sockets
   - Find code that was written into memory and never came from a file, and dump it out
   - Recover what never touched the disk - shell history, environment, a deleted program
-tools: [vol, grep, awk, strings, head, less, cd, ls, mkdir]
+tools: [vol, grep, awk, strings, head, less, ls, mkdir]
 target:
   profile: none
 closes_after_days: 6

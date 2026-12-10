@@ -60,6 +60,8 @@ touching the lab.
 | `opens` | Clock time on the practice night. Default `16:30` |
 | `closes_after_days` | Default 6: the lab stays open a week for whoever did not finish in the room |
 | `solve_seconds` | How long the solver may take. Default 300, at most 1800 |
+| `artifacts` | Optional. Evidence too large for git, each named by `name`, `sha256`, `bytes` and `made_by`. See Evidence |
+| `deliverable` | Optional. One line on what a cadet leaves behind. Default: every core task handed in |
 | `tasks` | Four to twenty. See below |
 
 ### A task
@@ -119,6 +121,14 @@ It uses the manuals' markup and nothing else:
 a fenced block of commands
 ```
 
+- **A list begins after a blank line.** Prose is wrapped where the column runs out, and a
+  wrapped line may begin with `200. `, `- ` or an option like `-Y` without becoming a list.
+- **A table row begins and ends with a bar.** A cell too long for its column is wrapped in
+  the terminal and a bar inside `code` stays in its cell, so write the explanation the cell
+  needs. Three columns is the most an 80-column terminal reads comfortably.
+- **A fenced block is printed exactly.** Keep its lines under 76 characters, because the
+  terminal will not wrap a command for you.
+
 Every command in it has to work on the range, typed as written. Use example addresses and
 file names that are not the lab's answers.
 
@@ -134,6 +144,13 @@ file names that are not the lab's answers.
 - **Invent everybody.** Hosts are in `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24` or
   private ranges; names end in `.example` or `.test`; people do not exist.
 - **Keep it small.** A file is 10 MB at most and a lab 60 MB. The evidence is in git.
+- **What cannot be small is an artifact.** A memory image is half a gigabyte. Name it in
+  `lab.yml` under `artifacts` with its `sha256`, its size in `bytes` and `made_by`, the
+  script in the lab that makes it. The range keeps the one copy under
+  `/srv/c3t/artifacts/labs/<lab>/`, `sudo c3tctl lab evidence <lab> FILE` puts it there
+  after checking it is that exact file, and every cadet's evidence directory gets a link to
+  it. A lab whose artifact is not on the range is not proven, and says how to get it.
+  `labs/memory-forensics` is the worked example.
 
 `labkit/pcap.py` writes packet captures by hand: real frames, real checksums, a clock that
 only moves forward. `tshark` reads everything it writes without a complaint, and a test pins
@@ -172,6 +189,33 @@ services:
   containers, no host mounts, no published ports, no extra capabilities.
 - **Expect to be scanned.** Twenty cadets run `nmap -p-` at once. Cap sessions and line
   lengths, and time idle connections out.
+
+## A checker
+
+A task with `verify: script` is graded by `checks/<name>`, run with bash when the cadet
+types `c3t check N`. It gets thirty seconds, no more than their own network, and:
+
+| | |
+|---|---|
+| `/work` | the cadet's home directory, read-only. It runs as the cadet |
+| `/exercise/checks/` | its own directory, so data it compares against goes beside it |
+| `/exercise/files/` | the lab's evidence, as the cadet has it |
+| `$C3T_TARGET` | the cadet's box, or empty |
+| `/tmp` | 64 MB to work in. Nothing there can be executed |
+
+Exit 0 accepts, exit 1 refuses with whatever it printed, and anything else is reported as
+a fault of the range. Three habits:
+
+- **Say what is wrong, in a sentence a cadet can act on.** "The scan does not show every
+  open port. -p- scans all 65535." is a refusal. "FAIL" is a trip to the front of the room.
+- **Never print back what a cadet's file contains.** Compare, count, and report in your own
+  words. A checker that echoes its input can be handed a link to a file the cadet may not
+  read.
+- **Take a regular file or nothing.** `[ -f "$f" ] && [ ! -L "$f" ]` before you read it.
+
+The manifest and the key are not in the checker's view at all, so a checker cannot leak an
+answer it was never shown. Keep it that way: an expected value a checker needs is a digest
+in `checks/`, not the value.
 
 ## The solver, and the proof
 

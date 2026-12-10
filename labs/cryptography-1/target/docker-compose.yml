@@ -1,0 +1,10 @@
+# The box every cadet gets for Cryptography I. One service, one port, and nothing in it to
+# break into: its whole job is to hand each cadet ciphertext made from flags that are theirs
+# alone, so that three of the night's answers cannot be copied from the next seat.
+services:
+  box:
+    image: c3t-exercise/lab-cryptography-1-box:local
+    build: box
+    hostname: cipherdesk
+    mem_limit: 128m
+    cpus: 0.25

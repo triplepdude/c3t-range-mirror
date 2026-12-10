@@ -90,6 +90,7 @@ class TheContract(ALabInATemporaryTree):
                 (self.changed(guide=GUIDE + '\nSee the café notes.'), 'plain ASCII'),
                 (self.changed(objectives=['one']), 'objectives'),
                 (self.changed(tools=[]), 'tools'),
+                (self.changed(tools=['tshark', 'cd']), 'cd is part of the shell'),
                 (self.changed(extra='field'), 'unknown field'),
                 (self.changed(opens='09:00'), 'opens'),
                 (self.changed(summary='This summary still says TODO at the end of it.'), 'placeholder'),

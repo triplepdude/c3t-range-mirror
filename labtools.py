@@ -52,6 +52,10 @@ LABS = ROOT / 'labs'
 NAME = re.compile(r'[a-z][a-z0-9-]{1,40}')
 TIERS = ('all', 'stretch')
 VERIFIERS = ('answer', 'flag', 'script', 'manual')
+# What a guide types that no package installs. A lab's `tools` is checked against the
+# workspace image one name at a time, with which(1), and these are not there to be found.
+SHELL_WORDS = frozenset('''cd export source alias set unset read exit return history type jobs fg bg wait
+exec eval local declare command break continue for do done if then else fi while in case esac function'''.split())
 # Ten megabytes a file, because that is what the artifact store and a browser upload are
 # held to everywhere else, and sixty for a whole lab so the repository stays one a laptop
 # can clone on the VPN.
@@ -181,6 +185,10 @@ def problems(lab, data=None):
             isinstance(tool, str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._+-]{0,30}', tool) for tool in tools):
         fail('tools', 'list every program the guide and the hints tell a cadet to run, so the '
                       'image build can refuse to finish without one')
+    else:
+        for word in sorted(set(tools) & SHELL_WORDS):
+            fail('tools', f'{word} is part of the shell, not a program on disk. The image build '
+                          'looks every tool up on disk and would stop at this one')
     if 'opens' in data and not re.fullmatch(r'(1[6-9]|2[0-2]):[0-5]\d', str(data['opens'])):
         fail('opens', 'a clock time on the practice night, as 16:30')
     if 'closes_after_days' in data and not (isinstance(data['closes_after_days'], int)

@@ -1,0 +1,418 @@
+Jan  8 00:00:03 web01 systemd[1]: Starting Rotate log files...
+Jan  8 00:00:03 web01 systemd[1]: Starting Daily man-db regeneration...
+Jan  8 00:00:03 web01 systemd[1]: man-db.service: Deactivated successfully.
+Jan  8 00:00:03 web01 systemd[1]: Finished Daily man-db regeneration.
+Jan  8 00:00:03 web01 systemd[1]: logrotate.service: Deactivated successfully.
+Jan  8 00:00:03 web01 systemd[1]: Finished Rotate log files.
+Jan  8 00:09:01 web01 CRON[13918]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 00:09:38 web01 systemd[1]: Starting Clean php session files...
+Jan  8 00:09:38 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 00:09:38 web01 systemd[1]: Finished Clean php session files.
+Jan  8 00:15:36 web01 kernel: [1629936.293775] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.93 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=47 ID=31129 PROTO=TCP SPT=36558 DPT=25 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 00:17:01 web01 CRON[14021]: (root) CMD (   cd / && run-parts --report /etc/cron.hourly)
+Jan  8 00:28:17 web01 kernel: [1630697.853422] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.175 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=113 ID=7729 PROTO=TCP SPT=44692 DPT=21 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 00:35:19 web01 kernel: [1631119.042082] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.66 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=52 ID=29375 PROTO=TCP SPT=57126 DPT=3306 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 00:39:01 web01 CRON[14167]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 00:39:01 web01 systemd[1]: Starting Clean php session files...
+Jan  8 00:39:02 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 00:39:02 web01 systemd[1]: Finished Clean php session files.
+Jan  8 00:41:09 web01 systemd[1]: Starting Discard unused blocks on filesystems from /etc/fstab...
+Jan  8 00:41:10 web01 systemd[1]: fstrim.service: Deactivated successfully.
+Jan  8 00:41:10 web01 systemd[1]: Finished Discard unused blocks on filesystems from /etc/fstab.
+Jan  8 01:09:01 web01 CRON[14393]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 01:09:08 web01 systemd[1]: Starting Clean php session files...
+Jan  8 01:09:08 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 01:09:08 web01 systemd[1]: Finished Clean php session files.
+Jan  8 01:15:02 web01 kernel: [1633502.333963] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.3 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=49 ID=3260 PROTO=TCP SPT=46180 DPT=5555 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 01:17:01 web01 CRON[14453]: (root) CMD (   cd / && run-parts --report /etc/cron.hourly)
+Jan  8 01:17:51 web01 kernel: [1633671.779514] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.162 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=52 ID=41842 PROTO=TCP SPT=60101 DPT=8080 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 01:20:22 web01 kernel: [1633822.860048] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.66 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=52 ID=46626 PROTO=TCP SPT=48289 DPT=25 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 01:30:01 web01 CRON[14517]: (root) CMD (/opt/backup/bin/push-backup.sh)
+Jan  8 01:34:32 web01 kernel: [1634672.541243] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.117 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=49 ID=21345 PROTO=TCP SPT=43300 DPT=81 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 01:39:01 web01 CRON[14557]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 01:39:26 web01 systemd[1]: Starting Clean php session files...
+Jan  8 01:39:26 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 01:39:26 web01 systemd[1]: Finished Clean php session files.
+Jan  8 02:07:10 web01 kernel: [1636630.487921] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.169 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=53 ID=55245 PROTO=TCP SPT=59954 DPT=5900 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 02:09:01 web01 CRON[14637]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 02:09:35 web01 systemd[1]: Starting Clean php session files...
+Jan  8 02:09:35 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 02:09:35 web01 systemd[1]: Finished Clean php session files.
+Jan  8 02:10:31 web01 kernel: [1636831.685294] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.254 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=44 ID=7103 PROTO=TCP SPT=56965 DPT=6379 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 02:17:01 web01 CRON[14664]: (root) CMD (   cd / && run-parts --report /etc/cron.hourly)
+Jan  8 02:33:46 web01 kernel: [1638226.501453] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.30 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=52 ID=55660 PROTO=TCP SPT=49453 DPT=3306 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 02:39:01 web01 CRON[14801]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 02:39:38 web01 systemd[1]: Starting Clean php session files...
+Jan  8 02:39:38 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 02:39:38 web01 systemd[1]: Finished Clean php session files.
+Jan  8 02:41:36 web01 kernel: [1638696.710099] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.79 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=53 ID=14424 PROTO=TCP SPT=49139 DPT=25 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 02:44:13 web01 kernel: [1638853.885070] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.66 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=52 ID=33313 PROTO=TCP SPT=49610 DPT=6379 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 03:07:37 web01 kernel: [1640257.168057] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.53 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=236 ID=25206 PROTO=TCP SPT=37195 DPT=81 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 03:09:01 web01 CRON[14896]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 03:09:24 web01 systemd[1]: Starting Clean php session files...
+Jan  8 03:09:24 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 03:09:24 web01 systemd[1]: Finished Clean php session files.
+Jan  8 03:10:38 web01 systemd[1]: Starting Certbot...
+Jan  8 03:10:39 web01 systemd[1]: certbot.service: Deactivated successfully.
+Jan  8 03:10:39 web01 systemd[1]: Finished Certbot.
+Jan  8 03:17:01 web01 CRON[15011]: (root) CMD (   cd / && run-parts --report /etc/cron.hourly)
+Jan  8 03:26:03 web01 kernel: [1641363.212082] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.3 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=52 ID=61913 PROTO=TCP SPT=60122 DPT=81 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 03:39:01 web01 CRON[15071]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 03:39:27 web01 systemd[1]: Starting Clean php session files...
+Jan  8 03:39:28 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 03:39:28 web01 systemd[1]: Finished Clean php session files.
+Jan  8 03:44:09 web01 kernel: [1642449.947285] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.63 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=236 ID=2743 PROTO=TCP SPT=48618 DPT=5900 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 03:56:56 web01 kernel: [1643216.839427] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.226 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=52 ID=219 PROTO=TCP SPT=38903 DPT=23 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 03:57:41 web01 kernel: [1643261.232839] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.141 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=113 ID=64512 PROTO=TCP SPT=41056 DPT=23 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 04:05:44 web01 systemd[1]: Starting Message of the Day...
+Jan  8 04:05:44 web01 systemd[1]: motd-news.service: Deactivated successfully.
+Jan  8 04:05:44 web01 systemd[1]: Finished Message of the Day.
+Jan  8 04:09:01 web01 CRON[15147]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 04:09:28 web01 systemd[1]: Starting Clean php session files...
+Jan  8 04:09:28 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 04:09:28 web01 systemd[1]: Finished Clean php session files.
+Jan  8 04:10:42 web01 kernel: [1644042.913843] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.33 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=44 ID=32583 PROTO=TCP SPT=57101 DPT=23 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 04:17:01 web01 CRON[15174]: (root) CMD (   cd / && run-parts --report /etc/cron.hourly)
+Jan  8 04:27:19 web01 kernel: [1645039.752012] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.175 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=113 ID=11446 PROTO=TCP SPT=48098 DPT=3389 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 04:39:01 web01 CRON[15235]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 04:39:35 web01 systemd[1]: Starting Clean php session files...
+Jan  8 04:39:35 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 04:39:35 web01 systemd[1]: Finished Clean php session files.
+Jan  8 04:49:55 web01 kernel: [1646395.224798] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.8 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=53 ID=1038 PROTO=TCP SPT=34964 DPT=1433 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 05:00:18 web01 kernel: [1647018.613543] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.79 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=53 ID=43770 PROTO=TCP SPT=46421 DPT=5900 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 05:04:54 web01 kernel: [1647294.593918] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.170 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=44 ID=38468 PROTO=TCP SPT=41543 DPT=1433 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 05:09:01 web01 CRON[15359]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 05:09:13 web01 systemd[1]: Starting Clean php session files...
+Jan  8 05:09:13 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 05:09:13 web01 systemd[1]: Finished Clean php session files.
+Jan  8 05:15:37 web01 kernel: [1647937.902548] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.3 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=49 ID=37735 PROTO=TCP SPT=49458 DPT=25 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 05:17:01 web01 CRON[15386]: (root) CMD (   cd / && run-parts --report /etc/cron.hourly)
+Jan  8 05:22:16 web01 kernel: [1648336.904553] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.129 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=44 ID=43321 PROTO=TCP SPT=36274 DPT=23 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 05:27:32 web01 kernel: [1648652.978693] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.3 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=52 ID=28578 PROTO=TCP SPT=43184 DPT=25 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 05:39:01 web01 CRON[15412]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 05:39:34 web01 systemd[1]: Starting Clean php session files...
+Jan  8 05:39:34 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 05:39:34 web01 systemd[1]: Finished Clean php session files.
+Jan  8 05:42:02 web01 kernel: [1649522.286994] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.48 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=53 ID=11821 PROTO=TCP SPT=40772 DPT=23 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 05:47:05 web01 kernel: [1649825.547516] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.207 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=52 ID=43842 PROTO=TCP SPT=40422 DPT=23 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 05:53:06 web01 kernel: [1650186.391035] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.93 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=47 ID=18276 PROTO=TCP SPT=34845 DPT=5555 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 06:01:59 web01 kernel: [1650719.214191] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.159 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=113 ID=64462 PROTO=TCP SPT=35143 DPT=3306 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 06:09:01 web01 CRON[15424]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 06:09:37 web01 systemd[1]: Starting Clean php session files...
+Jan  8 06:09:37 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 06:09:37 web01 systemd[1]: Finished Clean php session files.
+Jan  8 06:11:20 web01 systemd[1]: Starting Daily apt download activities...
+Jan  8 06:11:24 web01 systemd[1]: apt-daily.service: Deactivated successfully.
+Jan  8 06:11:24 web01 systemd[1]: Finished Daily apt download activities.
+Jan  8 06:17:01 web01 CRON[15444]: (root) CMD (   cd / && run-parts --report /etc/cron.hourly)
+Jan  8 06:25:01 web01 CRON[15536]: (root) CMD (test -x /usr/sbin/anacron || ( cd / && run-parts --report /etc/cron.daily ))
+Jan  8 06:39:01 web01 CRON[15591]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 06:39:38 web01 systemd[1]: Starting Clean php session files...
+Jan  8 06:39:38 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 06:39:38 web01 systemd[1]: Finished Clean php session files.
+Jan  8 06:41:52 web01 systemd[1]: Starting Daily apt upgrade and clean activities...
+Jan  8 06:41:54 web01 systemd[1]: apt-daily-upgrade.service: Deactivated successfully.
+Jan  8 06:41:54 web01 systemd[1]: Finished Daily apt upgrade and clean activities.
+Jan  8 06:49:16 web01 kernel: [1653556.551200] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.249 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=53 ID=46628 PROTO=TCP SPT=49724 DPT=23 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 07:06:52 web01 kernel: [1654612.071089] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.33 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=44 ID=29705 PROTO=TCP SPT=37968 DPT=81 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 07:09:01 web01 CRON[15663]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 07:09:28 web01 systemd[1]: Starting Clean php session files...
+Jan  8 07:09:28 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 07:09:28 web01 systemd[1]: Finished Clean php session files.
+Jan  8 07:09:31 web01 kernel: [1654771.265986] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.207 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=49 ID=1305 PROTO=TCP SPT=58792 DPT=5900 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 07:13:37 web01 kernel: [1655017.822202] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.254 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=44 ID=26727 PROTO=TCP SPT=50850 DPT=2323 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 07:17:01 web01 CRON[15719]: (root) CMD (   cd / && run-parts --report /etc/cron.hourly)
+Jan  8 07:22:51 web01 kernel: [1655571.076022] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.15 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=44 ID=58504 PROTO=TCP SPT=45291 DPT=25 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 07:32:54 web01 kernel: [1656174.638970] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.122 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=52 ID=7995 PROTO=TCP SPT=56809 DPT=23 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 07:34:28 web01 kernel: [1656268.959621] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.15 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=44 ID=28522 PROTO=TCP SPT=44928 DPT=8080 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 07:39:01 web01 CRON[15729]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 07:39:11 web01 systemd[1]: Starting Clean php session files...
+Jan  8 07:39:11 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 07:39:11 web01 systemd[1]: Finished Clean php session files.
+Jan  8 08:09:01 web01 CRON[15760]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 08:09:13 web01 systemd[1]: Starting Clean php session files...
+Jan  8 08:09:13 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 08:09:13 web01 systemd[1]: Finished Clean php session files.
+Jan  8 08:10:25 web01 kernel: [1658425.621131] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.146 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=52 ID=57718 PROTO=TCP SPT=51393 DPT=8080 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 08:14:45 web01 kernel: [1658685.922172] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.184 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=241 ID=3488 PROTO=TCP SPT=40264 DPT=2323 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 08:17:01 web01 CRON[15804]: (root) CMD (   cd / && run-parts --report /etc/cron.hourly)
+Jan  8 08:23:16 web01 kernel: [1659196.896082] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.213 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=49 ID=24437 PROTO=TCP SPT=35620 DPT=5900 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 08:28:04 web01 kernel: [1659484.599854] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.144 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=47 ID=33775 PROTO=TCP SPT=35505 DPT=21 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 08:34:21 web01 kernel: [1659861.194252] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.199 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=52 ID=59813 PROTO=TCP SPT=49002 DPT=81 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 08:38:26 web01 kernel: [1660106.492306] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.250 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=44 ID=28361 PROTO=TCP SPT=37387 DPT=1433 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 08:39:01 web01 CRON[15973]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 08:39:38 web01 systemd[1]: Starting Clean php session files...
+Jan  8 08:39:38 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 08:39:38 web01 systemd[1]: Finished Clean php session files.
+Jan  8 08:41:10 web01 systemd[1]: Started Session 388 of User tbrandt.
+Jan  8 08:48:57 web01 kernel: [1660737.539325] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.8 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=53 ID=49836 PROTO=TCP SPT=52965 DPT=23 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 08:52:29 web01 kernel: [1660949.689673] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.18 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=44 ID=56662 PROTO=TCP SPT=52170 DPT=445 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 08:52:31 web01 systemd[1]: Reloading A high performance web server and a reverse proxy server...
+Jan  8 08:52:31 web01 systemd[1]: Reloaded A high performance web server and a reverse proxy server.
+Jan  8 09:06:38 web01 kernel: [1661798.224968] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.118 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=47 ID=52061 PROTO=TCP SPT=43211 DPT=5900 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 09:08:22 web01 kernel: [1661902.631328] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.115 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=49 ID=42358 PROTO=TCP SPT=35382 DPT=21 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 09:09:01 web01 CRON[16039]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 09:09:06 web01 systemd[1]: Starting Clean php session files...
+Jan  8 09:09:06 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 09:09:06 web01 systemd[1]: Finished Clean php session files.
+Jan  8 09:16:39 web01 kernel: [1662399.140738] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.190 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=52 ID=35370 PROTO=TCP SPT=43660 DPT=1433 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 09:17:01 web01 CRON[16063]: (root) CMD (   cd / && run-parts --report /etc/cron.hourly)
+Jan  8 09:26:44 web01 systemd[1]: session-388.scope: Deactivated successfully.
+Jan  8 09:39:01 web01 CRON[16077]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 09:39:27 web01 systemd[1]: Starting Clean php session files...
+Jan  8 09:39:27 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 09:39:27 web01 systemd[1]: Finished Clean php session files.
+Jan  8 09:49:05 web01 kernel: [1664345.976309] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.63 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=236 ID=30883 PROTO=TCP SPT=47013 DPT=8080 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 09:57:39 web01 kernel: [1664859.080422] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.214 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=53 ID=25161 PROTO=TCP SPT=46219 DPT=3389 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 09:58:03 web01 systemd[1]: Started Session 389 of User webdeploy.
+Jan  8 09:58:23 web01 systemd[1]: Reloading The PHP 8.1 FastCGI Process Manager...
+Jan  8 09:58:23 web01 systemd[1]: Reloaded The PHP 8.1 FastCGI Process Manager.
+Jan  8 09:58:45 web01 systemd[1]: session-389.scope: Deactivated successfully.
+Jan  8 10:02:25 web01 systemd[1]: Started Session 390 of User mokafor.
+Jan  8 10:09:01 web01 CRON[16168]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 10:09:02 web01 systemd[1]: Starting Clean php session files...
+Jan  8 10:09:03 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 10:09:03 web01 systemd[1]: Finished Clean php session files.
+Jan  8 10:17:01 web01 CRON[16232]: (root) CMD (   cd / && run-parts --report /etc/cron.hourly)
+Jan  8 10:39:01 web01 CRON[16237]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 10:39:02 web01 systemd[1]: Starting Clean php session files...
+Jan  8 10:39:02 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 10:39:02 web01 systemd[1]: Finished Clean php session files.
+Jan  8 10:45:13 web01 kernel: [1667713.489660] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.93 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=47 ID=55942 PROTO=TCP SPT=51276 DPT=1433 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 10:46:58 web01 kernel: [1667818.678759] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.70 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=47 ID=21739 PROTO=TCP SPT=39452 DPT=6379 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 11:09:01 web01 CRON[16553]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 11:09:20 web01 systemd[1]: Starting Clean php session files...
+Jan  8 11:09:21 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 11:09:21 web01 systemd[1]: Finished Clean php session files.
+Jan  8 11:14:47 web01 kernel: [1669487.747153] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.200 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=113 ID=57525 PROTO=TCP SPT=57977 DPT=23 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 11:17:01 web01 CRON[16620]: (root) CMD (   cd / && run-parts --report /etc/cron.hourly)
+Jan  8 11:29:45 web01 kernel: [1670385.588552] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.70 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=47 ID=63588 PROTO=TCP SPT=44749 DPT=8080 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 11:31:47 web01 systemd[1]: Started Session 391 of User webdeploy.
+Jan  8 11:32:08 web01 systemd[1]: Reloading The PHP 8.1 FastCGI Process Manager...
+Jan  8 11:32:08 web01 systemd[1]: Reloaded The PHP 8.1 FastCGI Process Manager.
+Jan  8 11:32:22 web01 kernel: [1670542.568393] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.42 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=44 ID=33265 PROTO=TCP SPT=37540 DPT=6379 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 11:32:44 web01 systemd[1]: session-391.scope: Deactivated successfully.
+Jan  8 11:39:01 web01 CRON[16748]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 11:39:16 web01 systemd[1]: Starting Clean php session files...
+Jan  8 11:39:17 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 11:39:17 web01 systemd[1]: Finished Clean php session files.
+Jan  8 11:40:03 web01 systemd[1]: session-390.scope: Deactivated successfully.
+Jan  8 11:42:15 web01 systemd[1]: Starting Cleanup of Temporary Directories...
+Jan  8 11:42:15 web01 systemd[1]: systemd-tmpfiles-clean.service: Deactivated successfully.
+Jan  8 11:42:15 web01 systemd[1]: Finished Cleanup of Temporary Directories.
+Jan  8 11:46:08 web01 kernel: [1671368.079465] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.36 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=241 ID=28190 PROTO=TCP SPT=51534 DPT=23 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 11:57:55 web01 kernel: [1672075.747295] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.183 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=47 ID=54026 PROTO=TCP SPT=58750 DPT=3306 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 12:03:35 web01 kernel: [1672415.750022] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.213 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=49 ID=60222 PROTO=TCP SPT=52100 DPT=21 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 12:04:45 web01 kernel: [1672485.888008] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.86 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=47 ID=17883 PROTO=TCP SPT=55282 DPT=21 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 12:09:01 web01 CRON[16923]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 12:09:36 web01 systemd[1]: Starting Clean php session files...
+Jan  8 12:09:36 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 12:09:36 web01 systemd[1]: Finished Clean php session files.
+Jan  8 12:13:01 web01 kernel: [1672981.400419] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.63 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=47 ID=52490 PROTO=TCP SPT=35492 DPT=8443 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 12:17:01 web01 CRON[16953]: (root) CMD (   cd / && run-parts --report /etc/cron.hourly)
+Jan  8 12:39:01 web01 CRON[17009]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 12:39:15 web01 systemd[1]: Starting Clean php session files...
+Jan  8 12:39:15 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 12:39:15 web01 systemd[1]: Finished Clean php session files.
+Jan  8 12:56:58 web01 kernel: [1675618.558145] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.144 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=47 ID=44905 PROTO=TCP SPT=37117 DPT=6379 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 12:58:38 web01 kernel: [1675718.269382] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.122 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=52 ID=50003 PROTO=TCP SPT=50765 DPT=8443 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 12:59:47 web01 kernel: [1675787.652087] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.253 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=113 ID=5777 PROTO=TCP SPT=34366 DPT=445 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 13:05:52 web01 systemd[1]: Started Session 392 of User tbrandt.
+Jan  8 13:09:01 web01 CRON[17119]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 13:09:12 web01 systemd[1]: Starting Clean php session files...
+Jan  8 13:09:12 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 13:09:12 web01 systemd[1]: Finished Clean php session files.
+Jan  8 13:17:01 web01 CRON[17159]: (root) CMD (   cd / && run-parts --report /etc/cron.hourly)
+Jan  8 13:17:46 web01 kernel: [1676866.651225] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.117 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=53 ID=16943 PROTO=TCP SPT=37007 DPT=8080 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 13:19:53 web01 kernel: [1676993.833705] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.162 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=52 ID=37113 PROTO=TCP SPT=59736 DPT=23 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 13:31:09 web01 systemd[1]: session-392.scope: Deactivated successfully.
+Jan  8 13:39:01 web01 CRON[17366]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 13:39:22 web01 systemd[1]: Starting Clean php session files...
+Jan  8 13:39:22 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 13:39:22 web01 systemd[1]: Finished Clean php session files.
+Jan  8 13:46:03 web01 kernel: [1678563.259646] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.144 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=47 ID=24050 PROTO=TCP SPT=33197 DPT=81 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 13:58:43 web01 kernel: [1679323.955438] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.115 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=49 ID=46892 PROTO=TCP SPT=45166 DPT=2323 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 13:59:09 web01 kernel: [1679349.950902] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.42 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=44 ID=40002 PROTO=TCP SPT=41196 DPT=23 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 13:59:14 web01 kernel: [1679354.338023] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.247 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=44 ID=12844 PROTO=TCP SPT=59940 DPT=25 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 14:08:59 web01 kernel: [1679939.323526] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.170 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=44 ID=7279 PROTO=TCP SPT=40939 DPT=21 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 14:09:01 web01 CRON[17484]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 14:09:27 web01 systemd[1]: Starting Clean php session files...
+Jan  8 14:09:27 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 14:09:27 web01 systemd[1]: Finished Clean php session files.
+Jan  8 14:15:30 web01 systemd[1]: Started Session 393 of User lvance.
+Jan  8 14:17:01 web01 CRON[17526]: (root) CMD (   cd / && run-parts --report /etc/cron.hourly)
+Jan  8 14:20:10 web01 kernel: [1680610.959442] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.141 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=113 ID=57037 PROTO=TCP SPT=34590 DPT=445 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 14:39:01 web01 CRON[17545]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 14:39:04 web01 systemd[1]: Starting Clean php session files...
+Jan  8 14:39:04 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 14:39:04 web01 systemd[1]: Finished Clean php session files.
+Jan  8 14:44:19 web01 systemd[1]: Started Session 394 of User webdeploy.
+Jan  8 14:44:39 web01 systemd[1]: Reloading The PHP 8.1 FastCGI Process Manager...
+Jan  8 14:44:39 web01 systemd[1]: Reloaded The PHP 8.1 FastCGI Process Manager.
+Jan  8 14:44:55 web01 systemd[1]: session-394.scope: Deactivated successfully.
+Jan  8 14:45:46 web01 kernel: [1682146.792428] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.91 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=241 ID=1358 PROTO=TCP SPT=33320 DPT=2323 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 15:02:12 web01 systemd[1]: session-393.scope: Deactivated successfully.
+Jan  8 15:09:01 web01 CRON[17645]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 15:09:14 web01 systemd[1]: Starting Clean php session files...
+Jan  8 15:09:15 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 15:09:15 web01 systemd[1]: Finished Clean php session files.
+Jan  8 15:10:38 web01 systemd[1]: Starting Certbot...
+Jan  8 15:10:40 web01 systemd[1]: certbot.service: Deactivated successfully.
+Jan  8 15:10:40 web01 systemd[1]: Finished Certbot.
+Jan  8 15:17:01 web01 CRON[17707]: (root) CMD (   cd / && run-parts --report /etc/cron.hourly)
+Jan  8 15:20:41 web01 systemd[1]: Started Session 395 of User mokafor.
+Jan  8 15:36:11 web01 kernel: [1685171.570594] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.58 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=44 ID=51657 PROTO=TCP SPT=41714 DPT=8080 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 15:38:58 web01 kernel: [1685338.149739] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.53 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=236 ID=48162 PROTO=TCP SPT=50618 DPT=25 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 15:39:01 web01 CRON[17829]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 15:39:16 web01 systemd[1]: Starting Clean php session files...
+Jan  8 15:39:17 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 15:39:17 web01 systemd[1]: Finished Clean php session files.
+Jan  8 15:48:55 web01 kernel: [1685935.504949] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.117 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=53 ID=39045 PROTO=TCP SPT=43760 DPT=5900 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 16:05:44 web01 systemd[1]: Starting Message of the Day...
+Jan  8 16:05:44 web01 systemd[1]: motd-news.service: Deactivated successfully.
+Jan  8 16:05:44 web01 systemd[1]: Finished Message of the Day.
+Jan  8 16:05:44 web01 kernel: [1686944.670840] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.52 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=44 ID=3280 PROTO=TCP SPT=42629 DPT=5900 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 16:09:01 web01 CRON[17923]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 16:09:38 web01 systemd[1]: Starting Clean php session files...
+Jan  8 16:09:38 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 16:09:38 web01 systemd[1]: Finished Clean php session files.
+Jan  8 16:15:21 web01 kernel: [1687521.521668] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.33 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=44 ID=8211 PROTO=TCP SPT=46983 DPT=5900 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 16:17:01 web01 CRON[17995]: (root) CMD (   cd / && run-parts --report /etc/cron.hourly)
+Jan  8 16:17:03 web01 kernel: [1687623.530957] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.146 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=52 ID=63729 PROTO=TCP SPT=41184 DPT=6379 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 16:20:55 web01 systemd[1]: Started Session 396 of User webdeploy.
+Jan  8 16:21:15 web01 systemd[1]: Reloading The PHP 8.1 FastCGI Process Manager...
+Jan  8 16:21:15 web01 systemd[1]: Reloaded The PHP 8.1 FastCGI Process Manager.
+Jan  8 16:21:30 web01 systemd[1]: session-396.scope: Deactivated successfully.
+Jan  8 16:30:52 web01 kernel: [1688452.795143] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.18 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=44 ID=3054 PROTO=TCP SPT=49719 DPT=5555 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 16:36:17 web01 kernel: [1688777.353264] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.58 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=44 ID=35249 PROTO=TCP SPT=45634 DPT=1433 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 16:39:01 web01 CRON[18025]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 16:39:16 web01 systemd[1]: Starting Clean php session files...
+Jan  8 16:39:16 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 16:39:16 web01 systemd[1]: Finished Clean php session files.
+Jan  8 16:43:55 web01 kernel: [1689235.074657] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.48 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=53 ID=64150 PROTO=TCP SPT=41337 DPT=445 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 16:48:27 web01 systemd[1]: session-395.scope: Deactivated successfully.
+Jan  8 16:56:53 web01 kernel: [1690013.507809] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.249 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=53 ID=61412 PROTO=TCP SPT=45785 DPT=6379 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 17:07:50 web01 kernel: [1690670.796507] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.63 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=236 ID=62750 PROTO=TCP SPT=47720 DPT=3306 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 17:09:01 web01 CRON[18051]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 17:09:35 web01 systemd[1]: Starting Clean php session files...
+Jan  8 17:09:36 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 17:09:36 web01 systemd[1]: Finished Clean php session files.
+Jan  8 17:12:40 web01 systemd[1]: Started Session 397 of User tbrandt.
+Jan  8 17:17:01 web01 CRON[18089]: (root) CMD (   cd / && run-parts --report /etc/cron.hourly)
+Jan  8 17:17:11 web01 kernel: [1691231.455170] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.247 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=44 ID=64139 PROTO=TCP SPT=52431 DPT=5555 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 17:20:05 web01 systemd[1]: session-397.scope: Deactivated successfully.
+Jan  8 17:27:02 web01 kernel: [1691822.983459] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.79 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=241 ID=2224 PROTO=TCP SPT=38649 DPT=25 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 17:31:53 web01 kernel: [1692113.148447] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.117 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=53 ID=5164 PROTO=TCP SPT=34163 DPT=8443 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 17:32:24 web01 kernel: [1692144.233387] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.169 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=53 ID=60071 PROTO=TCP SPT=60198 DPT=81 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 17:39:01 web01 CRON[18233]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 17:39:22 web01 systemd[1]: Starting Clean php session files...
+Jan  8 17:39:22 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 17:39:22 web01 systemd[1]: Finished Clean php session files.
+Jan  8 17:42:38 web01 kernel: [1692758.076725] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.3 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=52 ID=27070 PROTO=TCP SPT=52751 DPT=81 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 17:44:24 web01 kernel: [1692864.979791] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.122 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=52 ID=14467 PROTO=TCP SPT=39611 DPT=445 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 17:58:44 web01 kernel: [1693724.476426] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.175 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=113 ID=38345 PROTO=TCP SPT=39977 DPT=21 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 17:59:04 web01 kernel: [1693744.739753] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.117 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=49 ID=7132 PROTO=TCP SPT=54598 DPT=23 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 18:09:01 web01 CRON[18242]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 18:09:13 web01 systemd[1]: Starting Clean php session files...
+Jan  8 18:09:14 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 18:09:14 web01 systemd[1]: Finished Clean php session files.
+Jan  8 18:17:01 web01 CRON[18260]: (root) CMD (   cd / && run-parts --report /etc/cron.hourly)
+Jan  8 18:32:30 web01 kernel: [1695750.863014] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.21 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=47 ID=25458 PROTO=TCP SPT=46466 DPT=445 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 18:35:08 web01 kernel: [1695908.617069] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.58 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=44 ID=57901 PROTO=TCP SPT=56593 DPT=21 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 18:38:13 web01 kernel: [1696093.743265] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.184 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=241 ID=16484 PROTO=TCP SPT=48742 DPT=5555 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 18:39:01 web01 CRON[18268]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 18:39:08 web01 systemd[1]: Starting Clean php session files...
+Jan  8 18:39:08 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 18:39:08 web01 systemd[1]: Finished Clean php session files.
+Jan  8 19:09:01 web01 CRON[18438]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 19:09:21 web01 systemd[1]: Starting Clean php session files...
+Jan  8 19:09:22 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 19:09:22 web01 systemd[1]: Finished Clean php session files.
+Jan  8 19:17:01 web01 CRON[18443]: (root) CMD (   cd / && run-parts --report /etc/cron.hourly)
+Jan  8 19:21:27 web01 kernel: [1698687.298150] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.18 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=44 ID=21755 PROTO=TCP SPT=45387 DPT=23 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 19:31:59 web01 kernel: [1699319.476721] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.109 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=52 ID=35061 PROTO=TCP SPT=54408 DPT=3389 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 19:39:01 web01 CRON[18559]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 19:39:26 web01 systemd[1]: Starting Clean php session files...
+Jan  8 19:39:26 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 19:39:26 web01 systemd[1]: Finished Clean php session files.
+Jan  8 19:42:16 web01 kernel: [1699936.090879] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.118 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=47 ID=42114 PROTO=TCP SPT=40616 DPT=23 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 19:56:12 web01 kernel: [1700772.478342] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.170 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=44 ID=56719 PROTO=TCP SPT=41739 DPT=25 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 19:59:29 web01 kernel: [1700969.218416] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.84 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=49 ID=51387 PROTO=TCP SPT=44582 DPT=5555 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 20:09:01 web01 CRON[18659]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 20:09:28 web01 systemd[1]: Starting Clean php session files...
+Jan  8 20:09:28 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 20:09:28 web01 systemd[1]: Finished Clean php session files.
+Jan  8 20:13:51 web01 kernel: [1701831.300571] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.169 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=53 ID=6476 PROTO=TCP SPT=43380 DPT=5900 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 20:14:35 web01 kernel: [1701875.880308] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.214 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=53 ID=49486 PROTO=TCP SPT=48192 DPT=6379 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 20:17:01 web01 CRON[18670]: (root) CMD (   cd / && run-parts --report /etc/cron.hourly)
+Jan  8 20:29:23 web01 kernel: [1702763.360326] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.15 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=44 ID=14367 PROTO=TCP SPT=46231 DPT=25 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 20:33:46 web01 kernel: [1703026.011309] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.79 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=241 ID=5560 PROTO=TCP SPT=41708 DPT=6379 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 20:35:07 web01 kernel: [1703107.080146] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.114 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=47 ID=63121 PROTO=TCP SPT=44290 DPT=6379 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 20:39:01 web01 CRON[18773]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 20:39:17 web01 systemd[1]: Starting Clean php session files...
+Jan  8 20:39:17 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 20:39:17 web01 systemd[1]: Finished Clean php session files.
+Jan  8 20:41:07 web01 kernel: [1703467.137000] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.97 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=49 ID=33866 PROTO=TCP SPT=47091 DPT=21 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 20:41:07 web01 kernel: [1703467.338849] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.97 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=49 ID=55947 PROTO=TCP SPT=38319 DPT=23 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 20:41:07 web01 kernel: [1703467.405521] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.97 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=49 ID=33672 PROTO=TCP SPT=49026 DPT=25 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 20:41:07 web01 kernel: [1703467.745941] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.97 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=49 ID=18969 PROTO=TCP SPT=60763 DPT=110 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 20:41:07 web01 kernel: [1703467.834179] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.97 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=49 ID=29082 PROTO=TCP SPT=41859 DPT=139 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 20:41:07 web01 kernel: [1703467.917981] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.97 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=49 ID=15899 PROTO=TCP SPT=43559 DPT=445 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 20:41:08 web01 kernel: [1703468.019840] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.97 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=49 ID=13546 PROTO=TCP SPT=53589 DPT=1433 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 20:41:08 web01 kernel: [1703468.153999] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.97 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=49 ID=59673 PROTO=TCP SPT=42498 DPT=3306 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 20:41:08 web01 kernel: [1703468.187171] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.97 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=49 ID=11390 PROTO=TCP SPT=57024 DPT=3389 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 20:41:08 web01 kernel: [1703468.422673] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.97 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=49 ID=60730 PROTO=TCP SPT=44901 DPT=5432 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 20:41:08 web01 kernel: [1703468.571393] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.97 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=49 ID=27048 PROTO=TCP SPT=45655 DPT=5900 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 20:41:08 web01 kernel: [1703468.875157] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.97 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=49 ID=62819 PROTO=TCP SPT=52801 DPT=6379 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 20:41:09 web01 kernel: [1703469.200133] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.97 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=49 ID=21532 PROTO=TCP SPT=45840 DPT=8080 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 20:41:09 web01 kernel: [1703469.222102] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.97 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=49 ID=58521 PROTO=TCP SPT=58374 DPT=8443 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 20:41:09 web01 kernel: [1703469.513829] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.97 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=49 ID=22278 PROTO=TCP SPT=42547 DPT=9200 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 20:41:09 web01 kernel: [1703469.755362] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.97 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=49 ID=22450 PROTO=TCP SPT=46238 DPT=27017 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 20:47:16 web01 kernel: [1703836.442793] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.199 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=52 ID=19938 PROTO=TCP SPT=58335 DPT=3389 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 20:51:10 web01 kernel: [1704070.230079] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.23 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=47 ID=9307 PROTO=TCP SPT=46185 DPT=445 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 20:52:19 web01 kernel: [1704139.481464] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.250 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=44 ID=63408 PROTO=TCP SPT=47730 DPT=445 WINDOW=29200 RES=0x00 SYN URGP=0
+Jan  8 21:03:53 web01 kernel: [1704833.905411] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.79 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=53 ID=36019 PROTO=TCP SPT=40633 DPT=1433 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 21:07:01 web01 kernel: [1705021.987857] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.83 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=53 ID=50016 PROTO=TCP SPT=45546 DPT=6379 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 21:09:01 web01 CRON[18962]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 21:09:36 web01 systemd[1]: Starting Clean php session files...
+Jan  8 21:09:37 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 21:09:37 web01 systemd[1]: Finished Clean php session files.
+Jan  8 21:17:01 web01 CRON[18990]: (root) CMD (   cd / && run-parts --report /etc/cron.hourly)
+Jan  8 21:36:36 web01 kernel: [1706796.456384] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.117 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=49 ID=27883 PROTO=TCP SPT=56870 DPT=2323 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 21:38:59 web01 kernel: [1706939.596417] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.207 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=49 ID=49812 PROTO=TCP SPT=53420 DPT=6379 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 21:39:01 web01 CRON[19856]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 21:39:34 web01 systemd[1]: Starting Clean php session files...
+Jan  8 21:39:34 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 21:39:34 web01 systemd[1]: Finished Clean php session files.
+Jan  8 21:40:20 web01 kernel: [1707020.734041] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.21 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=47 ID=60950 PROTO=TCP SPT=50575 DPT=81 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 21:43:14 web01 kernel: [1707194.008215] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.115 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=49 ID=44924 PROTO=TCP SPT=33253 DPT=2323 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 21:47:13 web01 systemd[1]: Started Session 398 of User webdeploy.
+Jan  8 21:47:49 web01 kernel: [1707469.174532] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.3 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=49 ID=57270 PROTO=TCP SPT=54340 DPT=23 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 22:05:10 web01 kernel: [1708510.703461] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=192.0.2.79 DST=10.20.4.15 LEN=40 TOS=0x00 PREC=0x00 TTL=241 ID=63042 PROTO=TCP SPT=57967 DPT=25 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 22:09:01 web01 CRON[20284]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 22:09:21 web01 systemd[1]: Starting Clean php session files...
+Jan  8 22:09:21 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 22:09:21 web01 systemd[1]: Finished Clean php session files.
+Jan  8 22:16:05 web01 systemd[1]: Started Session 399 of User root.
+Jan  8 22:17:01 web01 CRON[20308]: (root) CMD (   cd / && run-parts --report /etc/cron.hourly)
+Jan  8 22:17:40 web01 systemd[1]: session-398.scope: Deactivated successfully.
+Jan  8 22:23:32 web01 kernel: [1709612.778469] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.160 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=53 ID=14078 PROTO=TCP SPT=34348 DPT=21 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 22:38:36 web01 kernel: [1710516.654788] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.111 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=53 ID=24872 PROTO=TCP SPT=50693 DPT=2323 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 22:39:01 web01 CRON[20332]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 22:39:39 web01 systemd[1]: Starting Clean php session files...
+Jan  8 22:39:40 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 22:39:40 web01 systemd[1]: Finished Clean php session files.
+Jan  8 22:40:13 web01 kernel: [1710613.090973] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.83 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=53 ID=60152 PROTO=TCP SPT=36769 DPT=3306 WINDOW=14600 RES=0x00 SYN URGP=0
+Jan  8 22:44:02 web01 systemd[1]: session-399.scope: Deactivated successfully.
+Jan  8 23:02:52 web01 kernel: [1711972.141821] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.21 DST=10.20.4.15 LEN=60 TOS=0x00 PREC=0x00 TTL=47 ID=56655 PROTO=TCP SPT=49812 DPT=3389 WINDOW=1024 RES=0x00 SYN URGP=0
+Jan  8 23:09:01 web01 CRON[20388]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 23:09:19 web01 systemd[1]: Starting Clean php session files...
+Jan  8 23:09:19 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 23:09:19 web01 systemd[1]: Finished Clean php session files.
+Jan  8 23:17:01 web01 CRON[20548]: (root) CMD (   cd / && run-parts --report /etc/cron.hourly)
+Jan  8 23:39:01 web01 CRON[20575]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+Jan  8 23:39:26 web01 systemd[1]: Starting Clean php session files...
+Jan  8 23:39:26 web01 systemd[1]: phpsessionclean.service: Deactivated successfully.
+Jan  8 23:39:26 web01 systemd[1]: Finished Clean php session files.
+Jan  8 23:40:44 web01 kernel: [1714244.583534] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=203.0.113.52 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=44 ID=34112 PROTO=TCP SPT=57062 DPT=445 WINDOW=65535 RES=0x00 SYN URGP=0
+Jan  8 23:45:38 web01 kernel: [1714538.040015] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:3a:9c:11:52:54:00:d2:07:fe:08:00 SRC=198.51.100.146 DST=10.20.4.15 LEN=44 TOS=0x00 PREC=0x00 TTL=52 ID=51278 PROTO=TCP SPT=50050 DPT=2323 WINDOW=14600 RES=0x00 SYN URGP=0

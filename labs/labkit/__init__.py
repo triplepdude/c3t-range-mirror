@@ -1,4 +1,4 @@
-"""What the labs' build.py files share: a packet writer, log writers, a seeded cast of names.
+"""What the labs' build.py files share. Today that is one thing: pcap.py, a packet writer.
 
 Everything here is the standard library and nothing else, for two reasons. A lab's evidence
 has to be rebuildable on any machine that has this repository, byte for byte, years after

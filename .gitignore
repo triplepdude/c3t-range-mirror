@@ -9,6 +9,11 @@ AY27 Fall Practice Decks/
 # Except the poster frames a deck embeds for each YouTube clip: the range builds without
 # the network, so they ship with the lesson. `make posters` fills the folder.
 !content/posters/*.jpg
+# And a lab's evidence, which is whatever the lesson is about: a photo with its EXIF, a PDF
+# with something hidden in it. It is made by the lab's build.py and it is in git on purpose.
+!labs/**/*.jpg
+!labs/**/*.png
+!labs/**/*.pdf
 qa*/
 
 # Python

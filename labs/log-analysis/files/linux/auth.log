@@ -1,0 +1,1640 @@
+Jan  8 00:03:44 web01 sshd[13888]: Connection closed by 203.0.113.137 port 41738 [preauth]
+Jan  8 00:09:01 web01 CRON[13917]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 00:09:02 web01 CRON[13917]: pam_unix(cron:session): session closed for user root
+Jan  8 00:15:29 web01 sshd[13946]: Invalid user www from 198.51.100.213 port 57733
+Jan  8 00:15:31 web01 sshd[13946]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 00:15:31 web01 sshd[13946]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.213 
+Jan  8 00:15:33 web01 sshd[13946]: Failed password for invalid user www from 198.51.100.213 port 57733 ssh2
+Jan  8 00:15:33 web01 sshd[13946]: Received disconnect from 198.51.100.213 port 57733:11: Bye Bye [preauth]
+Jan  8 00:15:33 web01 sshd[13946]: Disconnected from invalid user www 198.51.100.213 port 57733 [preauth]
+Jan  8 00:15:42 web01 sshd[13976]: Invalid user nagios from 198.51.100.213 port 36097
+Jan  8 00:15:44 web01 sshd[13976]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 00:15:44 web01 sshd[13976]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.213 
+Jan  8 00:15:46 web01 sshd[13976]: Failed password for invalid user nagios from 198.51.100.213 port 36097 ssh2
+Jan  8 00:15:48 web01 sshd[13976]: message repeated 1 times: [ Failed password for invalid user nagios from 198.51.100.213 port 36097 ssh2]
+Jan  8 00:15:48 web01 sshd[13976]: Received disconnect from 198.51.100.213 port 36097:11: Bye Bye [preauth]
+Jan  8 00:15:48 web01 sshd[13976]: Disconnected from invalid user nagios 198.51.100.213 port 36097 [preauth]
+Jan  8 00:15:48 web01 sshd[13976]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.213 
+Jan  8 00:15:57 web01 sshd[13993]: Invalid user pi from 198.51.100.213 port 51333
+Jan  8 00:15:59 web01 sshd[13993]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 00:15:59 web01 sshd[13993]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.213 
+Jan  8 00:16:01 web01 sshd[13993]: Failed password for invalid user pi from 198.51.100.213 port 51333 ssh2
+Jan  8 00:16:02 web01 sshd[13993]: Connection closed by invalid user pi 198.51.100.213 port 51333 [preauth]
+Jan  8 00:16:15 web01 sshd[13997]: Invalid user debian from 198.51.100.213 port 40018
+Jan  8 00:16:17 web01 sshd[13997]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 00:16:17 web01 sshd[13997]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.213 
+Jan  8 00:16:19 web01 sshd[13997]: Failed password for invalid user debian from 198.51.100.213 port 40018 ssh2
+Jan  8 00:16:19 web01 sshd[13997]: Received disconnect from 198.51.100.213 port 40018:11: Bye Bye [preauth]
+Jan  8 00:16:19 web01 sshd[13997]: Disconnected from invalid user debian 198.51.100.213 port 40018 [preauth]
+Jan  8 00:17:01 web01 CRON[14020]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 00:17:02 web01 CRON[14020]: pam_unix(cron:session): session closed for user root
+Jan  8 00:20:39 web01 sshd[14033]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.209  user=root
+Jan  8 00:20:42 web01 sshd[14033]: Failed password for root from 192.0.2.209 port 37620 ssh2
+Jan  8 00:20:42 web01 sshd[14033]: Connection closed by authenticating user root 192.0.2.209 port 37620 [preauth]
+Jan  8 00:21:10 web01 sshd[14044]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.209  user=root
+Jan  8 00:21:13 web01 sshd[14044]: Failed password for root from 192.0.2.209 port 40642 ssh2
+Jan  8 00:21:14 web01 sshd[14044]: Connection closed by authenticating user root 192.0.2.209 port 40642 [preauth]
+Jan  8 00:22:40 web01 sshd[14063]: Invalid user hadoop from 192.0.2.171 port 41591
+Jan  8 00:22:43 web01 sshd[14063]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 00:22:43 web01 sshd[14063]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.171 
+Jan  8 00:22:45 web01 sshd[14091]: Invalid user postgres from 192.0.2.171 port 32771
+Jan  8 00:22:46 web01 sshd[14063]: Failed password for invalid user hadoop from 192.0.2.171 port 41591 ssh2
+Jan  8 00:22:47 web01 sshd[14091]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 00:22:47 web01 sshd[14091]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.171 
+Jan  8 00:22:50 web01 sshd[14091]: Failed password for invalid user postgres from 192.0.2.171 port 32771 ssh2
+Jan  8 00:22:51 web01 sshd[14063]: message repeated 2 times: [ Failed password for invalid user hadoop from 192.0.2.171 port 41591 ssh2]
+Jan  8 00:22:52 web01 sshd[14063]: Connection closed by invalid user hadoop 192.0.2.171 port 41591 [preauth]
+Jan  8 00:22:52 web01 sshd[14063]: PAM 2 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.171 
+Jan  8 00:22:52 web01 sshd[14091]: message repeated 1 times: [ Failed password for invalid user postgres from 192.0.2.171 port 32771 ssh2]
+Jan  8 00:22:53 web01 sshd[14091]: Connection closed by invalid user postgres 192.0.2.171 port 32771 [preauth]
+Jan  8 00:22:53 web01 sshd[14091]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.171 
+Jan  8 00:23:01 web01 sshd[14103]: Invalid user steam from 192.0.2.171 port 44527
+Jan  8 00:23:03 web01 sshd[14103]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 00:23:03 web01 sshd[14103]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.171 
+Jan  8 00:23:05 web01 sshd[14103]: Failed password for invalid user steam from 192.0.2.171 port 44527 ssh2
+Jan  8 00:23:05 web01 sshd[14103]: Received disconnect from 192.0.2.171 port 44527:11: Bye Bye [preauth]
+Jan  8 00:23:05 web01 sshd[14103]: Disconnected from invalid user steam 192.0.2.171 port 44527 [preauth]
+Jan  8 00:25:20 web01 sshd[14123]: banner exchange: Connection from 203.0.113.37 port 55626: invalid format
+Jan  8 00:26:20 web01 sshd[14139]: banner exchange: Connection from 192.0.2.3 port 43559: invalid format
+Jan  8 00:39:01 web01 CRON[14166]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 00:39:02 web01 CRON[14166]: pam_unix(cron:session): session closed for user root
+Jan  8 00:44:08 web01 sshd[14196]: Invalid user pi from 203.0.113.184 port 35680
+Jan  8 00:44:10 web01 sshd[14196]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 00:44:10 web01 sshd[14196]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.184 
+Jan  8 00:44:12 web01 sshd[14196]: Failed password for invalid user pi from 203.0.113.184 port 35680 ssh2
+Jan  8 00:44:14 web01 sshd[14196]: message repeated 1 times: [ Failed password for invalid user pi from 203.0.113.184 port 35680 ssh2]
+Jan  8 00:44:14 web01 sshd[14196]: Connection closed by invalid user pi 203.0.113.184 port 35680 [preauth]
+Jan  8 00:44:14 web01 sshd[14196]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.184 
+Jan  8 00:44:27 web01 sshd[14201]: Invalid user pi from 203.0.113.184 port 50379
+Jan  8 00:44:29 web01 sshd[14201]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 00:44:29 web01 sshd[14201]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.184 
+Jan  8 00:44:32 web01 sshd[14201]: Failed password for invalid user pi from 203.0.113.184 port 50379 ssh2
+Jan  8 00:44:37 web01 sshd[14201]: message repeated 2 times: [ Failed password for invalid user pi from 203.0.113.184 port 50379 ssh2]
+Jan  8 00:44:38 web01 sshd[14201]: Connection closed by invalid user pi 203.0.113.184 port 50379 [preauth]
+Jan  8 00:44:38 web01 sshd[14201]: PAM 2 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.184 
+Jan  8 00:44:45 web01 sshd[14231]: Invalid user oracle from 203.0.113.184 port 58017
+Jan  8 00:44:48 web01 sshd[14231]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 00:44:48 web01 sshd[14231]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.184 
+Jan  8 00:44:51 web01 sshd[14231]: Failed password for invalid user oracle from 203.0.113.184 port 58017 ssh2
+Jan  8 00:44:51 web01 sshd[14231]: Connection closed by invalid user oracle 203.0.113.184 port 58017 [preauth]
+Jan  8 00:47:15 web01 sshd[14244]: Invalid user guest from 203.0.113.118 port 53950
+Jan  8 00:47:18 web01 sshd[14244]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 00:47:18 web01 sshd[14244]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.118 
+Jan  8 00:47:20 web01 sshd[14244]: Failed password for invalid user guest from 203.0.113.118 port 53950 ssh2
+Jan  8 00:47:21 web01 sshd[14244]: Received disconnect from 203.0.113.118 port 53950:11: Bye Bye [preauth]
+Jan  8 00:47:21 web01 sshd[14244]: Disconnected from invalid user guest 203.0.113.118 port 53950 [preauth]
+Jan  8 00:53:08 web01 sshd[14269]: Connection reset by 192.0.2.50 port 45843 [preauth]
+Jan  8 00:57:53 web01 sshd[14285]: Invalid user debian from 192.0.2.93 port 43426
+Jan  8 00:57:55 web01 sshd[14285]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 00:57:55 web01 sshd[14285]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.93 
+Jan  8 00:57:58 web01 sshd[14285]: Failed password for invalid user debian from 192.0.2.93 port 43426 ssh2
+Jan  8 00:57:58 web01 sshd[14296]: Invalid user test from 192.0.2.93 port 42627
+Jan  8 00:57:58 web01 sshd[14285]: Connection closed by invalid user debian 192.0.2.93 port 43426 [preauth]
+Jan  8 00:58:00 web01 sshd[14296]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 00:58:00 web01 sshd[14296]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.93 
+Jan  8 00:58:02 web01 sshd[14296]: Failed password for invalid user test from 192.0.2.93 port 42627 ssh2
+Jan  8 00:58:04 web01 sshd[14296]: message repeated 1 times: [ Failed password for invalid user test from 192.0.2.93 port 42627 ssh2]
+Jan  8 00:58:05 web01 sshd[14296]: Received disconnect from 192.0.2.93 port 42627:11: Bye Bye [preauth]
+Jan  8 00:58:05 web01 sshd[14296]: Disconnected from invalid user test 192.0.2.93 port 42627 [preauth]
+Jan  8 00:58:05 web01 sshd[14296]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.93 
+Jan  8 00:58:15 web01 sshd[14324]: Invalid user guest from 192.0.2.93 port 56551
+Jan  8 00:58:17 web01 sshd[14324]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 00:58:17 web01 sshd[14324]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.93 
+Jan  8 00:58:19 web01 sshd[14324]: Failed password for invalid user guest from 192.0.2.93 port 56551 ssh2
+Jan  8 00:58:21 web01 sshd[14324]: message repeated 1 times: [ Failed password for invalid user guest from 192.0.2.93 port 56551 ssh2]
+Jan  8 00:58:21 web01 sshd[14324]: Connection closed by invalid user guest 192.0.2.93 port 56551 [preauth]
+Jan  8 00:58:21 web01 sshd[14324]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.93 
+Jan  8 01:00:36 web01 sshd[14345]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.79  user=root
+Jan  8 01:00:38 web01 sshd[14345]: Failed password for root from 192.0.2.79 port 32882 ssh2
+Jan  8 01:00:41 web01 sshd[14345]: message repeated 1 times: [ Failed password for root from 192.0.2.79 port 32882 ssh2]
+Jan  8 01:00:42 web01 sshd[14345]: Connection closed by authenticating user root 192.0.2.79 port 32882 [preauth]
+Jan  8 01:00:42 web01 sshd[14345]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.79  user=root
+Jan  8 01:00:44 web01 sshd[14353]: Invalid user deploy from 192.0.2.79 port 42431
+Jan  8 01:00:47 web01 sshd[14353]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 01:00:47 web01 sshd[14353]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.79 
+Jan  8 01:00:49 web01 sshd[14353]: Failed password for invalid user deploy from 192.0.2.79 port 42431 ssh2
+Jan  8 01:00:50 web01 sshd[14353]: Received disconnect from 192.0.2.79 port 42431:11: Bye Bye [preauth]
+Jan  8 01:00:50 web01 sshd[14353]: Disconnected from invalid user deploy 192.0.2.79 port 42431 [preauth]
+Jan  8 01:08:12 web01 sshd[14374]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.214  user=root
+Jan  8 01:08:15 web01 sshd[14374]: Failed password for root from 192.0.2.214 port 60165 ssh2
+Jan  8 01:08:17 web01 sshd[14374]: message repeated 1 times: [ Failed password for root from 192.0.2.214 port 60165 ssh2]
+Jan  8 01:08:18 web01 sshd[14374]: Received disconnect from 192.0.2.214 port 60165:11: Bye Bye [preauth]
+Jan  8 01:08:18 web01 sshd[14374]: Disconnected from authenticating user root 192.0.2.214 port 60165 [preauth]
+Jan  8 01:08:18 web01 sshd[14374]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.214  user=root
+Jan  8 01:09:01 web01 CRON[14392]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 01:09:03 web01 CRON[14392]: pam_unix(cron:session): session closed for user root
+Jan  8 01:11:16 web01 sshd[14410]: Connection reset by 203.0.113.102 port 56008 [preauth]
+Jan  8 01:17:00 web01 sshd[14430]: Invalid user tomcat from 203.0.113.165 port 60141
+Jan  8 01:17:01 web01 CRON[14452]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 01:17:01 web01 CRON[14452]: pam_unix(cron:session): session closed for user root
+Jan  8 01:17:02 web01 sshd[14430]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 01:17:02 web01 sshd[14430]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.165 
+Jan  8 01:17:04 web01 sshd[14430]: Failed password for invalid user tomcat from 203.0.113.165 port 60141 ssh2
+Jan  8 01:17:04 web01 sshd[14430]: Connection closed by invalid user tomcat 203.0.113.165 port 60141 [preauth]
+Jan  8 01:17:11 web01 sshd[14468]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.165  user=root
+Jan  8 01:17:13 web01 sshd[14468]: Failed password for root from 203.0.113.165 port 46618 ssh2
+Jan  8 01:17:13 web01 sshd[14468]: Received disconnect from 203.0.113.165 port 46618:11: Bye Bye [preauth]
+Jan  8 01:17:13 web01 sshd[14468]: Disconnected from authenticating user root 203.0.113.165 port 46618 [preauth]
+Jan  8 01:17:18 web01 sshd[14498]: Invalid user admin from 203.0.113.165 port 57912
+Jan  8 01:17:21 web01 sshd[14498]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 01:17:21 web01 sshd[14498]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.165 
+Jan  8 01:17:23 web01 sshd[14498]: Failed password for invalid user admin from 203.0.113.165 port 57912 ssh2
+Jan  8 01:17:23 web01 sshd[14498]: Connection closed by invalid user admin 203.0.113.165 port 57912 [preauth]
+Jan  8 01:30:01 web01 CRON[14516]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 01:30:01 web01 CRON[14516]: pam_unix(cron:session): session closed for user root
+Jan  8 01:32:37 web01 sshd[14526]: Unable to negotiate with 198.51.100.43 port 36860: no matching key exchange method found. Their offer: diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha1,diffie-hellman-group1-sha1 [preauth]
+Jan  8 01:35:28 web01 sshd[14539]: Invalid user guest from 203.0.113.48 port 58439
+Jan  8 01:35:30 web01 sshd[14539]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 01:35:30 web01 sshd[14539]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.48 
+Jan  8 01:35:32 web01 sshd[14539]: Failed password for invalid user guest from 203.0.113.48 port 58439 ssh2
+Jan  8 01:35:36 web01 sshd[14539]: message repeated 2 times: [ Failed password for invalid user guest from 203.0.113.48 port 58439 ssh2]
+Jan  8 01:35:37 web01 sshd[14539]: Connection closed by invalid user guest 203.0.113.48 port 58439 [preauth]
+Jan  8 01:35:37 web01 sshd[14539]: PAM 2 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.48 
+Jan  8 01:39:01 web01 CRON[14556]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 01:39:01 web01 CRON[14556]: pam_unix(cron:session): session closed for user root
+Jan  8 01:40:11 web01 sshd[14574]: Invalid user deploy from 198.51.100.175 port 50448
+Jan  8 01:40:13 web01 sshd[14574]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 01:40:13 web01 sshd[14574]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.175 
+Jan  8 01:40:15 web01 sshd[14574]: Failed password for invalid user deploy from 198.51.100.175 port 50448 ssh2
+Jan  8 01:40:19 web01 sshd[14574]: message repeated 2 times: [ Failed password for invalid user deploy from 198.51.100.175 port 50448 ssh2]
+Jan  8 01:40:19 web01 sshd[14574]: Connection closed by invalid user deploy 198.51.100.175 port 50448 [preauth]
+Jan  8 01:40:19 web01 sshd[14574]: PAM 2 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.175 
+Jan  8 01:40:21 web01 sshd[14582]: Invalid user www from 198.51.100.175 port 33958
+Jan  8 01:40:23 web01 sshd[14582]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 01:40:23 web01 sshd[14582]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.175 
+Jan  8 01:40:25 web01 sshd[14582]: Failed password for invalid user www from 198.51.100.175 port 33958 ssh2
+Jan  8 01:40:26 web01 sshd[14582]: Received disconnect from 198.51.100.175 port 33958:11: Bye Bye [preauth]
+Jan  8 01:40:26 web01 sshd[14582]: Disconnected from invalid user www 198.51.100.175 port 33958 [preauth]
+Jan  8 01:40:58 web01 sshd[14588]: Invalid user steam from 198.51.100.175 port 58306
+Jan  8 01:41:00 web01 sshd[14588]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 01:41:00 web01 sshd[14588]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.175 
+Jan  8 01:41:03 web01 sshd[14588]: Failed password for invalid user steam from 198.51.100.175 port 58306 ssh2
+Jan  8 01:41:03 web01 sshd[14588]: Received disconnect from 198.51.100.175 port 58306:11: Bye Bye [preauth]
+Jan  8 01:41:03 web01 sshd[14588]: Disconnected from invalid user steam 198.51.100.175 port 58306 [preauth]
+Jan  8 01:41:36 web01 sshd[14593]: Invalid user tomcat from 198.51.100.175 port 43633
+Jan  8 01:41:37 web01 sshd[14593]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 01:41:37 web01 sshd[14593]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.175 
+Jan  8 01:41:39 web01 sshd[14593]: Failed password for invalid user tomcat from 198.51.100.175 port 43633 ssh2
+Jan  8 01:41:40 web01 sshd[14593]: Connection closed by invalid user tomcat 198.51.100.175 port 43633 [preauth]
+Jan  8 01:42:16 web01 sshd[14608]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.248  user=root
+Jan  8 01:42:18 web01 sshd[14608]: Failed password for root from 192.0.2.248 port 36655 ssh2
+Jan  8 01:42:20 web01 sshd[14608]: message repeated 1 times: [ Failed password for root from 192.0.2.248 port 36655 ssh2]
+Jan  8 01:42:21 web01 sshd[14608]: Connection closed by authenticating user root 192.0.2.248 port 36655 [preauth]
+Jan  8 01:42:21 web01 sshd[14608]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.248  user=root
+Jan  8 01:58:33 web01 sshd[14616]: Unable to negotiate with 198.51.100.68 port 37258: no matching key exchange method found. Their offer: diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha1,diffie-hellman-group1-sha1 [preauth]
+Jan  8 01:59:19 web01 sshd[14627]: Connection closed by 192.0.2.87 port 44766 [preauth]
+Jan  8 02:09:01 web01 CRON[14636]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 02:09:01 web01 CRON[14636]: pam_unix(cron:session): session closed for user root
+Jan  8 02:11:53 web01 sshd[14659]: Invalid user oracle from 198.51.100.144 port 44605
+Jan  8 02:11:56 web01 sshd[14659]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 02:11:56 web01 sshd[14659]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.144 
+Jan  8 02:11:59 web01 sshd[14659]: Failed password for invalid user oracle from 198.51.100.144 port 44605 ssh2
+Jan  8 02:12:02 web01 sshd[14659]: message repeated 1 times: [ Failed password for invalid user oracle from 198.51.100.144 port 44605 ssh2]
+Jan  8 02:12:03 web01 sshd[14659]: Connection closed by invalid user oracle 198.51.100.144 port 44605 [preauth]
+Jan  8 02:12:03 web01 sshd[14659]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.144 
+Jan  8 02:17:01 web01 CRON[14663]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 02:17:01 web01 CRON[14663]: pam_unix(cron:session): session closed for user root
+Jan  8 02:18:43 web01 sshd[14690]: Unable to negotiate with 198.51.100.70 port 36443: no matching key exchange method found. Their offer: diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha1,diffie-hellman-group1-sha1 [preauth]
+Jan  8 02:22:13 web01 sshd[14695]: Invalid user vagrant from 192.0.2.226 port 39633
+Jan  8 02:22:15 web01 sshd[14695]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 02:22:15 web01 sshd[14695]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.226 
+Jan  8 02:22:17 web01 sshd[14695]: Failed password for invalid user vagrant from 192.0.2.226 port 39633 ssh2
+Jan  8 02:22:17 web01 sshd[14695]: Connection closed by invalid user vagrant 192.0.2.226 port 39633 [preauth]
+Jan  8 02:22:47 web01 sshd[14725]: Invalid user nagios from 192.0.2.226 port 58472
+Jan  8 02:22:50 web01 sshd[14725]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 02:22:50 web01 sshd[14725]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.226 
+Jan  8 02:22:53 web01 sshd[14725]: Failed password for invalid user nagios from 192.0.2.226 port 58472 ssh2
+Jan  8 02:22:53 web01 sshd[14725]: Connection closed by invalid user nagios 192.0.2.226 port 58472 [preauth]
+Jan  8 02:23:25 web01 sshd[14732]: Invalid user ftpuser from 203.0.113.199 port 35142
+Jan  8 02:23:25 web01 sshd[14745]: Invalid user nagios from 192.0.2.226 port 55826
+Jan  8 02:23:27 web01 sshd[14732]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 02:23:27 web01 sshd[14732]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.199 
+Jan  8 02:23:27 web01 sshd[14745]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 02:23:27 web01 sshd[14745]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.226 
+Jan  8 02:23:29 web01 sshd[14732]: Failed password for invalid user ftpuser from 203.0.113.199 port 35142 ssh2
+Jan  8 02:23:29 web01 sshd[14745]: Failed password for invalid user nagios from 192.0.2.226 port 55826 ssh2
+Jan  8 02:23:29 web01 sshd[14732]: Connection closed by invalid user ftpuser 203.0.113.199 port 35142 [preauth]
+Jan  8 02:23:32 web01 sshd[14745]: message repeated 1 times: [ Failed password for invalid user nagios from 192.0.2.226 port 55826 ssh2]
+Jan  8 02:23:32 web01 sshd[14745]: Connection closed by invalid user nagios 192.0.2.226 port 55826 [preauth]
+Jan  8 02:23:32 web01 sshd[14745]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.226 
+Jan  8 02:23:44 web01 sshd[14775]: Invalid user support from 203.0.113.199 port 39213
+Jan  8 02:23:45 web01 sshd[14775]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 02:23:45 web01 sshd[14775]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.199 
+Jan  8 02:23:47 web01 sshd[14775]: Failed password for invalid user support from 203.0.113.199 port 39213 ssh2
+Jan  8 02:23:48 web01 sshd[14775]: Received disconnect from 203.0.113.199 port 39213:11: Bye Bye [preauth]
+Jan  8 02:23:48 web01 sshd[14775]: Disconnected from invalid user support 203.0.113.199 port 39213 [preauth]
+Jan  8 02:39:01 web01 CRON[14800]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 02:39:01 web01 CRON[14800]: pam_unix(cron:session): session closed for user root
+Jan  8 02:57:50 web01 sshd[14816]: Invalid user test from 203.0.113.173 port 50280
+Jan  8 02:57:53 web01 sshd[14816]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 02:57:53 web01 sshd[14816]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.173 
+Jan  8 02:57:56 web01 sshd[14816]: Failed password for invalid user test from 203.0.113.173 port 50280 ssh2
+Jan  8 02:57:56 web01 sshd[14816]: Connection closed by invalid user test 203.0.113.173 port 50280 [preauth]
+Jan  8 03:02:10 web01 sshd[14829]: Invalid user minecraft from 203.0.113.122 port 47101
+Jan  8 03:02:12 web01 sshd[14829]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 03:02:12 web01 sshd[14829]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.122 
+Jan  8 03:02:14 web01 sshd[14829]: Failed password for invalid user minecraft from 203.0.113.122 port 47101 ssh2
+Jan  8 03:02:15 web01 sshd[14829]: Connection closed by invalid user minecraft 203.0.113.122 port 47101 [preauth]
+Jan  8 03:02:42 web01 sshd[14849]: Invalid user git from 203.0.113.122 port 44650
+Jan  8 03:02:45 web01 sshd[14849]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 03:02:45 web01 sshd[14849]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.122 
+Jan  8 03:02:47 web01 sshd[14849]: Failed password for invalid user git from 203.0.113.122 port 44650 ssh2
+Jan  8 03:02:48 web01 sshd[14849]: Received disconnect from 203.0.113.122 port 44650:11: Bye Bye [preauth]
+Jan  8 03:02:48 web01 sshd[14849]: Disconnected from invalid user git 203.0.113.122 port 44650 [preauth]
+Jan  8 03:03:03 web01 sshd[14854]: Invalid user nagios from 203.0.113.122 port 39770
+Jan  8 03:03:05 web01 sshd[14854]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 03:03:05 web01 sshd[14854]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.122 
+Jan  8 03:03:08 web01 sshd[14854]: Failed password for invalid user nagios from 203.0.113.122 port 39770 ssh2
+Jan  8 03:03:08 web01 sshd[14854]: Received disconnect from 203.0.113.122 port 39770:11: Bye Bye [preauth]
+Jan  8 03:03:08 web01 sshd[14854]: Disconnected from invalid user nagios 203.0.113.122 port 39770 [preauth]
+Jan  8 03:05:37 web01 sshd[14879]: Invalid user guest from 192.0.2.162 port 41538
+Jan  8 03:05:40 web01 sshd[14879]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 03:05:40 web01 sshd[14879]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.162 
+Jan  8 03:05:43 web01 sshd[14879]: Failed password for invalid user guest from 192.0.2.162 port 41538 ssh2
+Jan  8 03:05:45 web01 sshd[14879]: message repeated 1 times: [ Failed password for invalid user guest from 192.0.2.162 port 41538 ssh2]
+Jan  8 03:05:46 web01 sshd[14879]: Connection closed by invalid user guest 192.0.2.162 port 41538 [preauth]
+Jan  8 03:05:46 web01 sshd[14879]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.162 
+Jan  8 03:09:01 web01 CRON[14895]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 03:09:03 web01 CRON[14895]: pam_unix(cron:session): session closed for user root
+Jan  8 03:10:24 web01 sshd[14902]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.166  user=root
+Jan  8 03:10:27 web01 sshd[14902]: Failed password for root from 192.0.2.166 port 37628 ssh2
+Jan  8 03:10:41 web01 sshd[14902]: message repeated 5 times: [ Failed password for root from 192.0.2.166 port 37628 ssh2]
+Jan  8 03:10:41 web01 sshd[14902]: error: maximum authentication attempts exceeded for root from 192.0.2.166 port 37628 ssh2 [preauth]
+Jan  8 03:10:41 web01 sshd[14902]: Disconnecting authenticating user root 192.0.2.166 port 37628: Too many authentication failures [preauth]
+Jan  8 03:10:41 web01 sshd[14902]: PAM 5 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.166  user=root
+Jan  8 03:10:41 web01 sshd[14902]: PAM service(sshd) ignoring max retries; 6 > 3
+Jan  8 03:10:47 web01 sshd[14910]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.166  user=root
+Jan  8 03:10:50 web01 sshd[14910]: Failed password for root from 192.0.2.166 port 36774 ssh2
+Jan  8 03:11:01 web01 sshd[14910]: message repeated 5 times: [ Failed password for root from 192.0.2.166 port 36774 ssh2]
+Jan  8 03:11:01 web01 sshd[14910]: error: maximum authentication attempts exceeded for root from 192.0.2.166 port 36774 ssh2 [preauth]
+Jan  8 03:11:01 web01 sshd[14910]: Disconnecting authenticating user root 192.0.2.166 port 36774: Too many authentication failures [preauth]
+Jan  8 03:11:01 web01 sshd[14910]: PAM 5 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.166  user=root
+Jan  8 03:11:01 web01 sshd[14910]: PAM service(sshd) ignoring max retries; 6 > 3
+Jan  8 03:11:03 web01 sshd[14937]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.166  user=root
+Jan  8 03:11:04 web01 sshd[14937]: Failed password for root from 192.0.2.166 port 46656 ssh2
+Jan  8 03:11:14 web01 sshd[14937]: message repeated 5 times: [ Failed password for root from 192.0.2.166 port 46656 ssh2]
+Jan  8 03:11:14 web01 sshd[14937]: error: maximum authentication attempts exceeded for root from 192.0.2.166 port 46656 ssh2 [preauth]
+Jan  8 03:11:14 web01 sshd[14937]: Disconnecting authenticating user root 192.0.2.166 port 46656: Too many authentication failures [preauth]
+Jan  8 03:11:14 web01 sshd[14937]: PAM 5 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.166  user=root
+Jan  8 03:11:14 web01 sshd[14937]: PAM service(sshd) ignoring max retries; 6 > 3
+Jan  8 03:11:20 web01 sshd[14959]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.166  user=root
+Jan  8 03:11:22 web01 sshd[14959]: Failed password for root from 192.0.2.166 port 37092 ssh2
+Jan  8 03:11:32 web01 sshd[14959]: message repeated 5 times: [ Failed password for root from 192.0.2.166 port 37092 ssh2]
+Jan  8 03:11:32 web01 sshd[14959]: error: maximum authentication attempts exceeded for root from 192.0.2.166 port 37092 ssh2 [preauth]
+Jan  8 03:11:32 web01 sshd[14959]: Disconnecting authenticating user root 192.0.2.166 port 37092: Too many authentication failures [preauth]
+Jan  8 03:11:32 web01 sshd[14959]: PAM 5 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.166  user=root
+Jan  8 03:11:32 web01 sshd[14959]: PAM service(sshd) ignoring max retries; 6 > 3
+Jan  8 03:11:41 web01 sshd[14973]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.166  user=root
+Jan  8 03:11:43 web01 sshd[14973]: Failed password for root from 192.0.2.166 port 49124 ssh2
+Jan  8 03:11:56 web01 sshd[14973]: message repeated 5 times: [ Failed password for root from 192.0.2.166 port 49124 ssh2]
+Jan  8 03:11:56 web01 sshd[14973]: error: maximum authentication attempts exceeded for root from 192.0.2.166 port 49124 ssh2 [preauth]
+Jan  8 03:11:56 web01 sshd[14973]: Disconnecting authenticating user root 192.0.2.166 port 49124: Too many authentication failures [preauth]
+Jan  8 03:11:56 web01 sshd[14973]: PAM 5 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.166  user=root
+Jan  8 03:11:56 web01 sshd[14973]: PAM service(sshd) ignoring max retries; 6 > 3
+Jan  8 03:11:56 web01 sshd[14995]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.166  user=root
+Jan  8 03:11:58 web01 sshd[14995]: Failed password for root from 192.0.2.166 port 35418 ssh2
+Jan  8 03:12:10 web01 sshd[14995]: message repeated 5 times: [ Failed password for root from 192.0.2.166 port 35418 ssh2]
+Jan  8 03:12:11 web01 sshd[14995]: error: maximum authentication attempts exceeded for root from 192.0.2.166 port 35418 ssh2 [preauth]
+Jan  8 03:12:11 web01 sshd[14995]: Disconnecting authenticating user root 192.0.2.166 port 35418: Too many authentication failures [preauth]
+Jan  8 03:12:11 web01 sshd[14995]: PAM 5 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.166  user=root
+Jan  8 03:12:11 web01 sshd[14995]: PAM service(sshd) ignoring max retries; 6 > 3
+Jan  8 03:12:20 web01 sshd[15000]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.166  user=root
+Jan  8 03:12:23 web01 sshd[15000]: Failed password for root from 192.0.2.166 port 35997 ssh2
+Jan  8 03:12:36 web01 sshd[15000]: message repeated 5 times: [ Failed password for root from 192.0.2.166 port 35997 ssh2]
+Jan  8 03:12:37 web01 sshd[15000]: error: maximum authentication attempts exceeded for root from 192.0.2.166 port 35997 ssh2 [preauth]
+Jan  8 03:12:37 web01 sshd[15000]: Disconnecting authenticating user root 192.0.2.166 port 35997: Too many authentication failures [preauth]
+Jan  8 03:12:37 web01 sshd[15000]: PAM 5 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.166  user=root
+Jan  8 03:12:37 web01 sshd[15000]: PAM service(sshd) ignoring max retries; 6 > 3
+Jan  8 03:17:01 web01 CRON[15010]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 03:17:01 web01 CRON[15010]: pam_unix(cron:session): session closed for user root
+Jan  8 03:32:35 web01 sshd[15041]: Invalid user tomcat from 198.51.100.21 port 34211
+Jan  8 03:32:37 web01 sshd[15041]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 03:32:37 web01 sshd[15041]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.21 
+Jan  8 03:32:39 web01 sshd[15041]: Failed password for invalid user tomcat from 198.51.100.21 port 34211 ssh2
+Jan  8 03:32:42 web01 sshd[15041]: message repeated 2 times: [ Failed password for invalid user tomcat from 198.51.100.21 port 34211 ssh2]
+Jan  8 03:32:42 web01 sshd[15041]: Received disconnect from 198.51.100.21 port 34211:11: Bye Bye [preauth]
+Jan  8 03:32:42 web01 sshd[15041]: Disconnected from invalid user tomcat 198.51.100.21 port 34211 [preauth]
+Jan  8 03:32:42 web01 sshd[15041]: PAM 2 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.21 
+Jan  8 03:39:01 web01 CRON[15070]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 03:39:03 web01 CRON[15070]: pam_unix(cron:session): session closed for user root
+Jan  8 03:46:25 web01 sshd[15091]: Connection closed by 198.51.100.227 port 60370 [preauth]
+Jan  8 03:57:17 web01 sshd[15122]: Connection closed by 203.0.113.241 port 55616 [preauth]
+Jan  8 03:57:50 web01 sshd[15134]: Connection reset by 192.0.2.87 port 46286 [preauth]
+Jan  8 04:09:01 web01 CRON[15146]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 04:09:03 web01 CRON[15146]: pam_unix(cron:session): session closed for user root
+Jan  8 04:17:01 web01 CRON[15173]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 04:17:02 web01 CRON[15173]: pam_unix(cron:session): session closed for user root
+Jan  8 04:32:09 web01 sshd[15196]: Invalid user oracle from 203.0.113.3 port 34303
+Jan  8 04:32:11 web01 sshd[15196]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 04:32:11 web01 sshd[15196]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.3 
+Jan  8 04:32:13 web01 sshd[15196]: Failed password for invalid user oracle from 203.0.113.3 port 34303 ssh2
+Jan  8 04:32:14 web01 sshd[15196]: Connection closed by invalid user oracle 203.0.113.3 port 34303 [preauth]
+Jan  8 04:32:42 web01 sshd[15218]: Invalid user support from 203.0.113.3 port 40048
+Jan  8 04:32:44 web01 sshd[15218]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 04:32:44 web01 sshd[15218]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.3 
+Jan  8 04:32:47 web01 sshd[15218]: Failed password for invalid user support from 203.0.113.3 port 40048 ssh2
+Jan  8 04:32:52 web01 sshd[15218]: message repeated 2 times: [ Failed password for invalid user support from 203.0.113.3 port 40048 ssh2]
+Jan  8 04:32:52 web01 sshd[15218]: Connection closed by invalid user support 203.0.113.3 port 40048 [preauth]
+Jan  8 04:32:52 web01 sshd[15218]: PAM 2 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.3 
+Jan  8 04:36:36 web01 sshd[15222]: Connection reset by 203.0.113.47 port 42145 [preauth]
+Jan  8 04:39:01 web01 CRON[15234]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 04:39:01 web01 CRON[15234]: pam_unix(cron:session): session closed for user root
+Jan  8 04:39:41 web01 sshd[15261]: Invalid user pi from 198.51.100.145 port 48516
+Jan  8 04:39:44 web01 sshd[15261]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 04:39:44 web01 sshd[15261]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.145 
+Jan  8 04:39:46 web01 sshd[15261]: Failed password for invalid user pi from 198.51.100.145 port 48516 ssh2
+Jan  8 04:39:49 web01 sshd[15261]: message repeated 1 times: [ Failed password for invalid user pi from 198.51.100.145 port 48516 ssh2]
+Jan  8 04:39:50 web01 sshd[15261]: Connection closed by invalid user pi 198.51.100.145 port 48516 [preauth]
+Jan  8 04:39:50 web01 sshd[15261]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.145 
+Jan  8 04:40:18 web01 sshd[15273]: Invalid user support from 198.51.100.145 port 57372
+Jan  8 04:40:21 web01 sshd[15273]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 04:40:21 web01 sshd[15273]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.145 
+Jan  8 04:40:23 web01 sshd[15273]: Failed password for invalid user support from 198.51.100.145 port 57372 ssh2
+Jan  8 04:40:24 web01 sshd[15273]: Received disconnect from 198.51.100.145 port 57372:11: Bye Bye [preauth]
+Jan  8 04:40:24 web01 sshd[15273]: Disconnected from invalid user support 198.51.100.145 port 57372 [preauth]
+Jan  8 04:40:56 web01 sshd[15294]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.145  user=root
+Jan  8 04:40:58 web01 sshd[15294]: Failed password for root from 198.51.100.145 port 42336 ssh2
+Jan  8 04:40:58 web01 sshd[15294]: Connection closed by authenticating user root 198.51.100.145 port 42336 [preauth]
+Jan  8 04:50:45 web01 sshd[15316]: Invalid user pi from 203.0.113.109 port 38654
+Jan  8 04:50:47 web01 sshd[15316]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 04:50:47 web01 sshd[15316]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.109 
+Jan  8 04:50:50 web01 sshd[15316]: Failed password for invalid user pi from 203.0.113.109 port 38654 ssh2
+Jan  8 04:50:55 web01 sshd[15316]: message repeated 2 times: [ Failed password for invalid user pi from 203.0.113.109 port 38654 ssh2]
+Jan  8 04:50:56 web01 sshd[15316]: Received disconnect from 203.0.113.109 port 38654:11: Bye Bye [preauth]
+Jan  8 04:50:56 web01 sshd[15316]: Disconnected from invalid user pi 203.0.113.109 port 38654 [preauth]
+Jan  8 04:50:56 web01 sshd[15316]: PAM 2 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.109 
+Jan  8 04:50:58 web01 sshd[15332]: banner exchange: Connection from 192.0.2.211 port 47022: invalid format
+Jan  8 05:06:29 web01 sshd[15346]: Invalid user guest from 192.0.2.200 port 35885
+Jan  8 05:06:31 web01 sshd[15346]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 05:06:31 web01 sshd[15346]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.200 
+Jan  8 05:06:33 web01 sshd[15346]: Failed password for invalid user guest from 192.0.2.200 port 35885 ssh2
+Jan  8 05:06:35 web01 sshd[15346]: message repeated 1 times: [ Failed password for invalid user guest from 192.0.2.200 port 35885 ssh2]
+Jan  8 05:06:36 web01 sshd[15346]: Connection closed by invalid user guest 192.0.2.200 port 35885 [preauth]
+Jan  8 05:06:36 web01 sshd[15346]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.200 
+Jan  8 05:09:01 web01 CRON[15358]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 05:09:02 web01 CRON[15358]: pam_unix(cron:session): session closed for user root
+Jan  8 05:14:59 web01 sshd[15376]: Unable to negotiate with 198.51.100.214 port 53537: no matching key exchange method found. Their offer: diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha1,diffie-hellman-group1-sha1 [preauth]
+Jan  8 05:17:01 web01 CRON[15385]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 05:17:02 web01 CRON[15385]: pam_unix(cron:session): session closed for user root
+Jan  8 05:31:39 web01 sshd[15396]: Connection reset by 203.0.113.102 port 56998 [preauth]
+Jan  8 05:39:01 web01 CRON[15411]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 05:39:01 web01 CRON[15411]: pam_unix(cron:session): session closed for user root
+Jan  8 06:09:01 web01 CRON[15423]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 06:09:02 web01 CRON[15423]: pam_unix(cron:session): session closed for user root
+Jan  8 06:17:01 web01 CRON[15443]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 06:17:02 web01 CRON[15443]: pam_unix(cron:session): session closed for user root
+Jan  8 06:20:27 web01 sshd[15465]: banner exchange: Connection from 198.51.100.214 port 60914: invalid format
+Jan  8 06:21:39 web01 sshd[15478]: Invalid user minecraft from 203.0.113.183 port 57877
+Jan  8 06:21:42 web01 sshd[15478]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 06:21:42 web01 sshd[15478]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.183 
+Jan  8 06:21:44 web01 sshd[15478]: Failed password for invalid user minecraft from 203.0.113.183 port 57877 ssh2
+Jan  8 06:21:44 web01 sshd[15478]: Connection closed by invalid user minecraft 203.0.113.183 port 57877 [preauth]
+Jan  8 06:22:47 web01 sshd[15509]: Unable to negotiate with 198.51.100.225 port 51115: no matching key exchange method found. Their offer: diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha1,diffie-hellman-group1-sha1 [preauth]
+Jan  8 06:25:01 web01 CRON[15535]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 06:25:02 web01 CRON[15535]: pam_unix(cron:session): session closed for user root
+Jan  8 06:38:07 web01 sshd[15564]: Invalid user www from 192.0.2.33 port 52436
+Jan  8 06:38:10 web01 sshd[15564]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 06:38:10 web01 sshd[15564]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.33 
+Jan  8 06:38:13 web01 sshd[15564]: Failed password for invalid user www from 192.0.2.33 port 52436 ssh2
+Jan  8 06:38:14 web01 sshd[15564]: Received disconnect from 192.0.2.33 port 52436:11: Bye Bye [preauth]
+Jan  8 06:38:14 web01 sshd[15564]: Disconnected from invalid user www 192.0.2.33 port 52436 [preauth]
+Jan  8 06:39:01 web01 CRON[15590]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 06:39:02 web01 CRON[15590]: pam_unix(cron:session): session closed for user root
+Jan  8 06:53:53 web01 sshd[15621]: Invalid user debian from 203.0.113.114 port 40739
+Jan  8 06:53:56 web01 sshd[15621]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 06:53:56 web01 sshd[15621]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.114 
+Jan  8 06:53:58 web01 sshd[15621]: Failed password for invalid user debian from 203.0.113.114 port 40739 ssh2
+Jan  8 06:53:58 web01 sshd[15621]: Connection closed by invalid user debian 203.0.113.114 port 40739 [preauth]
+Jan  8 06:54:07 web01 sshd[15638]: Invalid user www from 203.0.113.114 port 37441
+Jan  8 06:54:08 web01 sshd[15638]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 06:54:08 web01 sshd[15638]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.114 
+Jan  8 06:54:10 web01 sshd[15638]: Failed password for invalid user www from 203.0.113.114 port 37441 ssh2
+Jan  8 06:54:10 web01 sshd[15638]: Received disconnect from 203.0.113.114 port 37441:11: Bye Bye [preauth]
+Jan  8 06:54:10 web01 sshd[15638]: Disconnected from invalid user www 203.0.113.114 port 37441 [preauth]
+Jan  8 06:54:38 web01 sshd[15653]: Invalid user debian from 203.0.113.114 port 41439
+Jan  8 06:54:40 web01 sshd[15653]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 06:54:40 web01 sshd[15653]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.114 
+Jan  8 06:54:42 web01 sshd[15653]: Failed password for invalid user debian from 203.0.113.114 port 41439 ssh2
+Jan  8 06:54:43 web01 sshd[15653]: Connection closed by invalid user debian 203.0.113.114 port 41439 [preauth]
+Jan  8 07:09:01 web01 CRON[15662]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 07:09:01 web01 CRON[15662]: pam_unix(cron:session): session closed for user root
+Jan  8 07:10:39 web01 sshd[15679]: Unable to negotiate with 198.51.100.68 port 49864: no matching key exchange method found. Their offer: diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha1,diffie-hellman-group1-sha1 [preauth]
+Jan  8 07:16:30 web01 sshd[15703]: Unable to negotiate with 203.0.113.37 port 54175: no matching key exchange method found. Their offer: diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha1,diffie-hellman-group1-sha1 [preauth]
+Jan  8 07:17:01 web01 CRON[15718]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 07:17:02 web01 CRON[15718]: pam_unix(cron:session): session closed for user root
+Jan  8 07:39:01 web01 CRON[15728]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 07:39:01 web01 CRON[15728]: pam_unix(cron:session): session closed for user root
+Jan  8 08:09:01 web01 CRON[15759]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 08:09:01 web01 CRON[15759]: pam_unix(cron:session): session closed for user root
+Jan  8 08:15:55 web01 sshd[15778]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.72  user=root
+Jan  8 08:15:57 web01 sshd[15778]: Failed password for root from 198.51.100.72 port 36540 ssh2
+Jan  8 08:15:57 web01 sshd[15778]: Received disconnect from 198.51.100.72 port 36540:11: Bye Bye [preauth]
+Jan  8 08:15:57 web01 sshd[15778]: Disconnected from authenticating user root 198.51.100.72 port 36540 [preauth]
+Jan  8 08:16:07 web01 sshd[15792]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.72  user=root
+Jan  8 08:16:10 web01 sshd[15792]: Failed password for root from 198.51.100.72 port 49363 ssh2
+Jan  8 08:16:10 web01 sshd[15792]: Connection closed by authenticating user root 198.51.100.72 port 49363 [preauth]
+Jan  8 08:17:01 web01 CRON[15803]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 08:17:01 web01 CRON[15803]: pam_unix(cron:session): session closed for user root
+Jan  8 08:26:58 web01 sshd[15825]: Invalid user guest from 192.0.2.8 port 59220
+Jan  8 08:27:01 web01 sshd[15825]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 08:27:01 web01 sshd[15825]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.8 
+Jan  8 08:27:03 web01 sshd[15825]: Failed password for invalid user guest from 192.0.2.8 port 59220 ssh2
+Jan  8 08:27:04 web01 sshd[15825]: Connection closed by invalid user guest 192.0.2.8 port 59220 [preauth]
+Jan  8 08:27:20 web01 sshd[15843]: Invalid user vagrant from 192.0.2.8 port 49539
+Jan  8 08:27:22 web01 sshd[15843]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 08:27:22 web01 sshd[15843]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.8 
+Jan  8 08:27:24 web01 sshd[15843]: Failed password for invalid user vagrant from 192.0.2.8 port 49539 ssh2
+Jan  8 08:27:25 web01 sshd[15843]: Connection closed by invalid user vagrant 192.0.2.8 port 49539 [preauth]
+Jan  8 08:28:44 web01 sshd[15856]: Invalid user test from 192.0.2.15 port 41374
+Jan  8 08:28:46 web01 sshd[15856]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 08:28:46 web01 sshd[15856]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.15 
+Jan  8 08:28:48 web01 sshd[15856]: Failed password for invalid user test from 192.0.2.15 port 41374 ssh2
+Jan  8 08:28:49 web01 sshd[15856]: Received disconnect from 192.0.2.15 port 41374:11: Bye Bye [preauth]
+Jan  8 08:28:49 web01 sshd[15856]: Disconnected from invalid user test 192.0.2.15 port 41374 [preauth]
+Jan  8 08:28:54 web01 sshd[15877]: Invalid user admin from 192.0.2.15 port 59880
+Jan  8 08:28:57 web01 sshd[15877]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 08:28:57 web01 sshd[15877]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.15 
+Jan  8 08:28:59 web01 sshd[15877]: Failed password for invalid user admin from 192.0.2.15 port 59880 ssh2
+Jan  8 08:29:00 web01 sshd[15877]: Received disconnect from 192.0.2.15 port 59880:11: Bye Bye [preauth]
+Jan  8 08:29:00 web01 sshd[15877]: Disconnected from invalid user admin 192.0.2.15 port 59880 [preauth]
+Jan  8 08:29:14 web01 sshd[15906]: Invalid user hadoop from 192.0.2.15 port 44572
+Jan  8 08:29:17 web01 sshd[15906]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 08:29:17 web01 sshd[15906]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.15 
+Jan  8 08:29:19 web01 sshd[15906]: Failed password for invalid user hadoop from 192.0.2.15 port 44572 ssh2
+Jan  8 08:29:19 web01 sshd[15906]: Connection closed by invalid user hadoop 192.0.2.15 port 44572 [preauth]
+Jan  8 08:34:44 web01 sshd[15919]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.171  user=root
+Jan  8 08:34:47 web01 sshd[15919]: Failed password for root from 198.51.100.171 port 57029 ssh2
+Jan  8 08:34:49 web01 sshd[15919]: message repeated 1 times: [ Failed password for root from 198.51.100.171 port 57029 ssh2]
+Jan  8 08:34:50 web01 sshd[15919]: Connection closed by authenticating user root 198.51.100.171 port 57029 [preauth]
+Jan  8 08:34:50 web01 sshd[15919]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.171  user=root
+Jan  8 08:35:14 web01 sshd[15941]: Invalid user guest from 198.51.100.171 port 40436
+Jan  8 08:35:16 web01 sshd[15941]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 08:35:16 web01 sshd[15941]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.171 
+Jan  8 08:35:18 web01 sshd[15941]: Failed password for invalid user guest from 198.51.100.171 port 40436 ssh2
+Jan  8 08:35:19 web01 sshd[15941]: Received disconnect from 198.51.100.171 port 40436:11: Bye Bye [preauth]
+Jan  8 08:35:19 web01 sshd[15941]: Disconnected from invalid user guest 198.51.100.171 port 40436 [preauth]
+Jan  8 08:35:44 web01 sshd[15965]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.171  user=root
+Jan  8 08:35:47 web01 sshd[15965]: Failed password for root from 198.51.100.171 port 52971 ssh2
+Jan  8 08:35:47 web01 sshd[15965]: Connection closed by authenticating user root 198.51.100.171 port 52971 [preauth]
+Jan  8 08:39:01 web01 CRON[15972]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 08:39:02 web01 CRON[15972]: pam_unix(cron:session): session closed for user root
+Jan  8 08:41:10 web01 sshd[15996]: Accepted publickey for tbrandt from 10.20.1.24 port 54906 ssh2: ED25519 SHA256:zB8jeh1OIDWAoOpROWFeLgJLlymHeur2v7NchBCMTzO
+Jan  8 08:41:10 web01 sshd[15996]: pam_unix(sshd:session): session opened for user tbrandt(uid=1001) by (uid=0)
+Jan  8 08:41:10 web01 systemd-logind[603]: New session 388 of user tbrandt.
+Jan  8 08:52:31 web01 sudo:  tbrandt : TTY=pts/0 ; PWD=/home/tbrandt ; USER=root ; COMMAND=/usr/bin/systemctl reload nginx
+Jan  8 08:52:31 web01 sudo: pam_unix(sudo:session): session opened for user root(uid=0) by tbrandt(uid=1001)
+Jan  8 08:52:31 web01 sudo: pam_unix(sudo:session): session closed for user root
+Jan  8 08:54:52 web01 sshd[16023]: Invalid user git from 198.51.100.170 port 50504
+Jan  8 08:54:54 web01 sshd[16023]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 08:54:54 web01 sshd[16023]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.170 
+Jan  8 08:54:56 web01 sshd[16023]: Failed password for invalid user git from 198.51.100.170 port 50504 ssh2
+Jan  8 08:54:57 web01 sshd[16023]: Connection closed by invalid user git 198.51.100.170 port 50504 [preauth]
+Jan  8 08:55:26 web01 sshd[16030]: Invalid user ubnt from 198.51.100.170 port 37148
+Jan  8 08:55:29 web01 sshd[16030]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 08:55:29 web01 sshd[16030]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.170 
+Jan  8 08:55:31 web01 sshd[16030]: Failed password for invalid user ubnt from 198.51.100.170 port 37148 ssh2
+Jan  8 08:55:34 web01 sshd[16030]: message repeated 1 times: [ Failed password for invalid user ubnt from 198.51.100.170 port 37148 ssh2]
+Jan  8 08:55:35 web01 sshd[16030]: Received disconnect from 198.51.100.170 port 37148:11: Bye Bye [preauth]
+Jan  8 08:55:35 web01 sshd[16030]: Disconnected from invalid user ubnt 198.51.100.170 port 37148 [preauth]
+Jan  8 08:55:35 web01 sshd[16030]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.170 
+Jan  8 09:03:12 web01 sudo:  tbrandt : TTY=pts/0 ; PWD=/home/tbrandt ; USER=root ; COMMAND=/usr/bin/tail -n 50 /var/log/nginx/error.log
+Jan  8 09:03:12 web01 sudo: pam_unix(sudo:session): session opened for user root(uid=0) by tbrandt(uid=1001)
+Jan  8 09:03:12 web01 sudo: pam_unix(sudo:session): session closed for user root
+Jan  8 09:09:01 web01 CRON[16038]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 09:09:01 web01 CRON[16038]: pam_unix(cron:session): session closed for user root
+Jan  8 09:14:01 web01 sshd[16049]: Invalid user debian from 203.0.113.242 port 32848
+Jan  8 09:14:04 web01 sshd[16049]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 09:14:04 web01 sshd[16049]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.242 
+Jan  8 09:14:07 web01 sshd[16049]: Failed password for invalid user debian from 203.0.113.242 port 32848 ssh2
+Jan  8 09:14:07 web01 sshd[16049]: Received disconnect from 203.0.113.242 port 32848:11: Bye Bye [preauth]
+Jan  8 09:14:07 web01 sshd[16049]: Disconnected from invalid user debian 203.0.113.242 port 32848 [preauth]
+Jan  8 09:17:01 web01 CRON[16062]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 09:17:01 web01 CRON[16062]: pam_unix(cron:session): session closed for user root
+Jan  8 09:26:44 web01 sshd[15998]: Received disconnect from 10.20.1.24 port 54906:11: disconnected by user
+Jan  8 09:26:44 web01 sshd[15998]: Disconnected from user tbrandt 10.20.1.24 port 54906
+Jan  8 09:26:44 web01 sshd[15996]: pam_unix(sshd:session): session closed for user tbrandt
+Jan  8 09:26:44 web01 systemd-logind[603]: Session 388 logged out. Waiting for processes to exit.
+Jan  8 09:26:44 web01 systemd-logind[603]: Removed session 388.
+Jan  8 09:39:01 web01 CRON[16076]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 09:39:01 web01 CRON[16076]: pam_unix(cron:session): session closed for user root
+Jan  8 09:55:24 web01 sshd[16081]: banner exchange: Connection from 198.51.100.118 port 54152: invalid format
+Jan  8 09:58:03 web01 sshd[16089]: Accepted publickey for webdeploy from 10.20.1.40 port 33949 ssh2: ED25519 SHA256:znp0qIhdy0vhgUdCiU68GmUt78RUivEcjy2pobvcYs0
+Jan  8 09:58:03 web01 sshd[16089]: pam_unix(sshd:session): session opened for user webdeploy(uid=1004) by (uid=0)
+Jan  8 09:58:03 web01 systemd-logind[603]: New session 389 of user webdeploy.
+Jan  8 09:58:23 web01 sudo: webdeploy : TTY=unknown ; PWD=/srv/www/releases ; USER=root ; COMMAND=/usr/bin/systemctl reload php8.1-fpm
+Jan  8 09:58:23 web01 sudo: pam_unix(sudo:session): session opened for user root(uid=0) by webdeploy(uid=1004)
+Jan  8 09:58:24 web01 sudo: pam_unix(sudo:session): session closed for user root
+Jan  8 09:58:45 web01 sshd[16091]: Received disconnect from 10.20.1.40 port 33949:11: disconnected by user
+Jan  8 09:58:45 web01 sshd[16091]: Disconnected from user webdeploy 10.20.1.40 port 33949
+Jan  8 09:58:45 web01 sshd[16089]: pam_unix(sshd:session): session closed for user webdeploy
+Jan  8 09:58:45 web01 systemd-logind[603]: Session 389 logged out. Waiting for processes to exit.
+Jan  8 09:58:45 web01 systemd-logind[603]: Removed session 389.
+Jan  8 09:59:20 web01 sshd[16110]: Connection reset by 198.51.100.43 port 45950 [preauth]
+Jan  8 10:02:13 web01 sshd[16131]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=10.20.1.52  user=mokafor
+Jan  8 10:02:16 web01 sshd[16131]: Failed password for mokafor from 10.20.1.52 port 49944 ssh2
+Jan  8 10:02:16 web01 sshd[16131]: Connection closed by authenticating user mokafor 10.20.1.52 port 49944 [preauth]
+Jan  8 10:02:25 web01 sshd[16137]: Accepted password for mokafor from 10.20.1.52 port 55912 ssh2
+Jan  8 10:02:25 web01 sshd[16137]: pam_unix(sshd:session): session opened for user mokafor(uid=1002) by (uid=0)
+Jan  8 10:02:25 web01 systemd-logind[603]: New session 390 of user mokafor.
+Jan  8 10:09:01 web01 CRON[16167]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 10:09:01 web01 CRON[16167]: pam_unix(cron:session): session closed for user root
+Jan  8 10:11:05 web01 sshd[16193]: Invalid user pi from 198.51.100.160 port 46951
+Jan  8 10:11:06 web01 sshd[16193]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 10:11:06 web01 sshd[16193]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.160 
+Jan  8 10:11:08 web01 sshd[16193]: Failed password for invalid user pi from 198.51.100.160 port 46951 ssh2
+Jan  8 10:11:09 web01 sshd[16193]: Connection closed by invalid user pi 198.51.100.160 port 46951 [preauth]
+Jan  8 10:11:18 web01 sshd[16198]: Invalid user ftpuser from 198.51.100.160 port 47783
+Jan  8 10:11:20 web01 sshd[16198]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 10:11:20 web01 sshd[16198]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.160 
+Jan  8 10:11:23 web01 sshd[16198]: Failed password for invalid user ftpuser from 198.51.100.160 port 47783 ssh2
+Jan  8 10:11:24 web01 sshd[16198]: Connection closed by invalid user ftpuser 198.51.100.160 port 47783 [preauth]
+Jan  8 10:11:25 web01 sshd[16217]: Invalid user guest from 198.51.100.160 port 52485
+Jan  8 10:11:28 web01 sshd[16217]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 10:11:28 web01 sshd[16217]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.160 
+Jan  8 10:11:30 web01 sshd[16217]: Failed password for invalid user guest from 198.51.100.160 port 52485 ssh2
+Jan  8 10:11:30 web01 sshd[16217]: Connection closed by invalid user guest 198.51.100.160 port 52485 [preauth]
+Jan  8 10:17:01 web01 CRON[16231]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 10:17:02 web01 CRON[16231]: pam_unix(cron:session): session closed for user root
+Jan  8 10:39:01 web01 CRON[16236]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 10:39:02 web01 CRON[16236]: pam_unix(cron:session): session closed for user root
+Jan  8 10:44:15 web01 sshd[16256]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.105  user=root
+Jan  8 10:44:17 web01 sshd[16256]: Failed password for root from 198.51.100.105 port 36939 ssh2
+Jan  8 10:44:18 web01 sshd[16256]: Received disconnect from 198.51.100.105 port 36939:11: Bye Bye [preauth]
+Jan  8 10:44:18 web01 sshd[16256]: Disconnected from authenticating user root 198.51.100.105 port 36939 [preauth]
+Jan  8 10:44:44 web01 sshd[16269]: Invalid user tomcat from 198.51.100.105 port 49580
+Jan  8 10:44:46 web01 sshd[16269]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 10:44:46 web01 sshd[16269]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.105 
+Jan  8 10:44:49 web01 sshd[16269]: Failed password for invalid user tomcat from 198.51.100.105 port 49580 ssh2
+Jan  8 10:44:50 web01 sshd[16269]: Received disconnect from 198.51.100.105 port 49580:11: Bye Bye [preauth]
+Jan  8 10:44:50 web01 sshd[16269]: Disconnected from invalid user tomcat 198.51.100.105 port 49580 [preauth]
+Jan  8 10:45:15 web01 sshd[16282]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.105  user=root
+Jan  8 10:45:17 web01 sshd[16282]: Failed password for root from 198.51.100.105 port 58480 ssh2
+Jan  8 10:45:18 web01 sshd[16282]: Connection closed by authenticating user root 198.51.100.105 port 58480 [preauth]
+Jan  8 10:45:33 web01 sshd[16310]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.105  user=root
+Jan  8 10:45:35 web01 sshd[16310]: Failed password for root from 198.51.100.105 port 59336 ssh2
+Jan  8 10:45:35 web01 sshd[16310]: Connection closed by authenticating user root 198.51.100.105 port 59336 [preauth]
+Jan  8 10:46:05 web01 sshd[16338]: Invalid user pi from 198.51.100.105 port 50970
+Jan  8 10:46:07 web01 sshd[16338]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 10:46:07 web01 sshd[16338]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.105 
+Jan  8 10:46:10 web01 sshd[16338]: Failed password for invalid user pi from 198.51.100.105 port 50970 ssh2
+Jan  8 10:46:10 web01 sshd[16338]: Connection closed by invalid user pi 198.51.100.105 port 50970 [preauth]
+Jan  8 10:47:06 web01 sshd[16362]: Connection closed by 203.0.113.37 port 42500 [preauth]
+Jan  8 10:49:40 web01 sshd[16384]: Invalid user hadoop from 203.0.113.49 port 41694
+Jan  8 10:49:43 web01 sshd[16384]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 10:49:43 web01 sshd[16384]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.49 
+Jan  8 10:49:45 web01 sshd[16384]: Failed password for invalid user hadoop from 203.0.113.49 port 41694 ssh2
+Jan  8 10:49:46 web01 sshd[16384]: Connection closed by invalid user hadoop 203.0.113.49 port 41694 [preauth]
+Jan  8 10:50:05 web01 sshd[16401]: Invalid user oracle from 203.0.113.49 port 44901
+Jan  8 10:50:08 web01 sshd[16401]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 10:50:08 web01 sshd[16401]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.49 
+Jan  8 10:50:11 web01 sshd[16401]: Failed password for invalid user oracle from 203.0.113.49 port 44901 ssh2
+Jan  8 10:50:12 web01 sshd[16401]: Connection closed by invalid user oracle 203.0.113.49 port 44901 [preauth]
+Jan  8 10:54:47 web01 sshd[16423]: Connection closed by 198.51.100.230 port 45980 [preauth]
+Jan  8 10:58:02 web01 sshd[16449]: Unable to negotiate with 198.51.100.16 port 45300: no matching key exchange method found. Their offer: diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha1,diffie-hellman-group1-sha1 [preauth]
+Jan  8 10:58:07 web01 sshd[16454]: Connection closed by 192.0.2.3 port 47024 [preauth]
+Jan  8 11:02:36 web01 sshd[16458]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.70  user=root
+Jan  8 11:02:38 web01 sshd[16458]: Failed password for root from 192.0.2.70 port 38399 ssh2
+Jan  8 11:02:40 web01 sshd[16458]: message repeated 1 times: [ Failed password for root from 192.0.2.70 port 38399 ssh2]
+Jan  8 11:02:40 web01 sshd[16458]: Connection closed by authenticating user root 192.0.2.70 port 38399 [preauth]
+Jan  8 11:02:40 web01 sshd[16458]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.70  user=root
+Jan  8 11:02:44 web01 sshd[16488]: Invalid user ftpuser from 192.0.2.70 port 37211
+Jan  8 11:02:46 web01 sshd[16488]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 11:02:46 web01 sshd[16488]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.70 
+Jan  8 11:02:48 web01 sshd[16488]: Failed password for invalid user ftpuser from 192.0.2.70 port 37211 ssh2
+Jan  8 11:02:49 web01 sshd[16488]: Connection closed by invalid user ftpuser 192.0.2.70 port 37211 [preauth]
+Jan  8 11:03:24 web01 sshd[16505]: Invalid user tomcat from 192.0.2.70 port 56932
+Jan  8 11:03:26 web01 sshd[16505]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 11:03:26 web01 sshd[16505]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.70 
+Jan  8 11:03:29 web01 sshd[16505]: Failed password for invalid user tomcat from 192.0.2.70 port 56932 ssh2
+Jan  8 11:03:30 web01 sshd[16505]: Connection closed by invalid user tomcat 192.0.2.70 port 56932 [preauth]
+Jan  8 11:07:25 web01 sshd[16517]: Invalid user debian from 198.51.100.223 port 34470
+Jan  8 11:07:28 web01 sshd[16517]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 11:07:28 web01 sshd[16517]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.223 
+Jan  8 11:07:30 web01 sshd[16517]: Failed password for invalid user debian from 198.51.100.223 port 34470 ssh2
+Jan  8 11:07:30 web01 sshd[16517]: Connection closed by invalid user debian 198.51.100.223 port 34470 [preauth]
+Jan  8 11:07:36 web01 sshd[16526]: Invalid user nagios from 198.51.100.223 port 48526
+Jan  8 11:07:39 web01 sshd[16526]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 11:07:39 web01 sshd[16526]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.223 
+Jan  8 11:07:41 web01 sshd[16526]: Failed password for invalid user nagios from 198.51.100.223 port 48526 ssh2
+Jan  8 11:07:42 web01 sshd[16526]: Received disconnect from 198.51.100.223 port 48526:11: Bye Bye [preauth]
+Jan  8 11:07:42 web01 sshd[16526]: Disconnected from invalid user nagios 198.51.100.223 port 48526 [preauth]
+Jan  8 11:07:58 web01 sshd[16535]: Invalid user www from 198.51.100.223 port 58352
+Jan  8 11:08:01 web01 sshd[16535]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 11:08:01 web01 sshd[16535]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.223 
+Jan  8 11:08:04 web01 sshd[16535]: Failed password for invalid user www from 198.51.100.223 port 58352 ssh2
+Jan  8 11:08:04 web01 sshd[16535]: Received disconnect from 198.51.100.223 port 58352:11: Bye Bye [preauth]
+Jan  8 11:08:04 web01 sshd[16535]: Disconnected from invalid user www 198.51.100.223 port 58352 [preauth]
+Jan  8 11:09:01 web01 CRON[16552]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 11:09:01 web01 CRON[16552]: pam_unix(cron:session): session closed for user root
+Jan  8 11:12:06 web01 sshd[16561]: Invalid user ubuntu from 192.0.2.159 port 34876
+Jan  8 11:12:09 web01 sshd[16561]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 11:12:09 web01 sshd[16561]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.159 
+Jan  8 11:12:11 web01 sshd[16561]: Failed password for invalid user ubuntu from 192.0.2.159 port 34876 ssh2
+Jan  8 11:12:12 web01 sshd[16561]: Connection closed by invalid user ubuntu 192.0.2.159 port 34876 [preauth]
+Jan  8 11:13:36 web01 sshd[16591]: Invalid user postgres from 203.0.113.52 port 58884
+Jan  8 11:13:39 web01 sshd[16591]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 11:13:39 web01 sshd[16591]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.52 
+Jan  8 11:13:41 web01 sshd[16591]: Failed password for invalid user postgres from 203.0.113.52 port 58884 ssh2
+Jan  8 11:13:44 web01 sshd[16591]: message repeated 1 times: [ Failed password for invalid user postgres from 203.0.113.52 port 58884 ssh2]
+Jan  8 11:13:44 web01 sshd[16591]: Connection closed by invalid user postgres 203.0.113.52 port 58884 [preauth]
+Jan  8 11:13:44 web01 sshd[16591]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.52 
+Jan  8 11:17:01 web01 CRON[16619]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 11:17:03 web01 CRON[16619]: pam_unix(cron:session): session closed for user root
+Jan  8 11:29:00 web01 sshd[16630]: Invalid user ftpuser from 198.51.100.172 port 36830
+Jan  8 11:29:03 web01 sshd[16630]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 11:29:03 web01 sshd[16630]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.172 
+Jan  8 11:29:05 web01 sshd[16630]: Failed password for invalid user ftpuser from 198.51.100.172 port 36830 ssh2
+Jan  8 11:29:08 web01 sshd[16630]: message repeated 1 times: [ Failed password for invalid user ftpuser from 198.51.100.172 port 36830 ssh2]
+Jan  8 11:29:09 web01 sshd[16630]: Connection closed by invalid user ftpuser 198.51.100.172 port 36830 [preauth]
+Jan  8 11:29:09 web01 sshd[16630]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.172 
+Jan  8 11:29:32 web01 sshd[16642]: Invalid user minecraft from 198.51.100.172 port 42069
+Jan  8 11:29:33 web01 sshd[16642]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 11:29:33 web01 sshd[16642]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.172 
+Jan  8 11:29:35 web01 sshd[16642]: Failed password for invalid user minecraft from 198.51.100.172 port 42069 ssh2
+Jan  8 11:29:36 web01 sshd[16642]: Connection closed by invalid user minecraft 198.51.100.172 port 42069 [preauth]
+Jan  8 11:29:47 web01 sshd[16670]: Invalid user minecraft from 198.51.100.172 port 60810
+Jan  8 11:29:49 web01 sshd[16670]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 11:29:49 web01 sshd[16670]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.172 
+Jan  8 11:29:50 web01 sshd[16670]: Failed password for invalid user minecraft from 198.51.100.172 port 60810 ssh2
+Jan  8 11:29:52 web01 sshd[16670]: message repeated 1 times: [ Failed password for invalid user minecraft from 198.51.100.172 port 60810 ssh2]
+Jan  8 11:29:52 web01 sshd[16670]: Connection closed by invalid user minecraft 198.51.100.172 port 60810 [preauth]
+Jan  8 11:29:52 web01 sshd[16670]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.172 
+Jan  8 11:30:05 web01 sshd[16696]: Invalid user ubnt from 198.51.100.172 port 39686
+Jan  8 11:30:08 web01 sshd[16696]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 11:30:08 web01 sshd[16696]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.172 
+Jan  8 11:30:10 web01 sshd[16696]: Failed password for invalid user ubnt from 198.51.100.172 port 39686 ssh2
+Jan  8 11:30:12 web01 sshd[16696]: message repeated 1 times: [ Failed password for invalid user ubnt from 198.51.100.172 port 39686 ssh2]
+Jan  8 11:30:13 web01 sshd[16696]: Connection closed by invalid user ubnt 198.51.100.172 port 39686 [preauth]
+Jan  8 11:30:13 web01 sshd[16696]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.172 
+Jan  8 11:31:47 web01 sshd[16708]: Accepted publickey for webdeploy from 10.20.1.40 port 36101 ssh2: ED25519 SHA256:znp0qIhdy0vhgUdCiU68GmUt78RUivEcjy2pobvcYs0
+Jan  8 11:31:47 web01 sshd[16708]: pam_unix(sshd:session): session opened for user webdeploy(uid=1004) by (uid=0)
+Jan  8 11:31:47 web01 systemd-logind[603]: New session 391 of user webdeploy.
+Jan  8 11:32:08 web01 sudo: webdeploy : TTY=unknown ; PWD=/srv/www/releases ; USER=root ; COMMAND=/usr/bin/systemctl reload php8.1-fpm
+Jan  8 11:32:08 web01 sudo: pam_unix(sudo:session): session opened for user root(uid=0) by webdeploy(uid=1004)
+Jan  8 11:32:09 web01 sudo: pam_unix(sudo:session): session closed for user root
+Jan  8 11:32:44 web01 sshd[16710]: Received disconnect from 10.20.1.40 port 36101:11: disconnected by user
+Jan  8 11:32:44 web01 sshd[16710]: Disconnected from user webdeploy 10.20.1.40 port 36101
+Jan  8 11:32:44 web01 sshd[16708]: pam_unix(sshd:session): session closed for user webdeploy
+Jan  8 11:32:44 web01 systemd-logind[603]: Session 391 logged out. Waiting for processes to exit.
+Jan  8 11:32:44 web01 systemd-logind[603]: Removed session 391.
+Jan  8 11:36:16 web01 sshd[16716]: Connection closed by 198.51.100.28 port 56602 [preauth]
+Jan  8 11:39:01 web01 CRON[16747]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 11:39:02 web01 CRON[16747]: pam_unix(cron:session): session closed for user root
+Jan  8 11:40:03 web01 sshd[16139]: Received disconnect from 10.20.1.52 port 55912:11: disconnected by user
+Jan  8 11:40:03 web01 sshd[16139]: Disconnected from user mokafor 10.20.1.52 port 55912
+Jan  8 11:40:03 web01 sshd[16137]: pam_unix(sshd:session): session closed for user mokafor
+Jan  8 11:40:03 web01 systemd-logind[603]: Session 390 logged out. Waiting for processes to exit.
+Jan  8 11:40:03 web01 systemd-logind[603]: Removed session 390.
+Jan  8 11:42:51 web01 sshd[16761]: Invalid user ubnt from 203.0.113.115 port 43618
+Jan  8 11:42:52 web01 sshd[16761]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 11:42:52 web01 sshd[16761]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.115 
+Jan  8 11:42:54 web01 sshd[16761]: Failed password for invalid user ubnt from 203.0.113.115 port 43618 ssh2
+Jan  8 11:42:54 web01 sshd[16761]: Connection closed by invalid user ubnt 203.0.113.115 port 43618 [preauth]
+Jan  8 11:44:11 web01 sshd[16788]: banner exchange: Connection from 192.0.2.49 port 57752: invalid format
+Jan  8 11:46:39 web01 sshd[16810]: Invalid user debian from 203.0.113.23 port 46219
+Jan  8 11:46:41 web01 sshd[16810]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 11:46:41 web01 sshd[16810]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.23 
+Jan  8 11:46:42 web01 sshd[16810]: Failed password for invalid user debian from 203.0.113.23 port 46219 ssh2
+Jan  8 11:46:43 web01 sshd[16810]: Connection closed by invalid user debian 203.0.113.23 port 46219 [preauth]
+Jan  8 11:46:46 web01 sshd[16835]: Invalid user debian from 203.0.113.23 port 35968
+Jan  8 11:46:49 web01 sshd[16835]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 11:46:49 web01 sshd[16835]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.23 
+Jan  8 11:46:51 web01 sshd[16835]: Failed password for invalid user debian from 203.0.113.23 port 35968 ssh2
+Jan  8 11:46:52 web01 sshd[16835]: Received disconnect from 203.0.113.23 port 35968:11: Bye Bye [preauth]
+Jan  8 11:46:52 web01 sshd[16835]: Disconnected from invalid user debian 203.0.113.23 port 35968 [preauth]
+Jan  8 11:55:26 web01 sshd[16858]: Invalid user guest from 198.51.100.154 port 57759
+Jan  8 11:55:28 web01 sshd[16858]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 11:55:28 web01 sshd[16858]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.154 
+Jan  8 11:55:31 web01 sshd[16858]: Failed password for invalid user guest from 198.51.100.154 port 57759 ssh2
+Jan  8 11:55:31 web01 sshd[16858]: Connection closed by invalid user guest 198.51.100.154 port 57759 [preauth]
+Jan  8 11:55:43 web01 sshd[16863]: Invalid user hadoop from 198.51.100.154 port 40264
+Jan  8 11:55:45 web01 sshd[16863]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 11:55:45 web01 sshd[16863]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.154 
+Jan  8 11:55:47 web01 sshd[16863]: Failed password for invalid user hadoop from 198.51.100.154 port 40264 ssh2
+Jan  8 11:55:47 web01 sshd[16863]: Connection closed by invalid user hadoop 198.51.100.154 port 40264 [preauth]
+Jan  8 11:56:17 web01 sshd[16891]: Invalid user tomcat from 198.51.100.154 port 47903
+Jan  8 11:56:20 web01 sshd[16891]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 11:56:20 web01 sshd[16891]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.154 
+Jan  8 11:56:22 web01 sshd[16891]: Failed password for invalid user tomcat from 198.51.100.154 port 47903 ssh2
+Jan  8 11:56:23 web01 sshd[16891]: Connection closed by invalid user tomcat 198.51.100.154 port 47903 [preauth]
+Jan  8 12:09:01 web01 CRON[16922]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 12:09:01 web01 CRON[16922]: pam_unix(cron:session): session closed for user root
+Jan  8 12:17:01 web01 CRON[16952]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 12:17:03 web01 CRON[16952]: pam_unix(cron:session): session closed for user root
+Jan  8 12:20:35 web01 sshd[16981]: Connection closed by 192.0.2.49 port 38067 [preauth]
+Jan  8 12:39:01 web01 CRON[17008]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 12:39:02 web01 CRON[17008]: pam_unix(cron:session): session closed for user root
+Jan  8 12:40:43 web01 sshd[17015]: Invalid user minecraft from 203.0.113.83 port 57991
+Jan  8 12:40:45 web01 sshd[17015]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 12:40:45 web01 sshd[17015]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.83 
+Jan  8 12:40:48 web01 sshd[17015]: Failed password for invalid user minecraft from 203.0.113.83 port 57991 ssh2
+Jan  8 12:40:49 web01 sshd[17015]: Received disconnect from 203.0.113.83 port 57991:11: Bye Bye [preauth]
+Jan  8 12:40:49 web01 sshd[17015]: Disconnected from invalid user minecraft 203.0.113.83 port 57991 [preauth]
+Jan  8 12:41:12 web01 sshd[17045]: Invalid user git from 203.0.113.83 port 35584
+Jan  8 12:41:14 web01 sshd[17045]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 12:41:14 web01 sshd[17045]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.83 
+Jan  8 12:41:17 web01 sshd[17045]: Failed password for invalid user git from 203.0.113.83 port 35584 ssh2
+Jan  8 12:41:18 web01 sshd[17045]: Connection closed by invalid user git 203.0.113.83 port 35584 [preauth]
+Jan  8 12:41:32 web01 sshd[17062]: Invalid user user from 203.0.113.83 port 54149
+Jan  8 12:41:34 web01 sshd[17062]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 12:41:34 web01 sshd[17062]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.83 
+Jan  8 12:41:36 web01 sshd[17062]: Failed password for invalid user user from 203.0.113.83 port 54149 ssh2
+Jan  8 12:41:40 web01 sshd[17062]: message repeated 2 times: [ Failed password for invalid user user from 203.0.113.83 port 54149 ssh2]
+Jan  8 12:41:40 web01 sshd[17062]: Connection closed by invalid user user 203.0.113.83 port 54149 [preauth]
+Jan  8 12:41:40 web01 sshd[17062]: PAM 2 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.83 
+Jan  8 12:41:54 web01 sshd[17088]: Connection closed by 192.0.2.181 port 40854 [preauth]
+Jan  8 13:05:52 web01 sshd[17100]: Accepted publickey for tbrandt from 10.20.1.24 port 50683 ssh2: ED25519 SHA256:zB8jeh1OIDWAoOpROWFeLgJLlymHeur2v7NchBCMTzO
+Jan  8 13:05:52 web01 sshd[17100]: pam_unix(sshd:session): session opened for user tbrandt(uid=1001) by (uid=0)
+Jan  8 13:05:52 web01 systemd-logind[603]: New session 392 of user tbrandt.
+Jan  8 13:07:20 web01 sudo:  tbrandt : TTY=pts/0 ; PWD=/home/tbrandt ; USER=root ; COMMAND=/usr/bin/apt update
+Jan  8 13:07:20 web01 sudo: pam_unix(sudo:session): session opened for user root(uid=0) by tbrandt(uid=1001)
+Jan  8 13:07:21 web01 sudo: pam_unix(sudo:session): session closed for user root
+Jan  8 13:08:02 web01 sudo:  tbrandt : TTY=pts/0 ; PWD=/home/tbrandt ; USER=root ; COMMAND=/usr/bin/apt list --upgradable
+Jan  8 13:08:02 web01 sudo: pam_unix(sudo:session): session opened for user root(uid=0) by tbrandt(uid=1001)
+Jan  8 13:08:02 web01 sudo: pam_unix(sudo:session): session closed for user root
+Jan  8 13:09:01 web01 CRON[17118]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 13:09:03 web01 CRON[17118]: pam_unix(cron:session): session closed for user root
+Jan  8 13:13:31 web01 sshd[17139]: banner exchange: Connection from 203.0.113.241 port 40273: invalid format
+Jan  8 13:17:01 web01 CRON[17158]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 13:17:03 web01 CRON[17158]: pam_unix(cron:session): session closed for user root
+Jan  8 13:17:37 web01 sshd[17184]: Connection reset by 198.51.100.230 port 56520 [preauth]
+Jan  8 13:17:48 web01 sshd[17197]: Invalid user deploy from 198.51.100.109 port 52647
+Jan  8 13:17:50 web01 sshd[17197]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 13:17:50 web01 sshd[17197]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.109 
+Jan  8 13:17:52 web01 sshd[17197]: Failed password for invalid user deploy from 198.51.100.109 port 52647 ssh2
+Jan  8 13:17:52 web01 sshd[17197]: Received disconnect from 198.51.100.109 port 52647:11: Bye Bye [preauth]
+Jan  8 13:17:52 web01 sshd[17197]: Disconnected from invalid user deploy 198.51.100.109 port 52647 [preauth]
+Jan  8 13:21:37 web01 sshd[17218]: Connection reset by 192.0.2.118 port 58589 [preauth]
+Jan  8 13:26:00 web01 sshd[17242]: Invalid user postgres from 203.0.113.190 port 58139
+Jan  8 13:26:02 web01 sshd[17242]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 13:26:02 web01 sshd[17242]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.190 
+Jan  8 13:26:05 web01 sshd[17242]: Failed password for invalid user postgres from 203.0.113.190 port 58139 ssh2
+Jan  8 13:26:05 web01 sshd[17242]: Connection closed by invalid user postgres 203.0.113.190 port 58139 [preauth]
+Jan  8 13:26:05 web01 sshd[17268]: Invalid user hadoop from 203.0.113.190 port 46845
+Jan  8 13:26:08 web01 sshd[17268]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 13:26:08 web01 sshd[17268]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.190 
+Jan  8 13:26:10 web01 sshd[17268]: Failed password for invalid user hadoop from 203.0.113.190 port 46845 ssh2
+Jan  8 13:26:13 web01 sshd[17268]: message repeated 1 times: [ Failed password for invalid user hadoop from 203.0.113.190 port 46845 ssh2]
+Jan  8 13:26:14 web01 sshd[17268]: Connection closed by invalid user hadoop 203.0.113.190 port 46845 [preauth]
+Jan  8 13:26:14 web01 sshd[17268]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.190 
+Jan  8 13:26:31 web01 sshd[17275]: Invalid user vagrant from 203.0.113.190 port 37934
+Jan  8 13:26:34 web01 sshd[17275]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 13:26:34 web01 sshd[17275]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.190 
+Jan  8 13:26:36 web01 sshd[17275]: Failed password for invalid user vagrant from 203.0.113.190 port 37934 ssh2
+Jan  8 13:26:39 web01 sshd[17275]: message repeated 1 times: [ Failed password for invalid user vagrant from 203.0.113.190 port 37934 ssh2]
+Jan  8 13:26:39 web01 sshd[17275]: Connection closed by invalid user vagrant 203.0.113.190 port 37934 [preauth]
+Jan  8 13:26:39 web01 sshd[17275]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.190 
+Jan  8 13:27:00 web01 sshd[17291]: Invalid user tomcat from 203.0.113.190 port 38682
+Jan  8 13:27:02 web01 sshd[17291]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 13:27:02 web01 sshd[17291]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.190 
+Jan  8 13:27:04 web01 sshd[17291]: Failed password for invalid user tomcat from 203.0.113.190 port 38682 ssh2
+Jan  8 13:27:09 web01 sshd[17291]: message repeated 2 times: [ Failed password for invalid user tomcat from 203.0.113.190 port 38682 ssh2]
+Jan  8 13:27:09 web01 sshd[17291]: Connection closed by invalid user tomcat 203.0.113.190 port 38682 [preauth]
+Jan  8 13:27:09 web01 sshd[17291]: PAM 2 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.190 
+Jan  8 13:27:17 web01 sshd[17321]: Connection closed by 198.51.100.118 port 33488 [preauth]
+Jan  8 13:31:09 web01 sshd[17102]: Received disconnect from 10.20.1.24 port 50683:11: disconnected by user
+Jan  8 13:31:09 web01 sshd[17102]: Disconnected from user tbrandt 10.20.1.24 port 50683
+Jan  8 13:31:09 web01 sshd[17100]: pam_unix(sshd:session): session closed for user tbrandt
+Jan  8 13:31:09 web01 systemd-logind[603]: Session 392 logged out. Waiting for processes to exit.
+Jan  8 13:31:09 web01 systemd-logind[603]: Removed session 392.
+Jan  8 13:35:59 web01 sshd[17326]: Invalid user ftpuser from 198.51.100.174 port 44465
+Jan  8 13:36:01 web01 sshd[17326]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 13:36:01 web01 sshd[17326]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.174 
+Jan  8 13:36:04 web01 sshd[17326]: Failed password for invalid user ftpuser from 198.51.100.174 port 44465 ssh2
+Jan  8 13:36:04 web01 sshd[17326]: Connection closed by invalid user ftpuser 198.51.100.174 port 44465 [preauth]
+Jan  8 13:36:25 web01 sshd[17345]: Invalid user vagrant from 198.51.100.174 port 48439
+Jan  8 13:36:27 web01 sshd[17345]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 13:36:27 web01 sshd[17345]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.174 
+Jan  8 13:36:29 web01 sshd[17345]: Failed password for invalid user vagrant from 198.51.100.174 port 48439 ssh2
+Jan  8 13:36:32 web01 sshd[17345]: message repeated 1 times: [ Failed password for invalid user vagrant from 198.51.100.174 port 48439 ssh2]
+Jan  8 13:36:32 web01 sshd[17345]: Connection closed by invalid user vagrant 198.51.100.174 port 48439 [preauth]
+Jan  8 13:36:32 web01 sshd[17345]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.174 
+Jan  8 13:39:01 web01 CRON[17365]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 13:39:02 web01 CRON[17365]: pam_unix(cron:session): session closed for user root
+Jan  8 13:41:06 web01 sshd[17374]: Invalid user test from 192.0.2.207 port 42777
+Jan  8 13:41:09 web01 sshd[17374]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 13:41:09 web01 sshd[17374]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.207 
+Jan  8 13:41:11 web01 sshd[17374]: Failed password for invalid user test from 192.0.2.207 port 42777 ssh2
+Jan  8 13:41:12 web01 sshd[17374]: Connection closed by invalid user test 192.0.2.207 port 42777 [preauth]
+Jan  8 13:41:30 web01 sshd[17387]: Invalid user user from 192.0.2.207 port 36383
+Jan  8 13:41:32 web01 sshd[17387]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 13:41:32 web01 sshd[17387]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.207 
+Jan  8 13:41:35 web01 sshd[17387]: Failed password for invalid user user from 192.0.2.207 port 36383 ssh2
+Jan  8 13:41:35 web01 sshd[17387]: Connection closed by invalid user user 192.0.2.207 port 36383 [preauth]
+Jan  8 13:41:43 web01 sshd[17404]: Invalid user debian from 192.0.2.207 port 51977
+Jan  8 13:41:46 web01 sshd[17404]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 13:41:46 web01 sshd[17404]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.207 
+Jan  8 13:41:48 web01 sshd[17404]: Failed password for invalid user debian from 192.0.2.207 port 51977 ssh2
+Jan  8 13:41:49 web01 sshd[17404]: Received disconnect from 192.0.2.207 port 51977:11: Bye Bye [preauth]
+Jan  8 13:41:49 web01 sshd[17404]: Disconnected from invalid user debian 192.0.2.207 port 51977 [preauth]
+Jan  8 13:44:33 web01 sshd[17435]: Connection closed by 198.51.100.227 port 58810 [preauth]
+Jan  8 13:55:28 web01 sshd[17459]: Invalid user es from 192.0.2.63 port 52140
+Jan  8 13:55:31 web01 sshd[17459]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 13:55:31 web01 sshd[17459]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.63 
+Jan  8 13:55:33 web01 sshd[17459]: Failed password for invalid user es from 192.0.2.63 port 52140 ssh2
+Jan  8 13:55:34 web01 sshd[17459]: Connection closed by invalid user es 192.0.2.63 port 52140 [preauth]
+Jan  8 13:55:43 web01 sshd[17464]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.63  user=root
+Jan  8 13:55:45 web01 sshd[17464]: Failed password for root from 192.0.2.63 port 37131 ssh2
+Jan  8 13:55:46 web01 sshd[17464]: Received disconnect from 192.0.2.63 port 37131:11: Bye Bye [preauth]
+Jan  8 13:55:46 web01 sshd[17464]: Disconnected from authenticating user root 192.0.2.63 port 37131 [preauth]
+Jan  8 14:09:01 web01 CRON[17483]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 14:09:02 web01 CRON[17483]: pam_unix(cron:session): session closed for user root
+Jan  8 14:15:30 web01 sshd[17513]: Accepted publickey for lvance from 10.20.1.53 port 42383 ssh2: ED25519 SHA256:924u250RmDfezXKP7voHrUv00fB5OnGrQOgdy8ZP4+P
+Jan  8 14:15:30 web01 sshd[17513]: pam_unix(sshd:session): session opened for user lvance(uid=1003) by (uid=0)
+Jan  8 14:15:30 web01 systemd-logind[603]: New session 393 of user lvance.
+Jan  8 14:17:01 web01 CRON[17525]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 14:17:02 web01 CRON[17525]: pam_unix(cron:session): session closed for user root
+Jan  8 14:39:01 web01 CRON[17544]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 14:39:02 web01 CRON[17544]: pam_unix(cron:session): session closed for user root
+Jan  8 14:44:19 web01 sshd[17560]: Accepted publickey for webdeploy from 10.20.1.40 port 57222 ssh2: ED25519 SHA256:znp0qIhdy0vhgUdCiU68GmUt78RUivEcjy2pobvcYs0
+Jan  8 14:44:19 web01 sshd[17560]: pam_unix(sshd:session): session opened for user webdeploy(uid=1004) by (uid=0)
+Jan  8 14:44:19 web01 systemd-logind[603]: New session 394 of user webdeploy.
+Jan  8 14:44:39 web01 sudo: webdeploy : TTY=unknown ; PWD=/srv/www/releases ; USER=root ; COMMAND=/usr/bin/systemctl reload php8.1-fpm
+Jan  8 14:44:39 web01 sudo: pam_unix(sudo:session): session opened for user root(uid=0) by webdeploy(uid=1004)
+Jan  8 14:44:40 web01 sudo: pam_unix(sudo:session): session closed for user root
+Jan  8 14:44:55 web01 sshd[17562]: Received disconnect from 10.20.1.40 port 57222:11: disconnected by user
+Jan  8 14:44:55 web01 sshd[17562]: Disconnected from user webdeploy 10.20.1.40 port 57222
+Jan  8 14:44:55 web01 sshd[17560]: pam_unix(sshd:session): session closed for user webdeploy
+Jan  8 14:44:55 web01 systemd-logind[603]: Session 394 logged out. Waiting for processes to exit.
+Jan  8 14:44:55 web01 systemd-logind[603]: Removed session 394.
+Jan  8 14:45:23 web01 sshd[17579]: Connection closed by 203.0.113.137 port 36980 [preauth]
+Jan  8 14:47:52 web01 sshd[17596]: banner exchange: Connection from 192.0.2.242 port 37866: invalid format
+Jan  8 15:02:12 web01 sshd[17515]: Received disconnect from 10.20.1.53 port 42383:11: disconnected by user
+Jan  8 15:02:12 web01 sshd[17515]: Disconnected from user lvance 10.20.1.53 port 42383
+Jan  8 15:02:12 web01 sshd[17513]: pam_unix(sshd:session): session closed for user lvance
+Jan  8 15:02:12 web01 systemd-logind[603]: Session 393 logged out. Waiting for processes to exit.
+Jan  8 15:02:12 web01 systemd-logind[603]: Removed session 393.
+Jan  8 15:06:54 web01 sshd[17615]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.114  user=root
+Jan  8 15:06:56 web01 sshd[17615]: Failed password for root from 198.51.100.114 port 33763 ssh2
+Jan  8 15:06:56 web01 sshd[17615]: Received disconnect from 198.51.100.114 port 33763:11: Bye Bye [preauth]
+Jan  8 15:06:56 web01 sshd[17615]: Disconnected from authenticating user root 198.51.100.114 port 33763 [preauth]
+Jan  8 15:09:01 web01 CRON[17644]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 15:09:01 web01 CRON[17644]: pam_unix(cron:session): session closed for user root
+Jan  8 15:11:28 web01 sshd[17648]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.129  user=root
+Jan  8 15:11:30 web01 sshd[17648]: Failed password for root from 198.51.100.129 port 49291 ssh2
+Jan  8 15:11:34 web01 sshd[17648]: message repeated 2 times: [ Failed password for root from 198.51.100.129 port 49291 ssh2]
+Jan  8 15:11:34 web01 sshd[17648]: Connection closed by authenticating user root 198.51.100.129 port 49291 [preauth]
+Jan  8 15:11:34 web01 sshd[17648]: PAM 2 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.129  user=root
+Jan  8 15:12:04 web01 sshd[17660]: Invalid user postgres from 198.51.100.129 port 48496
+Jan  8 15:12:05 web01 sshd[17660]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 15:12:05 web01 sshd[17660]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.129 
+Jan  8 15:12:07 web01 sshd[17660]: Failed password for invalid user postgres from 198.51.100.129 port 48496 ssh2
+Jan  8 15:12:08 web01 sshd[17660]: Connection closed by invalid user postgres 198.51.100.129 port 48496 [preauth]
+Jan  8 15:12:27 web01 sshd[17685]: Invalid user www from 198.51.100.129 port 57293
+Jan  8 15:12:29 web01 sshd[17685]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 15:12:29 web01 sshd[17685]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.129 
+Jan  8 15:12:32 web01 sshd[17685]: Failed password for invalid user www from 198.51.100.129 port 57293 ssh2
+Jan  8 15:12:32 web01 sshd[17685]: Connection closed by invalid user www 198.51.100.129 port 57293 [preauth]
+Jan  8 15:17:01 web01 CRON[17706]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 15:17:01 web01 CRON[17706]: pam_unix(cron:session): session closed for user root
+Jan  8 15:17:40 web01 sshd[17728]: Invalid user www from 198.51.100.79 port 48335
+Jan  8 15:17:42 web01 sshd[17728]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 15:17:42 web01 sshd[17728]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.79 
+Jan  8 15:17:44 web01 sshd[17728]: Failed password for invalid user www from 198.51.100.79 port 48335 ssh2
+Jan  8 15:17:46 web01 sshd[17728]: message repeated 1 times: [ Failed password for invalid user www from 198.51.100.79 port 48335 ssh2]
+Jan  8 15:17:47 web01 sshd[17728]: Connection closed by invalid user www 198.51.100.79 port 48335 [preauth]
+Jan  8 15:17:47 web01 sshd[17728]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.79 
+Jan  8 15:20:41 web01 sshd[17757]: Accepted password for mokafor from 10.20.1.52 port 37606 ssh2
+Jan  8 15:20:41 web01 sshd[17757]: pam_unix(sshd:session): session opened for user mokafor(uid=1002) by (uid=0)
+Jan  8 15:20:41 web01 systemd-logind[603]: New session 395 of user mokafor.
+Jan  8 15:28:37 web01 sshd[17786]: Connection closed by 198.51.100.43 port 39829 [preauth]
+Jan  8 15:30:15 web01 sshd[17799]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.141  user=root
+Jan  8 15:30:17 web01 sshd[17799]: Failed password for root from 198.51.100.141 port 55599 ssh2
+Jan  8 15:30:18 web01 sshd[17799]: Connection closed by authenticating user root 198.51.100.141 port 55599 [preauth]
+Jan  8 15:39:01 web01 CRON[17828]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 15:39:01 web01 CRON[17828]: pam_unix(cron:session): session closed for user root
+Jan  8 16:05:26 web01 sshd[17832]: Invalid user support from 203.0.113.221 port 42848
+Jan  8 16:05:29 web01 sshd[17832]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 16:05:29 web01 sshd[17832]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.221 
+Jan  8 16:05:30 web01 sshd[17863]: Invalid user deploy from 203.0.113.221 port 36243
+Jan  8 16:05:32 web01 sshd[17832]: Failed password for invalid user support from 203.0.113.221 port 42848 ssh2
+Jan  8 16:05:33 web01 sshd[17863]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 16:05:33 web01 sshd[17863]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.221 
+Jan  8 16:05:35 web01 sshd[17832]: message repeated 1 times: [ Failed password for invalid user support from 203.0.113.221 port 42848 ssh2]
+Jan  8 16:05:35 web01 sshd[17832]: Received disconnect from 203.0.113.221 port 42848:11: Bye Bye [preauth]
+Jan  8 16:05:35 web01 sshd[17832]: Disconnected from invalid user support 203.0.113.221 port 42848 [preauth]
+Jan  8 16:05:35 web01 sshd[17832]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.221 
+Jan  8 16:05:35 web01 sshd[17863]: Failed password for invalid user deploy from 203.0.113.221 port 36243 ssh2
+Jan  8 16:05:38 web01 sshd[17883]: Invalid user vagrant from 203.0.113.221 port 39542
+Jan  8 16:05:38 web01 sshd[17863]: message repeated 1 times: [ Failed password for invalid user deploy from 203.0.113.221 port 36243 ssh2]
+Jan  8 16:05:39 web01 sshd[17863]: Connection closed by invalid user deploy 203.0.113.221 port 36243 [preauth]
+Jan  8 16:05:39 web01 sshd[17863]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.221 
+Jan  8 16:05:40 web01 sshd[17883]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 16:05:40 web01 sshd[17883]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.221 
+Jan  8 16:05:42 web01 sshd[17883]: Failed password for invalid user vagrant from 203.0.113.221 port 39542 ssh2
+Jan  8 16:05:43 web01 sshd[17883]: Connection closed by invalid user vagrant 203.0.113.221 port 39542 [preauth]
+Jan  8 16:06:10 web01 sshd[17909]: Connection closed by 198.51.100.118 port 35174 [preauth]
+Jan  8 16:09:01 web01 CRON[17922]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 16:09:01 web01 CRON[17922]: pam_unix(cron:session): session closed for user root
+Jan  8 16:10:31 web01 sshd[17928]: banner exchange: Connection from 192.0.2.87 port 50236: invalid format
+Jan  8 16:14:48 web01 sshd[17938]: Invalid user support from 198.51.100.53 port 44925
+Jan  8 16:14:49 web01 sshd[17938]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 16:14:49 web01 sshd[17938]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.53 
+Jan  8 16:14:51 web01 sshd[17938]: Failed password for invalid user support from 198.51.100.53 port 44925 ssh2
+Jan  8 16:14:53 web01 sshd[17938]: message repeated 1 times: [ Failed password for invalid user support from 198.51.100.53 port 44925 ssh2]
+Jan  8 16:14:54 web01 sshd[17938]: Connection closed by invalid user support 198.51.100.53 port 44925 [preauth]
+Jan  8 16:14:54 web01 sshd[17938]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.53 
+Jan  8 16:14:56 web01 sshd[17965]: Invalid user es from 198.51.100.53 port 60525
+Jan  8 16:14:57 web01 sshd[17965]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 16:14:57 web01 sshd[17965]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.53 
+Jan  8 16:14:59 web01 sshd[17965]: Failed password for invalid user es from 198.51.100.53 port 60525 ssh2
+Jan  8 16:14:59 web01 sshd[17965]: Connection closed by invalid user es 198.51.100.53 port 60525 [preauth]
+Jan  8 16:15:11 web01 sshd[17979]: Invalid user ubnt from 198.51.100.53 port 40545
+Jan  8 16:15:14 web01 sshd[17979]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 16:15:14 web01 sshd[17979]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.53 
+Jan  8 16:15:17 web01 sshd[17979]: Failed password for invalid user ubnt from 198.51.100.53 port 40545 ssh2
+Jan  8 16:15:18 web01 sshd[17979]: Received disconnect from 198.51.100.53 port 40545:11: Bye Bye [preauth]
+Jan  8 16:15:18 web01 sshd[17979]: Disconnected from invalid user ubnt 198.51.100.53 port 40545 [preauth]
+Jan  8 16:15:37 web01 sshd[17984]: Invalid user minecraft from 198.51.100.53 port 57745
+Jan  8 16:15:40 web01 sshd[17984]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 16:15:40 web01 sshd[17984]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.53 
+Jan  8 16:15:42 web01 sshd[17984]: Failed password for invalid user minecraft from 198.51.100.53 port 57745 ssh2
+Jan  8 16:15:48 web01 sshd[17984]: message repeated 2 times: [ Failed password for invalid user minecraft from 198.51.100.53 port 57745 ssh2]
+Jan  8 16:15:48 web01 sshd[17984]: Connection closed by invalid user minecraft 198.51.100.53 port 57745 [preauth]
+Jan  8 16:15:48 web01 sshd[17984]: PAM 2 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.53 
+Jan  8 16:17:01 web01 CRON[17994]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 16:17:03 web01 CRON[17994]: pam_unix(cron:session): session closed for user root
+Jan  8 16:20:55 web01 sshd[18004]: Accepted publickey for webdeploy from 10.20.1.40 port 35516 ssh2: ED25519 SHA256:znp0qIhdy0vhgUdCiU68GmUt78RUivEcjy2pobvcYs0
+Jan  8 16:20:55 web01 sshd[18004]: pam_unix(sshd:session): session opened for user webdeploy(uid=1004) by (uid=0)
+Jan  8 16:20:55 web01 systemd-logind[603]: New session 396 of user webdeploy.
+Jan  8 16:21:15 web01 sudo: webdeploy : TTY=unknown ; PWD=/srv/www/releases ; USER=root ; COMMAND=/usr/bin/systemctl reload php8.1-fpm
+Jan  8 16:21:15 web01 sudo: pam_unix(sudo:session): session opened for user root(uid=0) by webdeploy(uid=1004)
+Jan  8 16:21:16 web01 sudo: pam_unix(sudo:session): session closed for user root
+Jan  8 16:21:30 web01 sshd[18006]: Received disconnect from 10.20.1.40 port 35516:11: disconnected by user
+Jan  8 16:21:30 web01 sshd[18006]: Disconnected from user webdeploy 10.20.1.40 port 35516
+Jan  8 16:21:30 web01 sshd[18004]: pam_unix(sshd:session): session closed for user webdeploy
+Jan  8 16:21:30 web01 systemd-logind[603]: Session 396 logged out. Waiting for processes to exit.
+Jan  8 16:21:30 web01 systemd-logind[603]: Removed session 396.
+Jan  8 16:39:01 web01 CRON[18024]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 16:39:03 web01 CRON[18024]: pam_unix(cron:session): session closed for user root
+Jan  8 16:48:27 web01 sshd[17759]: Received disconnect from 10.20.1.52 port 37606:11: disconnected by user
+Jan  8 16:48:27 web01 sshd[17759]: Disconnected from user mokafor 10.20.1.52 port 37606
+Jan  8 16:48:27 web01 sshd[17757]: pam_unix(sshd:session): session closed for user mokafor
+Jan  8 16:48:27 web01 systemd-logind[603]: Session 395 logged out. Waiting for processes to exit.
+Jan  8 16:48:27 web01 systemd-logind[603]: Removed session 395.
+Jan  8 16:54:32 web01 sshd[18034]: Unable to negotiate with 198.51.100.225 port 59761: no matching key exchange method found. Their offer: diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha1,diffie-hellman-group1-sha1 [preauth]
+Jan  8 17:09:01 web01 CRON[18050]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 17:09:03 web01 CRON[18050]: pam_unix(cron:session): session closed for user root
+Jan  8 17:12:40 web01 sshd[18081]: Accepted publickey for tbrandt from 10.20.1.24 port 52306 ssh2: ED25519 SHA256:zB8jeh1OIDWAoOpROWFeLgJLlymHeur2v7NchBCMTzO
+Jan  8 17:12:40 web01 sshd[18081]: pam_unix(sshd:session): session opened for user tbrandt(uid=1001) by (uid=0)
+Jan  8 17:12:40 web01 systemd-logind[603]: New session 397 of user tbrandt.
+Jan  8 17:14:09 web01 sudo:  tbrandt : TTY=pts/0 ; PWD=/home/tbrandt ; USER=root ; COMMAND=/usr/bin/systemctl status php8.1-fpm
+Jan  8 17:14:09 web01 sudo: pam_unix(sudo:session): session opened for user root(uid=0) by tbrandt(uid=1001)
+Jan  8 17:14:09 web01 sudo: pam_unix(sudo:session): session closed for user root
+Jan  8 17:17:01 web01 CRON[18088]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 17:17:03 web01 CRON[18088]: pam_unix(cron:session): session closed for user root
+Jan  8 17:17:24 web01 sshd[18114]: Invalid user vagrant from 203.0.113.247 port 42014
+Jan  8 17:17:27 web01 sshd[18114]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 17:17:27 web01 sshd[18114]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.247 
+Jan  8 17:17:29 web01 sshd[18114]: Failed password for invalid user vagrant from 203.0.113.247 port 42014 ssh2
+Jan  8 17:17:32 web01 sshd[18114]: message repeated 1 times: [ Failed password for invalid user vagrant from 203.0.113.247 port 42014 ssh2]
+Jan  8 17:17:32 web01 sshd[18114]: Connection closed by invalid user vagrant 203.0.113.247 port 42014 [preauth]
+Jan  8 17:17:32 web01 sshd[18114]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.247 
+Jan  8 17:17:35 web01 sshd[18124]: Invalid user ubnt from 203.0.113.247 port 37235
+Jan  8 17:17:37 web01 sshd[18124]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 17:17:37 web01 sshd[18124]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.247 
+Jan  8 17:17:39 web01 sshd[18124]: Failed password for invalid user ubnt from 203.0.113.247 port 37235 ssh2
+Jan  8 17:17:41 web01 sshd[18124]: message repeated 1 times: [ Failed password for invalid user ubnt from 203.0.113.247 port 37235 ssh2]
+Jan  8 17:17:41 web01 sshd[18124]: Connection closed by invalid user ubnt 203.0.113.247 port 37235 [preauth]
+Jan  8 17:17:41 web01 sshd[18124]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.247 
+Jan  8 17:17:50 web01 sshd[18148]: Invalid user es from 203.0.113.247 port 48931
+Jan  8 17:17:52 web01 sshd[18148]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 17:17:52 web01 sshd[18148]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.247 
+Jan  8 17:17:54 web01 sshd[18148]: Failed password for invalid user es from 203.0.113.247 port 48931 ssh2
+Jan  8 17:17:55 web01 sshd[18148]: Connection closed by invalid user es 203.0.113.247 port 48931 [preauth]
+Jan  8 17:20:05 web01 sshd[18083]: Received disconnect from 10.20.1.24 port 52306:11: disconnected by user
+Jan  8 17:20:05 web01 sshd[18083]: Disconnected from user tbrandt 10.20.1.24 port 52306
+Jan  8 17:20:05 web01 sshd[18081]: pam_unix(sshd:session): session closed for user tbrandt
+Jan  8 17:20:05 web01 systemd-logind[603]: Session 397 logged out. Waiting for processes to exit.
+Jan  8 17:20:05 web01 systemd-logind[603]: Removed session 397.
+Jan  8 17:27:52 web01 sshd[18163]: Invalid user nagios from 198.51.100.195 port 55850
+Jan  8 17:27:55 web01 sshd[18163]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 17:27:55 web01 sshd[18163]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.195 
+Jan  8 17:27:58 web01 sshd[18163]: Failed password for invalid user nagios from 198.51.100.195 port 55850 ssh2
+Jan  8 17:28:00 web01 sshd[18163]: message repeated 1 times: [ Failed password for invalid user nagios from 198.51.100.195 port 55850 ssh2]
+Jan  8 17:28:01 web01 sshd[18163]: Received disconnect from 198.51.100.195 port 55850:11: Bye Bye [preauth]
+Jan  8 17:28:01 web01 sshd[18163]: Disconnected from invalid user nagios 198.51.100.195 port 55850 [preauth]
+Jan  8 17:28:01 web01 sshd[18163]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.195 
+Jan  8 17:28:18 web01 sshd[18182]: Invalid user support from 198.51.100.195 port 53857
+Jan  8 17:28:20 web01 sshd[18182]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 17:28:20 web01 sshd[18182]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.195 
+Jan  8 17:28:23 web01 sshd[18182]: Failed password for invalid user support from 198.51.100.195 port 53857 ssh2
+Jan  8 17:28:29 web01 sshd[18182]: message repeated 2 times: [ Failed password for invalid user support from 198.51.100.195 port 53857 ssh2]
+Jan  8 17:28:30 web01 sshd[18182]: Connection closed by invalid user support 198.51.100.195 port 53857 [preauth]
+Jan  8 17:28:30 web01 sshd[18182]: PAM 2 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.195 
+Jan  8 17:36:02 web01 sshd[18202]: Connection reset by 198.51.100.230 port 54744 [preauth]
+Jan  8 17:39:01 web01 CRON[18232]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 17:39:02 web01 CRON[18232]: pam_unix(cron:session): session closed for user root
+Jan  8 18:09:01 web01 CRON[18241]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 18:09:01 web01 CRON[18241]: pam_unix(cron:session): session closed for user root
+Jan  8 18:14:08 web01 sshd[18254]: Connection reset by 192.0.2.50 port 48816 [preauth]
+Jan  8 18:17:01 web01 CRON[18259]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 18:17:01 web01 CRON[18259]: pam_unix(cron:session): session closed for user root
+Jan  8 18:39:01 web01 CRON[18267]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 18:39:01 web01 CRON[18267]: pam_unix(cron:session): session closed for user root
+Jan  8 18:39:32 web01 sshd[18288]: Unable to negotiate with 198.51.100.27 port 49713: no matching key exchange method found. Their offer: diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha1,diffie-hellman-group1-sha1 [preauth]
+Jan  8 18:47:05 web01 sshd[18295]: Invalid user git from 192.0.2.252 port 51637
+Jan  8 18:47:08 web01 sshd[18295]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 18:47:08 web01 sshd[18295]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.252 
+Jan  8 18:47:10 web01 sshd[18295]: Failed password for invalid user git from 192.0.2.252 port 51637 ssh2
+Jan  8 18:47:11 web01 sshd[18295]: Connection closed by invalid user git 192.0.2.252 port 51637 [preauth]
+Jan  8 18:47:14 web01 sshd[18314]: Invalid user ftpuser from 192.0.2.84 port 36616
+Jan  8 18:47:16 web01 sshd[18314]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 18:47:16 web01 sshd[18314]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.84 
+Jan  8 18:47:17 web01 sshd[18343]: Invalid user admin from 192.0.2.84 port 48041
+Jan  8 18:47:18 web01 sshd[18314]: Failed password for invalid user ftpuser from 192.0.2.84 port 36616 ssh2
+Jan  8 18:47:18 web01 sshd[18314]: Connection closed by invalid user ftpuser 192.0.2.84 port 36616 [preauth]
+Jan  8 18:47:19 web01 sshd[18343]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 18:47:19 web01 sshd[18343]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.84 
+Jan  8 18:47:21 web01 sshd[18343]: Failed password for invalid user admin from 192.0.2.84 port 48041 ssh2
+Jan  8 18:47:21 web01 sshd[18343]: Connection closed by invalid user admin 192.0.2.84 port 48041 [preauth]
+Jan  8 18:47:52 web01 sshd[18349]: Connection closed by 198.51.100.70 port 46435 [preauth]
+Jan  8 19:07:42 web01 sshd[18355]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.233  user=root
+Jan  8 19:07:44 web01 sshd[18377]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.233  user=root
+Jan  8 19:07:45 web01 sshd[18355]: Failed password for root from 192.0.2.233 port 46307 ssh2
+Jan  8 19:07:45 web01 sshd[18377]: Failed password for root from 192.0.2.233 port 32958 ssh2
+Jan  8 19:07:47 web01 sshd[18377]: message repeated 1 times: [ Failed password for root from 192.0.2.233 port 32958 ssh2]
+Jan  8 19:07:48 web01 sshd[18377]: Connection closed by authenticating user root 192.0.2.233 port 32958 [preauth]
+Jan  8 19:07:48 web01 sshd[18377]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.233  user=root
+Jan  8 19:07:50 web01 sshd[18355]: message repeated 2 times: [ Failed password for root from 192.0.2.233 port 46307 ssh2]
+Jan  8 19:07:51 web01 sshd[18355]: Connection closed by authenticating user root 192.0.2.233 port 46307 [preauth]
+Jan  8 19:07:51 web01 sshd[18355]: PAM 2 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.233  user=root
+Jan  8 19:08:11 web01 sshd[18408]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.233  user=root
+Jan  8 19:08:13 web01 sshd[18408]: Failed password for root from 192.0.2.233 port 53915 ssh2
+Jan  8 19:08:16 web01 sshd[18408]: message repeated 2 times: [ Failed password for root from 192.0.2.233 port 53915 ssh2]
+Jan  8 19:08:17 web01 sshd[18408]: Connection closed by authenticating user root 192.0.2.233 port 53915 [preauth]
+Jan  8 19:08:17 web01 sshd[18408]: PAM 2 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.233  user=root
+Jan  8 19:08:20 web01 sshd[18418]: Invalid user es from 192.0.2.233 port 33656
+Jan  8 19:08:23 web01 sshd[18418]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 19:08:23 web01 sshd[18418]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.233 
+Jan  8 19:08:25 web01 sshd[18418]: Failed password for invalid user es from 192.0.2.233 port 33656 ssh2
+Jan  8 19:08:31 web01 sshd[18418]: message repeated 2 times: [ Failed password for invalid user es from 192.0.2.233 port 33656 ssh2]
+Jan  8 19:08:31 web01 sshd[18418]: Received disconnect from 192.0.2.233 port 33656:11: Bye Bye [preauth]
+Jan  8 19:08:31 web01 sshd[18418]: Disconnected from invalid user es 192.0.2.233 port 33656 [preauth]
+Jan  8 19:08:31 web01 sshd[18418]: PAM 2 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.233 
+Jan  8 19:09:01 web01 CRON[18437]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 19:09:02 web01 CRON[18437]: pam_unix(cron:session): session closed for user root
+Jan  8 19:17:01 web01 CRON[18442]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 19:17:01 web01 CRON[18442]: pam_unix(cron:session): session closed for user root
+Jan  8 19:32:45 web01 sshd[18468]: Invalid user tomcat from 192.0.2.203 port 56006
+Jan  8 19:32:47 web01 sshd[18468]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 19:32:47 web01 sshd[18468]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.203 
+Jan  8 19:32:48 web01 sshd[18468]: Failed password for invalid user tomcat from 192.0.2.203 port 56006 ssh2
+Jan  8 19:32:49 web01 sshd[18468]: Received disconnect from 192.0.2.203 port 56006:11: Bye Bye [preauth]
+Jan  8 19:32:49 web01 sshd[18468]: Disconnected from invalid user tomcat 192.0.2.203 port 56006 [preauth]
+Jan  8 19:33:11 web01 sshd[18484]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.203  user=root
+Jan  8 19:33:13 web01 sshd[18484]: Failed password for root from 192.0.2.203 port 37475 ssh2
+Jan  8 19:33:14 web01 sshd[18484]: Connection closed by authenticating user root 192.0.2.203 port 37475 [preauth]
+Jan  8 19:35:18 web01 sshd[18511]: Invalid user nagios from 203.0.113.14 port 52816
+Jan  8 19:35:20 web01 sshd[18511]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 19:35:20 web01 sshd[18511]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.14 
+Jan  8 19:35:23 web01 sshd[18511]: Failed password for invalid user nagios from 203.0.113.14 port 52816 ssh2
+Jan  8 19:35:23 web01 sshd[18511]: Received disconnect from 203.0.113.14 port 52816:11: Bye Bye [preauth]
+Jan  8 19:35:23 web01 sshd[18511]: Disconnected from invalid user nagios 203.0.113.14 port 52816 [preauth]
+Jan  8 19:35:30 web01 sshd[18528]: Invalid user steam from 203.0.113.14 port 36017
+Jan  8 19:35:32 web01 sshd[18528]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 19:35:32 web01 sshd[18528]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.14 
+Jan  8 19:35:34 web01 sshd[18528]: Failed password for invalid user steam from 203.0.113.14 port 36017 ssh2
+Jan  8 19:35:34 web01 sshd[18528]: Received disconnect from 203.0.113.14 port 36017:11: Bye Bye [preauth]
+Jan  8 19:35:34 web01 sshd[18528]: Disconnected from invalid user steam 203.0.113.14 port 36017 [preauth]
+Jan  8 19:35:41 web01 sshd[18536]: Invalid user guest from 198.51.100.66 port 47010
+Jan  8 19:35:43 web01 sshd[18536]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 19:35:43 web01 sshd[18536]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.66 
+Jan  8 19:35:45 web01 sshd[18536]: Failed password for invalid user guest from 198.51.100.66 port 47010 ssh2
+Jan  8 19:35:46 web01 sshd[18547]: Invalid user oracle from 203.0.113.14 port 46757
+Jan  8 19:35:46 web01 sshd[18536]: message repeated 1 times: [ Failed password for invalid user guest from 198.51.100.66 port 47010 ssh2]
+Jan  8 19:35:47 web01 sshd[18536]: Connection closed by invalid user guest 198.51.100.66 port 47010 [preauth]
+Jan  8 19:35:47 web01 sshd[18536]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.66 
+Jan  8 19:35:49 web01 sshd[18547]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 19:35:49 web01 sshd[18547]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.14 
+Jan  8 19:35:51 web01 sshd[18547]: Failed password for invalid user oracle from 203.0.113.14 port 46757 ssh2
+Jan  8 19:35:52 web01 sshd[18547]: Connection closed by invalid user oracle 203.0.113.14 port 46757 [preauth]
+Jan  8 19:36:02 web01 sshd[18552]: Invalid user test from 203.0.113.14 port 38256
+Jan  8 19:36:04 web01 sshd[18552]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 19:36:04 web01 sshd[18552]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.14 
+Jan  8 19:36:06 web01 sshd[18552]: Failed password for invalid user test from 203.0.113.14 port 38256 ssh2
+Jan  8 19:36:07 web01 sshd[18552]: Connection closed by invalid user test 203.0.113.14 port 38256 [preauth]
+Jan  8 19:39:01 web01 CRON[18558]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 19:39:01 web01 CRON[18558]: pam_unix(cron:session): session closed for user root
+Jan  8 19:53:17 web01 sshd[18589]: Connection closed by 192.0.2.49 port 60153 [preauth]
+Jan  8 20:08:09 web01 sshd[18610]: Connection reset by 203.0.113.47 port 56371 [preauth]
+Jan  8 20:08:48 web01 sshd[18627]: Connection reset by 192.0.2.211 port 33704 [preauth]
+Jan  8 20:09:01 web01 CRON[18658]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 20:09:02 web01 CRON[18658]: pam_unix(cron:session): session closed for user root
+Jan  8 20:17:01 web01 CRON[18669]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 20:17:02 web01 CRON[18669]: pam_unix(cron:session): session closed for user root
+Jan  8 20:17:30 web01 sshd[18699]: Invalid user postgres from 198.51.100.250 port 43026
+Jan  8 20:17:31 web01 sshd[18699]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 20:17:31 web01 sshd[18699]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.250 
+Jan  8 20:17:33 web01 sshd[18699]: Failed password for invalid user postgres from 198.51.100.250 port 43026 ssh2
+Jan  8 20:17:33 web01 sshd[18699]: Connection closed by invalid user postgres 198.51.100.250 port 43026 [preauth]
+Jan  8 20:18:09 web01 sshd[18713]: Invalid user test from 198.51.100.250 port 53644
+Jan  8 20:18:12 web01 sshd[18713]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 20:18:12 web01 sshd[18713]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.250 
+Jan  8 20:18:14 web01 sshd[18713]: Failed password for invalid user test from 198.51.100.250 port 53644 ssh2
+Jan  8 20:18:15 web01 sshd[18713]: Connection closed by invalid user test 198.51.100.250 port 53644 [preauth]
+Jan  8 20:18:39 web01 sshd[18728]: Invalid user debian from 198.51.100.250 port 46681
+Jan  8 20:18:42 web01 sshd[18728]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 20:18:42 web01 sshd[18728]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.250 
+Jan  8 20:18:45 web01 sshd[18728]: Failed password for invalid user debian from 198.51.100.250 port 46681 ssh2
+Jan  8 20:18:48 web01 sshd[18728]: message repeated 1 times: [ Failed password for invalid user debian from 198.51.100.250 port 46681 ssh2]
+Jan  8 20:18:48 web01 sshd[18728]: Received disconnect from 198.51.100.250 port 46681:11: Bye Bye [preauth]
+Jan  8 20:18:48 web01 sshd[18728]: Disconnected from invalid user debian 198.51.100.250 port 46681 [preauth]
+Jan  8 20:18:48 web01 sshd[18728]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.250 
+Jan  8 20:18:59 web01 sshd[18753]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.250  user=root
+Jan  8 20:19:01 web01 sshd[18753]: Failed password for root from 198.51.100.250 port 55841 ssh2
+Jan  8 20:19:02 web01 sshd[18753]: Connection closed by authenticating user root 198.51.100.250 port 55841 [preauth]
+Jan  8 20:39:01 web01 CRON[18772]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 20:39:02 web01 CRON[18772]: pam_unix(cron:session): session closed for user root
+Jan  8 20:39:42 web01 sshd[18790]: Invalid user www from 198.51.100.58 port 47334
+Jan  8 20:39:44 web01 sshd[18790]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 20:39:44 web01 sshd[18790]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.58 
+Jan  8 20:39:47 web01 sshd[18790]: Failed password for invalid user www from 198.51.100.58 port 47334 ssh2
+Jan  8 20:39:47 web01 sshd[18790]: Received disconnect from 198.51.100.58 port 47334:11: Bye Bye [preauth]
+Jan  8 20:39:47 web01 sshd[18790]: Disconnected from invalid user www 198.51.100.58 port 47334 [preauth]
+Jan  8 20:40:06 web01 sshd[18798]: Invalid user oracle from 198.51.100.58 port 45462
+Jan  8 20:40:09 web01 sshd[18798]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 20:40:09 web01 sshd[18798]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.58 
+Jan  8 20:40:11 web01 sshd[18798]: Failed password for invalid user oracle from 198.51.100.58 port 45462 ssh2
+Jan  8 20:40:12 web01 sshd[18798]: Connection closed by invalid user oracle 198.51.100.58 port 45462 [preauth]
+Jan  8 20:40:16 web01 sshd[18822]: Invalid user postgres from 198.51.100.58 port 40438
+Jan  8 20:40:18 web01 sshd[18822]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 20:40:18 web01 sshd[18822]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.58 
+Jan  8 20:40:20 web01 sshd[18822]: Failed password for invalid user postgres from 198.51.100.58 port 40438 ssh2
+Jan  8 20:40:20 web01 sshd[18822]: Received disconnect from 198.51.100.58 port 40438:11: Bye Bye [preauth]
+Jan  8 20:40:20 web01 sshd[18822]: Disconnected from invalid user postgres 198.51.100.58 port 40438 [preauth]
+Jan  8 20:40:43 web01 sshd[18842]: Invalid user es from 198.51.100.58 port 58851
+Jan  8 20:40:46 web01 sshd[18842]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 20:40:46 web01 sshd[18842]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.58 
+Jan  8 20:40:48 web01 sshd[18842]: Failed password for invalid user es from 198.51.100.58 port 58851 ssh2
+Jan  8 20:40:49 web01 sshd[18842]: Connection closed by invalid user es 198.51.100.58 port 58851 [preauth]
+Jan  8 20:40:58 web01 sshd[18865]: Connection reset by 192.0.2.118 port 51773 [preauth]
+Jan  8 20:41:05 web01 sshd[18876]: Invalid user ubnt from 198.51.100.58 port 35389
+Jan  8 20:41:07 web01 sshd[18876]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 20:41:07 web01 sshd[18876]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.58 
+Jan  8 20:41:10 web01 sshd[18876]: Failed password for invalid user ubnt from 198.51.100.58 port 35389 ssh2
+Jan  8 20:41:10 web01 sshd[18876]: Connection closed by invalid user ubnt 198.51.100.58 port 35389 [preauth]
+Jan  8 20:44:04 web01 sshd[18886]: banner exchange: Connection from 198.51.100.28 port 44124: invalid format
+Jan  8 20:53:01 web01 sshd[18895]: Invalid user git from 192.0.2.117 port 38272
+Jan  8 20:53:03 web01 sshd[18895]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 20:53:03 web01 sshd[18895]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.117 
+Jan  8 20:53:05 web01 sshd[18895]: Failed password for invalid user git from 192.0.2.117 port 38272 ssh2
+Jan  8 20:53:05 web01 sshd[18895]: Connection closed by invalid user git 192.0.2.117 port 38272 [preauth]
+Jan  8 20:53:12 web01 sshd[18913]: Invalid user guest from 192.0.2.117 port 37083
+Jan  8 20:53:14 web01 sshd[18913]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 20:53:14 web01 sshd[18913]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.117 
+Jan  8 20:53:16 web01 sshd[18913]: Failed password for invalid user guest from 192.0.2.117 port 37083 ssh2
+Jan  8 20:53:21 web01 sshd[18913]: message repeated 2 times: [ Failed password for invalid user guest from 192.0.2.117 port 37083 ssh2]
+Jan  8 20:53:22 web01 sshd[18913]: Connection closed by invalid user guest 192.0.2.117 port 37083 [preauth]
+Jan  8 20:53:22 web01 sshd[18913]: PAM 2 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.117 
+Jan  8 20:53:33 web01 sshd[18920]: Invalid user debian from 192.0.2.117 port 59547
+Jan  8 20:53:36 web01 sshd[18920]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 20:53:36 web01 sshd[18920]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.117 
+Jan  8 20:53:38 web01 sshd[18920]: Failed password for invalid user debian from 192.0.2.117 port 59547 ssh2
+Jan  8 20:53:39 web01 sshd[18920]: Connection closed by invalid user debian 192.0.2.117 port 59547 [preauth]
+Jan  8 21:02:04 web01 sshd[18934]: Unable to negotiate with 203.0.113.47 port 53167: no matching key exchange method found. Their offer: diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha1,diffie-hellman-group1-sha1 [preauth]
+Jan  8 21:09:01 web01 CRON[18961]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 21:09:03 web01 CRON[18961]: pam_unix(cron:session): session closed for user root
+Jan  8 21:10:10 web01 sshd[18965]: Connection reset by 192.0.2.3 port 33188 [preauth]
+Jan  8 21:17:01 web01 CRON[18989]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 21:17:02 web01 CRON[18989]: pam_unix(cron:session): session closed for user root
+Jan  8 21:24:33 web01 sshd[19015]: Connection closed by 203.0.113.77 port 57947 [preauth]
+Jan  8 21:25:12 web01 sshd[19034]: Connection reset by 198.51.100.68 port 60240 [preauth]
+Jan  8 21:28:39 web01 sshd[19054]: Invalid user git from 198.51.100.142 port 46825
+Jan  8 21:28:42 web01 sshd[19054]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:28:42 web01 sshd[19054]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:28:44 web01 sshd[19054]: Failed password for invalid user git from 198.51.100.142 port 46825 ssh2
+Jan  8 21:28:45 web01 sshd[19054]: Connection closed by invalid user git 198.51.100.142 port 46825 [preauth]
+Jan  8 21:28:48 web01 sshd[19084]: Invalid user bachterberg from 198.51.100.142 port 58204
+Jan  8 21:28:49 web01 sshd[19084]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:28:49 web01 sshd[19084]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:28:51 web01 sshd[19084]: Failed password for invalid user bachterberg from 198.51.100.142 port 58204 ssh2
+Jan  8 21:28:52 web01 sshd[19084]: Received disconnect from 198.51.100.142 port 58204:11: Bye Bye [preauth]
+Jan  8 21:28:52 web01 sshd[19084]: Disconnected from invalid user bachterberg 198.51.100.142 port 58204 [preauth]
+Jan  8 21:28:55 web01 sshd[19094]: Invalid user deploy from 198.51.100.142 port 39441
+Jan  8 21:28:58 web01 sshd[19094]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:28:58 web01 sshd[19094]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:29:01 web01 sshd[19094]: Failed password for invalid user deploy from 198.51.100.142 port 39441 ssh2
+Jan  8 21:29:01 web01 sshd[19094]: Connection closed by invalid user deploy 198.51.100.142 port 39441 [preauth]
+Jan  8 21:29:04 web01 sshd[19098]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142  user=lvance
+Jan  8 21:29:06 web01 sshd[19098]: Failed password for lvance from 198.51.100.142 port 58020 ssh2
+Jan  8 21:29:07 web01 sshd[19098]: Connection closed by authenticating user lvance 198.51.100.142 port 58020 [preauth]
+Jan  8 21:29:14 web01 sshd[19112]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142  user=backup
+Jan  8 21:29:16 web01 sshd[19112]: Failed password for backup from 198.51.100.142 port 56792 ssh2
+Jan  8 21:29:17 web01 sshd[19112]: Received disconnect from 198.51.100.142 port 56792:11: Bye Bye [preauth]
+Jan  8 21:29:17 web01 sshd[19112]: Disconnected from authenticating user backup 198.51.100.142 port 56792 [preauth]
+Jan  8 21:29:20 web01 sshd[19138]: Invalid user poyelaran from 198.51.100.142 port 55264
+Jan  8 21:29:22 web01 sshd[19138]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:29:22 web01 sshd[19138]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:29:25 web01 sshd[19138]: Failed password for invalid user poyelaran from 198.51.100.142 port 55264 ssh2
+Jan  8 21:29:26 web01 sshd[19138]: Received disconnect from 198.51.100.142 port 55264:11: Bye Bye [preauth]
+Jan  8 21:29:26 web01 sshd[19138]: Disconnected from invalid user poyelaran 198.51.100.142 port 55264 [preauth]
+Jan  8 21:29:29 web01 sshd[19145]: Invalid user nsorensen from 198.51.100.142 port 35105
+Jan  8 21:29:32 web01 sshd[19145]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:29:32 web01 sshd[19145]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:29:34 web01 sshd[19145]: Failed password for invalid user nsorensen from 198.51.100.142 port 35105 ssh2
+Jan  8 21:29:35 web01 sshd[19145]: Received disconnect from 198.51.100.142 port 35105:11: Bye Bye [preauth]
+Jan  8 21:29:35 web01 sshd[19145]: Disconnected from invalid user nsorensen 198.51.100.142 port 35105 [preauth]
+Jan  8 21:29:36 web01 sshd[19165]: Invalid user ecastellan from 198.51.100.142 port 37580
+Jan  8 21:29:38 web01 sshd[19165]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:29:38 web01 sshd[19165]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:29:40 web01 sshd[19165]: Failed password for invalid user ecastellan from 198.51.100.142 port 37580 ssh2
+Jan  8 21:29:41 web01 sshd[19165]: Received disconnect from 198.51.100.142 port 37580:11: Bye Bye [preauth]
+Jan  8 21:29:41 web01 sshd[19165]: Disconnected from invalid user ecastellan 198.51.100.142 port 37580 [preauth]
+Jan  8 21:29:46 web01 sshd[19182]: Invalid user admin from 198.51.100.142 port 33842
+Jan  8 21:29:48 web01 sshd[19182]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:29:48 web01 sshd[19182]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:29:50 web01 sshd[19182]: Failed password for invalid user admin from 198.51.100.142 port 33842 ssh2
+Jan  8 21:29:50 web01 sshd[19182]: Connection closed by invalid user admin 198.51.100.142 port 33842 [preauth]
+Jan  8 21:29:54 web01 sshd[19209]: Invalid user dmbeki from 198.51.100.142 port 38214
+Jan  8 21:29:56 web01 sshd[19209]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:29:56 web01 sshd[19209]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:29:58 web01 sshd[19209]: Failed password for invalid user dmbeki from 198.51.100.142 port 38214 ssh2
+Jan  8 21:29:59 web01 sshd[19209]: Received disconnect from 198.51.100.142 port 38214:11: Bye Bye [preauth]
+Jan  8 21:29:59 web01 sshd[19209]: Disconnected from invalid user dmbeki 198.51.100.142 port 38214 [preauth]
+Jan  8 21:30:03 web01 sshd[19220]: Invalid user ahale from 198.51.100.142 port 43620
+Jan  8 21:30:05 web01 sshd[19220]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:30:05 web01 sshd[19220]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:30:08 web01 sshd[19220]: Failed password for invalid user ahale from 198.51.100.142 port 43620 ssh2
+Jan  8 21:30:08 web01 sshd[19220]: Connection closed by invalid user ahale 198.51.100.142 port 43620 [preauth]
+Jan  8 21:30:11 web01 sshd[19231]: Invalid user kpetrov from 198.51.100.142 port 42434
+Jan  8 21:30:14 web01 sshd[19231]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:30:14 web01 sshd[19231]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:30:16 web01 sshd[19231]: Failed password for invalid user kpetrov from 198.51.100.142 port 42434 ssh2
+Jan  8 21:30:17 web01 sshd[19231]: Connection closed by invalid user kpetrov 198.51.100.142 port 42434 [preauth]
+Jan  8 21:30:24 web01 sshd[19242]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142  user=root
+Jan  8 21:30:26 web01 sshd[19242]: Failed password for root from 198.51.100.142 port 40922 ssh2
+Jan  8 21:30:27 web01 sshd[19242]: Connection closed by authenticating user root 198.51.100.142 port 40922 [preauth]
+Jan  8 21:30:29 web01 sshd[19256]: Invalid user svc-backup from 198.51.100.142 port 42550
+Jan  8 21:30:32 web01 sshd[19256]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:30:32 web01 sshd[19256]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:30:34 web01 sshd[19256]: Failed password for invalid user svc-backup from 198.51.100.142 port 42550 ssh2
+Jan  8 21:30:34 web01 sshd[19256]: Received disconnect from 198.51.100.142 port 42550:11: Bye Bye [preauth]
+Jan  8 21:30:34 web01 sshd[19256]: Disconnected from invalid user svc-backup 198.51.100.142 port 42550 [preauth]
+Jan  8 21:30:36 web01 sshd[19281]: Invalid user cfairbanks from 198.51.100.142 port 54876
+Jan  8 21:30:38 web01 sshd[19281]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:30:38 web01 sshd[19281]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:30:40 web01 sshd[19281]: Failed password for invalid user cfairbanks from 198.51.100.142 port 54876 ssh2
+Jan  8 21:30:41 web01 sshd[19281]: Connection closed by invalid user cfairbanks 198.51.100.142 port 54876 [preauth]
+Jan  8 21:30:46 web01 sshd[19306]: Invalid user jenkins from 198.51.100.142 port 45585
+Jan  8 21:30:48 web01 sshd[19306]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:30:48 web01 sshd[19306]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:30:50 web01 sshd[19306]: Failed password for invalid user jenkins from 198.51.100.142 port 45585 ssh2
+Jan  8 21:30:51 web01 sshd[19306]: Received disconnect from 198.51.100.142 port 45585:11: Bye Bye [preauth]
+Jan  8 21:30:51 web01 sshd[19306]: Disconnected from invalid user jenkins 198.51.100.142 port 45585 [preauth]
+Jan  8 21:30:55 web01 sshd[19337]: Invalid user rdelgado from 198.51.100.142 port 33687
+Jan  8 21:30:56 web01 sshd[19337]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:30:56 web01 sshd[19337]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:30:58 web01 sshd[19337]: Failed password for invalid user rdelgado from 198.51.100.142 port 33687 ssh2
+Jan  8 21:30:59 web01 sshd[19337]: Received disconnect from 198.51.100.142 port 33687:11: Bye Bye [preauth]
+Jan  8 21:30:59 web01 sshd[19337]: Disconnected from invalid user rdelgado 198.51.100.142 port 33687 [preauth]
+Jan  8 21:31:04 web01 sshd[19360]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142  user=webdeploy
+Jan  8 21:31:06 web01 sshd[19360]: Failed password for webdeploy from 198.51.100.142 port 50318 ssh2
+Jan  8 21:31:07 web01 sshd[19360]: Connection closed by authenticating user webdeploy 198.51.100.142 port 50318 [preauth]
+Jan  8 21:31:13 web01 sshd[19381]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142  user=mokafor
+Jan  8 21:31:15 web01 sshd[19381]: Failed password for mokafor from 198.51.100.142 port 46731 ssh2
+Jan  8 21:31:16 web01 sshd[19381]: Connection closed by authenticating user mokafor 198.51.100.142 port 46731 [preauth]
+Jan  8 21:31:18 web01 sshd[19403]: Invalid user postgres from 198.51.100.142 port 50057
+Jan  8 21:31:21 web01 sshd[19403]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:31:21 web01 sshd[19403]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:31:24 web01 sshd[19403]: Failed password for invalid user postgres from 198.51.100.142 port 50057 ssh2
+Jan  8 21:31:24 web01 sshd[19403]: Connection closed by invalid user postgres 198.51.100.142 port 50057 [preauth]
+Jan  8 21:31:29 web01 sshd[19412]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142  user=ansible
+Jan  8 21:31:32 web01 sshd[19412]: Failed password for ansible from 198.51.100.142 port 33888 ssh2
+Jan  8 21:31:32 web01 sshd[19412]: Connection closed by authenticating user ansible 198.51.100.142 port 33888 [preauth]
+Jan  8 21:31:34 web01 sshd[19429]: Invalid user gthornbury from 198.51.100.142 port 44028
+Jan  8 21:31:37 web01 sshd[19429]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:31:37 web01 sshd[19429]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:31:40 web01 sshd[19429]: Failed password for invalid user gthornbury from 198.51.100.142 port 44028 ssh2
+Jan  8 21:31:41 web01 sshd[19429]: Received disconnect from 198.51.100.142 port 44028:11: Bye Bye [preauth]
+Jan  8 21:31:41 web01 sshd[19429]: Disconnected from invalid user gthornbury 198.51.100.142 port 44028 [preauth]
+Jan  8 21:31:42 web01 sshd[19437]: Invalid user hiwasaki from 198.51.100.142 port 46427
+Jan  8 21:31:44 web01 sshd[19437]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:31:44 web01 sshd[19437]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:31:46 web01 sshd[19437]: Failed password for invalid user hiwasaki from 198.51.100.142 port 46427 ssh2
+Jan  8 21:31:46 web01 sshd[19437]: Connection closed by invalid user hiwasaki 198.51.100.142 port 46427 [preauth]
+Jan  8 21:31:50 web01 sshd[19463]: Invalid user svantongeren from 198.51.100.142 port 33732
+Jan  8 21:31:53 web01 sshd[19463]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:31:53 web01 sshd[19463]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:31:55 web01 sshd[19463]: Failed password for invalid user svantongeren from 198.51.100.142 port 33732 ssh2
+Jan  8 21:31:56 web01 sshd[19463]: Received disconnect from 198.51.100.142 port 33732:11: Bye Bye [preauth]
+Jan  8 21:31:56 web01 sshd[19463]: Disconnected from invalid user svantongeren 198.51.100.142 port 33732 [preauth]
+Jan  8 21:31:59 web01 sshd[19486]: Invalid user jwhitlock from 198.51.100.142 port 59163
+Jan  8 21:32:02 web01 sshd[19486]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:32:02 web01 sshd[19486]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:32:05 web01 sshd[19486]: Failed password for invalid user jwhitlock from 198.51.100.142 port 59163 ssh2
+Jan  8 21:32:05 web01 sshd[19486]: Connection closed by invalid user jwhitlock 198.51.100.142 port 59163 [preauth]
+Jan  8 21:32:09 web01 sshd[19504]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142  user=tbrandt
+Jan  8 21:32:11 web01 sshd[19504]: Failed password for tbrandt from 198.51.100.142 port 52286 ssh2
+Jan  8 21:32:12 web01 sshd[19504]: Connection closed by authenticating user tbrandt 198.51.100.142 port 52286 [preauth]
+Jan  8 21:35:25 web01 sshd[19528]: Invalid user steam from 192.0.2.253 port 48860
+Jan  8 21:35:27 web01 sshd[19528]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:35:27 web01 sshd[19528]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.253 
+Jan  8 21:35:29 web01 sshd[19528]: Failed password for invalid user steam from 192.0.2.253 port 48860 ssh2
+Jan  8 21:35:31 web01 sshd[19528]: message repeated 1 times: [ Failed password for invalid user steam from 192.0.2.253 port 48860 ssh2]
+Jan  8 21:35:32 web01 sshd[19528]: Connection closed by invalid user steam 192.0.2.253 port 48860 [preauth]
+Jan  8 21:35:32 web01 sshd[19528]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.253 
+Jan  8 21:35:56 web01 sshd[19556]: Invalid user ubnt from 192.0.2.253 port 33778
+Jan  8 21:35:58 web01 sshd[19556]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:35:58 web01 sshd[19556]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.253 
+Jan  8 21:36:01 web01 sshd[19556]: Failed password for invalid user ubnt from 192.0.2.253 port 33778 ssh2
+Jan  8 21:36:03 web01 sshd[19556]: message repeated 1 times: [ Failed password for invalid user ubnt from 192.0.2.253 port 33778 ssh2]
+Jan  8 21:36:03 web01 sshd[19556]: Connection closed by invalid user ubnt 192.0.2.253 port 33778 [preauth]
+Jan  8 21:36:03 web01 sshd[19556]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.253 
+Jan  8 21:36:31 web01 sshd[19562]: Invalid user pi from 192.0.2.253 port 34199
+Jan  8 21:36:32 web01 sshd[19562]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:36:32 web01 sshd[19562]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.253 
+Jan  8 21:36:34 web01 sshd[19562]: Failed password for invalid user pi from 192.0.2.253 port 34199 ssh2
+Jan  8 21:36:35 web01 sshd[19562]: Received disconnect from 192.0.2.253 port 34199:11: Bye Bye [preauth]
+Jan  8 21:36:35 web01 sshd[19562]: Disconnected from invalid user pi 192.0.2.253 port 34199 [preauth]
+Jan  8 21:36:45 web01 sshd[19591]: Invalid user git from 198.51.100.142 port 52052
+Jan  8 21:36:47 web01 sshd[19591]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:36:47 web01 sshd[19591]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:36:48 web01 sshd[19619]: Unable to negotiate with 192.0.2.118 port 55923: no matching key exchange method found. Their offer: diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha1,diffie-hellman-group1-sha1 [preauth]
+Jan  8 21:36:50 web01 sshd[19591]: Failed password for invalid user git from 198.51.100.142 port 52052 ssh2
+Jan  8 21:36:50 web01 sshd[19591]: Received disconnect from 198.51.100.142 port 52052:11: Bye Bye [preauth]
+Jan  8 21:36:50 web01 sshd[19591]: Disconnected from invalid user git 198.51.100.142 port 52052 [preauth]
+Jan  8 21:36:54 web01 sshd[19649]: Invalid user bachterberg from 198.51.100.142 port 39763
+Jan  8 21:36:55 web01 sshd[19649]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:36:55 web01 sshd[19649]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:36:57 web01 sshd[19649]: Failed password for invalid user bachterberg from 198.51.100.142 port 39763 ssh2
+Jan  8 21:36:57 web01 sshd[19649]: Connection closed by invalid user bachterberg 198.51.100.142 port 39763 [preauth]
+Jan  8 21:37:02 web01 sshd[19655]: Invalid user deploy from 198.51.100.142 port 53608
+Jan  8 21:37:04 web01 sshd[19655]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:37:04 web01 sshd[19655]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:37:07 web01 sshd[19655]: Failed password for invalid user deploy from 198.51.100.142 port 53608 ssh2
+Jan  8 21:37:07 web01 sshd[19655]: Received disconnect from 198.51.100.142 port 53608:11: Bye Bye [preauth]
+Jan  8 21:37:07 web01 sshd[19655]: Disconnected from invalid user deploy 198.51.100.142 port 53608 [preauth]
+Jan  8 21:37:14 web01 sshd[19665]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142  user=lvance
+Jan  8 21:37:16 web01 sshd[19665]: Failed password for lvance from 198.51.100.142 port 53399 ssh2
+Jan  8 21:37:16 web01 sshd[19665]: Received disconnect from 198.51.100.142 port 53399:11: Bye Bye [preauth]
+Jan  8 21:37:16 web01 sshd[19665]: Disconnected from authenticating user lvance 198.51.100.142 port 53399 [preauth]
+Jan  8 21:37:22 web01 sshd[19673]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142  user=backup
+Jan  8 21:37:24 web01 sshd[19673]: Failed password for backup from 198.51.100.142 port 51707 ssh2
+Jan  8 21:37:25 web01 sshd[19673]: Received disconnect from 198.51.100.142 port 51707:11: Bye Bye [preauth]
+Jan  8 21:37:25 web01 sshd[19673]: Disconnected from authenticating user backup 198.51.100.142 port 51707 [preauth]
+Jan  8 21:37:28 web01 sshd[19677]: Invalid user poyelaran from 198.51.100.142 port 53552
+Jan  8 21:37:30 web01 sshd[19677]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:37:30 web01 sshd[19677]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:37:31 web01 sshd[19677]: Failed password for invalid user poyelaran from 198.51.100.142 port 53552 ssh2
+Jan  8 21:37:32 web01 sshd[19677]: Connection closed by invalid user poyelaran 198.51.100.142 port 53552 [preauth]
+Jan  8 21:37:37 web01 sshd[19691]: Invalid user nsorensen from 198.51.100.142 port 55999
+Jan  8 21:37:40 web01 sshd[19691]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:37:40 web01 sshd[19691]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:37:42 web01 sshd[19691]: Failed password for invalid user nsorensen from 198.51.100.142 port 55999 ssh2
+Jan  8 21:37:43 web01 sshd[19691]: Connection closed by invalid user nsorensen 198.51.100.142 port 55999 [preauth]
+Jan  8 21:37:45 web01 sshd[19700]: Invalid user ecastellan from 198.51.100.142 port 49124
+Jan  8 21:37:48 web01 sshd[19700]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:37:48 web01 sshd[19700]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:37:50 web01 sshd[19700]: Failed password for invalid user ecastellan from 198.51.100.142 port 49124 ssh2
+Jan  8 21:37:51 web01 sshd[19700]: Connection closed by invalid user ecastellan 198.51.100.142 port 49124 [preauth]
+Jan  8 21:37:54 web01 sshd[19720]: Invalid user admin from 198.51.100.142 port 56160
+Jan  8 21:37:56 web01 sshd[19720]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:37:56 web01 sshd[19720]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:37:58 web01 sshd[19720]: Failed password for invalid user admin from 198.51.100.142 port 56160 ssh2
+Jan  8 21:37:58 web01 sshd[19720]: Connection closed by invalid user admin 198.51.100.142 port 56160 [preauth]
+Jan  8 21:38:01 web01 sshd[19737]: Invalid user dmbeki from 198.51.100.142 port 51143
+Jan  8 21:38:04 web01 sshd[19737]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:38:04 web01 sshd[19737]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:38:06 web01 sshd[19737]: Failed password for invalid user dmbeki from 198.51.100.142 port 51143 ssh2
+Jan  8 21:38:07 web01 sshd[19737]: Connection closed by invalid user dmbeki 198.51.100.142 port 51143 [preauth]
+Jan  8 21:38:11 web01 sshd[19756]: Invalid user ahale from 198.51.100.142 port 57361
+Jan  8 21:38:12 web01 sshd[19756]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:38:12 web01 sshd[19756]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:38:14 web01 sshd[19756]: Failed password for invalid user ahale from 198.51.100.142 port 57361 ssh2
+Jan  8 21:38:14 web01 sshd[19756]: Received disconnect from 198.51.100.142 port 57361:11: Bye Bye [preauth]
+Jan  8 21:38:14 web01 sshd[19756]: Disconnected from invalid user ahale 198.51.100.142 port 57361 [preauth]
+Jan  8 21:38:18 web01 sshd[19779]: Invalid user kpetrov from 198.51.100.142 port 40180
+Jan  8 21:38:20 web01 sshd[19779]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:38:20 web01 sshd[19779]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:38:23 web01 sshd[19779]: Failed password for invalid user kpetrov from 198.51.100.142 port 40180 ssh2
+Jan  8 21:38:23 web01 sshd[19779]: Received disconnect from 198.51.100.142 port 40180:11: Bye Bye [preauth]
+Jan  8 21:38:23 web01 sshd[19779]: Disconnected from invalid user kpetrov 198.51.100.142 port 40180 [preauth]
+Jan  8 21:38:30 web01 sshd[19789]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142  user=root
+Jan  8 21:38:33 web01 sshd[19789]: Failed password for root from 198.51.100.142 port 41908 ssh2
+Jan  8 21:38:33 web01 sshd[19789]: Connection closed by authenticating user root 198.51.100.142 port 41908 [preauth]
+Jan  8 21:38:37 web01 sshd[19811]: Invalid user svc-backup from 198.51.100.142 port 35076
+Jan  8 21:38:39 web01 sshd[19811]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:38:39 web01 sshd[19811]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:38:41 web01 sshd[19811]: Failed password for invalid user svc-backup from 198.51.100.142 port 35076 ssh2
+Jan  8 21:38:41 web01 sshd[19811]: Received disconnect from 198.51.100.142 port 35076:11: Bye Bye [preauth]
+Jan  8 21:38:41 web01 sshd[19811]: Disconnected from invalid user svc-backup 198.51.100.142 port 35076 [preauth]
+Jan  8 21:38:44 web01 sshd[19826]: Invalid user cfairbanks from 198.51.100.142 port 45431
+Jan  8 21:38:46 web01 sshd[19826]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:38:46 web01 sshd[19826]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:38:48 web01 sshd[19826]: Failed password for invalid user cfairbanks from 198.51.100.142 port 45431 ssh2
+Jan  8 21:38:48 web01 sshd[19826]: Connection closed by invalid user cfairbanks 198.51.100.142 port 45431 [preauth]
+Jan  8 21:38:53 web01 sshd[19833]: Invalid user jenkins from 198.51.100.142 port 42557
+Jan  8 21:38:56 web01 sshd[19833]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:38:56 web01 sshd[19833]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:38:59 web01 sshd[19833]: Failed password for invalid user jenkins from 198.51.100.142 port 42557 ssh2
+Jan  8 21:38:59 web01 sshd[19833]: Connection closed by invalid user jenkins 198.51.100.142 port 42557 [preauth]
+Jan  8 21:39:01 web01 CRON[19855]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 21:39:02 web01 CRON[19855]: pam_unix(cron:session): session closed for user root
+Jan  8 21:39:03 web01 sshd[19865]: Invalid user rdelgado from 198.51.100.142 port 56001
+Jan  8 21:39:04 web01 sshd[19865]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:39:04 web01 sshd[19865]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:39:06 web01 sshd[19865]: Failed password for invalid user rdelgado from 198.51.100.142 port 56001 ssh2
+Jan  8 21:39:07 web01 sshd[19865]: Connection closed by invalid user rdelgado 198.51.100.142 port 56001 [preauth]
+Jan  8 21:39:13 web01 sshd[19880]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142  user=webdeploy
+Jan  8 21:39:15 web01 sshd[19880]: Failed password for webdeploy from 198.51.100.142 port 49193 ssh2
+Jan  8 21:39:16 web01 sshd[19880]: Connection closed by authenticating user webdeploy 198.51.100.142 port 49193 [preauth]
+Jan  8 21:39:23 web01 sshd[19897]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142  user=mokafor
+Jan  8 21:39:26 web01 sshd[19897]: Failed password for mokafor from 198.51.100.142 port 46632 ssh2
+Jan  8 21:39:26 web01 sshd[19897]: Received disconnect from 198.51.100.142 port 46632:11: Bye Bye [preauth]
+Jan  8 21:39:26 web01 sshd[19897]: Disconnected from authenticating user mokafor 198.51.100.142 port 46632 [preauth]
+Jan  8 21:39:27 web01 sshd[19910]: Invalid user postgres from 198.51.100.142 port 43825
+Jan  8 21:39:29 web01 sshd[19910]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:39:29 web01 sshd[19910]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:39:31 web01 sshd[19910]: Failed password for invalid user postgres from 198.51.100.142 port 43825 ssh2
+Jan  8 21:39:31 web01 sshd[19910]: Connection closed by invalid user postgres 198.51.100.142 port 43825 [preauth]
+Jan  8 21:39:38 web01 sshd[19915]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142  user=ansible
+Jan  8 21:39:40 web01 sshd[19915]: Failed password for ansible from 198.51.100.142 port 34399 ssh2
+Jan  8 21:39:40 web01 sshd[19915]: Connection closed by authenticating user ansible 198.51.100.142 port 34399 [preauth]
+Jan  8 21:39:45 web01 sshd[19924]: Invalid user gthornbury from 198.51.100.142 port 38542
+Jan  8 21:39:48 web01 sshd[19924]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:39:48 web01 sshd[19924]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:39:51 web01 sshd[19924]: Failed password for invalid user gthornbury from 198.51.100.142 port 38542 ssh2
+Jan  8 21:39:51 web01 sshd[19924]: Connection closed by invalid user gthornbury 198.51.100.142 port 38542 [preauth]
+Jan  8 21:39:53 web01 sshd[19953]: Invalid user hiwasaki from 198.51.100.142 port 40957
+Jan  8 21:39:55 web01 sshd[19953]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:39:55 web01 sshd[19953]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:39:58 web01 sshd[19953]: Failed password for invalid user hiwasaki from 198.51.100.142 port 40957 ssh2
+Jan  8 21:39:58 web01 sshd[19953]: Connection closed by invalid user hiwasaki 198.51.100.142 port 40957 [preauth]
+Jan  8 21:40:01 web01 sshd[19959]: Invalid user svantongeren from 198.51.100.142 port 53906
+Jan  8 21:40:04 web01 sshd[19959]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:40:04 web01 sshd[19959]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:40:06 web01 sshd[19959]: Failed password for invalid user svantongeren from 198.51.100.142 port 53906 ssh2
+Jan  8 21:40:06 web01 sshd[19959]: Received disconnect from 198.51.100.142 port 53906:11: Bye Bye [preauth]
+Jan  8 21:40:06 web01 sshd[19959]: Disconnected from invalid user svantongeren 198.51.100.142 port 53906 [preauth]
+Jan  8 21:40:08 web01 sshd[19964]: Invalid user jwhitlock from 198.51.100.142 port 41589
+Jan  8 21:40:11 web01 sshd[19964]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:40:11 web01 sshd[19964]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:40:13 web01 sshd[19964]: Failed password for invalid user jwhitlock from 198.51.100.142 port 41589 ssh2
+Jan  8 21:40:13 web01 sshd[19964]: Connection closed by invalid user jwhitlock 198.51.100.142 port 41589 [preauth]
+Jan  8 21:40:20 web01 sshd[19988]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142  user=tbrandt
+Jan  8 21:40:23 web01 sshd[19988]: Failed password for tbrandt from 198.51.100.142 port 51981 ssh2
+Jan  8 21:40:23 web01 sshd[19988]: Connection closed by authenticating user tbrandt 198.51.100.142 port 51981 [preauth]
+Jan  8 21:44:46 web01 sshd[20005]: Invalid user git from 198.51.100.142 port 38125
+Jan  8 21:44:48 web01 sshd[20005]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:44:48 web01 sshd[20005]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:44:50 web01 sshd[20005]: Failed password for invalid user git from 198.51.100.142 port 38125 ssh2
+Jan  8 21:44:51 web01 sshd[20005]: Received disconnect from 198.51.100.142 port 38125:11: Bye Bye [preauth]
+Jan  8 21:44:51 web01 sshd[20005]: Disconnected from invalid user git 198.51.100.142 port 38125 [preauth]
+Jan  8 21:44:54 web01 sshd[20022]: Invalid user bachterberg from 198.51.100.142 port 58787
+Jan  8 21:44:56 web01 sshd[20022]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:44:56 web01 sshd[20022]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:44:59 web01 sshd[20022]: Failed password for invalid user bachterberg from 198.51.100.142 port 58787 ssh2
+Jan  8 21:45:00 web01 sshd[20022]: Received disconnect from 198.51.100.142 port 58787:11: Bye Bye [preauth]
+Jan  8 21:45:00 web01 sshd[20022]: Disconnected from invalid user bachterberg 198.51.100.142 port 58787 [preauth]
+Jan  8 21:45:01 web01 sshd[20035]: Invalid user deploy from 198.51.100.142 port 59515
+Jan  8 21:45:03 web01 sshd[20035]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:45:03 web01 sshd[20035]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:45:05 web01 sshd[20035]: Failed password for invalid user deploy from 198.51.100.142 port 59515 ssh2
+Jan  8 21:45:06 web01 sshd[20035]: Connection closed by invalid user deploy 198.51.100.142 port 59515 [preauth]
+Jan  8 21:45:12 web01 sshd[20042]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142  user=lvance
+Jan  8 21:45:15 web01 sshd[20042]: Failed password for lvance from 198.51.100.142 port 57509 ssh2
+Jan  8 21:45:16 web01 sshd[20042]: Connection closed by authenticating user lvance 198.51.100.142 port 57509 [preauth]
+Jan  8 21:45:19 web01 sshd[20053]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142  user=backup
+Jan  8 21:45:21 web01 sshd[20053]: Failed password for backup from 198.51.100.142 port 58285 ssh2
+Jan  8 21:45:22 web01 sshd[20053]: Received disconnect from 198.51.100.142 port 58285:11: Bye Bye [preauth]
+Jan  8 21:45:22 web01 sshd[20053]: Disconnected from authenticating user backup 198.51.100.142 port 58285 [preauth]
+Jan  8 21:45:25 web01 sshd[20059]: Invalid user poyelaran from 198.51.100.142 port 35015
+Jan  8 21:45:27 web01 sshd[20059]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:45:27 web01 sshd[20059]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:45:29 web01 sshd[20059]: Failed password for invalid user poyelaran from 198.51.100.142 port 35015 ssh2
+Jan  8 21:45:30 web01 sshd[20059]: Received disconnect from 198.51.100.142 port 35015:11: Bye Bye [preauth]
+Jan  8 21:45:30 web01 sshd[20059]: Disconnected from invalid user poyelaran 198.51.100.142 port 35015 [preauth]
+Jan  8 21:45:33 web01 sshd[20088]: Invalid user nsorensen from 198.51.100.142 port 52225
+Jan  8 21:45:35 web01 sshd[20088]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:45:35 web01 sshd[20088]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:45:37 web01 sshd[20088]: Failed password for invalid user nsorensen from 198.51.100.142 port 52225 ssh2
+Jan  8 21:45:37 web01 sshd[20088]: Received disconnect from 198.51.100.142 port 52225:11: Bye Bye [preauth]
+Jan  8 21:45:37 web01 sshd[20088]: Disconnected from invalid user nsorensen 198.51.100.142 port 52225 [preauth]
+Jan  8 21:45:41 web01 sshd[20092]: Invalid user ecastellan from 198.51.100.142 port 54579
+Jan  8 21:45:43 web01 sshd[20092]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:45:43 web01 sshd[20092]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:45:45 web01 sshd[20092]: Failed password for invalid user ecastellan from 198.51.100.142 port 54579 ssh2
+Jan  8 21:45:46 web01 sshd[20092]: Connection closed by invalid user ecastellan 198.51.100.142 port 54579 [preauth]
+Jan  8 21:45:50 web01 sshd[20099]: Invalid user admin from 198.51.100.142 port 40696
+Jan  8 21:45:52 web01 sshd[20099]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:45:52 web01 sshd[20099]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:45:54 web01 sshd[20099]: Failed password for invalid user admin from 198.51.100.142 port 40696 ssh2
+Jan  8 21:45:54 web01 sshd[20099]: Connection closed by invalid user admin 198.51.100.142 port 40696 [preauth]
+Jan  8 21:46:00 web01 sshd[20112]: Invalid user dmbeki from 198.51.100.142 port 55531
+Jan  8 21:46:02 web01 sshd[20112]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:46:02 web01 sshd[20112]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:46:05 web01 sshd[20112]: Failed password for invalid user dmbeki from 198.51.100.142 port 55531 ssh2
+Jan  8 21:46:06 web01 sshd[20112]: Connection closed by invalid user dmbeki 198.51.100.142 port 55531 [preauth]
+Jan  8 21:46:09 web01 sshd[20142]: Invalid user ahale from 198.51.100.142 port 38785
+Jan  8 21:46:12 web01 sshd[20142]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:46:12 web01 sshd[20142]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:46:14 web01 sshd[20142]: Failed password for invalid user ahale from 198.51.100.142 port 38785 ssh2
+Jan  8 21:46:14 web01 sshd[20142]: Connection closed by invalid user ahale 198.51.100.142 port 38785 [preauth]
+Jan  8 21:46:19 web01 sshd[20171]: Invalid user kpetrov from 198.51.100.142 port 50849
+Jan  8 21:46:21 web01 sshd[20171]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:46:21 web01 sshd[20171]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:46:24 web01 sshd[20171]: Failed password for invalid user kpetrov from 198.51.100.142 port 50849 ssh2
+Jan  8 21:46:25 web01 sshd[20171]: Received disconnect from 198.51.100.142 port 50849:11: Bye Bye [preauth]
+Jan  8 21:46:25 web01 sshd[20171]: Disconnected from invalid user kpetrov 198.51.100.142 port 50849 [preauth]
+Jan  8 21:46:30 web01 sshd[20185]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142  user=root
+Jan  8 21:46:32 web01 sshd[20185]: Failed password for root from 198.51.100.142 port 41522 ssh2
+Jan  8 21:46:33 web01 sshd[20185]: Received disconnect from 198.51.100.142 port 41522:11: Bye Bye [preauth]
+Jan  8 21:46:33 web01 sshd[20185]: Disconnected from authenticating user root 198.51.100.142 port 41522 [preauth]
+Jan  8 21:46:36 web01 sshd[20201]: Invalid user svc-backup from 198.51.100.142 port 40758
+Jan  8 21:46:39 web01 sshd[20201]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:46:39 web01 sshd[20201]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:46:41 web01 sshd[20201]: Failed password for invalid user svc-backup from 198.51.100.142 port 40758 ssh2
+Jan  8 21:46:42 web01 sshd[20201]: Connection closed by invalid user svc-backup 198.51.100.142 port 40758 [preauth]
+Jan  8 21:46:44 web01 sshd[20209]: Invalid user cfairbanks from 198.51.100.142 port 53745
+Jan  8 21:46:46 web01 sshd[20209]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:46:46 web01 sshd[20209]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:46:49 web01 sshd[20209]: Failed password for invalid user cfairbanks from 198.51.100.142 port 53745 ssh2
+Jan  8 21:46:49 web01 sshd[20209]: Received disconnect from 198.51.100.142 port 53745:11: Bye Bye [preauth]
+Jan  8 21:46:49 web01 sshd[20209]: Disconnected from invalid user cfairbanks 198.51.100.142 port 53745 [preauth]
+Jan  8 21:46:53 web01 sshd[20222]: Invalid user jenkins from 198.51.100.142 port 39900
+Jan  8 21:46:55 web01 sshd[20222]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:46:55 web01 sshd[20222]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:46:58 web01 sshd[20222]: Failed password for invalid user jenkins from 198.51.100.142 port 39900 ssh2
+Jan  8 21:46:58 web01 sshd[20222]: Connection closed by invalid user jenkins 198.51.100.142 port 39900 [preauth]
+Jan  8 21:47:02 web01 sshd[20228]: Invalid user rdelgado from 198.51.100.142 port 36034
+Jan  8 21:47:05 web01 sshd[20228]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 21:47:05 web01 sshd[20228]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.142 
+Jan  8 21:47:08 web01 sshd[20228]: Failed password for invalid user rdelgado from 198.51.100.142 port 36034 ssh2
+Jan  8 21:47:09 web01 sshd[20228]: Connection closed by invalid user rdelgado 198.51.100.142 port 36034 [preauth]
+Jan  8 21:47:13 web01 sshd[20254]: Accepted password for webdeploy from 198.51.100.142 port 59180 ssh2
+Jan  8 21:47:13 web01 sshd[20254]: pam_unix(sshd:session): session opened for user webdeploy(uid=1004) by (uid=0)
+Jan  8 21:47:13 web01 systemd-logind[603]: New session 398 of user webdeploy.
+Jan  8 21:48:02 web01 sudo: webdeploy : TTY=pts/1 ; PWD=/home/webdeploy ; USER=root ; COMMAND=list
+Jan  8 21:49:15 web01 sudo: webdeploy : TTY=pts/1 ; PWD=/home/webdeploy ; USER=root ; COMMAND=/usr/bin/id
+Jan  8 21:49:15 web01 sudo: pam_unix(sudo:session): session opened for user root(uid=0) by webdeploy(uid=1004)
+Jan  8 21:49:16 web01 sudo: pam_unix(sudo:session): session closed for user root
+Jan  8 21:50:44 web01 sudo: webdeploy : TTY=pts/1 ; PWD=/home/webdeploy ; USER=root ; COMMAND=/usr/bin/cat /etc/shadow
+Jan  8 21:50:44 web01 sudo: pam_unix(sudo:session): session opened for user root(uid=0) by webdeploy(uid=1004)
+Jan  8 21:50:44 web01 sudo: pam_unix(sudo:session): session closed for user root
+Jan  8 22:01:30 web01 sudo: webdeploy : TTY=pts/1 ; PWD=/home/webdeploy ; USER=root ; COMMAND=/usr/bin/cat /opt/backup/etc/fs01.cred
+Jan  8 22:01:30 web01 sudo: pam_unix(sudo:session): session opened for user root(uid=0) by webdeploy(uid=1004)
+Jan  8 22:01:30 web01 sudo: pam_unix(sudo:session): session closed for user root
+Jan  8 22:09:01 web01 CRON[20283]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 22:09:01 web01 CRON[20283]: pam_unix(cron:session): session closed for user root
+Jan  8 22:14:22 web01 sudo: webdeploy : TTY=pts/1 ; PWD=/home/webdeploy ; USER=root ; COMMAND=/usr/bin/tee -a /root/.ssh/authorized_keys
+Jan  8 22:14:22 web01 sudo: pam_unix(sudo:session): session opened for user root(uid=0) by webdeploy(uid=1004)
+Jan  8 22:14:22 web01 sudo: pam_unix(sudo:session): session closed for user root
+Jan  8 22:16:05 web01 sshd[20292]: Accepted publickey for root from 203.0.113.97 port 41915 ssh2: ED25519 SHA256:W05oM07ctgcvPtUcX0FKwNtekPA+7Gpd8WtgOlZr62B
+Jan  8 22:16:05 web01 sshd[20292]: pam_unix(sshd:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 22:16:05 web01 systemd-logind[603]: New session 399 of user root.
+Jan  8 22:17:01 web01 CRON[20307]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 22:17:01 web01 CRON[20307]: pam_unix(cron:session): session closed for user root
+Jan  8 22:17:40 web01 sshd[20256]: Received disconnect from 198.51.100.142 port 59180:11: disconnected by user
+Jan  8 22:17:40 web01 sshd[20256]: Disconnected from user webdeploy 198.51.100.142 port 59180
+Jan  8 22:17:40 web01 sshd[20254]: pam_unix(sshd:session): session closed for user webdeploy
+Jan  8 22:17:40 web01 systemd-logind[603]: Session 398 logged out. Waiting for processes to exit.
+Jan  8 22:17:40 web01 systemd-logind[603]: Removed session 398.
+Jan  8 22:39:01 web01 CRON[20331]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 22:39:01 web01 CRON[20331]: pam_unix(cron:session): session closed for user root
+Jan  8 22:44:02 web01 sshd[20294]: Received disconnect from 203.0.113.97 port 41915:11: disconnected by user
+Jan  8 22:44:02 web01 sshd[20294]: Disconnected from user root 203.0.113.97 port 41915
+Jan  8 22:44:02 web01 sshd[20292]: pam_unix(sshd:session): session closed for user root
+Jan  8 22:44:02 web01 systemd-logind[603]: Session 399 logged out. Waiting for processes to exit.
+Jan  8 22:44:02 web01 systemd-logind[603]: Removed session 399.
+Jan  8 22:46:54 web01 sshd[20354]: banner exchange: Connection from 203.0.113.77 port 57689: invalid format
+Jan  8 22:58:31 web01 sshd[20376]: banner exchange: Connection from 198.51.100.182 port 44340: invalid format
+Jan  8 23:09:01 web01 CRON[20387]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 23:09:03 web01 CRON[20387]: pam_unix(cron:session): session closed for user root
+Jan  8 23:11:02 web01 sshd[20418]: Invalid user ubnt from 203.0.113.36 port 55376
+Jan  8 23:11:05 web01 sshd[20418]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 23:11:05 web01 sshd[20418]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.36 
+Jan  8 23:11:07 web01 sshd[20418]: Failed password for invalid user ubnt from 203.0.113.36 port 55376 ssh2
+Jan  8 23:11:12 web01 sshd[20418]: message repeated 2 times: [ Failed password for invalid user ubnt from 203.0.113.36 port 55376 ssh2]
+Jan  8 23:11:12 web01 sshd[20418]: Received disconnect from 203.0.113.36 port 55376:11: Bye Bye [preauth]
+Jan  8 23:11:12 web01 sshd[20418]: Disconnected from invalid user ubnt 203.0.113.36 port 55376 [preauth]
+Jan  8 23:11:12 web01 sshd[20418]: PAM 2 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.36 
+Jan  8 23:11:15 web01 sshd[20443]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.36  user=root
+Jan  8 23:11:16 web01 sshd[20443]: Failed password for root from 203.0.113.36 port 41190 ssh2
+Jan  8 23:11:19 web01 sshd[20443]: message repeated 2 times: [ Failed password for root from 203.0.113.36 port 41190 ssh2]
+Jan  8 23:11:20 web01 sshd[20443]: Received disconnect from 203.0.113.36 port 41190:11: Bye Bye [preauth]
+Jan  8 23:11:20 web01 sshd[20443]: Disconnected from authenticating user root 203.0.113.36 port 41190 [preauth]
+Jan  8 23:11:20 web01 sshd[20443]: PAM 2 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.36  user=root
+Jan  8 23:11:32 web01 sshd[20474]: Invalid user postgres from 203.0.113.36 port 46227
+Jan  8 23:11:34 web01 sshd[20474]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 23:11:34 web01 sshd[20474]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.36 
+Jan  8 23:11:36 web01 sshd[20474]: Failed password for invalid user postgres from 203.0.113.36 port 46227 ssh2
+Jan  8 23:11:36 web01 sshd[20474]: Connection closed by invalid user postgres 203.0.113.36 port 46227 [preauth]
+Jan  8 23:11:45 web01 sshd[20498]: Invalid user deploy from 203.0.113.36 port 59844
+Jan  8 23:11:47 web01 sshd[20498]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 23:11:47 web01 sshd[20498]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.36 
+Jan  8 23:11:49 web01 sshd[20498]: Failed password for invalid user deploy from 203.0.113.36 port 59844 ssh2
+Jan  8 23:11:51 web01 sshd[20498]: message repeated 1 times: [ Failed password for invalid user deploy from 203.0.113.36 port 59844 ssh2]
+Jan  8 23:11:51 web01 sshd[20498]: Connection closed by invalid user deploy 203.0.113.36 port 59844 [preauth]
+Jan  8 23:11:51 web01 sshd[20498]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.36 
+Jan  8 23:12:06 web01 sshd[20518]: Invalid user user from 203.0.113.36 port 39515
+Jan  8 23:12:08 web01 sshd[20518]: pam_unix(sshd:auth): check pass; user unknown
+Jan  8 23:12:08 web01 sshd[20518]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.36 
+Jan  8 23:12:10 web01 sshd[20518]: Failed password for invalid user user from 203.0.113.36 port 39515 ssh2
+Jan  8 23:12:10 web01 sshd[20518]: Received disconnect from 203.0.113.36 port 39515:11: Bye Bye [preauth]
+Jan  8 23:12:10 web01 sshd[20518]: Disconnected from invalid user user 203.0.113.36 port 39515 [preauth]
+Jan  8 23:17:01 web01 CRON[20547]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 23:17:02 web01 CRON[20547]: pam_unix(cron:session): session closed for user root
+Jan  8 23:32:40 web01 sshd[20560]: Unable to negotiate with 192.0.2.181 port 51542: no matching key exchange method found. Their offer: diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha1,diffie-hellman-group1-sha1 [preauth]
+Jan  8 23:39:01 web01 CRON[20574]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Jan  8 23:39:01 web01 CRON[20574]: pam_unix(cron:session): session closed for user root
