@@ -1703,7 +1703,7 @@ def show_manual(manual, args):
         if stripped.startswith('```'):
             if rows:
                 print_table(rows, mode)
-                rows = []
+                rows, blank = [], True
             in_code = not in_code
             if in_code and blank:
                 print()                                 # the blank line the source had above it
@@ -1717,7 +1717,7 @@ def show_manual(manual, args):
             continue
         if rows:
             print_table(rows, mode)
-            rows = []
+            rows, blank = [], True                      # one blank line after it, not two
         if not stripped:
             blank = True
             continue
@@ -1851,13 +1851,20 @@ def unwrap_manual(lines):
 
 
 def plain(text):
-    """Strip the markup the terminal has no use for, keeping the words."""
-    return text.replace('**', '').replace('`', '')
+    """Strip the markup the terminal has no use for, keeping the words.
+
+    The bold marks go and so do the code marks, but not what is between code marks: `2**3`
+    is two cubed, and printing it as 23 is a different lesson.
+    """
+    return ''.join(piece if index % 2 else piece.replace('**', '')
+                   for index, piece in enumerate(text.split('`')))
 
 
 def wrap_plain(text, width):
     import textwrap
-    return textwrap.wrap(text, width) or ['']
+    # Not at a hyphen: a file name or an option broken across two lines is no longer the
+    # thing to type.
+    return textwrap.wrap(text, width, break_on_hyphens=False) or ['']
 
 
 def print_table(rows, mode):
@@ -1892,7 +1899,6 @@ def print_table(rows, mode):
             print(colour(line, 'heading', mode) if index == 0 else line)
         if wrapped and 0 < index < len(laid) - 1:
             print()                                     # air between rows once any of them is tall
-    print()
 
 
 def screens_on(args):

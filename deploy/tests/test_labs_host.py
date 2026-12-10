@@ -5,6 +5,7 @@ import datetime as dt
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
 import shutil
 import sys
@@ -418,6 +419,29 @@ class EvidenceTheRangeHolds(unittest.TestCase):
         with self.range.running():
             labs.install_evidence('demo-lab', self.image)
             self.assertIn('bytes here and the lab expects', labs.stale('demo-lab'))
+
+
+class ASolverThatReadsItsStandardInput(unittest.TestCase):
+    """ssh reads standard input without being asked. A solver must still run to its last line."""
+
+    def test_it_is_not_handed_the_rest_of_itself_to_read(self):
+        import subprocess
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+
+        def docker(*args, check=True, timeout=600, input_data=None):
+            command = list(args[args.index('/bin/bash'):])        # what the workspace is asked to run
+            done = subprocess.run(command, input=input_data, capture_output=True, text=True, timeout=30,
+                                  env={'PATH': os.environ['PATH'], 'TMPDIR': scratch.name,
+                                       'C3T_ANSWERS': scratch.name + '/answers', 'C3T_WORK': scratch.name + '/work'})
+            return types.SimpleNamespace(returncode=done.returncode, stdout=done.stdout, stderr=done.stderr)
+
+        with patch.object(labs, 'docker', docker):
+            status, output = labs.in_workspace('c3t-ws-demo', {'unix_uid': 2026, 'unix_gid': 2026},
+                                               'cat > /dev/null\nanswer 1 "reached the end"\n', {}, 30)
+        self.assertEqual(status, 0, output)
+        self.assertIn('task 1: reached the end', output)
+        self.assertEqual(Path(scratch.name, 'answers/1').read_text(), 'reached the end\n')
 
 
 class ARehearsalFromACheckout(unittest.TestCase):

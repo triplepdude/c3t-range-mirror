@@ -1107,6 +1107,17 @@ class AGuideInATerminal(unittest.TestCase):
                       'pipe it | head -5 if it is long, - as it will be.', said)
         self.assertIn('- a list -p- wrapped - begins after a blank line', said)
 
+    def test_what_is_between_code_marks_is_printed_as_it_was_written(self):
+        printed = self.render('Two cubed is `2**3`, which is **not** `23`.\n\n'
+                              '| Write | For |\n|---|---|\n| `pow(m, e, n)` or `m**e % n` | **textbook** RSA |\n')
+        self.assertIn('Two cubed is 2**3, which is not 23.', printed)
+        self.assertIn('pow(m, e, n) or m**e % n', printed)
+        self.assertIn('textbook RSA', printed)
+
+    def test_a_name_with_a_hyphen_in_it_is_not_broken_across_two_lines(self):
+        printed = self.render('x' * 58 + ' then run oracle-start-here.py against your box.\n')
+        self.assertIn('oracle-start-here.py', printed)
+
     def test_no_real_guide_or_manual_loses_a_word_from_a_table(self):
         sys.path[:0] = [str(ROOT), str(ROOT / 'docs')]
         import labtools

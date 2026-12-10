@@ -229,8 +229,13 @@ def in_workspace(workspace, who, script, environment, seconds):
     args = ['exec', '-i', '--user', f"{who['unix_uid']}:{who['unix_gid']}", '--workdir', '/home/cadet']
     for key, value in environment.items():
         args += ['--env', f'{key}={value}']
+    # The script is sent on standard input, written down, and then run with nothing on its
+    # own standard input. It used to be run straight from the pipe (`bash -s`), and the first
+    # command in a solver that reads standard input - ssh does, without being asked - ate
+    # the rest of the solver and left a proof that stopped half way with no error.
+    receive = 'script=$(mktemp) && cat > "$script" && exec /bin/bash "$script" < /dev/null'
     try:
-        done = docker(*args, workspace, '/bin/bash', '-s', check=False, timeout=seconds,
+        done = docker(*args, workspace, '/bin/bash', '-c', receive, check=False, timeout=seconds,
                       input_data=PRELUDE + script)
     except subprocess.TimeoutExpired:
         return 124, f'still running after {seconds} seconds'
