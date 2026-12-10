@@ -1,0 +1,408 @@
+title: 'Rev II: Ghidra, gdb, a patch and a firmware image'
+summary: Crack three programs, read a key out of memory, patch a branch, and unpack a router's firmware.
+syllabus: >-
+  Ghidra decompilation & xrefs, patching branches, crackmes, binwalk firmware extraction,
+  gdb basics
+scenario: >-
+  A unit is about to buy forty Dunmere DM-200 routers, and your team has been asked what is
+  inside one before it does. You have the firmware image the vendor publishes and a handful
+  of small programs from the engineering share that came with it. There is no source for any
+  of it. Tonight you find out what each program wants, read a key out of one while it runs,
+  change another so that it stops asking, and take the firmware apart to see what the vendor
+  left in it.
+objectives:
+  - Size up an unknown program in a minute with file, strings and checksec
+  - Stop a program in gdb at a comparison and read its arguments out of the registers
+  - Find main in Ghidra, read a check in the decompiler, and follow a cross-reference
+  - Patch one branch in a program on disk, in Ghidra or with dd, and show that it worked
+  - Unpack a firmware image with binwalk and find what its vendor left inside
+tools: [file, strings, checksec, gdb, gef, ghidra, objdump, readelf, xxd, hexedit, dd, cmp, binwalk,
+        unsquashfs, python3, grep, awk, sed, cat, ls, cp, chmod, mkdir, find, head, sort, cut, tr, wc, diff]
+target:
+  profile: none
+solve_seconds: 120
+guide: |
+  ## Before you start
+
+  `c3t start` prints where tonight's evidence is. Go there and copy all of it into your home
+  directory. The evidence is read-only, and tonight you change files.
+
+  ```
+  mkdir -p ~/rev-2
+  cp * ~/rev-2/
+  cd ~/rev-2
+  ```
+
+  `demo` is the worked example. Every command on this page is typed against `demo` and
+  works as written. The tasks are the same moves on the other files.
+
+  ## The first minute
+
+  Three commands say what you are holding before you open anything with a window.
+
+  ```
+  file demo crackme1
+  strings -n 6 demo
+  checksec --file=demo
+  ```
+
+  - `file` reads the header. **statically linked** means the program carries its library
+    code inside it and loads nothing when it starts, so `ltrace` has nothing to watch.
+    **stripped** means the names of its functions were thrown away.
+  - `strings -n 6` prints every run of six or more printable characters. A password that
+    is compared as text is in that list.
+  - `checksec` lists the protections. **No PIE** is the one that matters tonight: an
+    address in the file is the same address in memory on every run, so an address you read
+    in one tool works in the next.
+
+  `demo` prints twenty lines of strings. A program that carries the whole C library prints
+  two thousand. Do not read them: run the program, see what it says to you, and search for
+  that with the lines either side of it.
+
+  ```
+  ./demo AAAA
+  strings -n 6 demo | grep -B2 -A2 'not the word'
+  ```
+
+  `strings` works through the file in order, and a program's own messages sit together.
+  What you will not find is the word `demo` wants. `GEVTC^TR` is as close as it gets: the
+  word with every byte changed, which the program turns back while it runs. The next tool
+  is for that.
+
+  ## gdb: stop it and look
+
+  A debugger runs the program and stops it where you say, with every register and every
+  byte of memory there to read. The first line starts gdb. The rest are typed at its prompt.
+
+  ```
+  gdb ./demo
+  break strcmp
+  run AAAA
+  x/s $rdi
+  x/s $rsi
+  finish
+  info registers rax
+  quit
+  ```
+
+  | Command | What it does |
+  |---|---|
+  | `break strcmp` | Stop when the function `strcmp` is entered |
+  | `run AAAA` | Start the program with `AAAA` as its argument |
+  | `x/s $rdi` | Print the string that register `rdi` points at |
+  | `x/16xb $rsi` | Print 16 bytes there in hex instead |
+  | `info registers` | Every register. Name some to see only those |
+  | `ni` and `si` | One instruction. `si` goes into a call, `ni` steps over it |
+  | `finish` | Run until this function returns. Its result is in `rax` |
+
+  A function's arguments arrive in `rdi`, `rsi`, `rdx` and `rcx`, in that order. So when
+  `demo` stops inside `strcmp`, `rdi` and `rsi` are the two strings being compared: your
+  `AAAA`, and `practice-run`, the word `demo` built for itself. `strcmp` answers zero for
+  a match, which is why `rax` is not zero after `finish`.
+
+  gdb says it found no debugging symbols, and warns that it could not disable address
+  space randomization. Both are expected here. `quit` asks whether you mean it: `y`.
+
+  A stripped program has no names to break on. Break on an address, with a star:
+
+  ```
+  gdb ./demo
+  disassemble main
+  break *0x40106e
+  run AAAA
+  x/s $rsi
+  ```
+
+  `0x40106e` is the `call` to `strcmp` in `demo`, and the two `mov` lines above it load its
+  arguments. gdb writes the source operand first; `set disassembly-flavor intel` turns that
+  round. When a long listing stops and asks, press Enter for the rest.
+
+  `gef ./demo` is the same gdb with a dashboard: registers, stack, code and the arguments
+  it guesses, at every stop. And `x` does not need a running program. `gdb ./demo`, then
+  `x/12xb &folded`, reads bytes straight out of the file.
+
+  ## Firmware: binwalk
+
+  A firmware image is several files end to end: a header, a kernel, a filesystem.
+  `binwalk` reads the whole image for the first bytes of formats it knows and prints a line
+  for each one it finds: the offset in decimal, the offset in hex, and what is there.
+
+  ```
+  xxd firmware.bin | head
+  binwalk firmware.bin
+  binwalk -E -N firmware.bin 2>/dev/null
+  binwalk -e firmware.bin
+  ls _firmware.bin.extracted
+  ```
+
+  - **What binwalk does not list is still there.** An image usually opens with the vendor's
+    own header, which no tool has a signature for. `xxd` shows it: a magic word, sizes, text.
+  - **Entropy.** `-E` measures how random each block looks, from 0 to 1. Compressed and
+    encrypted data sit near 1. Padding and text do not. An edge is where one part stops
+    and the next starts, whether or not anything recognised it.
+  - **Extraction.** `-e` unpacks what was recognised into `_firmware.bin.extracted`: the
+    filesystem as the directory `squashfs-root`, and each compressed part beside it.
+
+  By hand, when `-e` will not: cut the filesystem out at the decimal offset binwalk printed,
+  and unpack it.
+
+  ```
+  dd if=firmware.bin of=rootfs.squashfs bs=1 skip=OFFSET
+  unsquashfs -d rootfs rootfs.squashfs
+  ```
+
+  | Read first | For |
+  |---|---|
+  | `etc/passwd` and `etc/shadow` | Accounts, a second uid 0, hashes to crack |
+  | `etc/inittab` and `etc/init.d/` | What starts at boot, and with which options |
+  | `grep -rn -i pass etc/` | Passwords written into configuration |
+  | The web root and its server | Pages, and paths that no page mentions |
+
+  `unsquashfs -o OFFSET -d rootfs firmware.bin` does without the `dd`: it reads a
+  filesystem out of the middle of a file.
+
+  ## Ghidra: read the code
+
+  `c3t desktop` prints a link to your Kali desktop, and Ghidra is the red dragon on its
+  panel. It takes most of a minute to start. The first time, agree to its terms and close
+  the tip.
+
+  1. **File > New Project**, Non-Shared, then give it a name. It lands in your home directory.
+  2. **File > Import File**, pick `demo` from `rev-2`, and accept what it detects. A summary
+     follows that can be taller than your screen: Enter closes it.
+  3. Double-click `demo` in the project. Say **Yes** to analysis, then **Analyze**.
+
+  Three panes matter. The **Symbol Tree** on the left lists the functions. The **Listing** in
+  the middle is the disassembly. The **Decompiler** on the right is the same function
+  written back as C.
+
+  - **Find main.** In the Symbol Tree open Functions and click `main`, or type its name in
+    the Filter box under the tree. The Decompiler shows `make_word`, `strcmp` and an `if`.
+  - **Rename as you learn.** Click a name in the Decompiler and press `L`. Call `acStack_38`
+    `word` and the function reads like its source. Renaming is the work.
+  - **Cross-references.** Right-click a name in the Listing, **References > Show References
+    to**, and Ghidra lists every instruction that calls or reads it. The Decompiler's menu
+    says **Find References to**. Start from a string the program printed, with
+    **Search > For Strings**, and the reference is the code that prints it.
+  - **Data.** Double-click a `DAT_` name and the Listing shows the bytes it stands for.
+  - **No main?** A stripped program has `entry` and a column of `FUN_` names. Click `entry`:
+    it makes one call, and the first argument of that call is main. `demo` kept its names,
+    so there the function is `_start` and the line reads `__libc_start_main(main, ...)`.
+
+  If that first argument is a `LAB_` and not a `FUN_`, Ghidra found code there and did not
+  make it a function. Double-click the label and the Decompiler shows it on grey, as a
+  guess. Click its first instruction in the Listing and press `F`, and it is a function.
+
+  ## Patching a branch
+
+  A check ends in a conditional jump: one way you are refused, the other way you are in.
+  Change the jump and the check decides nothing. In `demo` it is the `JZ` at `0x401077`,
+  two instructions after the `call` to `strcmp`.
+
+  In Ghidra, click that instruction in the Listing and press Ctrl+Shift+G, which is **Patch
+  Instruction** on the right-click menu. The first time, Ghidra builds an assembler for most
+  of a minute and then tells you its rating. Change `JZ` to `JNZ` in the first box and press
+  Enter on `75 2d`, the bytes that are as long as the ones they replace. The Decompiler
+  redraws with the two `puts` changed over. Then **File > Export Program**: set Format to
+  **Original File**, which is not where it starts, and Output File to a new name in `rev-2`.
+
+  Without Ghidra it is one byte. `JZ` is `74` and `JNZ` is `75`. The work is finding where
+  in the file the instruction is, and the section table has the arithmetic:
+
+  ```
+  objdump -h demo
+  ```
+
+  `.text` has VMA `0000000000401000` and File off `00001000`. File offset is address,
+  minus VMA, plus File off. So `0x401077` is byte `0x1077` of the file.
+
+  ```
+  cp demo demo-patched
+  xxd -s 0x1077 -l 2 demo-patched
+  printf '\x75' | dd of=demo-patched bs=1 seek=$((0x1077)) conv=notrunc
+  cmp -l demo demo-patched
+  ./demo-patched AAAA
+  ```
+
+  `conv=notrunc` is what makes `dd` change one byte and not cut the file off after it.
+  `hexedit demo-patched` does the same by hand: Enter, the offset, Enter, the new byte, then
+  Ctrl+X and `y`. `cmp -l` lists every byte that differs, in octal.
+
+  To remove a jump and not reverse it, write `90`, a NOP, over **every** byte of it. A short
+  jump is two bytes. One NOP leaves the second byte to be read as the start of some other
+  instruction, and the program crashes.
+
+  ## When something is wrong
+
+  | It says | Do this |
+  |---|---|
+  | `Read-only file system` | You are in the evidence directory. `cd ~/rev-2` |
+  | `Permission denied` on a program | `chmod +x` it. An export from Ghidra needs that |
+  | gdb: `No symbol table is loaded` | It is stripped. Answer `n`, break on an address |
+  | The breakpoint is never reached | `run` needs the argument: `run AAAA` |
+  | Decompiler: `No Function` | Click an instruction that is inside a function |
+  | The desktop link has expired | `c3t desktop` again. Each link works once |
+tasks:
+  - id: 1
+    title: A password in plain sight
+    text: >-
+      crackme1 takes one argument and prints Access granted for the right password. The
+      password is in the file as text. Hand in the password.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      strings -n 6 crackme1 prints two thousand lines, most of them the C library's. Run
+      crackme1 with a wrong password, then grep those strings for the line it printed, with
+      -B3 -A3, and read the neighbours.
+    solution: Removed from the public mirror.
+  - id: 2
+    title: The firmware's version
+    text: >-
+      firmware.bin opens with the vendor's own header: a four-letter magic word, some
+      numbers, then text. Hand in the firmware version string the header carries.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      xxd firmware.bin | head shows the first bytes with their text down the right-hand
+      side. The version is the text that looks like 1.2.3 and then a build number.
+    solution: Removed from the public mirror.
+  - id: 3
+    title: Where the filesystem starts
+    text: >-
+      Scan firmware.bin with binwalk. It recognises a compressed kernel and a SquashFS
+      filesystem. Hand in the offset the filesystem starts at, in bytes.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      binwalk firmware.bin prints one line for each thing it recognises. The first column is
+      where it starts, as a decimal number of bytes. The second column is the same number in
+      hex.
+    solution: Removed from the public mirror.
+  - id: 4
+    title: A password in the config
+    text: >-
+      Extract the filesystem from firmware.bin. The password of the web interface's admin
+      account is written in one of the files under etc/config. Hand in the password.
+    tier: all
+    points: 15
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      binwalk -e firmware.bin makes _firmware.bin.extracted/squashfs-root. cd into it, and
+      grep -rn -i pass etc/ prints every line under etc that mentions a password.
+    solution: Removed from the public mirror.
+  - id: 5
+    title: The door left open
+    text: >-
+      One line of the firmware's start-up script starts a remote shell that asks for no
+      login. Hand in the TCP port that shell listens on.
+    tier: all
+    points: 15
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      etc/inittab names the script that runs at boot, on its sysinit line. Read that script.
+      One command in it is given a port with -p and a shell with -l.
+    solution: Removed from the public mirror.
+  - id: 6
+    title: Read a key out of memory
+    text: >-
+      gdbme builds its key while it runs and compares your argument with it. The key is not
+      in the file and is never printed. Stop gdbme at the comparison and hand in the key.
+    tier: all
+    points: 15
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      Do to gdbme what the guide does to demo: gdb ./gdbme, break strcmp, run AAAA. When it
+      stops, x/s $rdi and x/s $rsi are the two strings being compared. One of them is yours.
+    solution: Removed from the public mirror.
+  - id: 7
+    title: The kernel's version
+    text: >-
+      The firmware's kernel is compressed and is not part of the filesystem. Unpack it and
+      hand in the Linux version it says it is: three numbers with dots between them.
+    tier: stretch
+    points: 20
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      binwalk -e unpacked the gzip part too. It is beside squashfs-root, under the name it
+      had before it was compressed. Run strings on that file and grep for Linux.
+    solution: Removed from the public mirror.
+  - id: 8
+    title: The page nothing links to
+    text: >-
+      The firmware's web server is usr/sbin/httpd. It answers one path under /cgi-bin/ that
+      no page in www/ links to or posts to. Hand in that path.
+    tier: stretch
+    points: 20
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      strings usr/sbin/httpd | grep cgi-bin is every path the server knows. grep -rho
+      '/cgi-bin/[a-z]*' www | sort -u is every path a page uses. One path is in the first
+      list and not the second.
+    solution: Removed from the public mirror.
+  - id: 9
+    title: Find main without a name
+    text: >-
+      crackme2 is stripped: nothing in it is called main. Find main from the entry point,
+      and hand in the address of main in hex.
+    tier: stretch
+    points: 20
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      The last thing the entry point does is make a call, and the first argument of that
+      call, the one in rdi, is main. Ghidra calls the entry point entry. readelf -h prints
+      its address for objdump or gdb.
+    solution: Removed from the public mirror.
+  - id: 10
+    title: Undo the loop
+    text: >-
+      crackme2 changes each character of your password and compares the result with a table
+      of bytes in the file. Read the loop in main, undo it, and hand in the password.
+    tier: stretch
+    points: 25
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      In Ghidra, click main's first instruction in the Listing and press F, and the
+      Decompiler shows the loop as one line of arithmetic on a character and its position.
+      Do that arithmetic backwards on each byte of the table it compares with.
+    solution: Removed from the public mirror.
+  - id: 11
+    title: Patch the branch
+    text: >-
+      Patch crackme3 so that it prints its accepted line for any key at all. Leave the
+      patched program at ~/rev-2/crackme3-patched, then run c3t check 11.
+    tier: stretch
+    points: 30
+    verify: script
+    check: checks/patched.sh
+    hint: >-
+      In main, a conditional jump follows the call to check_license. Change that jump the
+      way the guide changes the one in demo. Patch a copy: the checker wants a file the
+      size of crackme3 with only a few bytes different.
+    solution: Removed from the public mirror.
+  - id: 12
+    title: The key it really wants
+    text: >-
+      Unpatched, crackme3 accepts exactly one license key. check_license carries a 16-bit
+      value from each character of the key to the next. Work the key out and hand it in.
+    tier: stretch
+    points: 40
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      Decompile check_license. After each character the running value has to equal the next
+      entry of the table, so you know the value before and after every step. That leaves
+      one unknown a step: the character.
+    solution: Removed from the public mirror.

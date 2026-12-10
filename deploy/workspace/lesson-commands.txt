@@ -5,28 +5,29 @@ apt                    # defensive-hardening, rf-basics
 apt-get                # docker
 auditctl               # defensive-hardening
 ausearch               # defensive-hardening
-awk                    # bash-scripting, defensive-hardening, lab:cryptography-1, lab:log-analysis, lab:memory-forensics, lab:pcap-analysis, linux-cli
+awk                    # bash-scripting, defensive-hardening, lab:cryptography-1, lab:log-analysis, lab:memory-forensics, lab:pcap-analysis, lab:rev-2, lab:web-exploitation-2, linux-cli
 base32                 # encoding, lab:cryptography-1, lab:pcap-analysis
 base64                 # auth-session, encoding, lab:cryptography-1, lab:log-analysis, lab:range-check, password-cracking
-binwalk                # digital-forensics, file-analysis
-burpsuite              # burp-suite
+binwalk                # digital-forensics, file-analysis, lab:rev-2
+burpsuite              # burp-suite, lab:web-exploitation-2
 capinfos               # lab:pcap-analysis
-cat                    # bash-scripting, encoding, git-version-control, http-web, lab:log-analysis, lab:pcap-analysis, lab:range-check, linux-cli, networking, priv-esc
+cat                    # bash-scripting, encoding, git-version-control, http-web, lab:log-analysis, lab:pcap-analysis, lab:range-check, lab:rev-2, lab:web-exploitation-2, linux-cli, networking, priv-esc
 cewl                   # password-cracking
-checksec               # reverse-engineering
-chmod                  # digital-forensics, lab:range-check, linux-cli, vpn-config
+checksec               # lab:rev-2, reverse-engineering
+chmod                  # digital-forensics, lab:range-check, lab:rev-2, linux-cli, vpn-config
+cmp                    # lab:rev-2
 column                 # linux-cli
 comm                   # lab:pcap-analysis
-cp                     # digital-forensics, file-analysis, lab:cryptography-1, lab:range-check, vpn-config
+cp                     # digital-forensics, file-analysis, lab:cryptography-1, lab:range-check, lab:rev-2, lab:web-exploitation-2, vpn-config
 crackmapexec           # password-cracking
 crontab                # defensive-hardening, linux-cli
-curl                   # auth-session, bash-scripting, docker, git-version-control, http-web, lab:cryptography-1, lab:range-check, networking, priv-esc, web-vulns
-cut                    # auth-session, lab:log-analysis, lab:pcap-analysis, linux-cli, password-cracking
+curl                   # auth-session, bash-scripting, docker, git-version-control, http-web, lab:cryptography-1, lab:range-check, lab:web-exploitation-2, networking, priv-esc, web-vulns
+cut                    # auth-session, lab:log-analysis, lab:pcap-analysis, lab:rev-2, lab:web-exploitation-2, linux-cli, password-cracking
 cyberchef              # lab:cryptography-1
 date                   # lab:log-analysis, linux-cli
-dd                     # file-analysis
+dd                     # file-analysis, lab:rev-2
 debsums                # digital-forensics
-diff                   # defensive-hardening, web-vulns
+diff                   # defensive-hardening, lab:rev-2, web-vulns
 dig                    # networking
 display                # file-analysis
 dpkg                   # priv-esc
@@ -36,28 +37,29 @@ editcap                # packet-analysis
 evtx_dump.py           # digital-forensics
 exiftool               # digital-forensics, file-analysis
 ffuf                   # auth-session, burp-suite
-file                   # encoding, file-analysis, lab:pcap-analysis, linux-cli, reverse-engineering
-find                   # bash-scripting, defensive-hardening, digital-forensics, linux-cli, priv-esc
-firefox                # packet-analysis
+file                   # encoding, file-analysis, lab:pcap-analysis, lab:rev-2, linux-cli, reverse-engineering
+find                   # bash-scripting, defensive-hardening, digital-forensics, lab:rev-2, linux-cli, priv-esc
+firefox                # lab:web-exploitation-2, packet-analysis
 fls                    # digital-forensics
 fold                   # lab:cryptography-1
 foremost               # digital-forensics, file-analysis
 gcc                    # priv-esc
-gdb                    # reverse-engineering
+gdb                    # lab:rev-2, reverse-engineering
+gef                    # lab:rev-2
 getcap                 # priv-esc
 getent                 # defensive-hardening, networking
-ghidra                 # reverse-engineering
+ghidra                 # lab:rev-2, reverse-engineering
 git                    # git-version-control
 git-dumper             # git-version-control
 gitleaks               # git-version-control
-grep                   # bash-scripting, defensive-hardening, digital-forensics, docker, file-analysis, git-version-control, http-web, lab:cryptography-1, lab:log-analysis, lab:memory-forensics, lab:pcap-analysis, linux-cli, networking, nmap, password-cracking, reverse-engineering, rf-basics, vpn-config
+grep                   # bash-scripting, defensive-hardening, digital-forensics, docker, file-analysis, git-version-control, http-web, lab:cryptography-1, lab:log-analysis, lab:memory-forensics, lab:pcap-analysis, lab:rev-2, lab:web-exploitation-2, linux-cli, networking, nmap, password-cracking, reverse-engineering, rf-basics, vpn-config
 gunzip                 # password-cracking
 hackrf_info            # rf-basics
 hash-identifier        # lab:cryptography-1
 hashcat                # auth-session, lab:cryptography-1, password-cracking
 hashid                 # encoding, lab:cryptography-1, password-cracking
-head                   # digital-forensics, encoding, file-analysis, http-web, lab:cryptography-1, lab:log-analysis, lab:memory-forensics, lab:pcap-analysis, lab:range-check, linux-cli, networking, priv-esc, rf-basics, web-vulns
-hexedit                # file-analysis
+head                   # digital-forensics, encoding, file-analysis, http-web, lab:cryptography-1, lab:log-analysis, lab:memory-forensics, lab:pcap-analysis, lab:range-check, lab:rev-2, lab:web-exploitation-2, linux-cli, networking, priv-esc, rf-basics, web-vulns
+hexedit                # file-analysis, lab:rev-2
 host                   # bash-scripting
 hostname               # priv-esc
 icat                   # digital-forensics
@@ -70,13 +72,13 @@ jq                     # lab:log-analysis
 last                   # digital-forensics
 less                   # file-analysis, lab:log-analysis, lab:memory-forensics, lab:pcap-analysis, priv-esc, reverse-engineering
 linpeas.sh             # priv-esc
-ls                     # defensive-hardening, docker, lab:memory-forensics, lab:pcap-analysis, lab:range-check, linux-cli, nmap, password-cracking, priv-esc
+ls                     # defensive-hardening, docker, lab:memory-forensics, lab:pcap-analysis, lab:range-check, lab:rev-2, linux-cli, nmap, password-cracking, priv-esc
 ltrace                 # reverse-engineering
 mactime                # digital-forensics
 man                    # encoding, file-analysis
 md5sum                 # encoding, lab:cryptography-1, password-cracking
 minimodem              # rf-basics
-mkdir                  # lab:cryptography-1, lab:log-analysis, lab:memory-forensics, lab:pcap-analysis, rf-basics
+mkdir                  # lab:cryptography-1, lab:log-analysis, lab:memory-forensics, lab:pcap-analysis, lab:rev-2, rf-basics
 mkpasswd               # password-cracking
 mmls                   # digital-forensics
 mount                  # digital-forensics
@@ -86,7 +88,7 @@ netstat                # priv-esc
 nm                     # reverse-engineering
 nmap                   # lab:range-check, networking, nmap
 nth                    # lab:cryptography-1
-objdump                # reverse-engineering
+objdump                # lab:rev-2, reverse-engineering
 office2john            # password-cracking
 openssl                # encoding, lab:cryptography-1, networking
 openvpn                # vpn-config
@@ -98,52 +100,53 @@ proxychains            # nmap
 ps                     # linux-cli, priv-esc
 pwd                    # linux-cli
 pyinstxtractor.py      # reverse-engineering
-python3                # digital-forensics, encoding, lab:cryptography-1, lab:range-check, priv-esc, python-scripting, reverse-engineering, rf-basics
-readelf                # reverse-engineering
+python3                # digital-forensics, encoding, lab:cryptography-1, lab:range-check, lab:rev-2, lab:web-exploitation-2, priv-esc, python-scripting, reverse-engineering, rf-basics
+readelf                # lab:rev-2, reverse-engineering
 reglookup              # digital-forensics
 responder              # password-cracking
 rm                     # bash-scripting, docker, lab:cryptography-1
 rtl_433                # rf-basics
 searchsploit           # priv-esc
 secretsdump.py         # password-cracking
-sed                    # defensive-hardening, lab:cryptography-1, lab:log-analysis, lab:pcap-analysis, linux-cli
+sed                    # defensive-hardening, lab:cryptography-1, lab:log-analysis, lab:pcap-analysis, lab:rev-2, lab:web-exploitation-2, linux-cli
 seq                    # lab:cryptography-1
 sh                     # priv-esc
 sha256sum              # digital-forensics, encoding, lab:pcap-analysis, lab:range-check, password-cracking
-sleep                  # lab:cryptography-1, linux-cli, web-vulns
-sort                   # bash-scripting, lab:cryptography-1, lab:log-analysis, lab:pcap-analysis, linux-cli
+sleep                  # lab:cryptography-1, lab:web-exploitation-2, linux-cli, web-vulns
+sort                   # bash-scripting, lab:cryptography-1, lab:log-analysis, lab:pcap-analysis, lab:rev-2, linux-cli
 sox                    # rf-basics
-sqlmap                 # burp-suite, web-vulns
+sqlmap                 # burp-suite, lab:web-exploitation-2, web-vulns
 ss                     # defensive-hardening, networking, priv-esc
 ssh                    # networking, nmap
 ssh2john               # password-cracking
 stat                   # digital-forensics, linux-cli
 steghide               # digital-forensics
 strace                 # reverse-engineering
-strings                # encoding, file-analysis, lab:memory-forensics, reverse-engineering
+strings                # encoding, file-analysis, lab:memory-forensics, lab:rev-2, reverse-engineering
 systemctl              # defensive-hardening
 tail                   # defensive-hardening, docker, lab:pcap-analysis, linux-cli
 tcpdump                # networking, packet-analysis
 tee                    # bash-scripting, digital-forensics, linux-cli, priv-esc, vpn-config
 touch                  # linux-cli
-tr                     # encoding, lab:cryptography-1, lab:pcap-analysis, lab:range-check, password-cracking
+tr                     # encoding, lab:cryptography-1, lab:pcap-analysis, lab:range-check, lab:rev-2, password-cracking
 traceroute             # networking
 tshark                 # lab:pcap-analysis, lab:range-check, packet-analysis
 ufw                    # defensive-hardening
 uname                  # priv-esc
 uniq                   # lab:cryptography-1, lab:log-analysis, lab:pcap-analysis, linux-cli
 unshadow               # password-cracking
+unsquashfs             # lab:rev-2
 unzip                  # file-analysis, lab:cryptography-1, lab:pcap-analysis
 usermod                # defensive-hardening, packet-analysis
 vim                    # file-analysis, lab:log-analysis, priv-esc
 vol                    # digital-forensics, lab:memory-forensics
-wc                     # bash-scripting, lab:cryptography-1, lab:log-analysis, lab:pcap-analysis, linux-cli
+wc                     # bash-scripting, lab:cryptography-1, lab:log-analysis, lab:pcap-analysis, lab:rev-2, linux-cli
 wg                     # vpn-config
 wg-quick               # vpn-config
 wget                   # git-version-control
 whatweb                # http-web
 whoami                 # linux-cli, priv-esc, web-vulns
 wireshark              # lab:pcap-analysis, packet-analysis
-xxd                    # encoding, file-analysis, lab:cryptography-1, lab:pcap-analysis, lab:range-check
+xxd                    # encoding, file-analysis, lab:cryptography-1, lab:pcap-analysis, lab:range-check, lab:rev-2
 zip2john               # lab:cryptography-1, password-cracking
 zipinfo                # file-analysis
