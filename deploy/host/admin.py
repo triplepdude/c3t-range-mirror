@@ -1343,7 +1343,7 @@ def reprove_labs(names, horizon=7):
         if not labs.stale(lab):
             continue
         try:
-            labs.prove(lab, say=lambda line: print('  ' + line.strip()))
+            labs.prove(lab, say=lambda line: print('  ' + line.strip()), wait=labs.UNATTENDED_WAIT)
         except ValueError as exc:
             print(f'  lab {lab}: NOT proven, so it will not be staged: '
                   + str(exc).splitlines()[0])

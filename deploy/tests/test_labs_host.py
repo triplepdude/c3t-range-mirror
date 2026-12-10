@@ -421,6 +421,45 @@ class EvidenceTheRangeHolds(unittest.TestCase):
             self.assertIn('bytes here and the lab expects', labs.stale('demo-lab'))
 
 
+class OneProofAtATime(unittest.TestCase):
+    """Proofs share the demo account. A person is told the range is busy; a timer waits."""
+
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.lock = scratch.name + '/proof.lock'
+        for name, value in (('LOCK', self.lock),):
+            patcher = patch.object(labs, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_a_person_is_told_at_once_and_a_timer_stands_in_line(self):
+        import threading
+        import time
+        nap = time.sleep                 # labs.time is this module: the stand-in must not call itself
+        with labs.one_at_a_time():
+            with self.assertRaisesRegex(ValueError, 'Another lab is being proven right now'):
+                with labs.one_at_a_time():
+                    self.fail('two proofs at once')
+            # The same again with a moment to wait: still busy when the wait runs out.
+            with patch.object(labs.time, 'sleep', lambda seconds: nap(0.01)):
+                with self.assertRaisesRegex(ValueError, 'Another lab is being proven'):
+                    with labs.one_at_a_time(wait=0.05):
+                        self.fail('two proofs at once')
+        held = labs.one_at_a_time()
+        held.__enter__()
+        threading.Timer(0.1, lambda: held.__exit__(None, None, None)).start()
+        with patch.object(labs.time, 'sleep', lambda seconds: nap(0.02)):
+            with labs.one_at_a_time(wait=5):
+                pass                                    # the first one finished, and this one went
+
+    def test_an_upgrade_and_the_night_before_wait_and_a_typed_proof_does_not(self):
+        source = (ROOT / 'deploy/host/labs.py').read_text() + (ROOT / 'deploy/host/admin.py').read_text()
+        self.assertIn("prove(lab, say=say, wait=UNATTENDED_WAIT)", source)                 # staging, at 0300
+        self.assertIn("wait=labs.UNATTENDED_WAIT)", source)                                # an upgrade
+        self.assertIn("wait=UNATTENDED_WAIT if getattr(args, 'all', False) else 0)", source)
+
+
 class ASolverThatReadsItsStandardInput(unittest.TestCase):
     """ssh reads standard input without being asked. A solver must still run to its last line."""
 

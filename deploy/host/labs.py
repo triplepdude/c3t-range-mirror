@@ -49,6 +49,8 @@ from common import CONFIG_DIR, DATA, SOURCE, atomic_write, request, run, tint
 PROOFS = DATA / 'lab-proofs.json'
 STAGED = DATA / 'exercises/exercises'
 ACCOUNT = 'demo'
+LOCK = '/run/c3t-lab-proof.lock'
+UNATTENDED_WAIT = 900             # a timer or an upgrade waits this long for a proof in progress
 WORKSPACE_IMAGE = 'c3t-workspace:local'
 WRONG = 'c3t-proof-this-is-not-the-answer'
 # What solve.sh and break.sh are given before their own first line. `answer N VALUE` is how
@@ -213,14 +215,25 @@ def account():
 
 
 @contextlib.contextmanager
-def one_at_a_time():
-    """One proof at a time. They all work as the same account on the same network."""
-    with open('/run/c3t-lab-proof.lock', 'w') as handle:
-        try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise ValueError('Another lab is being proven right now; they share the demo account. '
-                             'Run this again when it has finished.') from None
+def one_at_a_time(wait=0):
+    """One proof at a time. They all work as the same account on the same network.
+
+    `wait` is how many seconds to stand in line. A person at a prompt is told at once that
+    the range is busy. The 0300 timer and an upgrade are nobody at a prompt: they used to be
+    told the same thing and went away, and an upgrade made while somebody was proving a lab
+    left every lab it had changed unproven without anybody having decided that.
+    """
+    until = time.monotonic() + wait
+    with open(LOCK, 'w') as handle:
+        while True:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= until:
+                    raise ValueError('Another lab is being proven right now; they share the demo '
+                                     'account. Run this again when it has finished.') from None
+                time.sleep(5)
         yield
 
 
@@ -301,8 +314,11 @@ def clean(proof_id, who, had_workspace, was_active, keep=False, home_before=None
         quietly(lambda: docker('rm', '-f', f'c3t-ws-{ACCOUNT}', check=False, timeout=60))
 
 
-def prove(lab, during_practice=False, keep=False, say=print):
-    """Stand a lab up on this range and solve it. Returns the receipt, or raises ProofFailed."""
+def prove(lab, during_practice=False, keep=False, say=print, wait=0):
+    """Stand a lab up on this range and solve it. Returns the receipt, or raises ProofFailed.
+
+    `wait`: seconds to wait for a proof already running to finish, before giving up.
+    """
     labtools = tools()
     try:
         data = labtools.load(lab)
@@ -317,7 +333,7 @@ def prove(lab, during_practice=False, keep=False, say=print):
     sys.path.insert(0, str(SOURCE / 'deploy'))
     from runner.service import flag_for, validate_exercise
     started = time.monotonic()
-    with one_at_a_time():
+    with one_at_a_time(wait):
         built = build(lab, quiet=True, only_missing=False)
         proof_id = f'proof-{lab}'
         who = account()
@@ -444,7 +460,7 @@ def stage(day, say=print):
             why = stale(lab)
             if why:
                 say(f'  proving  {lab}: {why}')
-                prove(lab, say=say)
+                prove(lab, say=say, wait=UNATTENDED_WAIT)
             made = labtools.definition(lab, practice_id, day, night['topic'], night.get('leader'),
                                        data=data, source_commit=platform_commit())
             sys.path.insert(0, str(SOURCE / 'deploy'))
@@ -628,7 +644,8 @@ def main(args):
         for lab in wanted:
             print(f'  proving  {lab} ...')
             try:
-                prove(lab, during_practice=args.during_practice, keep=args.keep)
+                prove(lab, during_practice=args.during_practice, keep=args.keep,
+                      wait=UNATTENDED_WAIT if getattr(args, 'all', False) else 0)
             except ProofFailed as exc:
                 failed.append(lab)
                 print(tint(f'  FAILED   {lab}: {exc}', 'fail'), file=sys.stderr)
