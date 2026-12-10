@@ -992,6 +992,21 @@ class ALabOnTheScreen(unittest.TestCase):
             cli.display(value, 'never', exercise)
         return out.getvalue()
 
+    def test_a_reviewer_reads_the_page_a_cadet_filed_as_a_page(self):
+        report = '# Incident report: portal01\n\n## Summary\n\nAn outside client scanned the portal.\n'
+        record = {'progress': {'uid': 'a.cadet', 'full_name': 'Cadet, A.', 'section': 'red', 'tasks': LAB_TASKS},
+                  'notes': [{'body': report, 'submitted_at': '2027-02-11T18:05:00-05:00'}], 'submissions': []}
+        printed = self.shown(record)
+        self.assertIn('a.cadet  Cadet, A.', printed)
+        self.assertIn('core     complete', printed)
+        self.assertIn('Find the evidence', printed)
+        self.assertIn('FILED WITH c3t notes   2027-02-11 18:05', printed)
+        self.assertIn('    ## Summary\n\n    An outside client scanned the portal.', printed)
+        self.assertNotIn('\\n', printed, 'a page printed as JSON has its line breaks written out')
+        self.assertNotIn('{', printed)
+        nothing = self.shown({**record, 'notes': []})
+        self.assertIn('Nothing filed with c3t notes.', nothing)
+
     def test_the_tasks_read_core_and_stretch_and_carry_their_names(self):
         printed = self.shown({'tasks': LAB_TASKS})
         self.assertIn('CORE', printed)

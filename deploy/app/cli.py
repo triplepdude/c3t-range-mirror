@@ -688,9 +688,46 @@ def welcome(args):
     return 0
 
 
+def review_record(record, mode):
+    """One cadet's record, as the person reviewing it reads it: where they are, and what they filed.
+
+    This used to fall through to the raw JSON at the bottom of display. That is how a page
+    filed with `c3t notes` reached its reader: on one line, every line break written out as
+    backslash n, somewhere inside three screens of braces.
+    """
+    progress = record['progress']
+    section = str(progress.get('section') or '')
+    print()
+    print('  ' + colour(f"{progress['uid']}  {progress.get('full_name') or ''}".rstrip(), 'heading', mode)
+          + ('  ' + colour(section.upper(), section, mode) if section else ''))
+    print()
+    for task in progress.get('tasks') or []:
+        tier = 'core' if task.get('tier') == 'all' else str(task.get('tier') or '')
+        what = task.get('title') or ' '.join(str(task.get('text') or '').split())[:48]
+        status = str(task.get('status') or '').replace('_', ' ')
+        style = {'complete': 'ok', 'attempted': 'warning', 'awaiting_review': 'accent'}.get(task.get('status'), 'muted')
+        print(f"  {task['task_id']:>3}  {tier:<8} {colour(f'{status:<16}', style, mode)} {what}")
+    print()
+    filed = [note for note in record.get('notes') or [] if str(note.get('body') or '').strip()]
+    if not filed:
+        print('  ' + colour('Nothing filed with c3t notes.', 'muted', mode))
+        print()
+        return
+    for note in filed:
+        when = tui.stamp(note.get('submitted_at'))
+        print('  ' + colour('FILED WITH c3t notes' + (f'   {when}' if when else ''), 'heading', mode))
+        print()
+        for line in str(note['body']).rstrip('\n').split('\n'):
+            print(('    ' + line).rstrip())
+        print()
+
+
 def display(value, mode='auto', exercise=None):
     if 'text' in value and 'nights' in value:
         print(value['text']); return
+    if 'progress' in value and 'submissions' in value:
+        review_record(value, mode)
+        return
     if 'tasks' in value:
         task_table(value['tasks'], mode, exercise)
         return

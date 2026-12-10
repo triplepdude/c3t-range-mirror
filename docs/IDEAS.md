@@ -1,14 +1,19 @@
 # Ideas for the range
 
 A working list, roughly ranked within each section by value for the effort. Written 13 SEP
-2026 and revised since, most recently on 1 DEC 2026, at the end of the fall semester.
+2026 and revised since, most recently on 10 DEC 2026, when the spring's labs were built.
 
 Nothing here is committed to. It is a list to argue with, and things should leave it by being
 built or by being struck out with a reason.
 
 ## The single cheapest big win
 
-### 1. Machine-verified flags with no target at all
+### 1. ~~Machine-verified flags with no target at all~~ - built 10 DEC 2026, as the spring's labs
+
+Every core task of every spring lab is graded by the range the moment it is handed in: an
+exact answer, a flag planted for that cadet alone, or a checker. `docs/BFE-Server.md`
+section 24 is how. What follows is the idea as it was written.
+
 
 A task may be `verify: flag` with `target.profile: none` as long as `flag_location` is under
 `/home/cadet`. The runner plants a per-account flag in the cadet's own workspace; the platform
@@ -47,7 +52,11 @@ The platform knows exactly which tiers a cadet clears. A red cadet who has finis
 it. Section placement at reassessment then has four months of evidence behind it rather than one
 assessment night.
 
-### 5. One night with a real target
+### 5. ~~One night with a real target~~ - built 10 DEC 2026, for most nights of the spring
+
+Most of the spring's labs give every cadet a box of their own, built on this host and
+proven before the night.
+
 
 Every exercise is `profile: none`, so the disposable-KVM CI worker, the image lock and the
 solve-and-break harness are all built, tested, and exercised by nothing. Build one exercise with
