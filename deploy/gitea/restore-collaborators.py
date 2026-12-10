@@ -25,7 +25,8 @@ WHAT IT GRANTS, which is what these repositories held before the reset and nothi
                 here is executed inside the sealed worker and write access to it is a real
                 capability rather than a convenience.
 
-The five merge authorities keep admin on all three and are not touched.
+The merge authorities - whoever the roster names as CIC, XO or coach - are not touched here.
+set-merge-authority.py is what gives them their access.
 
 WHAT IT DOES NOT DO. It does not make anything public. These repositories stay private and
 signed-in-only, because roster.yml carries every cadet's name, section, role and permanent
@@ -41,7 +42,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'host'))
 from admin import gitea_api
 
-MERGE_AUTHORITIES = {'l.sabetta', 'r.ott', 'b.allison', 'l.stamour', 'l.litle'}
 
 
 def main():
@@ -49,6 +49,10 @@ def main():
         sys.exit('run as root')
     records = json.loads(Path('/srv/c3t/roster-state.json').read_text())
     accounts = {user['login'] for user in gitea_api('/admin/users?limit=100')}
+    # From the roster's roles, not a list of names kept here: the XO changes, and a name
+    # left in this file was an account this script would then skip for ever.
+    import authority
+    MERGE_AUTHORITIES = set(authority.holders(records))
 
     everyone = sorted({r['uid'] for r in records if r['uid'] in accounts} - MERGE_AUTHORITIES)
     leaders = sorted({r['uid'] for r in records

@@ -291,4 +291,16 @@ def _sync():
         os.chown(state, 0, grp.getgrnam('c3t-admin').gr_gid)
     except (KeyError, PermissionError, OSError):
         pass
+    # Who may merge follows who holds the role. Only when those people changed, so the five-
+    # minute timer does not talk to Gitea about nothing; and never allowed to fail the sync,
+    # because accounts and keys are already applied by the time this runs.
+    try:
+        import authority
+        if authority.changed(list(prior_records.values()), records):
+            print('The people holding an administrative role changed; setting merge authority to match.')
+            authority.reconcile(records=records)
+    except Exception as exc:                                       # noqa: BLE001
+        print(f'Merge authority was NOT updated: {exc}\n'
+              'Run: sudo /opt/c3t/.venv/bin/python /opt/c3t/deploy/gitea/set-merge-authority.py',
+              file=sys.stderr)
     print(json.dumps(result, indent=2))
