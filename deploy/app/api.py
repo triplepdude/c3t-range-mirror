@@ -900,11 +900,13 @@ def read_command(command: str, exercise_id: str | None = None, uid: str | None =
             if command!='status' or exc.status_code!=404:
                 raise
             return {'account':{k:a[k] for k in ('uid','full_name','section','roles')},
-                    'practice':{'id':None,'lesson':'No practice scheduled today','date':local_date(),'window_start':None,'window_end':None},
+                    'practice':{'id':None,'lesson':'No practice scheduled today','date':local_date(),'kind':None,'lab':False,'window_start':None,'window_end':None},
                     'available':numbered(conn,conn.execute("SELECT id,date,lesson,definition IS NOT NULL deployed FROM practices WHERE date>=%s ORDER BY date,id LIMIT 5",(local_date(),)).fetchall()),
                     'progress':{'required_complete':0,'required_total':0,'notes_required':False,'notes_submitted':False},
                     'attendance':'No practice window active','async':queries.async_rows(conn,{**a,'roles':['guest']}),
                     'demo_warning':'DEMO account: work never reaches a personal record.' if a['uid']=='demo' else None}
+        if command=='lab':
+            return lab_guide(p)
         if command=='roster':
             require_staff(a)
             return queries.roster(conn,p,a,section)
@@ -957,7 +959,8 @@ def read_command(command: str, exercise_id: str | None = None, uid: str | None =
             return {'practice':p['id'],'tasks':own['tasks']}
         attendance = conn.execute('SELECT status FROM attendance WHERE practice_id=%s AND uid=%s',(p['id'],a['uid'])).fetchone()
         return {'account':{k:a[k] for k in ('uid','full_name','section','roles')},
-                'practice':{k:p[k] for k in ('id','lesson','date','window_start','window_end')}, 'progress':own,
+                'practice':{**{k:p[k] for k in ('id','lesson','date','kind','window_start','window_end')},
+                            'lab':(p['definition'] or {}).get('origin')=='lab'}, 'progress':own,
                 'attendance':attendance['status'] if attendance else 'DRAFT ONLY — awaiting Section Leader confirmation',
                 'demo_warning':'DEMO account: no work or attendance reaches a personal record.' if a['uid']=='demo' else None,
                 'async':queries.async_rows(conn,{**a,'roles':['guest']})}
@@ -1066,6 +1069,17 @@ def write_command(command: str, body: dict, a: dict = Depends(actor)):
             if p['definition']['mode']=='assessment':
                 raise HTTPException(403,'Hints are disabled during assessment')
             index = int(body.get('hint_id',1))-1
+            # A lab's hints belong to its tasks: `c3t hint 3` is the hint for task 3. It is
+            # there from the start and costs nothing but the record that it was taken, which
+            # is what tells a lead afterwards where the room got stuck.
+            by_task = {task['id']: task['hint'] for task in p['definition'].get('tasks') or []
+                       if task.get('hint')}
+            if by_task:
+                if index+1 not in by_task:
+                    raise HTTPException(404, f'Task {index+1} has no hint. Tasks that do: '
+                                             + ', '.join(str(number) for number in sorted(by_task)))
+                audit(conn,a['uid'],'hint.read',{'practice':p['id'],'task':index+1})
+                return {'hint':by_task[index+1],'task':index+1}
             hints = p['definition'].get('hints',[])
             if not 0<=index<len(hints):
                 raise HTTPException(404,'No such hint')
@@ -1077,6 +1091,30 @@ def write_command(command: str, body: dict, a: dict = Depends(actor)):
         if command in ('submit','check','upload','review'):
             return submit(conn,a,p,command,body)
         raise HTTPException(404,'Unknown command')
+
+def lab_guide(p):
+    """What a cadet reads instead of a deck: tonight's lab, and how to work it.
+
+    Built from the staged exercise and limited to what is written for a cadet. The tasks are
+    not in here - `c3t tasks` shows those with what each one is worth - and nothing a task
+    accepts ever is. Readable before the lab opens, so a lead can read it the night before.
+    """
+    definition = p['definition'] or {}
+    if not definition.get('guide'):
+        if not definition:
+            raise HTTPException(409, f"The lab for {p['lesson']} on {p['date']} is staged at 0300 "
+                                     'the night before. c3t exercises lists what is ahead.')
+        raise HTTPException(404, f"{p['lesson']} is not a lab; it has no guide. c3t tasks lists its work.")
+    target = (definition.get('target') or {}).get('profile') != 'none'
+    files = '~/exercises/' + p['id'] + '/'
+    return {'practice': p['id'], 'role': 'lab', 'title': definition.get('title') or p['lesson'],
+            'subtitle': definition.get('summary') or '', 'lesson': p['lesson'], 'date': str(p['date']),
+            'scenario': definition.get('scenario'), 'objectives': definition.get('objectives') or [],
+            'tools': definition.get('tools') or [], 'opens': definition.get('opens'),
+            'closes': definition.get('closes'), 'files': files, 'target': target,
+            'tasks': len(definition.get('tasks') or []),
+            'core': sum(1 for task in definition.get('tasks') or [] if task.get('tier') == 'all'),
+            'body': definition['guide']}
 
 def require_named_instrument(conn,a,p):
     """Refuse `c3t review` with no --exercise on a night that also has Drill Boards.
@@ -1164,7 +1202,13 @@ def instance_action(conn,a,p,command):
         conn.execute('INSERT INTO instances(practice_id,uid,profile,target_ip,runner_id,expires_at) VALUES(%s,%s,%s,%s,%s,%s)', (p['id'],a['uid'],result['profile'],result.get('target_ip'),str(result.get('instance_id','')),expires))
     add_attendance(conn,a['uid'])
     audit(conn,a['uid'],'instance.'+command,{'practice':p['id'],'runner_id':result.get('instance_id')})
-    return {**result,'rule':'NO AI assistance during practice (1630–1820); ordinary search-result AI overviews are the exception.','progress':queries.progress(conn,p,a)}
+    answer = {**result,'rule':'NO AI assistance during practice (1630–1820); ordinary search-result AI overviews are the exception.','progress':queries.progress(conn,p,a)}
+    if p['definition'].get('origin')=='lab':
+        # Where the lab is, said at the moment it exists. A cadet who has just run
+        # `c3t start` is looking at this screen and nowhere else.
+        answer['lab'] = {'files':'~/exercises/'+p['id']+'/' if p['definition'].get('has_files') else None,
+                         'title':p['definition'].get('title')}
+    return answer
 
 def submit(conn,a,p,command,body):
     task_id = int(body['task_id'])

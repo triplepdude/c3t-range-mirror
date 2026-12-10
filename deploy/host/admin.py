@@ -741,6 +741,24 @@ def deploy(day):
         section_boards(day)
     except Exception as exc:
         print(f'Drill Boards skipped: {exc}', file=sys.stderr)
+    # A lab night next. The lab is the platform's own content, proven on this range and
+    # staged from the installed tree, so it does not wait on Gitea or on the sealed worker
+    # below - and a failure there must not cost the night its lab. Its own failure is kept
+    # and raised at the end, so the timer that ran this fails and the brief says so.
+    lab_failure = None
+    try:
+        labs_staged = __import__('labs').stage(day)
+    except Exception as exc:                                       # noqa: BLE001
+        labs_staged, lab_failure = [], exc
+    try:
+        deploy_authored(day, bool(labs_staged))
+    finally:
+        if lab_failure:
+            raise ValueError(f'the lab was {lab_failure}')
+
+
+def deploy_authored(day, lab_night=False):
+    """Stage the exercises authored in c3t-exercises for a date: the fall's, and any since."""
     checkout = DATA / 'exercise-source'
     sha = approved_checkout(checkout, read_config()['exercise_branch'])
     # Stage the bytes CI tested, not the working tree. ci_controller ships the sealed worker
@@ -760,13 +778,14 @@ def deploy(day):
         # archive is built from pull-request content. GNU tar refuses absolute and ..
         # member names on its own.
         run(['tar', '-C', str(tested), '-xf', str(archive)], capture_output=True)
-        deploy_tested(tested, sha, day)
+        deploy_tested(tested, sha, day, lab_night)
 
 
-def deploy_tested(tested, sha, day):
+def deploy_tested(tested, sha, day, lab_night=False):
     definitions = manifest_files(tested, day)
     if not definitions:
-        print(f'No exercise for {day}; calendar attendance remains available.')
+        if not lab_night:
+            print(f'No exercise for {day}; calendar attendance remains available.')
         return
     receipt = ci_passed('c3t-exercises', sha)
     # Refuse malformed manifests/build definitions before publishing any API state.
@@ -1297,6 +1316,40 @@ def place_units(units):
         os.chmod(target, 0o644)
 
 
+def reprove_labs(names, horizon=7):
+    """After an upgrade: prove again whatever the upgrade made unproven and somebody needs soon.
+
+    A proof is a proof of three things - the lab, the workspace image, the lab's own box -
+    and an upgrade can change any of them. Every lab this commit touched is proven again
+    now, while the person who made the change is still here to read why it failed. A rebuilt
+    workspace image unproves every lab at once, and proving seventeen is a quarter of an
+    hour nobody asked for, so of the rest only the lab nights inside a week are done; the
+    0300 deploy proves each of the others the night before it is needed.
+
+    Never fails the upgrade. A lab that cannot be proven is a lab that will not be staged,
+    which is the safe state, and the doctor that runs next says so if the night is close.
+    """
+    import labs
+    labtools = labs.tools()
+    changed = {name.split('/')[1] for name in names if name.count('/') >= 2}
+    today = dt.date.today()
+    soon = {row['lab'] for row in labs.state(today)
+            if (dt.date.fromisoformat(row['date']) - today).days <= horizon}
+    for lab in sorted((changed | soon) & set(labtools.names())):
+        problems = labtools.problems(lab)
+        if problems:
+            print(f'  lab {lab}: fails its contract and will not be staged: {problems[0]}')
+            continue
+        if not labs.stale(lab):
+            continue
+        try:
+            labs.prove(lab, say=lambda line: print('  ' + line.strip()))
+        except ValueError as exc:
+            print(f'  lab {lab}: NOT proven, so it will not be staged: '
+                  + str(exc).splitlines()[0])
+            print(f'           sudo c3tctl lab prove {lab}')
+
+
 def upgrade_range(checkout, dry_run=False, during_practice=False):
     """Bring this range up to the commit checked out at `checkout`. See upgrade.py for why."""
     import upgrade as up
@@ -1400,6 +1453,8 @@ def upgrade_range(checkout, dry_run=False, during_practice=False):
               + (f"; kept where they are recorded: {', '.join(seeded['held_on_old_date'])}"
                  if seeded.get('held_on_old_date') else ''))
     atomic_write(stamp, commit + '\n', mode=0o644)
+    if 'labs' in actions or 'workspace' in actions:
+        reprove_labs(actions.get('labs', []))
     # A timer that fired while the API or the runner was down found nobody home, and systemd
     # holds that against the unit until it next runs. On 1 DEC an upgrade restarted both at
     # 21:00:04, the monitor and the reaper fired at 21:00:04 and 21:00:11, and the upgrade
@@ -2221,6 +2276,16 @@ def check_deck():
     return f'{published[0].name}' + (f', built {when}' if when else '')
 
 
+def check_lab():
+    """Whether the next lab night has a lab that this range has solved.
+
+    Beside the deck check and for the same reason: a deck that did not rebuild is a slide
+    with last week's drills on it, and a lab that was never proven is a room of cadets at
+    1640 finding out together that task three cannot be done.
+    """
+    return __import__('labs').readiness()
+
+
 def check_isolation():
     """The live probes, with the probe's own sentence when one of them fails.
 
@@ -2253,6 +2318,7 @@ CHECKS = (
                    ('user quotas', check_quotas), ('firewall', check_firewall),
                    ('installed tree', check_platform_stamp))),
     ('Tonight', (('workspace image', check_workspace_image), ('scheduled units', check_units),
+                 ('next lab', check_lab),
                  ('next deck', check_deck), ('backups', check_backup), ('canary', check_canary))),
 )
 
@@ -3248,6 +3314,58 @@ examples:
     seedling.add_argument('--push', action='store_true',
                           help='push with the deploy key in /etc/c3t/github-key')
 
+    lab_parser = add('lab', 'the spring labs: which are ready, and prove one', """\
+The labs the spring's practices run on: what each night has, and whether it is ready.
+
+A lab is one exercise for the whole team, under labs/ in the platform repository and
+installed with it. With no action this lists every lab night from today and says, for each,
+whether its lab is written, proven and staged.
+
+PROVING. No lab reaches cadets until this range has solved it. `prove` stages the lab under
+a name of its own, starts it on the real runner for the shared demo account, runs the lab's
+solve.sh inside that workspace with the tools a cadet has, and hands every answer to the
+grader a cadet's answer meets. Then it shows each checker work it must refuse. The receipt
+names the lab's content, the workspace image and the lab's own images; when any of the three
+changes the proof no longer stands, and `c3tctl deploy` proves the lab again before it
+stages it. Nothing is written to the database and nobody's record is touched.
+
+It will not run while a practice is in progress: it works as the demo account, which a
+cadet whose key has not merged may be using.
+
+STAGING is not here. `sudo c3tctl deploy --date DATE` stages the lab for a date, and
+c3t-deploy.timer does that at 0300 the night before.""", """\
+examples:
+  sudo c3tctl lab                        every lab night, and what state its lab is in
+  sudo c3tctl lab prove pcap-analysis    stand it up and solve it, now
+  sudo c3tctl lab prove --all            every lab whose proof is missing or out of date
+  sudo c3tctl lab prove pcap-analysis --keep   leave a failed proof standing to look at
+  sudo c3tctl lab build pcap-analysis    build its target image without proving it
+  sudo c3tctl lab key pcap-analysis      the lead's sheet and the key, before it is staged
+  sudo c3tctl lab prove pcap-analysis --from ~/ay27-practical-lessons
+                                         rehearse a lab from a checkout, before it is installed
+""")
+    lab_actions = lab_parser.add_subparsers(dest='action', metavar='ACTION')
+    lab_list = lab_actions.add_parser('list', help='every lab night from today, and its state')
+    for parser in (lab_parser, lab_list):
+        parser.add_argument('--json', action='store_true', help='the same facts, for a script')
+    lab_prove = lab_actions.add_parser('prove', help='stand a lab up on this range and solve it')
+    lab_prove.add_argument('lab', nargs='?', metavar='LAB', help='the lab, as `c3tctl lab` names it')
+    lab_prove.add_argument('--all', action='store_true',
+                           help='every lab whose proof is missing or out of date')
+    lab_prove.add_argument('--keep', action='store_true',
+                           help='if it fails, leave it standing so you can look')
+    lab_prove.add_argument('--clean', metavar='LAB', help='remove what a kept proof left behind')
+    lab_prove.add_argument('--during-practice', action='store_true',
+                           help='prove it even though a practice is in progress')
+    lab_prove.add_argument('--from', dest='source', metavar='CHECKOUT',
+                           help='rehearse the lab from a checkout of the platform repository '
+                                'instead of the installed tree; nothing is recorded')
+    lab_build = lab_actions.add_parser('build', help="build a lab's target image")
+    lab_build.add_argument('lab', nargs='?', metavar='LAB')
+    lab_build.add_argument('--all', action='store_true', help='every lab that has a target')
+    lab_key = lab_actions.add_parser('key', help="the lead's sheet and the key for one lab")
+    lab_key.add_argument('lab', metavar='LAB')
+
     moving = add('reschedule', 'move a practice, swap two, or name who leads one', """\
 Change the calendar on the range, in one command, with everything that belongs to it.
 
@@ -3664,6 +3782,8 @@ The CIC gets the new records in their login banner; this is the whole file.""")
             print(answer)
     elif args.command == 'reschedule':
         __import__('reschedule').main(args)
+    elif args.command == 'lab':
+        __import__('labs').main(args)
     elif args.command == 'reap':
         reap_and_report(args)
     elif args.command == 'doctor':
@@ -4853,7 +4973,7 @@ def answer_key(args):
 
 
 CHANGES_THE_BRIEF = frozenset({
-    'deploy', 'teardown', 'sections', 'roster', 'schedule', 'reschedule', 'reap', 'approve',
+    'deploy', 'teardown', 'sections', 'roster', 'schedule', 'reschedule', 'lab', 'reap', 'approve',
     'visitor', 'demo', 'retire', 'htb', 'thm', 'backup', 'plans', 'targets', 'deck',
     'canary', 'upgrade',
 })

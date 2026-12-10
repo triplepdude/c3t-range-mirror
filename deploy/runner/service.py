@@ -888,7 +888,36 @@ class Runner:
                 if output.exists():
                     output.unlink()
                 os.link(shared, output)  # Immutable artifact store and materials use same filesystem.
+            self.open_to_cadets(destination)
             return {"staged": exercise["id"], "materials": str(destination)}
+
+    def open_to_cadets(self, destination):
+        """Make staged inputs readable by the account they are staged for.
+
+        A workspace runs as the cadet and mounts the materials tree at /range. The tree was
+        created 0750 root by the installer, so the first lab that ever shipped a file found
+        that no cadet could list the directory it was in: `ls ~/exercises/<lab>/` answered
+        "Permission denied" for everybody. Nothing had staged a file before, so nothing had
+        noticed. Whatever is under here is evidence written for cadets to read, so it is
+        opened to them here, where it is staged, rather than left to whoever made the
+        directory to have guessed right.
+
+        Read and traverse only. A file keeps its execute bit if it had one and never gains
+        a write bit, and the mount is read-only on top of that.
+        """
+        materials = self.root / "materials"
+        for folder in (materials, destination.parent, destination):
+            if folder.is_dir() and not folder.is_symlink():
+                os.chmod(folder, 0o755)
+        if not destination.is_dir():
+            return
+        for path in destination.rglob("*"):
+            if path.is_symlink():
+                continue
+            if path.is_dir():
+                os.chmod(path, 0o755)
+            elif path.is_file():
+                os.chmod(path, 0o755 if path.stat().st_mode & 0o100 else 0o644)
 
     def plant_flags(self, instance, exercise):
         flags = [t for t in exercise.get("tasks", []) if t.get("verify") == "flag"]

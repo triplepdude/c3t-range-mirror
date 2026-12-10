@@ -1,4 +1,4 @@
-# Every command the lessons show on a slide and expect a workspace to have.
+# Every command a lesson shows on a slide or a lab names, and expects a workspace to have.
 # Written by: python3 deploy/workspace/lessontools.py --write
 # The image build checks each one resolves. Do not edit by hand.
 apt                    # defensive-hardening, rf-basics
@@ -7,18 +7,18 @@ auditctl               # defensive-hardening
 ausearch               # defensive-hardening
 awk                    # bash-scripting, defensive-hardening, linux-cli
 base32                 # encoding
-base64                 # auth-session, encoding, password-cracking
+base64                 # auth-session, encoding, lab:range-check, password-cracking
 binwalk                # digital-forensics, file-analysis
 burpsuite              # burp-suite
-cat                    # bash-scripting, encoding, git-version-control, http-web, linux-cli, networking, priv-esc
+cat                    # bash-scripting, encoding, git-version-control, http-web, lab:range-check, linux-cli, networking, priv-esc
 cewl                   # password-cracking
 checksec               # reverse-engineering
-chmod                  # digital-forensics, linux-cli, vpn-config
+chmod                  # digital-forensics, lab:range-check, linux-cli, vpn-config
 column                 # linux-cli
-cp                     # digital-forensics, file-analysis, vpn-config
+cp                     # digital-forensics, file-analysis, lab:range-check, vpn-config
 crackmapexec           # password-cracking
 crontab                # defensive-hardening, linux-cli
-curl                   # auth-session, bash-scripting, docker, git-version-control, http-web, networking, priv-esc, web-vulns
+curl                   # auth-session, bash-scripting, docker, git-version-control, http-web, lab:range-check, networking, priv-esc, web-vulns
 cut                    # auth-session, linux-cli, password-cracking
 date                   # linux-cli
 dd                     # file-analysis
@@ -51,7 +51,7 @@ gunzip                 # password-cracking
 hackrf_info            # rf-basics
 hashcat                # auth-session, password-cracking
 hashid                 # encoding, password-cracking
-head                   # digital-forensics, encoding, file-analysis, http-web, linux-cli, networking, priv-esc, rf-basics, web-vulns
+head                   # digital-forensics, encoding, file-analysis, http-web, lab:range-check, linux-cli, networking, priv-esc, rf-basics, web-vulns
 hexedit                # file-analysis
 host                   # bash-scripting
 hostname               # priv-esc
@@ -63,7 +63,7 @@ journalctl             # defensive-hardening
 last                   # digital-forensics
 less                   # file-analysis, priv-esc, reverse-engineering
 linpeas.sh             # priv-esc
-ls                     # defensive-hardening, docker, linux-cli, nmap, password-cracking, priv-esc
+ls                     # defensive-hardening, docker, lab:range-check, linux-cli, nmap, password-cracking, priv-esc
 ltrace                 # reverse-engineering
 mactime                # digital-forensics
 man                    # encoding, file-analysis
@@ -73,10 +73,10 @@ mkdir                  # rf-basics
 mkpasswd               # password-cracking
 mmls                   # digital-forensics
 mount                  # digital-forensics
-nc                     # networking, vpn-config
+nc                     # lab:range-check, networking, vpn-config
 netstat                # priv-esc
 nm                     # reverse-engineering
-nmap                   # networking, nmap
+nmap                   # lab:range-check, networking, nmap
 objdump                # reverse-engineering
 office2john            # password-cracking
 openssl                # encoding, networking
@@ -89,7 +89,7 @@ proxychains            # nmap
 ps                     # linux-cli, priv-esc
 pwd                    # linux-cli
 pyinstxtractor.py      # reverse-engineering
-python3                # digital-forensics, encoding, priv-esc, python-scripting, reverse-engineering, rf-basics
+python3                # digital-forensics, encoding, lab:range-check, priv-esc, python-scripting, reverse-engineering, rf-basics
 readelf                # reverse-engineering
 reglookup              # digital-forensics
 responder              # password-cracking
@@ -99,7 +99,7 @@ searchsploit           # priv-esc
 secretsdump.py         # password-cracking
 sed                    # defensive-hardening, linux-cli
 sh                     # priv-esc
-sha256sum              # digital-forensics, encoding, password-cracking
+sha256sum              # digital-forensics, encoding, lab:range-check, password-cracking
 sleep                  # linux-cli, web-vulns
 sort                   # bash-scripting, linux-cli
 sox                    # rf-basics
@@ -116,9 +116,9 @@ tail                   # defensive-hardening, docker, linux-cli
 tcpdump                # networking, packet-analysis
 tee                    # bash-scripting, digital-forensics, linux-cli, priv-esc, vpn-config
 touch                  # linux-cli
-tr                     # encoding, password-cracking
+tr                     # encoding, lab:range-check, password-cracking
 traceroute             # networking
-tshark                 # packet-analysis
+tshark                 # lab:range-check, packet-analysis
 ufw                    # defensive-hardening
 uname                  # priv-esc
 uniq                   # linux-cli
@@ -134,6 +134,6 @@ wget                   # git-version-control
 whatweb                # http-web
 whoami                 # linux-cli, priv-esc, web-vulns
 wireshark              # packet-analysis
-xxd                    # encoding, file-analysis
+xxd                    # encoding, file-analysis, lab:range-check
 zip2john               # password-cracking
 zipinfo                # file-analysis

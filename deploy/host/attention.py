@@ -344,6 +344,39 @@ def platform():
     return out
 
 
+def labs_ahead(today=None):
+    """A lab night that is coming and whose lab is not ready for it.
+
+    The fall's exercises were written weeks ahead and nobody could tell from this screen
+    whether the one for Thursday worked. A lab says whether it works: it has been solved on
+    this range against the image that is running, or it has not. Two weeks out that is worth
+    a line; inside two days it is the most important thing on the page.
+    """
+    import labs
+    out = []
+    today = today or dt.date.today()
+    for row in labs.state(today):
+        away = (dt.date.fromisoformat(row['date']) - today).days
+        if away > 14:
+            break
+        if not row['written']:
+            what, do = (f"its lab is not written (labs/{row['lab']}/)",
+                        'python3 labtools.py   # in the platform repository')
+        elif row['problems']:
+            what, do = ('its lab fails its own contract: ' + row['problems'][0],
+                        f"python3 labtools.py {row['lab']}   # in the platform repository")
+        elif row['proof'] != 'proven':
+            what, do = f"its lab is not proven: {row['proof']}", f"sudo c3tctl lab prove {row['lab']}"
+        else:
+            continue
+        when = 'tonight' if away == 0 else 'tomorrow' if away == 1 else f'in {away} days'
+        out.append(item('now' if away <= 2 else 'soon' if away <= 7 else 'later', 'platform',
+                        f"{row['topic']} is {when} and {what.split(':')[0]}",
+                        f"{row['date']}: {what}. A lab that is not proven is not staged, so that "
+                        'night would open with nothing to start.', do))
+    return out
+
+
 def unused(today=None):
     """Nights that ran and produced nothing, and work nobody has looked at.
 
@@ -474,7 +507,7 @@ def credentials():
 
 def gather(today=None):
     everything = []
-    for source in (pull_requests, plans_and_boxes, platform, alert_health, unused, credentials):
+    for source in (pull_requests, plans_and_boxes, platform, alert_health, labs_ahead, unused, credentials):
         try:
             everything.extend(source())
         except Exception as exc:                                   # noqa: BLE001

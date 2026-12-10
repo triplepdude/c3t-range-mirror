@@ -2845,7 +2845,10 @@ class AnUpgradeKnowsWhatEachChangeMeans(unittest.TestCase):
                 ('deploy/host/sshd.conf', ['system']), ('deploy/host/sudoers', ['system']),
                 # A season plan that is installed and not loaded is a login card announcing
                 # a practice the API has never heard of.
-                ('schedule.py', ['calendar']), ('calendarledger.py', ['calendar'])):
+                ('schedule.py', ['calendar']), ('calendarledger.py', ['calendar']),
+                ('labs/pcap-analysis/lab.yml', ['labs']), ('labs/labkit/pcap.py', ['labs']),
+                # The module that reads a lab is not a lab; installing it proves nothing stale.
+                ('labtools.py', ['files'])):
             with self.subTest(name=name):
                 self.assertEqual(sorted(upgrade.plan([name])), actions)
 
@@ -2959,6 +2962,7 @@ class AnUpgradeChangesNothingUntilItHasProvenItCan(unittest.TestCase):
              patch.object(admin, 'build_candidate', fake_build), \
              patch.object(admin, 'test_proxy', lambda candidate: note('test proxy') or 'edge-id'), \
              patch.object(admin, 'place_units', lambda units: note('place ' + ' '.join(units))), \
+             patch.object(admin, 'reprove_labs', lambda names: note('prove labs ' + ' '.join(names))), \
              patch.object(admin, 'practice_in_progress', lambda: live), \
              patch.object(admin, 'failed_units', lambda held=iter(failed): set(next(held, failed[-1]))), \
              patch.object(admin, 'compose', lambda *a, **k: note('compose ' + ' '.join(a)) or quiet), \
@@ -2998,6 +3002,21 @@ class AnUpgradeChangesNothingUntilItHasProvenItCan(unittest.TestCase):
         with patch.dict(sys.modules, {'reschedule': loader}):
             self.run_upgrade(['deploy/app/api.py'])
         self.assertNotIn('load calendar', self.events)
+
+    def test_a_lab_or_a_workspace_image_that_changed_is_what_gets_labs_proven_again(self):
+        # A proof is of the lab and of the image it was solved on. Either one moving under
+        # it is found now, while whoever changed it is still here, and after the stamp: a lab
+        # that cannot be proven is not staged, which is no reason to call the upgrade failed.
+        self.run_upgrade(['labs/pcap-analysis/lab.yml', 'labs/pcap-analysis/files/night.pcap'])
+        self.assertIn('prove labs labs/pcap-analysis/lab.yml labs/pcap-analysis/files/night.pcap', self.events)
+        self.assertLess(self.events.index('stamp'), self.events.index(
+            'prove labs labs/pcap-analysis/lab.yml labs/pcap-analysis/files/night.pcap'))
+        self.assertFalse(any(event.startswith('compose up') for event in self.events),
+                         'a lab is copied; nothing cadets are using is restarted for one')
+        self.run_upgrade(['deploy/workspace/Dockerfile'])
+        self.assertIn('prove labs ', self.events)
+        self.run_upgrade(['deploy/app/api.py', 'docs/IDEAS.md'])
+        self.assertFalse(any(event.startswith('prove labs') for event in self.events))
 
     def test_a_commit_that_does_not_build_leaves_the_range_exactly_as_it_was(self):
         with self.assertRaises(ValueError) as caught:

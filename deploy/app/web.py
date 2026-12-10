@@ -111,7 +111,7 @@ PAGE_HEAD = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>{title} - C3T</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="/static/workspace.css"><link rel="icon" type="image/svg+xml" href="/static/favicon.svg"></head><body>
-<header><b>C3T</b><a href="/console"{console_here}>Shell</a><a href="/desktop"{desktop_here}>Desktop</a><a href="/detail/">My record</a>{buttons}<span class="who">{who}</span></header>
+<header><b>C3T</b><a href="/console"{console_here}>Shell</a><a href="/desktop"{desktop_here}>Desktop</a><a href="/lab" target="_blank" rel="noopener">Lab guide</a><a href="/detail/">My record</a>{buttons}<span class="who">{who}</span></header>
 """
 
 CONSOLE_HTML = PAGE_HEAD + """<iframe id="term" src="/console/term/" title="Your Kali shell" allow="clipboard-read; clipboard-write"></iframe>
@@ -293,6 +293,64 @@ def handbook(request: Request, which: str | None = None):
              and (actor or key == 'cadet')]
     html = templates.get_template('handbook.html').render(
         manual=manual, which=which, yours=yours, actor=actor, article=article, contents=contents, shelf=shelf)
+    return HTMLResponse(html, headers={'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',
+                                       'X-Content-Type-Options': 'nosniff',
+                                       'Content-Security-Policy': "default-src 'self'; frame-ancestors 'none'; base-uri 'none'"})
+
+
+def lab_markup(practice, prefix='c3t '):
+    """A staged lab as one page of the manuals' markup: the night, the commands, the guide.
+
+    The same front matter `c3t lab` prints, built here a second time because the CLI is not
+    in this image; a test holds the two to the same commands.
+    """
+    definition = practice['definition'] or {}
+    tasks = definition.get('tasks') or []
+    rows = [('Open it', f'`{prefix}start`')]
+    if definition.get('has_files'):
+        rows.append(('The evidence', f"`~/exercises/{practice['id']}/` once you have started"))
+    if (definition.get('target') or {}).get('profile') != 'none':
+        rows.append(('Your box', f'`{prefix}start` prints its address. It is yours alone'))
+    rows += [('The tasks', f"`{prefix}tasks`: {len(tasks)} of them, and the first "
+                           f"{sum(1 for task in tasks if task.get('tier') == 'all')} are the core everybody finishes"),
+             ('Hand one in', f'`{prefix}submit 3 <answer>`, as you finish it and not at the end'),
+             ('Stuck', f'`{prefix}hint 3` is the hint for task 3')]
+    front = ['## Tonight', '', ' '.join(str(definition.get('scenario') or '').split()), '',
+             '| | |', '|---|---|'] + [f'| {name} | {what} |' for name, what in rows]
+    if definition.get('objectives'):
+        front += ['', '## After tonight you can', ''] + [f'- {line}' for line in definition['objectives']]
+    return '\n'.join(front) + '\n\n' + str(definition.get('guide') or '')
+
+
+# The lab guide, in a browser: what a spring night has where the fall had a deck. Any signed-in
+# account may read it, the night before as well as on the night, and it carries nothing a
+# task accepts - only what `c3t lab` prints. It does not reload itself: it is a page being read.
+@app.get('/lab')
+def lab(request: Request):
+    redirect = tls_redirect(request)
+    if redirect:
+        return redirect
+    try:
+        with db() as conn:
+            actor = signed_actor(request, conn)
+            practice = queries.practice(conn, request.query_params.get('exercise_id'), actor=actor)
+    except HTTPException as exc:
+        return render('Lab guide', error=exc.detail, status=exc.status_code)
+    except (psycopg.Error, OSError):
+        return render('Lab guide', error='The database is temporarily unavailable; reload this page shortly.',
+                      stale=True, status=503)
+    definition = practice['definition'] or {}
+    if not definition.get('guide'):
+        return render('Lab guide', actor=actor, status=404,
+                      error=(f"{practice['lesson']} on {practice['date']} is not a lab, so it has no guide."
+                             if definition else
+                             f"The lab for {practice['lesson']} on {practice['date']} is staged at 0300 the "
+                             'night before. Come back then.'))
+    article, contents = handbooks.to_html(lab_markup(practice))
+    html = templates.get_template('lab.html').render(
+        actor=actor, title=definition.get('title') or practice['lesson'],
+        eyebrow=f"{practice['lesson']} - {practice['date']}", subtitle=definition.get('summary') or '',
+        article=article, contents=contents)
     return HTMLResponse(html, headers={'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',
                                        'X-Content-Type-Options': 'nosniff',
                                        'Content-Security-Policy': "default-src 'self'; frame-ancestors 'none'; base-uri 'none'"})

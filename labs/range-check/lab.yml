@@ -1,0 +1,234 @@
+title: 'Range check: every tool, once'
+summary: Prove your account, your workspace and your tools work before PC8 opens.
+syllabus: >-
+  Spring comp calendar and roles; PC8 format, tracks and scoring; account and tool check
+  before Indiv R1 opens 6 JAN
+scenario: >-
+  Individual Round 1 of the President's Cup opens tomorrow, and it is the wrong day to find
+  out that your key does not work or that you have never opened a packet capture here.
+  Tonight you touch every part of the range once: the evidence a lab hands you, a box that
+  is yours alone, the desktop, and the command that hands work in. Nothing in it is hard.
+  All of it has to work.
+objectives:
+  - Open a lab, find its evidence, and hand in an answer the range grades on the spot
+  - Scan a box of your own and pull a flag off it that belongs to nobody else
+  - Reach your Kali desktop in a browser and use the tools on it
+  - Take a hint when you are stuck, and know that the range records that you did
+tools: [ls, cat, head, sha256sum, tshark, nmap, curl, base64, xxd, tr, chmod, cp, python3, nc]
+target:
+  profile: personal
+  ttl_minutes: 150
+opens: '16:30'
+closes_after_days: 6
+solve_seconds: 240
+guide: |
+  ## How a spring night works
+
+  There is no deck this semester. The night is a lab: one for the whole team, the same
+  tasks for everybody, graded by the range as you go. Three commands run it.
+
+  | Type | What it does |
+  |---|---|
+  | `c3t lab` | This page. What tonight is, and how to work it |
+  | `c3t start` | Opens the lab. It prints where your evidence is and the address of your box |
+  | `c3t tasks` | The tasks, what each is worth, and the exact command that hands each one in |
+
+  The first tasks on the list are the **core**. Everybody finishes those, and they are what
+  "done" means on the board at the front of the room. The rest are **stretch**: worth more,
+  and there for whoever gets to them. Hand each task in as you finish it, not all at the end.
+
+  ## The evidence
+
+  `c3t start` puts the lab's files under `~/exercises/` in a directory named after the lab.
+  Every cadet gets the same files and they are read-only. Copy anything you want to change
+  into your home directory first:
+
+  ```
+  ls -l ~/exercises/
+  cat README.txt
+  cp toolcheck ~/ && chmod +x ~/toolcheck
+  ```
+
+  A program copied out of the evidence directory is not executable until you say so. That
+  is what `chmod +x` is for, and forgetting it is the commonest way to lose five minutes.
+
+  ## Your box
+
+  Most labs give you a machine to work against. It is yours alone: it sits on your own
+  network, nobody else on the range can reach it, and the flags on it are different for
+  every cadet, so an answer copied from a neighbour is refused. `c3t start` prints its
+  address. Run `c3t start` again any time you have lost it.
+
+  ```
+  nmap -p- 172.24.7.20
+  curl http://172.24.7.20:8080/
+  nc 172.24.7.20 9000
+  ```
+
+  Use your own address and your own ports; those are examples. `nmap` with no options scans
+  the thousand commonest ports and reports the rest as if they were not there. `-p-` scans
+  all 65535, and on a box this close it takes a few seconds.
+
+  Your box lives for two and a half hours. `c3t extend` buys it another hour.
+
+  ## Handing in
+
+  ```
+  c3t submit 3 the answer you found
+  c3t check 10
+  c3t hint 4
+  ```
+
+  - **An answer** is typed after the task number. Capitals and extra spaces do not matter.
+  - **A flag** looks like `flag{c3t_...}` and is handed in the same way. It is yours alone.
+  - **A checked task** leaves something in your home directory, and `c3t check` reads it.
+  - **A hint** is free. The range records that you took it, which is how your lead finds
+    out which task the room was stuck on.
+
+  A wrong answer costs nothing. Try again.
+
+  ## The desktop
+
+  `c3t desktop` prints a link. Open it on your laptop within five minutes and your Kali
+  desktop is in the tab: the same machine as this shell, the same files, with Firefox,
+  Wireshark, Burp and Ghidra on the panel. Firefox on that desktop can reach your box.
+  Firefox on your laptop cannot, and neither can anybody else's.
+
+  `c3t console` does the same for the shell alone, for a laptop with no SSH client.
+
+  ## Three tools you will use all semester
+
+  | Tool | The one line worth knowing tonight |
+  |---|---|
+  | `sha256sum` | `sha256sum sample.bin` prints a file's fingerprint. Two files with the same one are the same file |
+  | `tshark` | `tshark -r hello.pcap` prints a capture one packet to a line. `-Y dns` keeps only DNS |
+  | `python3` | When a service answers faster than you can type, a ten-line script is the tool |
+
+  Encodings come off in the reverse of the order they went on. `base64 -d` undoes base64,
+  `xxd -r -p` turns hex digits back into bytes, and `tr 'A-Za-z' 'N-ZA-Mn-za-m'` undoes
+  ROT13.
+
+  ## When something is wrong
+
+  | It says | Do this |
+  |---|---|
+  | `Run c3t start before submitting work` | Run `c3t start`. The lab is not open for you until you do |
+  | `This exercise opens at 1630` | It is early. `c3t tasks` still shows what is coming |
+  | Your box does not answer | `c3t start` again prints its address; `c3t reset` rebuilds it |
+  | The desktop link has expired | Run `c3t desktop` again. Each link works once |
+  | Anything else | Tell your Section Leader now, tonight, while it can still be fixed |
+tasks:
+  - id: 1
+    title: Find the evidence
+    text: >-
+      Run c3t start and go to the evidence directory it prints. The first line of README.txt
+      ends with a check word. Hand in that word.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      c3t start prints a line beginning "The evidence". cd there, then head -1 README.txt.
+    solution: Removed from the public mirror.
+  - id: 2
+    title: Fingerprint a file
+    text: >-
+      Hash sample.bin with SHA-256. Hand in the first 12 characters of the fingerprint.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: sha256sum sample.bin prints 64 characters and then the file name. You want the first 12.
+    solution: Removed from the public mirror.
+  - id: 3
+    title: Read a capture
+    text: >-
+      hello.pcap is sixteen packets. One of them asks DNS for a host name. Hand in the name
+      it asks for.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: tshark -r hello.pcap -Y dns shows only the DNS packets. The query names what it is asking for.
+    solution: Removed from the public mirror.
+  - id: 4
+    title: Scan your box
+    text: >-
+      Besides the web server on port 80, your box listens on two more TCP ports. Hand in the
+      lower of the two.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: nmap scans a thousand ports unless you tell it otherwise. -p- scans every one.
+    solution: Removed from the public mirror.
+  - id: 5
+    title: Take your flag
+    text: >-
+      The port you just found speaks HTTP. Ask it what it serves, fetch your flag from it
+      with curl, and hand the flag in.
+    tier: all
+    points: 15
+    verify: flag
+    flag_location: /opt/lab/flags/checkin
+    hint: curl http://BOX:PORT/ lists two pages. One of them is the flag.
+    solution: Removed from the public mirror.
+  - id: 6
+    title: Use the desktop
+    text: >-
+      Run c3t desktop and open the link on your laptop. In the Firefox on that desktop, open
+      the other page the service on that port lists. Hand in the word the page shows.
+    tier: all
+    points: 15
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      The page writes its word with a script, so curl shows you arithmetic and a browser
+      shows you the word. Use the Firefox on the Kali desktop, not the one on your laptop.
+    solution: Removed from the public mirror.
+  - id: 7
+    title: Peel three encodings
+    text: >-
+      encoded.txt is one sentence that was put through ROT13, then written as hex, then as
+      base64. Undo all three and hand in the sentence.
+    tier: stretch
+    points: 20
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: Last on, first off. base64 -d first, then xxd -r -p, then tr for the ROT13.
+    solution: Removed from the public mirror.
+  - id: 8
+    title: Run a program
+    text: >-
+      toolcheck is a program that prints one line when it runs. strings will not show you
+      that line. Run it and hand in what it prints.
+    tier: stretch
+    points: 20
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: The evidence directory is read-only. Copy the program to your home directory and chmod +x it.
+    solution: Removed from the public mirror.
+  - id: 9
+    title: Answer faster than you can type
+    text: >-
+      The higher of the two ports asks five sums and gives you two seconds for each. Write a
+      script that answers them, and hand in the flag it is given.
+    tier: stretch
+    points: 30
+    verify: flag
+    flag_location: /opt/lab/flags/gauntlet
+    hint: >-
+      Talk to it once with nc to see the shape of a question. Then python3 with the socket
+      module: read a line, split out the two numbers, send their sum and a newline.
+    solution: Removed from the public mirror.
+  - id: 10
+    title: Keep the scan
+    text: >-
+      Save a scan of every TCP port on your box as ~/range-check/scan.txt, then run
+      c3t check 10. This is what a checked task looks like.
+    tier: stretch
+    points: 20
+    verify: script
+    check: checks/scan.sh
+    hint: mkdir -p ~/range-check, then nmap -p- BOX > ~/range-check/scan.txt
+    solution: Removed from the public mirror.

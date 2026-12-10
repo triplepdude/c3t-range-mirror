@@ -954,10 +954,120 @@ class NoMenuIsLongerThanNine(unittest.TestCase):
                 yield from self.branches(action, f'{path} > {label}')
 
     def test_every_branch_of_every_menu(self):
-        for tree in (cli.cadet_tree(), cli.staff_tree(), cli.admin_tree()):
+        lab_night = {'practice': {'kind': 'lab', 'lab': True}}
+        for tree in (cli.cadet_tree(), cli.cadet_tree(lab_night), cli.staff_tree(), cli.admin_tree()):
             for path, nodes in self.branches(tree):
                 with self.subTest(menu=path):
                     self.assertLessEqual(len(nodes), 9)
+
+    def test_on_a_lab_night_the_guide_is_where_the_slides_are_on_a_deck_night(self):
+        deck = dict((label, action) for label, _, action in cli.cadet_tree()[0][2])
+        lab = dict((label, action) for label, _, action in cli.cadet_tree({'practice': {'lab': True}})[0][2])
+        self.assertIn('The slides', deck)
+        self.assertNotIn('The slides', lab)
+        self.assertEqual(lab['The lab guide'], cli.cli_leaf(['lab']))
+        self.assertEqual(list(deck).index('The slides'), list(lab).index('The lab guide'),
+                         'same place, same key')
+
+
+LAB_TASKS = [
+    {'task_id': 1, 'tier': 'all', 'title': 'Find the evidence', 'text': 'Hand in the check word.',
+     'verify': 'answer', 'points': 10, 'required': True, 'status': 'complete', 'awarded': 10,
+     'scored_by_hand': False, 'hint': True, 'verifier_error': False},
+    {'task_id': 2, 'tier': 'all', 'title': 'Scan your box', 'text': 'Hand in the lower port.',
+     'verify': 'answer', 'points': 10, 'required': True, 'status': 'not_started', 'awarded': 0,
+     'scored_by_hand': False, 'hint': True, 'verifier_error': False},
+    {'task_id': 3, 'tier': 'stretch', 'title': 'Keep the scan', 'text': 'Save the scan, then check it.',
+     'verify': 'script', 'points': 20, 'required': False, 'status': 'not_started', 'awarded': 0,
+     'scored_by_hand': False, 'hint': False, 'verifier_error': False},
+]
+
+
+class ALabOnTheScreen(unittest.TestCase):
+    """One lab for everybody: a core, the rest, and the command that hands each one in."""
+
+    def shown(self, value, exercise=None):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            cli.display(value, 'never', exercise)
+        return out.getvalue()
+
+    def test_the_tasks_read_core_and_stretch_and_carry_their_names(self):
+        printed = self.shown({'tasks': LAB_TASKS})
+        self.assertIn('CORE', printed)
+        self.assertIn('STRETCH', printed)
+        self.assertNotIn(' ALL ', printed, 'on a board with no tiers ALL reads as a count')
+        self.assertIn('Scan your box', printed)
+        self.assertIn('1 core task(s) still open', printed)
+        self.assertNotIn('tier', printed.lower().replace('tier  ', ''))
+
+    def test_a_task_with_a_hint_says_how_to_take_it_until_it_is_done(self):
+        printed = self.shown({'tasks': LAB_TASKS})
+        self.assertIn('stuck? c3t hint 2', printed)
+        self.assertNotIn('c3t hint 1', printed, 'task 1 is done; nobody needs its hint')
+        self.assertNotIn('c3t hint 3', printed, 'task 3 has none to take')
+        self.assertIn('c3t submit 2 <answer>', printed)
+        self.assertIn('c3t check 3', printed)
+
+    def test_naming_an_exercise_carries_through_to_every_command_printed(self):
+        printed = self.shown({'tasks': LAB_TASKS}, exercise='29')
+        self.assertIn('c3t --exercise 29 submit 2 <answer>', printed)
+        self.assertIn('stuck? c3t --exercise 29 hint 2', printed)
+
+    def test_a_fall_board_still_reads_the_way_it_did(self):
+        fall = [dict(task, tier='all' if task['task_id'] < 3 else 'grey+', title=None) for task in LAB_TASKS]
+        printed = self.shown({'tasks': fall})
+        self.assertIn('ALL', printed)
+        self.assertIn('GREY+', printed)
+        self.assertIn('required for your tier still open', printed)
+
+    def test_start_says_where_the_lab_is(self):
+        printed = self.shown({'rule': 'NO AI assistance during practice', 'target_ip': '172.24.7.20',
+                              'expires_at': '2027-01-05T19:00:00-05:00',
+                              'lab': {'files': '~/exercises/sp27-kickoff/', 'title': 'Range check'}})
+        self.assertIn('cd ~/exercises/sp27-kickoff/', printed)
+        self.assertIn('172.24.7.20', printed)
+        self.assertIn('c3t lab', printed)
+        self.assertIn('c3t tasks', printed)
+        plain = self.shown({'rule': 'NO AI', 'target_ip': None, 'expires_at': 'x'})
+        self.assertNotIn('The evidence', plain, 'a fall exercise has no lab to point at')
+
+    def test_a_hint_is_printed_as_a_hint_and_not_as_json(self):
+        printed = self.shown({'hint': 'nmap scans a thousand ports unless you tell it otherwise.', 'task': 4})
+        self.assertIn('Hint for task 4', printed)
+        self.assertNotIn('{', printed)
+
+    def test_the_guide_opens_with_the_night_and_the_commands_that_work_it(self):
+        lab = {'practice': 'sp27-kickoff', 'title': 'Range check: every tool, once', 'lesson': 'Spring Kickoff',
+               'date': '2027-01-05', 'scenario': 'Tonight you touch every part of the range once.',
+               'objectives': ['Open a lab and hand in an answer'], 'files': '~/exercises/sp27-kickoff/',
+               'target': True, 'tasks': 10, 'core': 6,
+               'body': '## The evidence\n\nEvery cadet gets the same files.\n'}
+        args = type('Args', (), {'color': 'never', 'exercise': None})()
+        out = io.StringIO()
+        with redirect_stdout(out):
+            cli.show_lab(lab, args)
+        printed = out.getvalue()
+        for expected in ('RANGE CHECK: EVERY TOOL, ONCE', 'Tonight you touch every part', 'c3t start',
+                         '~/exercises/sp27-kickoff/', '10 of them, and the first 6 are the core',
+                         'c3t hint 3', 'After tonight you can', 'The evidence', 'Every cadet gets the same files'):
+            self.assertIn(expected, printed)
+        self.assertLess(printed.index('Tonight you touch'), printed.index('Every cadet gets the same files'))
+
+    def test_the_login_card_on_a_lab_night_starts_with_the_lab(self):
+        state = {'account': {'uid': 'a.cadet', 'section': 'red', 'roles': []},
+                 'practice': {'id': 'sp27-kickoff', 'date': '2027-01-05', 'lesson': 'Spring Kickoff',
+                              'kind': 'lab', 'lab': True},
+                 'progress': {'required_complete': 0, 'required_total': 6}, 'attendance': 'DRAFT ONLY'}
+        args = type('Args', (), {'color': 'never', 'exercise': None, 'json': False})()
+        out = io.StringIO()
+        with patch.object(cli, 'request', return_value=state), redirect_stdout(out):
+            cli.welcome(args)
+        card = out.getvalue()
+        start_here = card[card.index('START HERE'):]
+        self.assertLess(start_here.index('c3t lab'), start_here.index('c3t start'))
+        self.assertLess(start_here.index('c3t start'), start_here.index('c3t tasks'))
+        self.assertNotIn('c3t drills', start_here)
 
 
 if __name__ == '__main__':

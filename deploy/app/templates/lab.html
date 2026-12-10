@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ title }} · C3T BFE-Server</title>
+<link rel="stylesheet" href="/static/dashboard.css"><link rel="stylesheet" href="/static/handbook.css"><link rel="icon" type="image/svg+xml" href="/static/favicon.svg"></head>
+<body class="handbook manual-lab">
+<header><a href="/">C3T <span>BFE-Server</span></a><span>{{ title }}</span></header>
+<nav><a href="/detail/">My record</a><a href="/console">Shell</a><a href="/desktop">Desktop</a><a href="/lab" class="here" aria-current="page">Lab guide</a><a href="/handbook">Handbook</a><span>{{ actor.uid }}</span></nav>
+<main>
+<p class="eyebrow">{{ eyebrow }}</p>
+<h1>{{ title }}</h1>
+<p class="subtitle">{{ subtitle }}</p>
+<div class="reading">
+<aside class="contents" aria-label="Contents"><h2>Contents</h2><ol>{% for name, heading in contents %}<li><a href="#{{ name }}">{{ heading }}</a></li>{% endfor %}</ol>
+<p class="muted">The same text as <code>c3t lab</code> in your terminal.</p></aside>
+<article>{{ article|safe }}</article>
+</div>
+</main><footer>Reading only. The work is done in your shell, and handed in with <code>c3t submit</code>.</footer></body></html>

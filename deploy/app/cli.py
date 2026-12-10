@@ -90,7 +90,8 @@ def file_data(filename):
 # is what the login card calls "every command", and a command with no description
 # there is a command nobody finds.
 SIMPLE_COMMANDS = {'status': 'where you stand tonight, in five lines',
-                   'start': "start tonight's target machine", 'tasks': "tonight's task list, and how to hand each one in", 'reset': 'rebuild your workspace; your home directory is kept',
+                   'lab': "tonight's lab: what it is, where the evidence is, how to work it",
+                   'start': "open tonight's lab or exercise, and bring up your box if it has one", 'tasks': "tonight's task list, and how to hand each one in", 'reset': 'rebuild your workspace; your home directory is kept',
                    'extend': 'give your target machine more time',
                    'history': 'every night you have worked, and what you scored',
                    'web': 'a single-use link to your record in a browser',
@@ -104,7 +105,7 @@ SIMPLE_COMMANDS = {'status': 'where you stand tonight, in five lines',
 # long time was four. A cadet told to run this to find "every command" found a wall. The
 # groups below are the order somebody actually needs them in on a practice night.
 COMMAND_GROUPS = (
-    ("Tonight", ('status', 'tasks', 'start', 'submit', 'upload', 'check', 'hint', 'notes',
+    ("Tonight", ('status', 'lab', 'start', 'tasks', 'submit', 'upload', 'check', 'hint', 'notes',
                  'attest', 'reset', 'extend')),
     ("Your section's block", ('drills', 'boards')),
     ("Your record", ('history', 'async', 'htb', 'thm', 'progress')),
@@ -184,7 +185,7 @@ def parser():
     check = sub.add_parser('check', help='re-run the checker on a task you have handed in'); check.add_argument('task_id',type=int)
     upload = sub.add_parser('upload', help='hand in a file: a screenshot, a capture, a writeup'); upload.add_argument('task_id',type=int); upload.add_argument('file')
     notes = sub.add_parser('notes', help='your notes for tonight, kept with your record'); notes.add_argument('--file')
-    hint = sub.add_parser('hint', help='spend a hint on a task; your Section Leader sees it'); hint.add_argument('hint_id',type=int)
+    hint = sub.add_parser('hint', help='take the hint for a task; it is recorded that you did'); hint.add_argument('hint_id',type=int,metavar='TASK')
     attest = sub.add_parser('attest', help='sign the honour statement for tonight'); attest.add_argument('--agree',action='store_true')
     roster = sub.add_parser('roster', help='take attendance for your section  (Section Leader)'); roster.add_argument('action',nargs='?',choices=('confirm',)); roster.add_argument('--section')
     roster.add_argument('--absent',action='append',default=[]); roster.add_argument('--present',action='append',default=[])
@@ -312,7 +313,11 @@ def task_table(tasks, mode='auto', exercise=None):
     """
     mark = glyphs()
     width = max(60, min(shutil.get_terminal_size((100, 24)).columns, 110))
-    tier_width = max((len(t['tier']) for t in tasks), default=5)
+    # A lab is one list for the whole team: a core everybody finishes, and the rest. There
+    # `all` is printed as CORE, because on a board with no tiers "ALL" reads as a count.
+    lab = any(t['tier'] == 'stretch' for t in tasks)
+    tier_name = (lambda tier: 'core' if lab and tier == 'all' else tier)
+    tier_width = max((len(tier_name(t['tier'])) for t in tasks), default=5)
     number_width = max((len(str(t['task_id'])) for t in tasks), default=2)
     # 2 indent + marker + 2 + number + 2 + tier + 2 ... + right-hand points column
     left = 2 + 1 + 2 + number_width + 2 + tier_width + 2
@@ -328,6 +333,9 @@ def task_table(tasks, mode='auto', exercise=None):
         state = task['status']
         work, deliverable = task_parts(task['text'])
         lines = textwrap.wrap(work, text_width) or ['']
+        if task.get('title'):
+            # A lab names its tasks. The name is what people call across the room.
+            lines = [str(task['title'])[:text_width]] + lines
         worth = task.get('points')
         got = task.get('awarded')
         # A part mark says both numbers, because "14" alone on a 20-point task reads as a
@@ -341,8 +349,9 @@ def task_table(tasks, mode='auto', exercise=None):
                                                     'awaiting_review': 'accent',
                                                     'not_started': 'muted'}[state], mode)
                 + colour(f"{task['task_id']:>{number_width}}", 'heading', mode) + '  '
-                + colour(f"{task['tier'].upper():<{tier_width}}", TIER_STYLE.get(task['tier'], 'muted'), mode)
-                + '  ' + f"{lines[0]:<{text_width}}")
+                + colour(f"{tier_name(task['tier']).upper():<{tier_width}}", TIER_STYLE.get(task['tier'], 'muted'), mode)
+                + '  ' + (colour(f"{lines[0]:<{text_width}}", 'heading', mode) if task.get('title')
+                          else f"{lines[0]:<{text_width}}"))
         # Padded by hand rather than with a format spec: `score` carries escape codes, and
         # str.format counts those as characters, which is what pushed the column out of true.
         print(head + ' ' * max(1, points_width - len(plain)) + score)
@@ -364,7 +373,9 @@ def task_table(tasks, mode='auto', exercise=None):
             hint = (prefix + shape.format(n=task['task_id'])) if shape else note
             print(' ' * (left - 3) + colour(mark['turn'] + ' ', 'muted', mode)
                   + colour(hint, 'accent', mode)
-                  + (colour('   ' + note, 'muted', mode) if shape and note else ''))
+                  + (colour('   ' + note, 'muted', mode) if shape and note else '')
+                  + (colour(f"   stuck? {prefix}hint {task['task_id']}", 'muted', mode)
+                     if task.get('hint') else ''))
 
     done = sum(t['status'] == 'complete' for t in tasks)
     earned = sum(t.get('awarded') or 0 for t in tasks)
@@ -374,7 +385,8 @@ def task_table(tasks, mode='auto', exercise=None):
     if needed:
         left_required = sum(t['status'] != 'complete' for t in needed)
         summary += f"  {mark['dot']}  " + (
-            'tier minimum met' if not left_required
+            ('core finished' if lab else 'tier minimum met') if not left_required
+            else f"{left_required} core task(s) still open" if lab
             else f"{left_required} required for your tier still open")
     print('  ' + colour(mark['rule'] * (width - 2), 'muted', mode))
     print('  ' + colour(summary, 'accent' if not needed or done == len(tasks) else 'warning', mode))
@@ -646,6 +658,11 @@ def welcome(args):
         first = [('c3t', 'the menu. Everything is in here, nothing to memorise'),
                  ('c3t tasks', "tonight's task list, and how to hand each one in"),
                  ('c3t drills', "your section's Drill Board for the 1715 block")]
+        if practice.get('lab') or practice.get('kind') == 'lab':
+            # A lab night has no deck. These three are the night, in order.
+            first = [('c3t lab', "tonight's lab: what it is and how to work it"),
+                     ('c3t start', 'open it: your evidence, and your box if it has one'),
+                     ('c3t tasks', 'the tasks, and how to hand each one in')]
     else:
         print('  ' + colour('Tonight   ', 'muted', mode) + 'no practice is scheduled.')
         first = [('c3t', 'the menu. Everything is in here, nothing to memorise'),
@@ -794,6 +811,24 @@ def display(value, mode='auto', exercise=None):
     if 'rule' in value:
         print(colour(value['rule'],'warning',mode))
         print(f"Ready | target {value.get('target_ip') or 'workspace only'} | expires {value['expires_at']}")
+        lab = value.get('lab')
+        if lab:
+            # The three things somebody who has just opened a lab needs, in the order they
+            # need them, each as the thing to type.
+            prefix = f"c3t --exercise {exercise} " if exercise else 'c3t '
+            print()
+            if lab.get('files'):
+                print('  ' + colour(f"{'The evidence':<14}", 'muted', mode) + colour('cd ' + lab['files'], 'accent', mode))
+            if value.get('target_ip'):
+                print('  ' + colour(f"{'Your box':<14}", 'muted', mode) + colour(str(value['target_ip']), 'accent', mode)
+                      + colour('   yours alone; nobody else can reach it', 'muted', mode))
+            print('  ' + colour(f"{'The guide':<14}", 'muted', mode) + colour(prefix + 'lab', 'accent', mode))
+            print('  ' + colour(f"{'The tasks':<14}", 'muted', mode) + colour(prefix + 'tasks', 'accent', mode))
+        return
+    if 'hint' in value:
+        print(colour(f"Hint for task {value['task']}" if value.get('task') else 'Hint', 'heading', mode))
+        for piece in textwrap.wrap(str(value['hint']), 84):
+            print('  ' + piece)
         return
     print(json.dumps(value,indent=2,ensure_ascii=False))
 
@@ -1702,9 +1737,37 @@ def show_manual(manual, args):
     if rows:
         print_table(rows, mode)
     print()
-    print('  ' + colour('The same text as the Word manual. Others: '
-                        + ', '.join(manual.get('available', [])), 'muted', mode))
+    print('  ' + colour(manual.get('footer') or ('The same text as the Word manual. Others: '
+                                                 + ', '.join(manual.get('available', []))), 'muted', mode))
     print()
+
+
+def show_lab(lab, args):
+    """Tonight's lab, as the page a cadet reads before they start.
+
+    The same renderer as the handbook, because the guide is written in the same thin markup
+    and a cadet who has read one knows how to read the other. In front of the guide goes the
+    part that is the same shape for every lab: what the night is, and the four commands that
+    work it.
+    """
+    prefix = f"c3t --exercise {args.exercise} " if args.exercise else 'c3t '
+    rows = [('Open it', f'`{prefix}start`')]
+    if lab.get('files'):
+        rows.append(('The evidence', f"`{lab['files']}` once you have started"))
+    if lab.get('target'):
+        rows.append(('Your box', f'`{prefix}start` prints its address. It is yours alone'))
+    rows += [('The tasks', f"`{prefix}tasks`: {lab.get('tasks', 0)} of them, and the first "
+                           f"{lab.get('core', 0)} are the core everybody finishes"),
+             ('Hand one in', f'`{prefix}submit 3 <answer>`, as you finish it and not at the end'),
+             ('Stuck', f'`{prefix}hint 3` is the hint for task 3')]
+    front = ['## Tonight', '', ' '.join(str(lab.get('scenario') or '').split()), '',
+             '| | |', '|---|---|'] + [f'| {name} | {what} |' for name, what in rows]
+    if lab.get('objectives'):
+        front += ['', '## After tonight you can', ''] + [f'- {line}' for line in lab['objectives']]
+    show_manual({'title': lab['title'], 'subtitle': f"{lab.get('lesson', '')}  {lab.get('date', '')}".strip(),
+                 'role': 'lab', 'yours': 'lab', 'body': '\n'.join(front) + '\n\n' + lab['body'],
+                 'footer': f'Read it again any time: {prefix}lab     In a browser: c3t web, then Lab guide'},
+                args)
 
 
 def unwrap_manual(lines):
@@ -1958,17 +2021,24 @@ def ctl_leaf(argv):
     return ('ctl', argv)
 
 
-def cadet_tree():
+def cadet_tree(state=None):
     # No branch is longer than nine. A digit acts at once only when no longer number could
     # be meant, so a tenth entry makes 1 - Start tonight's exercise - wait for Return.
+    #
+    # On a lab night the guide takes the place the slides have on a deck night: same
+    # position, same key, and the branch stays at nine.
+    practice = (state or {}).get('practice') or {}
+    reading = (('The lab guide', "tonight's lab: what it is and how to work it", cli_leaf(['lab']))
+               if practice.get('lab') or practice.get('kind') == 'lab' else
+               ('The slides', 'tonight\'s deck and the ones coming, to open on your laptop',
+                cli_leaf(['decks'])))
     return [
         ('My exercise', 'tonight, and the deliverable', [
             ("Start tonight's exercise", 'brings up your target', cli_leaf(['start'])),
             ('Task list', 'and where you are on it', cli_leaf(['tasks'])),
             ("Tonight's Drill Board", "your section's drills, and how to hand each one in",
              cli_leaf(['drills'])),
-            ('The slides', 'tonight\'s deck and the ones coming, to open on your laptop',
-             cli_leaf(['decks'])),
+            reading,
             ('Hand in a flag or an answer', '', cli_leaf('submit')),
             ('Verify a task', 'runs the automated checker', cli_leaf('check')),
             ('Upload an artifact', '', cli_leaf('upload')),
@@ -2062,7 +2132,7 @@ def run_menu(state, args):
     prompt rather than one for the night, one for the platform and a browser for Gitea.
     """
     roles = set(state['account']['roles'])
-    nodes = list(cadet_tree())
+    nodes = list(cadet_tree(state))
     if roles & {'section_leader', 'xo', 'cic', 'platform_owner'}:
         nodes = staff_tree() + nodes
     if admin_here():
@@ -2172,6 +2242,11 @@ names a target is also something your cadets can `c3t start`.
                 pass
             else:
                 show_manual(result, args)
+                return 0
+        elif command=='lab':
+            result = request('lab', query=query)
+            if not args.json:
+                show_lab(result, args)
                 return 0
         elif command=='profile':
             target = preferences.create()

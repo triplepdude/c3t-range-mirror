@@ -172,6 +172,10 @@ def task_grid(conn, p, cadet):
         state = by_id.get(task['task_id'], {})
         result.append({'task_id': task['task_id'], 'tier': task['tier'], 'text': task['text'], 'verify': task['verify'],
                        'points': task['points'], 'required': required(task, cadet['section']),
+                       # Whether there is a hint to take, never the hint: `c3t hint N` hands
+                       # that over and records that it did.
+                       'title': (task['definition'] or {}).get('title'),
+                       'hint': bool((task['definition'] or {}).get('hint')),
                        'status': ('complete' if state.get('complete')
                                   else 'awaiting_review' if state.get('awaiting')
                                   else 'attempted' if state else 'not_started'),
@@ -311,7 +315,7 @@ def public_snapshot(conn):
         p = None
     # This result is the sole unauthenticated dashboard data source. Never add rows
     # or attendance: group aggregates only, with demo and guests excluded.
-    sections, everyone = [], []
+    sections, everyone, counted = [], [], []
     for section in SECTIONS:
         # platform_owner alongside guest and demo: the projector's section counts are a
         # picture of the team, and a coach standing at the back is not one of black section's
@@ -321,6 +325,7 @@ def public_snapshot(conn):
                                (section,)).fetchall()
         grids = [progress(conn,p,c) for c in members] if p else []
         everyone += grids
+        counted += [c['uid'] for c in members]
         sections.append({'section':section,'members':len(members),'started':sum(bool(g['started_at']) for g in grids),
                          'minimum':sum(g['tier_minimum'] for g in grids),'points':sum(t['awarded'] for g in grids for t in g['tasks']),
                          'solves':sum(t['status']=='complete' for g in grids for t in g['tasks'])})
@@ -333,13 +338,21 @@ def public_snapshot(conn):
     # The lab, task by task: how many of the team have each one. Every cadet works the same
     # lab on a spring night, so this is where the room is - which task everybody has, and
     # which one the whole team is stuck on. Counts only, like everything else on this page:
-    # no name, and no task text, because nobody signs in to read it.
+    # no cadet's name, and a task's short title but never its text, because nobody signs in
+    # to read it.
     board = []
     if p and p['definition'] and not assessment and everyone:
+        # How many took the hint for each task. That is where the room is stuck, which is
+        # what a lead walking it wants to know and what the lab told cadets it would show.
+        hinted = {int(row['task']): row['took'] for row in conn.execute(
+            "SELECT data->>'task' task, count(DISTINCT actor) took FROM audit_log"
+            " WHERE action='hint.read' AND data->>'practice'=%s AND data->>'task' IS NOT NULL"
+            ' AND actor=ANY(%s) GROUP BY 1', (p['id'], counted)).fetchall()}
         for index, task in enumerate(everyone[0]['tasks']):
             board.append({'task_id':task['task_id'],'tier':task['tier'],'points':task['points'],
+                          'title':task.get('title'),
                           'solved':sum(g['tasks'][index]['status']=='complete' for g in everyone),
-                          'of':len(everyone)})
+                          'hints':hinted.get(task['task_id'], 0),'of':len(everyone)})
     health = conn.execute("SELECT data,checked_at FROM health_state WHERE name='range'").fetchone()
     raw = health['data'] if health else {}
     # A count and nothing else. The brief's items name cadets and this page is the one

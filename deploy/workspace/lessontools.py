@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""What the slides tell a cadet to type has to be there when they type it.
+"""What the slides and the labs tell a cadet to type has to be there when they type it.
 
 The lessons show commands, in code blocks and on the cheat sheets, and the workspace image
-is where a cadet runs them. For a whole semester nothing connected the two. `wg genkey` was
+is where a cadet runs them. A lab names its tools in lab.yml, and those are held to the image
+the same way: a lab whose guide says `vol` on a range with no `vol` is a night that stops at
+the first task.
+
+In this docstring "the lessons" means both. For a whole semester nothing connected the two. `wg genkey` was
 task five on the WireGuard night and wireguard-tools was not in the image; the reversing
 deck walks through gdb and there was no gdb; the privilege escalation deck compiles an
 exploit and there was no compiler. Twenty-five tools in all, found on 1 DEC 2026 by doing
@@ -113,6 +117,15 @@ def candidates(content=None):
                 for inner in value:
                     walk(inner, lesson, key)
 
+    # The labs beside them. A lab says outright which programs it uses, so there is nothing
+    # to work out from prose: the list is the list. Only when reading the real tree; a test
+    # that points this at a directory of its own is asking about lessons.
+    labs = content.parent / 'labs' if content == HERE.parents[1] / 'content' else None
+    for manifest in sorted(labs.glob('*/lab.yml')) if labs and labs.is_dir() else []:
+        import yaml
+        for tool in (yaml.safe_load(manifest.read_text()) or {}).get('tools') or []:
+            found.setdefault(str(tool), set()).add('lab:' + manifest.parent.name)
+
     for path in sorted(content.glob('*.py')):
         spec = importlib.util.spec_from_file_location('c3t_lesson_' + path.stem.replace('-', '_'), path)
         module = importlib.util.module_from_spec(spec)
@@ -148,7 +161,7 @@ if __name__ == '__main__':
     elif sys.argv[1:2] == ['--write']:
         shown = candidates()
         LISTED.write_text(
-            '# Every command the lessons show on a slide and expect a workspace to have.\n'
+            '# Every command a lesson shows on a slide or a lab names, and expects a workspace to have.\n'
             '# Written by: python3 deploy/workspace/lessontools.py --write\n'
             '# The image build checks each one resolves. Do not edit by hand.\n'
             + ''.join(f"{name:<22} # {', '.join(sorted(shown[name]))}\n" for name in expected()))

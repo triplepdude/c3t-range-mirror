@@ -914,6 +914,7 @@ def test_the_projector_shows_the_lab_task_by_task_and_names_nobody(platform):
         snapshot = queries.public_snapshot(conn)
     # alice, bob, leader and xo are the team; demo and the guest are not on a scoreboard.
     assert [(row['task_id'],row['solved'],row['of']) for row in snapshot['board']]==[(1,1,4),(2,0,4),(3,0,4),(4,0,4)]
+    assert [row['hints'] for row in snapshot['board']]==[0,0,0,0]
     assert [block['label'] for block in snapshot['timeline']][1:3]==['Lab brief','The lab, one for everyone']
     gold = next(section for section in snapshot['sections'] if section['section']=='gold')
     assert (gold['solves'],gold['points'])==(1,10)
@@ -930,3 +931,82 @@ def test_an_assessment_night_shows_no_board_at_all(platform):
         conn.execute("UPDATE practices SET definition=jsonb_set(definition,'{mode}','\"assessment\"') WHERE id=%s",(exercise['id'],))
         snapshot = queries.public_snapshot(conn)
     assert snapshot['board']==[] and snapshot['sections'][0]['solves'] is None
+
+
+# ---- A lab: the guide, the hints, and what is never said --------------------------------
+
+GUIDE = '## Reading a capture\n\nOne packet to a line, then narrow it down.\n\n```\ntshark -r hello.pcap\n```\n'
+
+def a_lab(practice_id, date, **more):
+    made = lab(practice_id, date)
+    made.update({'origin':'lab','lab':'pcap-analysis','summary':'What the wire says happened.',
+                 'scenario':'A capture from the night the file server went quiet.',
+                 'objectives':['Read a capture','Follow one conversation'],'guide':GUIDE,
+                 'tools':['tshark'],'has_files':True,'content':'c'*64})
+    made['tasks'][0].update({'title':'The name','hint':'Keep only the DNS packets.'})
+    made['tasks'][1].update({'title':'The file'})
+    made.update(more)
+    return made
+
+def signed_in(client, tokens, uid='alice'):
+    minted = client.post('/v1/web',json={},headers=tokens[uid]).json()['url'].rsplit('/',1)[1]
+    web_key = {'Authorization':'Bearer '+Path(os.environ['C3T_WEB_KEY_FILE']).read_text()}
+    session = client.post('/internal/web-exchange',json={'token':minted},headers=web_key).json()['session']
+    browser = TestClient(web.app,base_url='https://172.31.1.2')
+    browser.cookies.set('c3t_session',session)
+    return browser
+
+def test_a_lab_guide_can_be_read_before_the_lab_opens_and_never_says_what_a_task_accepts(platform):
+    client,host,tokens,test_db,exercise,cadets = platform
+    seeded(client,host,pcap=ahead(3),logs=ahead(5))
+    assert client.post('/internal/exercises',json={'definition':a_lab('pcap',ahead(3))},headers=host).status_code==200
+    answer = client.get('/v1/lab',params={'exercise_id':'pcap'},headers=tokens['bob'])
+    assert answer.status_code==200,answer.text
+    guide = answer.json()
+    assert (guide['title'],guide['body'],guide['tasks'],guide['core'])==('A lab',GUIDE,2,1)
+    assert guide['files']=='~/exercises/pcap/' and guide['target'] is False
+    assert '42' not in answer.text and 'answers' not in answer.text and 'Keep only' not in answer.text
+    # A night that is not a lab says so; a lab not staged yet says when it will be.
+    assert 'is not a lab' in client.get('/v1/lab',params={'exercise_id':exercise['id']},headers=tokens['bob']).json()['detail']
+    early = client.get('/v1/lab',params={'exercise_id':'logs'},headers=tokens['bob'])
+    assert early.status_code==409 and 'staged at 0300' in early.json()['detail']
+    # The same page in a browser, for anybody signed in, and it does not reload under a reader.
+    page = signed_in(client,tokens).get('/lab',params={'exercise_id':'pcap'})
+    assert page.status_code==200
+    assert 'Reading a capture' in page.text and '<code>c3t start</code>' in page.text
+    assert '~/exercises/pcap/' in page.text
+    assert 'http-equiv="refresh"' not in page.text and 'dashboard.js' not in page.text
+    assert 'Keep only' not in page.text and '>42<' not in page.text
+    assert TestClient(web.app,base_url='https://172.31.1.2').get('/lab').status_code==401
+
+def test_a_hint_belongs_to_its_task_and_taking_it_is_recorded(platform):
+    client,host,tokens,test_db,exercise,cadets = platform
+    today = common.local_date()
+    assert client.post('/internal/exercises',json={'definition':a_lab('lab-tonight',today,opens=opened(30))},headers=host).status_code==200
+    base = {'exercise_id':'lab-tonight'}
+    started = client.post('/v1/start',json=base,headers=tokens['bob'])
+    assert started.status_code==200,started.text
+    assert started.json()['lab']=={'files':'~/exercises/lab-tonight/','title':'A lab'}
+    listed = client.get('/v1/tasks',params=base,headers=tokens['bob'])
+    assert [(task['title'],task['hint']) for task in listed.json()['tasks']]==[('The name',True),('The file',False)]
+    assert 'Keep only' not in listed.text, 'a hint is handed over by c3t hint, and nowhere else'
+    taken = client.post('/v1/hint',json={**base,'hint_id':1},headers=tokens['bob'])
+    assert taken.json()=={'hint':'Keep only the DNS packets.','task':1}
+    refused = client.post('/v1/hint',json={**base,'hint_id':2},headers=tokens['bob'])
+    assert refused.status_code==404 and 'Tasks that do: 1' in refused.json()['detail']
+    with test_db() as conn:
+        rows = conn.execute("SELECT actor,data FROM audit_log WHERE action='hint.read'").fetchall()
+    assert [(row['actor'],row['data']['task']) for row in rows]==[('bob',1)]
+    status = client.get('/v1/status',params=base,headers=tokens['bob']).json()['practice']
+    assert status['lab'] is True
+    # The board at the front of the room counts who took it, and a hint taken twice is one
+    # cadet stuck, not two. The demo account and a guest are not the team.
+    client.post('/v1/hint',json={**base,'hint_id':1},headers=tokens['bob'])
+    for uid in ('demo','guest'):
+        client.post('/v1/start',json=base,headers=tokens[uid])
+        client.post('/v1/hint',json={**base,'hint_id':1},headers=tokens[uid])
+    with test_db() as conn:
+        conn.execute("UPDATE practices SET window_start=now()-interval '2 hours',window_end=now()-interval '1 hour' WHERE id=%s",(exercise['id'],))
+        conn.execute("UPDATE practices SET date=%s WHERE id=%s",(common.local_date()-timedelta(days=1),exercise['id']))
+        board = queries.public_snapshot(conn)['board']
+    assert [(row['task_id'],row['title'],row['hints']) for row in board]==[(1,'The name',1),(2,'The file',0)]

@@ -43,6 +43,9 @@ UNITS = ('deploy/host/systemd/',)
 # installed and not loaded is a login card announcing a practice `c3t status` has never
 # heard of.
 CALENDAR = ('schedule.py', 'calendarledger.py', 'export_lessons.py')
+# A lab: its manifest, its evidence, its box. Installing one is a copy; what it means is that
+# the lab which was proven is no longer the lab which is installed.
+LABS = ('labs/',)
 # Applied by bootstrap.sh and by nothing here: the compose file, the database schema, and
 # the host's own sshd, sudo, sysctl, journald and audit configuration. Getting one of these
 # half-applied is how a host stops accepting logins.
@@ -52,17 +55,19 @@ SYSTEM = ('deploy/compose.yml', 'deploy/schema.sql', 'deploy/db-init.sh', 'deplo
           'deploy/host/profile-environment.sh', 'deploy/host/profile-motd.sh',
           'deploy/host/c3t-shell', 'deploy/host/c3t-admin-cli')
 RULES = (('workspace', WORKSPACE), ('platform', PLATFORM), ('runner', RUNNER), ('edge', EDGE),
-         ('firewall', FIREWALL), ('units', UNITS), ('calendar', CALENDAR), ('system', SYSTEM))
+         ('firewall', FIREWALL), ('units', UNITS), ('calendar', CALENDAR), ('labs', LABS),
+         ('system', SYSTEM))
 # What a cadet in the middle of a task would notice.
 INTERRUPTS = frozenset({'platform', 'runner'})
-ORDER = ('workspace', 'platform', 'runner', 'edge', 'firewall', 'units', 'calendar')
+ORDER = ('workspace', 'platform', 'runner', 'edge', 'firewall', 'units', 'calendar', 'labs')
 MEANS = {'workspace': 'rebuild the workspace image; workspaces pick it up when they are next created',
          'platform': 'rebuild the platform image and restart the API and the dashboard',
          'runner': 'rebuild the runner image and restart the runner',
          'edge': 'test the proxy configuration and reload nginx',
          'firewall': 'reload the range firewall',
          'units': 'install the systemd units and enable any new timer',
-         'calendar': 'load the calendar into the database again'}
+         'calendar': 'load the calendar into the database again',
+         'labs': 'build the boxes of the labs that changed, and prove those labs again'}
 
 
 def git(checkout, *args):

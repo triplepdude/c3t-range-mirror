@@ -21,9 +21,9 @@ CADET = {
 ## The night, in one paragraph
 
 Practice runs 1630 to 1820. You connect to the range, your Section Leader takes attendance,
-the whole team gets the main lesson, your section gets its own block, and the last half hour
-is the practical exercise you hand in before you leave. You do all of it from one SSH session
-and one command: `c3t`.
+the lead gives a short brief, and then the whole team works one lab: the same tasks for
+everybody, graded by the range as you hand each one in. There is no deck this semester. You
+do all of it from one SSH session and one command: `c3t`.
 
 > Attendance opens at **1620**, ten minutes before the night. Log in early and it counts.
 
@@ -67,19 +67,25 @@ command line.
 | Account disabled or roster out of sync | Your row left the roster. Ask the XO |
 | Range unavailable | The platform is down. Your Section Leader has the paper version |
 
-## A practice night, step by step
+## A lab night, step by step
 
 1. By **1620**, `ssh a.cadet@172.31.1.2`. Logging in is what records that you were there.
 2. Read the card that appears. It says what tonight is and how much of it you have done.
-3. `c3t tasks` lists tonight's tasks. Under each one is the exact command that hands it in.
-4. Do a task and hand it in. Then the next. Hand each one in as you finish it, not all at
+3. `c3t lab` is tonight's lab: what it is about, and the commands you will need. Read it
+   while the lead is briefing.
+4. `c3t start` opens the lab. It prints where your evidence is, and the address of your own
+   box if the lab has one.
+5. `c3t tasks` lists the tasks. Under each one is the exact command that hands it in.
+6. Do a task and hand it in. Then the next. Hand each one in as you finish it, not all at
    the end.
-5. At **1715** your section's block starts. `c3t drills` is your Section Leader's board for
-   it, and it works the same way.
-6. Before you leave, `c3t status` shows what is still open. If the night asks for a written
-   deliverable, `c3t notes` writes it.
+7. Stuck on task 3? `c3t hint 3`. It is free, and it is recorded that you took it.
+8. Before you leave, `c3t status` shows what is still open.
 
 That is the whole night. Everything below is detail.
+
+> The lab stays open for six days after its night. What you did not finish in the room you
+> can finish from the barracks: `c3t exercises` lists every lab and the number that names
+> it, and `c3t --exercise 29 tasks` works one by its number.
 
 ## The one command
 
@@ -96,18 +102,21 @@ them; these are the same commands, in the order you will meet them.
 | Command | What it does |
 |---|---|
 | `c3t status` | Tonight at a glance: are you marked present, what is open, what is left |
+| `c3t lab` | Tonight's lab: what it is, where the evidence is, and how to work it. `c3t web` then **Lab guide** is the same page in a browser |
+| `c3t start` | Opens tonight's lab. Prints where the evidence is and the address of your box |
 | `c3t tasks` | The task list, which ones you have finished, and how to hand each one in |
-| `c3t start` | Starts tonight's exercise and brings up your target if it has one |
 | `c3t submit 3 FLAG` | Hand in a flag or a one-line answer for task 3 |
 | `c3t check 3` | Run the automated checker against your work on task 3 |
 | `c3t upload 3 file` | Hand in a file for task 3 |
 | `c3t notes` | Write the deliverable. Opens your editor |
-| `c3t hint 1` | Read the night's first hint, once it has unlocked. The number is the hint, not the task, and taking one is recorded |
+| `c3t hint 3` | The hint for task 3. Free, and it is recorded that you took it, which is how your lead learns where the room is stuck |
 | `c3t extend` | Buy your target more time |
 | `c3t reset` | Rebuild your workspace. Your files survive |
 | `c3t attest --agree` | Records the no-AI affirmation an assessment night asks for before `c3t start`. `c3t attest` alone only prints it |
 
-### Your section's block
+### Your section's own drills
+
+A Section Leader may add three drills of their own to a night. When they have:
 
 | Command | What it does |
 |---|---|
@@ -226,30 +235,32 @@ working the same task get different flags, and handing in somebody else's is rej
 platform before a human ever sees it. There is no version of copying a flag that works, so
 the only thing it can do is put your name next to an attempt to cheat.
 
-## Tiers: what you actually have to do
+## Core and stretch: what you actually have to do
 
-Tasks are labelled `all`, `grey+`, `gold+` or `black`. The sections are a ladder - red, then
-grey, then gold, then black - and a higher section does everything below it too.
+A lab is one list of tasks for the whole team, easiest first.
 
-| Your section | The tasks you are required to finish |
+| The task is marked | Which means |
 |---|---|
-| Red | every `all` task |
-| Grey | `all` and `grey+` |
-| Gold | `all`, `grey+` and `gold+` |
-| Black | everything, including `black` |
+| `CORE` | Everybody finishes these, whatever section you are in. They are what "done" means on the board at the front of the room |
+| `STRETCH` | Worth more, and there for whoever gets to them. Required of nobody |
 
-Anyone may attempt anything above their tier and it counts. Nobody is stopped from trying.
+Every task scores, and the board counts your section's points as well as who has finished
+the core. Nobody is stopped from trying anything.
 
-## The practical exercise, inside your section block
+The fall's exercises are still on the range and are marked the old way: `all`, `grey+`,
+`gold+` and `black`, where each section was required to finish its own rung and those below
+it. `c3t tasks` prints whichever a night uses.
 
-The PE is mandatory and it is what your Section Leader signs off before you are released. Two
-things get you through it:
+## Two habits that save an evening
 
 - Hand in each task as you finish it, not all at the end. A crash at 1815 costs you nothing
   if the work is already in.
-- `c3t notes` writes the deliverable. It opens **vim**. If that is not your editor, run
-  `c3t profile --edit` once and change the `editor` line - the file lives in your home, so it
-  survives every rebuild.
+- Work on copies. The evidence directory is read-only and the same for everybody; your home
+  directory is yours and survives every rebuild of your workspace.
+
+A night that asks for something written uses `c3t notes`. It opens **vim**. If that is not
+your editor, run `c3t profile --edit` once and change the `editor` line - the file lives in
+your home, so it survives every rebuild.
 
 > Your draft is kept at `~/.c3t-draft.md`. If the submission fails, the writing is still
 > there. Nothing you typed is ever thrown away because the network blinked.
@@ -346,13 +357,41 @@ and `c3t howto cadet` shows you what your cadets were told.
 
 ## The night
 
+This semester a practice is a lab: one for the whole team, graded by the range as each task
+is handed in.
+
 | Time | You |
 |---|---|
 | 1620 | Attendance opens. Logins from now on count |
 | 1630 | `c3t roster`, then report to the XO |
-| 1635-1715 | Main lesson, whole team. You are a cadet in the room |
-| 1715-1820 | Your block, start to finish. Your Drill Board or your own three drills, then the PE |
-| 1750-1820 | Conditional release. You grade, you sign off, you release |
+| 1635 | The lead's brief. You are a cadet in the room |
+| 1645-1820 | The lab. You work it, and you walk your section through it |
+| 1750-1820 | Conditional release, for whoever has finished the core |
+
+## A lab night
+
+1. Before the night, read it: `c3t lab`. It is staged at 0300 the night before, so the guide
+   and the tasks are readable from then.
+2. At 1645 get every one of your cadets to `c3t start`. A cadet who has not started cannot
+   hand anything in.
+3. Keep your section's page open: `c3t web`, then **Section**. Each cadet is a row and each
+   task a column, and it updates itself every fifteen seconds without losing your place.
+4. Go to whoever is behind on the **core**. Those are the tasks everybody finishes; the
+   stretch tasks are for whoever gets to them and are required of nobody.
+5. At 1750 release whoever has finished the core. `c3t progress` says who has.
+
+What you do **not** do on a lab night is grade. The range marks every core task itself. A
+stretch task that asks for a person - a written report, usually - lands in `c3t review`.
+
+| You want to know | Look at |
+|---|---|
+| Who has started, and who is stuck | `c3t progress`, or **Section** in the browser |
+| Which task the room cannot do | The projector page, `https://172.31.1.2/?projector=1`: it counts who has solved each task and who took its hint |
+| What a task's hint says | `c3t hint 3`. Taking it is recorded against you too, and that is fine |
+| The answers | You do not hold them, because you are working the same lab. The XO does: see **The offline bundle** below |
+
+Three drills of your own are still yours to add to any lab night, and the next section says
+how. Nothing requires them: a section that works the lab has had its night.
 
 ## Attendance
 
@@ -383,15 +422,16 @@ c3t roster confirm --present a.cadet --late s.smith \
 Excused needs a reason. That is not bureaucracy: it is the thing the XO reads when somebody
 has missed three nights and nobody remembers why.
 
-## Your 1715 block
+## Drills of your own
 
-You have two ways to run it, and they are not equal.
+A lab night needs nothing from you in advance. If you want your section to do something the
+lab does not - three drills at your section's level - you write a plan.
 
-### Just teach it
+### On a fall night
 
-Show up and teach. The deck already has three default drills for your section, written for
-your level, and the same three are your section's Drill Board: your cadets run `c3t drills`
-and hand them in. Nothing is required of you in advance. This is a perfectly good week.
+The fall's lessons each shipped three default drills per section, and with no plan filed
+those were the section's Drill Board: cadets ran `c3t drills` and handed them in. A lab has
+no default drills, so on a lab night there is a board only when you write one.
 
 ### Write a plan
 
@@ -691,6 +731,10 @@ It is in the menu too, first under **Tonight's range**.
 
 ## Presenting the deck
 
+The spring's lab nights have no deck; `c3t lab` is their teaching and the projector shows
+the live board. This section is for a night that has one: the fall's, and any deck a Section
+Leader uploads.
+
 The lesson slides build as you click: each bullet on its own, then the terminal, then the notes
 at the bottom. Diagrams arrive one step at a time, and check questions one at a time. Ask the
 room before you click; the speaker notes on every such slide say how many clicks it takes.
@@ -726,16 +770,58 @@ Three things worth knowing before you do:
 - **The deck you replaced is kept**, and an uploaded deck is not overwritten by the 1550 or
   1705 rebuild. To go back to the built version: `sudo c3tctl deck --date 21SEP2026 --force`.
 
+## Lab nights
+
+A spring practice is a lab: one exercise for the whole team, graded by the range. A lab is
+part of the platform. It lives under `labs/` in the platform repository, arrives with
+`sudo c3tctl upgrade`, and is staged for whatever date the calendar gives its night.
+
+```
+sudo c3tctl lab                        every lab night: written, proven, staged
+sudo c3tctl lab prove pcap-analysis    stand it up on this range and solve it, now
+sudo c3tctl lab prove --all            every lab whose proof is missing or out of date
+sudo c3tctl lab key pcap-analysis      the lead's sheet and the answers, any time
+```
+
+**No lab reaches cadets until this range has solved it.** `prove` starts the lab on the real
+runner for the shared demo account, runs the lab's own solver inside that workspace with the
+tools a cadet has, and hands every answer to the grader a cadet's answer meets. Then it
+shows each checker work it must refuse. It writes nothing to anybody's record.
+
+A proof stands until one of three things changes: the lab, the workspace image, or the
+lab's own box. Then it is proven again before it is staged, and you do not have to remember
+to: `c3t-deploy.timer` does it at 0300 the night before, and `c3tctl upgrade` does it for
+any lab the upgrade touched and any lab night inside a week.
+
+| The doctor or the brief says | It means | Do this |
+|---|---|---|
+| `next lab ... proven on this range` | Ready. It is staged at 0300 the night before | Nothing |
+| `... is not proven: the workspace image has been rebuilt` | The image changed under it | `sudo c3tctl lab prove --all` |
+| `... is not proven`, and `prove` fails | The lab cannot be solved as shipped. It names the task | Tell the platform owner tonight. The lab will not be staged until it is fixed |
+| `labs/<name> is not written` | The night is on the calendar and its lab is not in this commit | The same |
+| `it is not staged`, on the day | The 0300 run did not happen or failed | `sudo c3tctl deploy --date today` |
+
+For the lead: `sudo c3tctl lab key <lab>` prints how the night runs, where it sticks, and
+every answer. It works weeks ahead; `sudo c3tctl key` prints the same for tonight once the
+lab is staged.
+
+On the night, put `https://172.31.1.2/?projector=1` on the projector. It shows the lab task
+by task - how many of the team have each one, and how many took its hint - and updates
+itself every fifteen seconds.
+
 ## Staging a night
 
-A merge is not a deployment. `c3t-deploy.timer` stages tomorrow's exercise and boards at
-0300, and `c3t-sections.timer` compiles today's merged plans again at 1545. An exercise
-merged after 0300, or a plan merged after 1545, is yours to stage:
+A merge is not a deployment. `c3t-deploy.timer` stages tomorrow's lab, exercise and boards
+at 0300, and `c3t-sections.timer` compiles today's merged plans again at 1545. A lab that
+arrived after 0300, or a plan merged after 1545, is yours to stage:
 
 ```
 sudo c3tctl sections --date 21SEP      compile merged plans into Drill Boards
-sudo c3tctl deploy --date 21SEP2026    stage the approved exercise
+sudo c3tctl deploy --date 21SEP2026    stage the lab or the approved exercise
 ```
+
+A lab is proven before it is staged, and `deploy` does that itself when the proof does not
+stand. A lab that fails its proof is not staged, the command fails, and the brief says so.
 
 `sudo c3tctl archive` folds nights that have gone by out of the published decks page.
 `c3t-archive.timer` runs it daily at 0345 and you should not need to. The listings and the
@@ -743,9 +829,10 @@ menus archive themselves against today every time somebody looks; the decks page
 file with no script allowed, so its "earlier nights" fold is only right when something
 rewrites it.
 
-`deploy` refuses unless the exact merged commit carries a green `c3t/exercise` status posted by
-the platform account. It never rebuilds a Dockerfile or pulls a tag after approval. If it
-refuses, the answer is to fix the exercise, not to work around the refusal.
+An exercise authored in `c3t-exercises`, which is how the fall's were made, is a different
+gate: `deploy` refuses unless the exact merged commit carries a green `c3t/exercise` status
+posted by the platform account. It never rebuilds a Dockerfile or pulls a tag after
+approval. If it refuses, the answer is to fix the exercise, not to work around the refusal.
 
 ## People
 

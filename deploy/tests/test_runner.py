@@ -107,6 +107,30 @@ class RunnerTests(unittest.TestCase):
         self.assertFalse(any(args[:3] == ['virsh', '-c', 'qemu:///system'] and 'destroy' in args for args, _ in self.runtime.calls))
         self.assertTrue((self.root / 'ad/deployment.json').exists())
 
+    def test_what_is_staged_for_cadets_can_be_read_by_a_cadet(self):
+        # The installer makes the materials tree 0750 root, and a deploy runs under a 0077
+        # umask. A workspace mounts it and runs as the cadet. Before this was checked, the
+        # first lab to ship a file was a directory nobody could list.
+        self.definition['target'] = {'profile': 'none'}
+        self.definition['tasks'] = [{'id': 1, 'tier': 'all', 'text': 'read it', 'verify': 'manual'}]
+        self.write_manifest()
+        (self.root / 'materials').mkdir(mode=0o750)
+        files = self.folder / 'files'
+        (files / 'inner').mkdir(parents=True)
+        for name, mode in (('capture.pcap', 0o600), ('inner/notes.txt', 0o640), ('tool', 0o700)):
+            (files / name).write_bytes(b'evidence')
+            (files / name).chmod(mode)
+        (files / 'inner').chmod(0o700)
+        self.runner.stage({'exercise': '2099-test'})
+        staged = self.root / 'materials/2099-test/files'
+        mode = lambda path: path.stat().st_mode & 0o777
+        self.assertEqual([mode(self.root / 'materials'), mode(staged.parent), mode(staged), mode(staged / 'inner')],
+                         [0o755] * 4)
+        self.assertEqual(mode(staged / 'capture.pcap'), 0o644)
+        self.assertEqual(mode(staged / 'inner/notes.txt'), 0o644)
+        self.assertEqual(mode(staged / 'tool'), 0o755, 'a program stays runnable')
+        self.assertEqual((staged / 'capture.pcap').read_bytes(), b'evidence')
+
     def test_paths_reject_absolute_traversal_and_symlink_escape(self):
         for path in ("../secret", "/etc/passwd", "tasks/../../secret", r"..\secret"):
             with self.assertRaises(RunnerError):

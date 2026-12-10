@@ -1,0 +1,9 @@
+# The box every cadet gets for the range check. One service, three ports, no weakness in it:
+# the night is about whether the tools work, not about breaking in.
+services:
+  box:
+    image: c3t-exercise/lab-range-check-box:local
+    build: box
+    hostname: checkin
+    mem_limit: 128m
+    cpus: 0.25

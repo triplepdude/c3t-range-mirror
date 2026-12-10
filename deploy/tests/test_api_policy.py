@@ -926,13 +926,16 @@ def test_a_lab_night_is_drawn_as_one_lab_and_a_task_board():
             'timeline': [{'clock': '1645', 'label': 'The lab, one for everyone', 'current': True}],
             'sections': [{'section': 'red', 'members': 5, 'minimum': 2, 'started': 4, 'points': 70, 'solves': 9}],
             'assessment': False, 'health': {}, 'platform_problems': 0,
-            'board': [{'task_id': 1, 'tier': 'all', 'points': 10, 'solved': 4, 'of': 5},
-                      {'task_id': 7, 'tier': 'stretch', 'points': 30, 'solved': 0, 'of': 5}]}
+            'board': [{'task_id': 1, 'tier': 'all', 'points': 10, 'solved': 4, 'of': 5, 'hints': 3,
+                       'title': 'Find the evidence'},
+                      {'task_id': 7, 'tier': 'stretch', 'points': 30, 'solved': 0, 'of': 5, 'hints': 0,
+                       'title': None}]}
     html = web.render('Tonight', data).body.decode()
     assert 'finished the core tasks' in html and 'at tier minimum' not in html
     assert '9 solves' in html
     assert '<td>core</td>' in html and '<td>stretch</td>' in html
     assert '4 of 5' in html and '0 of 5' in html
+    assert '1 · Find the evidence' in html and '<td>3</td>' in html
     data['practice']['kind'], data['board'] = 'lesson', []
     html = web.render('Tonight', data).body.decode()
     assert 'at tier minimum' in html and 'task by task' not in html
