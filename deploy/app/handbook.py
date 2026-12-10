@@ -13,7 +13,7 @@ callouts, `**bold**` and `inline code`. Everything else is text, and all of it i
 from html import escape
 import re
 
-STARTS = ('#', '-', '|', '>', '```')
+HEADING = re.compile(r'^#{1,3} ')
 NUMBERED = re.compile(r'^\d+\. ')
 ROLE_MANUAL = (('cic', 'cic'), ('xo', 'xo'), ('platform_owner', 'xo'),
                ('section_leader', 'sl'), ('coach', 'sl'))
@@ -65,8 +65,40 @@ def cells(row):
     return parts
 
 
+def is_row(stripped):
+    """A table row is fenced by bars at both ends. `| head -5` at the start of a wrapped line is not one."""
+    return len(stripped) > 1 and stripped.startswith('|') and stripped.endswith('|')
+
+
+def is_note(stripped):
+    return stripped == '>' or stripped.startswith('> ')
+
+
+def is_item(stripped):
+    return stripped.startswith('- ') or bool(NUMBERED.match(stripped))
+
+
+def interrupts(stripped):
+    """Whether a line ends the paragraph or the list item above it without a blank line between.
+
+    A fence, a heading, a table row and a callout do. A list marker does not: prose is wrapped
+    where the column runs out, and a wrapped line is free to begin with "200. " or "- ", or
+    with an option like -Y. A list begins after a blank line, as everything written here
+    already did.
+    """
+    return bool(stripped.startswith('```') or HEADING.match(stripped) or is_row(stripped)
+                or is_note(stripped))
+
+
 def blocks(body):
-    """The manual as (kind, payload): h1 h2 h3 p note (text), ul ol (items), table (rows), pre (lines)."""
+    """The manual as (kind, payload): h1 h2 h3 p note (text), ul ol (items), table (rows), pre (lines).
+
+    Every pass through the loop consumes at least one line. It did not always: a line that
+    began with a block's first character without being that block - "-Y http" wrapped to the
+    start of a line, "#hashtag", ">9000" - matched no branch, was refused by the paragraph
+    branch as well, and came out as an empty paragraph for ever. A guide with one such line
+    hung the page that rendered it.
+    """
     lines = body.strip('\n').split('\n')
     at = 0
     while at < len(lines):
@@ -81,43 +113,45 @@ def blocks(body):
                 at += 1
             at += 1
             yield 'pre', code
-        elif re.match(r'^#{1,3} ', stripped):
+        elif HEADING.match(stripped):
             marks, _, text = stripped.partition(' ')
             at += 1
             yield f'h{len(marks)}', text.strip()
-        elif stripped.startswith('|'):
+        elif is_row(stripped):
             rows = []
-            while at < len(lines) and lines[at].strip().startswith('|'):
+            while at < len(lines) and is_row(lines[at].strip()):
                 row = cells(lines[at])
                 if not all(re.fullmatch(r':?-{3,}:?', cell) for cell in row):
                     rows.append(row)
                 at += 1
             yield 'table', rows
-        elif stripped.startswith('>'):
+        elif is_note(stripped):
             said = []
-            while at < len(lines) and lines[at].strip().startswith('>'):
+            while at < len(lines) and is_note(lines[at].strip()):
                 said.append(lines[at].strip().lstrip('>').strip())
                 at += 1
             yield 'note', ' '.join(part for part in said if part)
-        elif stripped.startswith('- ') or NUMBERED.match(stripped):
+        elif is_item(stripped):
             ordered = not stripped.startswith('- ')
             items = []
             while at < len(lines):
                 here = lines[at].strip()
-                is_item = bool(NUMBERED.match(here)) if ordered else here.startswith('- ')
-                if is_item:
-                    items.append(NUMBERED.sub('', here) if ordered else here[2:])
-                elif here and not here.startswith(STARTS) and not NUMBERED.match(here):
-                    items[-1] += ' ' + here                # a wrapped line of the item above
-                else:
+                if not here or interrupts(here):
                     break
+                if is_item(here):
+                    if here.startswith('- ') == ordered:    # the other kind of list starts here
+                        break
+                    items.append(NUMBERED.sub('', here) if ordered else here[2:])
+                else:
+                    items[-1] += ' ' + here                # a wrapped line of the item above
                 at += 1
             yield ('ol' if ordered else 'ul'), items
         else:
-            said = []
+            said = [stripped]
+            at += 1
             while at < len(lines):
                 here = lines[at].strip()
-                if not here or here.startswith(STARTS) or NUMBERED.match(here):
+                if not here or interrupts(here):
                     break
                 said.append(here)
                 at += 1

@@ -1070,5 +1070,60 @@ class ALabOnTheScreen(unittest.TestCase):
         self.assertNotIn('c3t drills', start_here)
 
 
+
+class AGuideInATerminal(unittest.TestCase):
+    """The same thin markup the browser renders, at whatever width the terminal has."""
+
+    def render(self, body, width=80):
+        args = type('Args', (), {'color': 'never', 'exercise': None})()
+        out = io.StringIO()
+        with patch.object(tui, 'width', return_value=width), redirect_stdout(out):
+            cli.show_manual({'title': 'A guide', 'subtitle': 'for a test', 'role': 'lab', 'yours': 'lab',
+                             'body': body, 'footer': 'the end'}, args)
+        return out.getvalue()
+
+    def test_a_cell_too_long_for_its_column_is_wrapped_and_none_of_it_is_cut(self):
+        cell = ('Where the symbol table for this exact kernel is. Without it the tool cannot read '
+                'a Linux image at all, and says so in a way that points nowhere near the cause')
+        printed = self.render(f'| Part | What it is |\n|---|---|\n| `-s symbols` | {cell} |\n| `-q` | Quiet |\n')
+        self.assertIn(cell, ' '.join(printed.split()))
+        self.assertTrue(all(len(line) <= 80 for line in printed.splitlines()), printed)
+        rows = [line for line in printed.splitlines() if line.strip()]
+        second_column = rows[[i for i, line in enumerate(rows) if '-s symbols' in line][0]].index('Where')
+        continued = rows[[i for i, line in enumerate(rows) if '-s symbols' in line][0] + 1]
+        self.assertEqual(len(continued) - len(continued.lstrip()), second_column,
+                         'the rest of the cell stays under the cell, not under the first column')
+
+    def test_a_bar_inside_code_does_not_split_a_cell(self):
+        printed = self.render("| Command | Does |\n|---|---|\n| `grep -E 'a|b' f` | finds either |\n")
+        self.assertIn("grep -E 'a|b' f   finds either", printed)
+
+    def test_a_wrapped_line_of_prose_stays_in_its_paragraph_whatever_it_begins_with(self):
+        printed = self.render('Filter the capture with\n-Y http.request and count what is left: about\n'
+                              '200. Then pipe it\n| head -5 if it is long,\n- as it will be.\n\n'
+                              '- a list\n  -p- wrapped\n- begins after a blank line\n')
+        said = ' '.join(printed.split())
+        self.assertIn('Filter the capture with -Y http.request and count what is left: about 200. Then '
+                      'pipe it | head -5 if it is long, - as it will be.', said)
+        self.assertIn('- a list -p- wrapped - begins after a blank line', said)
+
+    def test_no_real_guide_or_manual_loses_a_word_from_a_table(self):
+        sys.path[:0] = [str(ROOT), str(ROOT / 'docs')]
+        import labtools
+        import manuals
+        bodies = {f'manual {key}': manual['body'] for key, manual in manuals.MANUALS.items()}
+        bodies.update({f'lab {lab}': labtools.read(lab).get('guide') or '' for lab in labtools.names()})
+        for name, body in bodies.items():
+            for width in (64, 80, 100):
+                printed = set(self.render(body, width).split())
+                for line in body.splitlines():
+                    if not cli.is_table_row(line.strip()) or set(line.strip()) <= set('|-: '):
+                        continue
+                    for cell in cli.table_cells(line):
+                        # A word longer than the narrowest column is broken across lines, not lost.
+                        lost = [word for word in cli.plain(cell).split() if len(word) <= 12 and word not in printed]
+                        self.assertEqual(lost, [], f'{name} at {width} columns: {line.strip()[:60]}')
+
+
 if __name__ == '__main__':
     unittest.main()

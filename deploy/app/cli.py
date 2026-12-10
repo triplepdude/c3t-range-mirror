@@ -1701,13 +1701,19 @@ def show_manual(manual, args):
     for line in unwrap_manual(manual['body'].splitlines()):
         stripped = line.strip()
         if stripped.startswith('```'):
+            if rows:
+                print_table(rows, mode)
+                rows = []
             in_code = not in_code
+            if in_code and blank:
+                print()                                 # the blank line the source had above it
+                blank = False
             continue
         if in_code:
             print('      ' + colour(line, 'accent', mode))
             continue
-        if stripped.startswith('|'):
-            rows.append([cell.strip() for cell in stripped.strip('|').split('|')])
+        if is_table_row(stripped):
+            rows.append(table_cells(stripped))
             continue
         if rows:
             print_table(rows, mode)
@@ -1724,7 +1730,7 @@ def show_manual(manual, args):
         elif stripped.startswith('### '):
             print('  ' + colour(stripped[4:], 'heading', mode))
         elif stripped.startswith('> '):
-            for piece in wrap_plain(stripped[2:], width - 6):
+            for piece in wrap_plain(plain(stripped[2:]), width - 6):
                 print('    ' + colour('| ' + piece, 'accent', mode))
         elif stripped.startswith('- '):
             body = wrap_plain(plain(stripped[2:]), width - 6)
@@ -1770,6 +1776,26 @@ def show_lab(lab, args):
                 args)
 
 
+def is_table_row(stripped):
+    """A table row is fenced by bars at both ends. `| head -5` wrapped to a line's start is not one."""
+    return len(stripped) > 1 and stripped.startswith('|') and stripped.endswith('|')
+
+
+def table_cells(row):
+    """Split a table row on its bars, but not on a bar inside `code`."""
+    parts, current, in_code = [], '', False
+    for char in row.strip().strip('|'):
+        if char == '`':
+            in_code = not in_code
+        if char == '|' and not in_code:
+            parts.append(current.strip())
+            current = ''
+        else:
+            current += char
+    parts.append(current.strip())
+    return parts
+
+
 def unwrap_manual(lines):
     """Join a paragraph that was hard-wrapped in the source back into one line.
 
@@ -1777,9 +1803,20 @@ def unwrap_manual(lines):
     terminal does its own wrapping at whatever width it has, so a source line break inside a
     paragraph must not become a line break here - otherwise every paragraph comes out ragged,
     with three words on one line and twelve on the next.
+
+    What begins a block is what the browser's renderer says begins one (handbook.blocks): a
+    fence, a heading, a table row, a callout, and a list marker that follows a blank line or
+    another item. A wrapped line of a paragraph may begin with "200. ", "- " or an option like
+    -Y and stays part of the paragraph.
     """
-    starts = ('#', '-', '|', '>', '```')
-    joined, current, fenced = [], None, False
+    joined, current, kind, fenced = [], None, None, False
+
+    def flush():
+        nonlocal current, kind
+        if current is not None:
+            joined.append(current)
+        current = kind = None
+
     for line in lines:
         stripped = line.strip()
         # A fenced block is the one place where a line break is the content. Without this the
@@ -1787,32 +1824,29 @@ def unwrap_manual(lines):
         # joined them, so `c3t howto` printed a four-command block as one 200-character line -
         # which is the single thing in a manual a person is most likely to copy and paste.
         if stripped.startswith('```'):
-            if current is not None:
-                joined.append(current)
-                current = None
+            flush()
             fenced = not fenced
             joined.append(line)
-            continue
-        if fenced:
+        elif fenced:
             joined.append(line)
-            continue
-        fresh = (not stripped or stripped.startswith(starts)
-                 or re.match(r'^\d+\. ', stripped))
-        if current is not None and not fresh:
-            current += ' ' + stripped
-            continue
-        if current is not None and current.startswith('>') and stripped.startswith('> '):
-            current += ' ' + stripped[2:]
-            continue
-        if current is not None:
-            joined.append(current)
-            current = None
-        if stripped.startswith(('#', '|')) or not stripped:
+        elif not stripped or re.match(r'^#{1,3} ', stripped) or is_table_row(stripped):
+            flush()
             joined.append(line)
+        elif stripped == '>' or stripped.startswith('> '):
+            if kind == 'note':
+                current = (current + ' ' + stripped[1:].strip()).rstrip()
+            else:
+                flush()
+                current, kind = ('> ' + stripped[1:].strip()), 'note'
+        elif (stripped.startswith('- ') or re.match(r'^\d+\. ', stripped)) and kind != 'text':
+            flush()
+            current, kind = stripped, 'item'
+        elif current is None or kind == 'note':
+            flush()
+            current, kind = stripped, 'text'
         else:
-            current = stripped
-    if current is not None:
-        joined.append(current)
+            current += ' ' + stripped                  # a wrapped line of the paragraph or item
+    flush()
     return joined
 
 
@@ -1827,26 +1861,37 @@ def wrap_plain(text, width):
 
 
 def print_table(rows, mode):
+    """A table at the terminal's width, with a cell that does not fit wrapped inside its column.
+
+    It used to be cut, with a + where the rest had been. That was written for the fall's
+    manuals, whose cells are three words. A lab guide's table is where the explanation is -
+    "what this option is and why you need it" - and the cut took the second half of it.
+    """
+    import textwrap
     rows = [row for row in rows if not set(''.join(row).strip()) <= set('-: ')]
     if not rows:
         return
     columns = max(len(row) for row in rows)
-    rows = [row + [''] * (columns - len(row)) for row in rows]
-    widths = [max(len(plain(row[i])) for row in rows) for i in range(columns)]
+    rows = [[plain(cell) for cell in row] + [''] * (columns - len(row)) for row in rows]
+    widths = [max(len(row[i]) for row in rows) for i in range(columns)]
     room = min(88, max(60, tui.width())) - 4 - 3 * (columns - 1)
     while sum(widths) > room and max(widths) > 12:
         widths[widths.index(max(widths))] -= 1
+    # A word longer than its column - a path, a command - is kept whole on its own line by
+    # textwrap unless told otherwise, and a line wider than the column pushes every column
+    # after it out of place. Breaking it is the lesser harm, and the first column, where the
+    # commands usually are, is the last one the loop above narrows.
+    laid = [[textwrap.wrap(cell, size, break_long_words=True, break_on_hyphens=False) or ['']
+             for cell, size in zip(row, widths)] for row in rows]
+    wrapped = any(len(cell) > 1 for row in laid[1:] for cell in row)
     print()
-    for index, row in enumerate(rows):
-        cells = []
-        for value, size in zip(row, widths):
-            text = plain(value)
-            if len(text) > size:
-                cut = text[:size - 1]
-                text = (cut.rsplit(' ', 1)[0] if ' ' in cut[-12:] else cut) + '+'
-            cells.append(text.ljust(size))
-        line = '  ' + '   '.join(cells).rstrip()
-        print(colour(line, 'heading', mode) if index == 0 else line)
+    for index, row in enumerate(laid):
+        for depth in range(max(len(cell) for cell in row)):
+            line = '  ' + '   '.join((cell[depth] if depth < len(cell) else '').ljust(size)
+                                     for cell, size in zip(row, widths)).rstrip()
+            print(colour(line, 'heading', mode) if index == 0 else line)
+        if wrapped and 0 < index < len(laid) - 1:
+            print()                                     # air between rows once any of them is tall
     print()
 
 

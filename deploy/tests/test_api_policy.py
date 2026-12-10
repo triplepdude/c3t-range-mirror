@@ -820,6 +820,22 @@ def test_a_bar_inside_code_does_not_split_a_table_cell():
     assert "<code>grep -E &#x27;a|b&#x27; f</code>" in html
     assert '<th>Command</th><th>Does</th>' in html
 
+def test_a_line_that_only_looks_like_the_start_of_a_block_is_text_and_the_parser_finishes():
+    # "-Y http.request" wrapped to the start of a line matched no block and was refused by the
+    # paragraph too: the parser gave back an empty paragraph for ever and the page never came.
+    import itertools
+    for line in ('-Y http.request', '#hashtag', '>9000 ports', '|x', '| head -5', '-', '#', '-p-'):
+        alone = list(itertools.islice(handbooks.blocks(line), 50))
+        assert alone == [('p', line)], (line, alone[:3])
+        wrapped = list(itertools.islice(handbooks.blocks(f'Filter with\n{line}\nand read on.'), 50))
+        assert wrapped == [('p', f'Filter with {line} and read on.')], (line, wrapped[:3])
+
+def test_a_wrapped_line_may_begin_with_a_number_or_a_dash_and_a_list_begins_after_a_blank_line():
+    got = list(handbooks.blocks('The server answers\n200. Read the status first\n- then the body.\n\n'
+                                '1. one\n2. two\n\n- scan with nmap\n  -p- so no port is missed\n- read it\n'))
+    assert got == [('p', 'The server answers 200. Read the status first - then the body.'),
+                   ('ol', ['one', 'two']), ('ul', ['scan with nmap -p- so no port is missed', 'read it'])]
+
 def test_nothing_in_a_manual_can_become_markup():
     html, _ = handbooks.to_html('## <script>alert(1)</script>\n\nA <b>paragraph</b> with `<img src=x>`.\n')
     assert '<script>' not in html and '<b>' not in html and '<img' not in html
