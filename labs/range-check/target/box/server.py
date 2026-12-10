@@ -119,11 +119,7 @@ def sums(connection):
                         'Correct, but your box is still starting. Run it again.').encode() + b'\n')
 
 
-def gauntlet():
-    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    listener.bind(('0.0.0.0', GAUNTLET))
-    listener.listen(32)
+def gauntlet(listener):
     while True:
         connection, _ = listener.accept()
         if not SESSIONS.acquire(blocking=False):
@@ -141,7 +137,20 @@ def gauntlet():
         threading.Thread(target=serve, daemon=True).start()
 
 
+def listening(port):
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    listener.bind(('0.0.0.0', port))
+    listener.listen(32)
+    return listener
+
+
 if __name__ == '__main__':
-    threading.Thread(target=gauntlet, daemon=True).start()
-    threading.Thread(target=Threaded(('0.0.0.0', CHECKIN), Checkin).serve_forever, daemon=True).start()
-    Threaded(('0.0.0.0', 80), Landing).serve_forever()
+    # Every port is bound before anything is served and before the box says it is ready:
+    # /tmp/ready is what the image's health check looks for.
+    sums_port = listening(GAUNTLET)
+    checkin, landing = Threaded(('0.0.0.0', CHECKIN), Checkin), Threaded(('0.0.0.0', 80), Landing)
+    threading.Thread(target=gauntlet, args=(sums_port,), daemon=True).start()
+    threading.Thread(target=checkin.serve_forever, daemon=True).start()
+    open('/tmp/ready', 'w').close()
+    landing.serve_forever()

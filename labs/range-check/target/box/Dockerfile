@@ -9,4 +9,9 @@ FROM ${BASE_IMAGE}
 RUN mkdir -p /opt/lab/flags
 COPY server.py /opt/lab/server.py
 EXPOSE 80 4747 9009
+# The runner waits for this before it tells a cadet their box is ready. Without it the box
+# is "up" the moment Python starts, a scan begun in the first quarter second sees one port of
+# three, and the first proof of this lab failed for exactly that reason.
+HEALTHCHECK --start-period=20s --start-interval=250ms --interval=60s --timeout=3s --retries=3 \
+    CMD ["test", "-f", "/tmp/ready"]
 CMD ["python3", "/opt/lab/server.py"]

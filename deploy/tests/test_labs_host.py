@@ -71,13 +71,15 @@ class Range:
         (lab / 'target/box').mkdir(parents=True)
         (lab / 'files/note.txt').write_text('evidence\n')
         (lab / 'checks/scan.sh').write_text('exit 0\n')
-        (lab / 'target/box/Dockerfile').write_text('ARG BASE_IMAGE\nFROM ${BASE_IMAGE}\n')
+        (lab / 'target/box/Dockerfile').write_text(
+            'ARG BASE_IMAGE\nFROM ${BASE_IMAGE}\nHEALTHCHECK CMD ["test", "-f", "/tmp/ready"]\n')
         (lab / 'target/docker-compose.yml').write_text(yaml.safe_dump(
             {'services': {'box': {'image': IMAGE, 'build': 'box'}}}))
         for name in ('solve.sh', 'break.sh', 'KEY.md'):
             (lab / name).write_text('# ' + name + '\n')
         (lab / 'lab.yml').write_text(yaml.safe_dump(LAB, sort_keys=False))
         (self.data / 'workspaces/demo').mkdir(parents=True)
+        (self.data / 'workspaces/demo/notes-from-before.txt').write_text('a cadet left this here\n')
         self.config.mkdir()
         (self.config / 'secret').write_bytes(b's' * 64)
         (self.config / 'compose.env').write_text('PYTHON_IMAGE=python@sha256:' + 'a' * 64 + '\n')
@@ -120,6 +122,9 @@ class Range:
         answers = self.data / 'workspaces/demo/.c3t-proof/answers'
         answers.mkdir(parents=True, exist_ok=True)
         if 'solve.sh' in script:
+            # A checked task is solved by leaving work in the home directory.
+            (self.data / 'workspaces/demo/range-check').mkdir(exist_ok=True)
+            (self.data / 'workspaces/demo/range-check/scan.txt').write_text('80/tcp open\n')
             found = dict(self.solver)
             if self.finds_flag:
                 found[2] = flag_for(b's' * 64, 'demo', environment['C3T_LAB'], 2)
@@ -182,6 +187,10 @@ class ProvingALab(unittest.TestCase):
         self.assertEqual(order[-1], '/teardown')
         self.assertFalse((self.range.data / 'exercises/exercises/proof-demo-lab').exists())
         self.assertFalse((self.range.data / 'workspaces/demo/.c3t-proof').exists())
+        # The next person handed the demo account must not find a finished task in it,
+        # and must still find what was theirs before the proof began.
+        self.assertEqual(sorted(path.name for path in (self.range.data / 'workspaces/demo').iterdir()),
+                         ['notes-from-before.txt'])
         self.assertNotIn('/internal/exercises', order, 'a proof writes nothing to the database')
 
     def test_an_answer_is_judged_the_way_a_cadets_is(self):

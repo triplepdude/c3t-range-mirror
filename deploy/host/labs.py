@@ -201,7 +201,16 @@ def grade(task, given, flag):
     raise ValueError('only an answer or a flag is compared')
 
 
-def clean(proof_id, who, had_workspace, was_active, keep=False):
+def home_entries():
+    """What is at the top of the demo account's home, by name."""
+    home = DATA / 'workspaces' / ACCOUNT
+    try:
+        return {entry.name for entry in home.iterdir()}
+    except OSError:
+        return set()
+
+
+def clean(proof_id, who, had_workspace, was_active, keep=False, home_before=None):
     """Take down everything a proof stood up. Never raises: it runs in a finally."""
     def quietly(action):
         try:
@@ -222,6 +231,17 @@ def clean(proof_id, who, had_workspace, was_active, keep=False):
     for folder in (STAGED / proof_id, DATA / 'materials' / proof_id):
         if folder.is_dir() and not folder.is_symlink():
             quietly(lambda path=folder: shutil.rmtree(path))
+    # Whatever the solver left in the home that was not there before. A checked task is
+    # solved by leaving work in the home directory, and the next person to be handed the
+    # demo account must not find a finished task waiting in it.
+    if home_before is not None:
+        for entry in sorted(home.iterdir()) if home.is_dir() else []:
+            if entry.name in home_before:
+                continue
+            if entry.is_symlink() or entry.is_file():
+                quietly(entry.unlink)
+            elif entry.is_dir():
+                quietly(lambda path=entry: shutil.rmtree(path))
     if not was_active:
         # The demo account was switched off when this began. Put the runner back to that.
         quietly(lambda: request('/disable', {'uid': ACCOUNT}, runner=True))
@@ -256,6 +276,7 @@ def prove(lab, during_practice=False, keep=False, say=print):
             runner_state = json.loads((DATA / 'runner/state.json').read_text())
         was_active = runner_state.get('accounts', {}).get(ACCOUNT, {}).get('active', True)
         clean(proof_id, who, True, True)             # whatever an interrupted proof left behind
+        home_before = home_entries()
         now = dt.datetime.now().astimezone()
         made = labtools.definition(lab, proof_id, now.date(), data['title'], data=data,
                                    opens=(now - dt.timedelta(minutes=1)).isoformat(timespec='seconds'),
@@ -324,7 +345,8 @@ def prove(lab, during_practice=False, keep=False, say=print):
             # The runner refused something. That is a lab that cannot be stood up as shipped.
             raise ProofFailed(f'the runner would not stand it up: {exc}') from None
         finally:
-            clean(proof_id, who, had_workspace, was_active, keep=keep and not passed)
+            clean(proof_id, who, had_workspace, was_active, keep=keep and not passed,
+                  home_before=home_before)
         receipt = {'content': made['content'], 'workspace_image': image_id(WORKSPACE_IMAGE),
                    'images': built, 'at': dt.datetime.now().astimezone().isoformat(timespec='seconds'),
                    'seconds': round(time.monotonic() - started, 1), 'tasks': results}

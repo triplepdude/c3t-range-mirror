@@ -323,6 +323,12 @@ def compose_problems(lab, path):
             out.append(f'{name}: build names the directory under target/ its Dockerfile is in')
         elif not (path.parent / build / 'Dockerfile').is_file():
             out.append(f'{name}: target/{build}/Dockerfile does not exist')
+        elif 'HEALTHCHECK' not in (path.parent / build / 'Dockerfile').read_text():
+            # The runner waits for a healthy box before it says one is ready. Without a
+            # check "ready" means the process started, not that anything is listening, and
+            # a cadet's first scan - or the proof's - sees half the box.
+            out.append(f'{name}: target/{build}/Dockerfile needs a HEALTHCHECK that passes only once '
+                       'every port is listening')
     return out
 
 

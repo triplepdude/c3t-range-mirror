@@ -148,7 +148,8 @@ class TheContract(ALabInATemporaryTree):
                             'solution': 'curl the flag page on the box'}
         self.assertTrue(any('needs target/docker-compose.yml' in line for line in self.problems(data)))
         (self.lab / 'target/box').mkdir(parents=True)
-        (self.lab / 'target/box/Dockerfile').write_text('ARG BASE_IMAGE\nFROM ${BASE_IMAGE}\n')
+        (self.lab / 'target/box/Dockerfile').write_text(
+            'ARG BASE_IMAGE\nFROM ${BASE_IMAGE}\nHEALTHCHECK CMD ["test", "-f", "/tmp/ready"]\n')
         compose = self.lab / 'target/docker-compose.yml'
         for image, build, expected in (
                 ('c3t-exercise/section-web-box:local', 'box', 'image must be c3t-exercise/lab-demo-lab-'),
@@ -161,6 +162,9 @@ class TheContract(ALabInATemporaryTree):
         compose.write_text(yaml.safe_dump({'services': {'box': {
             'image': 'c3t-exercise/lab-demo-lab-box:local', 'build': 'box'}}}))
         self.assertEqual(labtools.problems('demo-lab'), [])
+        # A box that says it is up before it is listening fails a proof one time in five.
+        (self.lab / 'target/box/Dockerfile').write_text('ARG BASE_IMAGE\nFROM ${BASE_IMAGE}\n')
+        self.assertTrue(any('needs a HEALTHCHECK' in line for line in labtools.problems('demo-lab')))
 
 
 class WhatIsStaged(ALabInATemporaryTree):
