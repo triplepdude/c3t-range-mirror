@@ -1,0 +1,398 @@
+title: 'OSINT: what a company gives away for free'
+summary: >-
+  Profile an invented ferry company from open sources: search operators, WHOIS, DNS,
+  certificate logs, usernames and photo metadata.
+syllabus: >-
+  Search operators, image geolocation & EXIF, username/domain recon, WHOIS/DNS history, cert
+  transparency; OPSEC
+scenario: >-
+  Your team has been hired to test Tarnwick Ferries, a company that does not exist. Before
+  anybody touches one of its systems, somebody has to find out what it gives away for free:
+  who works there and how to write to them, what it runs and where, and what it forgot it
+  ever published. That is your job tonight. You have a letter of authority, a box of your
+  own that plays the whole internet this company lives on, and the tools an investigator
+  uses on the real one. Nothing tonight needs the real internet, and nothing on it is in
+  scope.
+objectives:
+  - Cut a search down with site:, inurl:, intitle:, filetype:, a quoted phrase and a minus
+  - Read a WHOIS record and a DNS zone, and use their history to find what moved or was forgotten
+  - Find a host through certificate transparency that no page links to
+  - Follow one handle and one mailbox from site to site, to a person and a second domain
+  - Read the metadata in a photo, remove it, and say what your own accounts give away
+tools: [curl, whois, dig, exiftool, jq, python3, grep, sed, awk, sort, comm, cut, tr, wc, cat, cp, sleep,
+        file, sha256sum]
+target:
+  profile: personal
+  ttl_minutes: 150
+opens: '16:30'
+closes_after_days: 6
+solve_seconds: 240
+guide: |
+  ## Tonight's target, and the only one
+
+  OSINT is finding out about a person or an organisation from what is already public: their
+  own site, search engines, registries, logs, photographs. Nothing is broken into. On a
+  real engagement or in a competition you touch public sources and nothing else, inside
+  the rules of engagement you were given, and you never practise on a real person or a
+  real company.
+
+  So tonight's internet is invented. Tarnwick Ferries, its staff and every site that
+  mentions them live on your box and nowhere else, and your box is the only target.
+  README.txt in the evidence directory is your letter of authority. Read it first.
+
+  ## One box, many sites
+
+  One real server hosts a hundred sites and reads the `Host` header of each request to
+  know which one is wanted. Your box does the same for a whole internet. Save its address
+  once, then ask for a site by name:
+
+  ```
+  BOX=172.24.7.20
+  curl http://$BOX/
+  curl -s -H 'Host: www.tarnwick.example' http://$BOX/staff
+  curl -s --resolve trawl.example:80:$BOX http://trawl.example/
+  curl -s -x $BOX:80 http://lensdrift.example/
+  ```
+
+  That address is an example; use yours. A new terminal has forgotten `BOX`. The first
+  request names no site, so the box lists the ones everybody knows. `-H` writes the header
+  by hand. `--resolve` tells curl where a name lives, and `-x` sends the request through
+  your box as a proxy: with either, an address you find can be pasted as it is. A page
+  comes back as HTML. Read it, or pipe it through `sed 's/<[^>]*>//g'` to drop the tags.
+  There is no HTTPS on this internet.
+
+  Look at a site's `/robots.txt` early. It is the owner's list of what search engines
+  should leave alone, which makes it a public list of what the owner would rather you
+  missed.
+
+  ## Search operators
+
+  A search engine has already read the site for you. Operators cut its answer down, and
+  they work on Google as they do on Trawl, the engine here:
+
+  | Operator | Keeps |
+  |---|---|
+  | `site:ostrelcourier.example` | one site, or every host under a domain |
+  | `inurl:news` | addresses that contain the word |
+  | `intitle:timetable` | pages with the word in their title |
+  | `filetype:pdf` | files of one type: pdf, csv, txt |
+  | `"storm closes"` | the exact phrase |
+  | `-winter` | pages without the word. `-site:` works the same way |
+
+  ```
+  curl -sG -H 'Host: trawl.example' http://$BOX/search \
+       --data-urlencode 'q=site:ostrelcourier.example ferry -winter'
+  ```
+
+  `-G --data-urlencode` encodes the spaces, quotes and colons for you. Trawl shows six
+  results and has no second page, so a search that finds thirty has to be narrowed, not
+  scrolled. A page that robots.txt disallows can still be listed: the engine learned its
+  address from a link and shows it with no description. Only `site:`, `inurl:` and
+  `filetype:` find a page like that, because no word in it was ever read.
+
+  ## WHOIS
+
+  A registry records who registered a domain, when, and which name servers answer for it.
+  `whois` asks. On the real internet it finds the right registry for a name by itself.
+  Tonight the registry is your box, so name it with `-h`:
+
+  ```
+  whois -h $BOX lensdrift.example
+  whois -h $BOX 192.0.2.50
+  ```
+
+  Read the Registrant lines, the dates and the Name Server lines. A real registrant often
+  hides behind a privacy service. An e-mail address that does show is a key: the same
+  address on two registrations ties two domains to one owner. Looking one up by address
+  is a reverse WHOIS, and DNS Attic, two sections down, does it here.
+
+  ## DNS
+
+  DNS says how a domain is run today. `dig` asks one server for one type of record, and
+  `@` says which server. Leave the `@` off and it asks your own resolver, which has never
+  heard of these names:
+
+  ```
+  dig @$BOX lensdrift.example NS +short
+  dig @$BOX lensdrift.example MX +short
+  dig @$BOX lensdrift.example TXT +short
+  dig @$BOX www.lensdrift.example A
+  ```
+
+  NS is who answers for the zone, MX who takes its mail, TXT whatever the owner published.
+  A TXT record that begins `v=spf1` lists who may send the domain's mail, and each
+  `include:` in it names an outside company the owner uses. `ANY` in place of a type asks
+  for everything at once; this server answers it, and many real ones no longer do. The
+  addresses here come from ranges reserved for documentation. They lead nowhere; your box
+  plays them all.
+
+  dig warns that recursion is not available. That is true and harmless: this server
+  answers for its own zones and refuses the rest. `dig @$BOX lensdrift.example AXFR` asks
+  for a whole zone at once. A well-run server refuses, as this one does for that zone. One
+  that agrees has handed you every host name its owner has.
+
+  ## What the records used to say
+
+  Records change, and somebody kept the old ones. On the real internet that is passive DNS
+  and WHOIS history. Here it is DNS Attic:
+
+  ```
+  curl -s -H 'Host: dnsattic.example' \
+       "http://$BOX/dns?name=www.lensdrift.example"
+  curl -s -H 'Host: dnsattic.example' "http://$BOX/ip?addr=192.0.2.50"
+  curl -s -H 'Host: dnsattic.example' \
+       "http://$BOX/whois?email=hostmaster@lensdrift.example"
+  ```
+
+  The first is every address a name has had, the second every name seen at an address, the
+  third every domain registered with one mailbox. A site that moved has often left
+  something running at the old address. For pages the Wayback Machine does the same job:
+  it keeps dated copies, and what a company deleted last year is usually still in it.
+
+  ## Certificate transparency
+
+  Every certificate a public authority issues is written to a log that anybody can read,
+  so a host that was given one is on record even when no page links to it. On the real
+  internet crt.sh searches the log. Here Certwake does, and `%` stands for anything:
+
+  ```
+  curl -sG -H 'Host: certwake.example' http://$BOX/ \
+       --data-urlencode 'q=%.lensdrift.example'
+  ```
+
+  Add `--data-urlencode output=json` and pipe it to `jq -r '.[].name_value'` and then
+  `sort -u` to see each name once. The log never forgets, so a name in it may be long
+  dead: ask DNS before you believe it. A wildcard certificate, `*.` and a domain, covers
+  every host under it and names none of them.
+
+  ## Usernames
+
+  People reuse a handle, so a handle found on one site is worth trying on every other.
+  The tools that do this ask each site for the member's page and read the status code:
+
+  ```
+  curl -s -o /dev/null -w '%{http_code}\n' \
+       -H 'Host: lensdrift.example' http://$BOX/u/harbourcat
+  ```
+
+  200 is a member and 404 is nobody. Some sites answer 200 with a page that says there is
+  no such member. Quayboard does, under `/member/`, so there you have to read the words.
+
+  ## Photos
+
+  A camera writes Exif into every picture: its make and model, the time, sometimes its
+  owner's name, and from anything with GPS, where it stood. `exiftool` reads it:
+
+  ```
+  curl -s -o storm.jpg -H 'Host: lensdrift.example' \
+       http://$BOX/originals/P3_storm_0119.jpg
+  exiftool storm.jpg
+  exiftool -n -GPSLatitude -GPSLongitude storm.jpg
+  ```
+
+  A position prints as degrees, minutes and seconds. 41 deg 26' 18.60" S is not 41.2618.
+  It is 41 + 26/60 + 18.6/3600 = 41.4385, and south and west are negative. `-n` does the
+  sum. That photo is titled "Storm swell at Skellhaven", so check the method before you
+  trust it on a photo that does not say: the harbour board's list of ports, at
+  ostrelports.example/ports, should put Skellhaven's light a short walk from those numbers.
+
+  Most big platforms strip Exif when a photo is uploaded. Photo hosts, forums and files
+  sent directly often do not. When there is no Exif, look at the picture itself
+  (`c3t desktop`, then open the file you saved): the bands on a lighthouse or a sign on a
+  wall can place it, and a reverse image search finds other copies, one of which may be
+  the original. `exiftool` reads PDFs too. Their Author is often somebody's login name.
+
+  ## OPSEC: what you give away
+
+  Start with tonight's own work. Trawl, the registry, Certwake and DNS Attic answered you
+  without the company seeing a packet: those are passive sources. Every page you fetched
+  from one of the company's own hosts went into its access log, with your address, the
+  time and the name of your tool. Know which kind of source you are about to use. The page
+  behind task 11 shows you that log.
+
+  Then yourself. Everything you did to Tarnwick, somebody can do to you, your team and
+  your unit.
+
+  - **Handles.** One name on every site joins your accounts into one person. Use a
+    different one where it matters.
+  - **Photos.** Turn location off for the camera, and strip a file before you post it:
+    `exiftool -all= copy.jpg` cleans copy.jpg and keeps the old file beside it as
+    copy.jpg_original. Then look at what the picture itself shows.
+  - **Addresses.** Register nothing for work with a personal mailbox, and nothing personal
+    with a work one. A registration is public for as long as the record is kept.
+  - **Old things.** A test server, a paste, a file nobody has the link to: search for
+    your own before somebody else does.
+
+  Try the stripping tonight, on a copy of a photo from your box. Search for yourself at
+  home, on your own time, and only for yourself.
+tasks:
+  - id: 1
+    title: Work out the mail format
+    text: >-
+      The careers page of www.tarnwick.example gives away how the company builds its e-mail
+      addresses. The staff page names its harbour systems administrator. Hand in that
+      person's work e-mail address.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      Fetch /careers and /staff from your box with the Host header set to
+      www.tarnwick.example. One address is printed in full. Which letters of the first name
+      does it use, and what sits between them and the surname?
+    solution: Removed from the public mirror.
+  - id: 2
+    title: Ask the registry
+    text: >-
+      Ask the WHOIS server on your box who registered tarnwick.example. Hand in the
+      registrant's e-mail address.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      whois -h BOX tarnwick.example. Without -h the whois client asks the real internet,
+      which has never heard of this domain. You want the line that begins Registrant Email.
+    solution: Removed from the public mirror.
+  - id: 3
+    title: Ask the zone
+    text: >-
+      WHOIS lists two name servers for tarnwick.example. Ask the DNS server on your box for
+      the zone's own NS records: it lists one more. Hand in the name of the server that
+      WHOIS does not list.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      dig @BOX tarnwick.example NS +short prints one name server to a line. Put them beside
+      the Name Server lines of the WHOIS record from task 2.
+    solution: Removed from the public mirror.
+  - id: 4
+    title: Read a photo's metadata
+    text: >-
+      Lensdrift keeps every photo exactly as it was uploaded. Download the original file of
+      the photo shown on lensdrift.example/p/3391 and read its metadata. Hand in the model of
+      the camera that took it.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      The photo's page links to its original file. curl -s -o berth.jpg saves it, and
+      exiftool berth.jpg prints what is inside. You want the line Camera Model Name.
+    solution: Removed from the public mirror.
+  - id: 5
+    title: Search the certificate log
+    text: >-
+      Certwake has logged certificates for one host under tarnwick.example that no page of
+      the company's site links to. Hand in that host's full name.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      Ask Certwake for %.tarnwick.example, as the guide does for another domain. Three of
+      the names it prints you have met: the bare domain, www, and the booking site the home
+      page links to.
+    solution: Removed from the public mirror.
+  - id: 6
+    title: Visit the host nobody links to
+    text: >-
+      Fetch the front page of the host you found in task 5 from your box, and hand in the
+      flag on it.
+    tier: all
+    points: 15
+    verify: flag
+    flag_location: /tmp/flags/crewroom
+    hint: >-
+      It is the request from task 1 with a different name in it: put the host from task 5 in
+      the Host header and ask your box for /.
+    solution: Removed from the public mirror.
+  - id: 7
+    title: Find the file robots.txt hides
+    text: >-
+      Tarnwick's robots.txt asks search engines to stay out of two directories. Trawl knows
+      the address of a file in one of them anyway. Find that file with search operators,
+      fetch it from the site, and hand in the flag inside it.
+    tier: all
+    points: 15
+    verify: flag
+    flag_location: /tmp/flags/rota
+    hint: >-
+      robots.txt names the directories, and asking for a directory itself gets a 403, so you
+      need the file's name. On Trawl, site: keeps a search to one site and inurl: to
+      addresses that contain a word. Use both.
+    solution: Removed from the public mirror.
+  - id: 8
+    title: One handle, two sites
+    text: >-
+      The staff page prints five Quayboard handles. One of those people uses the same handle
+      on Lensdrift, where a member's page is at /u/ and the name. Hand in the handle.
+    tier: stretch
+    points: 20
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      Ask Lensdrift for /u/ and each handle in turn and read the status code, as the guide
+      does: curl -s -o /dev/null -w '%{http_code}'. One of the five is not a 404.
+    solution: Removed from the public mirror.
+  - id: 9
+    title: Where the new berth is
+    text: >-
+      Tarnwick will not say where its new berth is. The press photo of it carries no
+      position, but its original does. Find the original and hand in the name of the port,
+      from the harbour board's list at ostrelports.example/ports.
+    tier: stretch
+    points: 25
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      The press page and the original share a caption: search Trawl for it in quotes.
+      exiftool -n prints a position as signed decimals, which is how the harbour board
+      writes them. Match both numbers, not one.
+    solution: Removed from the public mirror.
+  - id: 10
+    title: What lives at the old address
+    text: >-
+      Until 2024 www.tarnwick.example lived at another address. DNS Attic remembers that
+      address, and every name it has seen there. Hand in the full name of the host that is
+      at the old address today.
+    tier: stretch
+    points: 25
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      On dnsattic.example, /dns?name=www.tarnwick.example gives the old address, and
+      /ip?addr= with that address lists the names seen there. One of them has no end date.
+    solution: Removed from the public mirror.
+  - id: 11
+    title: The password in the paste
+    text: >-
+      Somebody pasted the deploy settings for that old server on pastedock.example, password
+      and all. Your letter of authority covers using it. Find the paste, sign in to the host
+      from task 10, and hand in the flag on its front page.
+    tier: stretch
+    points: 30
+    verify: flag
+    flag_location: /tmp/flags/staging
+    hint: >-
+      Search Trawl with site:pastedock.example and the company's name, or read the list on
+      Pastedock's front page. The paste gives an address, a user and a password but no name:
+      curl -u USER:PASSWORD, with the host from task 10 in the Host header.
+    solution: Removed from the public mirror.
+  - id: 12
+    title: One mailbox, a second domain
+    text: >-
+      The mailbox that registered tarnwick.example registered one more domain. Find it, ask
+      your box's DNS server for that domain's whole zone, and hand in the flag on the host
+      the zone gives away.
+    tier: stretch
+    points: 40
+    verify: flag
+    flag_location: /tmp/flags/mirror
+    hint: >-
+      DNS Attic's /whois?email= lists domains by the registrant's address. dig @BOX DOMAIN
+      AXFR asks for a whole zone: most servers refuse and this one does not. One name in
+      the answer is about Tarnwick. Ask your box for its front page.
+    solution: Removed from the public mirror.

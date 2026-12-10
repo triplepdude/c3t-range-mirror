@@ -1,0 +1,13 @@
+# The box every cadet gets for Cryptography II. One service, one port: a message vault that
+# encrypts each cadet's own flags with AES and RSA, and makes one classic mistake on every
+# page. There is nothing to break into and nothing to scan for; the work is the arithmetic.
+#
+# Half a CPU because the last two tasks are scripts that ask it a few thousand questions,
+# and the AES behind the answers is Python (box/aes.py says why).
+services:
+  box:
+    image: c3t-exercise/lab-cryptography-2-box:local
+    build: box
+    hostname: vault
+    mem_limit: 128m
+    cpus: 0.5

@@ -1,0 +1,371 @@
+[
+ {
+  "filetype": "html",
+  "host": "booking.tarnwick.example",
+  "path": "/",
+  "text": "Book a crossing Online booking is closed for maintenance tonight. The ticket hall at Tarnwick opens at 0600. Routes and crossing times Booking desk software: Quaydesk 4.2",
+  "title": "Book a crossing - Tarnwick Ferries",
+  "url": "http://booking.tarnwick.example/",
+  "weight": 5
+ },
+ {
+  "filetype": "html",
+  "host": "deckhands.example",
+  "path": "/",
+  "text": "Deckhands: work afloat on the Ostrel Coast Deckhand, Tarnwick Ferries Night engineer, Skellhaven Marine Services",
+  "title": "Deckhands: work afloat on the Ostrel Coast",
+  "url": "http://deckhands.example/",
+  "weight": 3
+ },
+ {
+  "filetype": "html",
+  "host": "deckhands.example",
+  "path": "/jobs/2274",
+  "text": "Night engineer, Skellhaven Marine Services Night engineer for a small yard at Skellhaven. Diesel experience wanted, ticket preferred. Apply at the yard office.",
+  "title": "Night engineer, Skellhaven Marine Services - Deckhands",
+  "url": "http://deckhands.example/jobs/2274",
+  "weight": 2
+ },
+ {
+  "filetype": "html",
+  "host": "deckhands.example",
+  "path": "/jobs/2291",
+  "text": "Deckhand, Tarnwick Ferries Two deckhands for the spring timetable, four-on three-off out of Tarnwick. Apply to Ines Varrow, i.varrow@tarnwick.example. No agencies.",
+  "title": "Deckhand, Tarnwick Ferries - Deckhands",
+  "url": "http://deckhands.example/jobs/2291",
+  "weight": 3
+ },
+ {
+  "filetype": "html",
+  "host": "lensdrift.example",
+  "path": "/",
+  "text": "Lensdrift Photographs, kept exactly as you uploaded them. We never touch the file. Photo Title By Uploaded 3391 First light at the new berth saltpixel 2027-02-20 3355 Gulls over the mast harbourcat 2027-01-16 3340 Storm swell at Skellhaven nine_knots 2027-01-19 3207 Tarnwick light, thirty seconds saltpixel 2026-11-02 A member's page is at /u/ and their name.",
+  "title": "Lensdrift",
+  "url": "http://lensdrift.example/",
+  "weight": 6
+ },
+ {
+  "filetype": "html",
+  "host": "lensdrift.example",
+  "path": "/p/3340",
+  "text": "Storm swell at Skellhaven By nine_knots , uploaded 2027-01-19. From the inner quay at Skellhaven. I did not go any closer. Original file: P3_storm_0119.jpg (as uploaded, nothing removed) harbourcat : That light has seen worse.",
+  "title": "Storm swell at Skellhaven - Lensdrift",
+  "url": "http://lensdrift.example/p/3340",
+  "weight": 4
+ },
+ {
+  "filetype": "html",
+  "host": "lensdrift.example",
+  "path": "/p/3391",
+  "text": "First light at the new berth By saltpixel , uploaded 2027-02-20. First light at the new berth. Cannot say where until the launch. Original file: IMG_20270220_065214.jpg (as uploaded, nothing removed) harbourcat : Two bands on that light. I know exactly where you are standing. saltpixel : Then you know to keep it to yourself until the 18th.",
+  "title": "First light at the new berth - Lensdrift",
+  "url": "http://lensdrift.example/p/3391",
+  "weight": 4
+ },
+ {
+  "filetype": "html",
+  "host": "lensdrift.example",
+  "path": "/u/harbourcat",
+  "text": "harbourcat Member since 19 August 2020. About: Gulls, mostly. Gulls over the mast , 2027-01-16",
+  "title": "harbourcat - Lensdrift",
+  "url": "http://lensdrift.example/u/harbourcat",
+  "weight": 4
+ },
+ {
+  "filetype": "html",
+  "host": "lensdrift.example",
+  "path": "/u/saltpixel",
+  "text": "saltpixel Member since 3 June 2018. About: Lighthouses, quays and long exposures on the Ostrel Coast. Prints by post: longshore77@postbuoy.example First light at the new berth , 2027-02-20 Tarnwick light, thirty seconds , 2026-11-02",
+  "title": "saltpixel - Lensdrift",
+  "url": "http://lensdrift.example/u/saltpixel",
+  "weight": 4
+ },
+ {
+  "filetype": "html",
+  "host": "ostrelcourier.example",
+  "path": "/",
+  "text": "The Ostrel Courier 24 February 2027: Ferry firm will not say where its seventh port is 2 February 2027: Harbour board publishes this year's list of lights 15 January 2027: Rota row at Tarnwick Ferries settled 9 December 2026: Storm closes Brackmouth quay for two days 20 November 2026: Local photographers take three Lensdrift prizes 5 November 2026: Winter ferry timetable: what changes",
+  "title": "The Ostrel Courier",
+  "url": "http://ostrelcourier.example/",
+  "weight": 7
+ },
+ {
+  "filetype": "html",
+  "host": "ostrelcourier.example",
+  "path": "/news/2026/11/lensdrift-prizes",
+  "text": "Local photographers take three Lensdrift prizes 20 November 2026 Three photographers from the coast have won prizes in this year's Lensdrift open. The night category went to \"saltpixel\" for a thirty-second exposure of the Tarnwick light. The wildlife prize went to \"harbourcat\" and the weather prize to \"nine_knots\". None of the three would give the Courier a real name.",
+  "title": "Local photographers take three Lensdrift prizes - The Ostrel Courier",
+  "url": "http://ostrelcourier.example/news/2026/11/lensdrift-prizes",
+  "weight": 4
+ },
+ {
+  "filetype": "html",
+  "host": "ostrelcourier.example",
+  "path": "/news/2026/11/winter-timetable",
+  "text": "Winter ferry timetable: what changes 5 November 2026 The winter timetable on the Tarnwick ferries starts on 16 November. The last boat from Brackmouth moves to 1810 and Marlby drops to four sailings a week.",
+  "title": "Winter ferry timetable: what changes - The Ostrel Courier",
+  "url": "http://ostrelcourier.example/news/2026/11/winter-timetable",
+  "weight": 4
+ },
+ {
+  "filetype": "html",
+  "host": "ostrelcourier.example",
+  "path": "/news/2026/12/storm-closes-brackmouth-quay",
+  "text": "Storm closes Brackmouth quay for two days 9 December 2026 Brackmouth quay was closed on Monday and Tuesday after a northerly swell lifted paving on the north face. Ferries to Tarnwick ran from the south face from Wednesday.",
+  "title": "Storm closes Brackmouth quay for two days - The Ostrel Courier",
+  "url": "http://ostrelcourier.example/news/2026/12/storm-closes-brackmouth-quay",
+  "weight": 4
+ },
+ {
+  "filetype": "html",
+  "host": "ostrelcourier.example",
+  "path": "/news/2027/01/rota-row-settled",
+  "text": "Rota row at Tarnwick Ferries settled 15 January 2027 Crew and management at Tarnwick Ferries have agreed a four-on, three-off rota after a month of argument over the spring timetable. The company said the new rota would be sent to crew four weeks before each block, as before.",
+  "title": "Rota row at Tarnwick Ferries settled - The Ostrel Courier",
+  "url": "http://ostrelcourier.example/news/2027/01/rota-row-settled",
+  "weight": 5
+ },
+ {
+  "filetype": "html",
+  "host": "ostrelcourier.example",
+  "path": "/news/2027/02/a-seventh-port",
+  "text": "Ferry firm will not say where its seventh port is 24 February 2027 Tarnwick Ferries has built a berth and will not say where. The company announced a seventh port on Tuesday and declined, three times, to name it. Guesses on the quay run the length of the coast, from Carrowby to Ostrey. A spokeswoman said the launch on 18 March would settle it. The harbour board, which licenses every berth on the coast, said it had nothing to add.",
+  "title": "Ferry firm will not say where its seventh port is - The Ostrel Courier",
+  "url": "http://ostrelcourier.example/news/2027/02/a-seventh-port",
+  "weight": 6
+ },
+ {
+  "filetype": "html",
+  "host": "ostrelcourier.example",
+  "path": "/news/2027/02/light-list",
+  "text": "Harbour board publishes this year's list of lights 2 February 2027 The Ostrel Coast Harbour Board has published its list of ports and lights for 2027, with the position of every light on the coast and how each is painted. The list is on the board's site at ostrelports.example/ports and as a file for chart plotters.",
+  "title": "Harbour board publishes this year's list of lights - The Ostrel Courier",
+  "url": "http://ostrelcourier.example/news/2027/02/light-list",
+  "weight": 5
+ },
+ {
+  "filetype": "html",
+  "host": "ostrelports.example",
+  "path": "/",
+  "text": "Ostrel Coast Harbour Board We keep the lights lit, the channels marked and the list of ports current. Ports and lights of the Ostrel Coast The same list as a file Tide times at Tarnwick, March 2027 Notice to mariners 04/2027",
+  "title": "Ostrel Coast Harbour Board",
+  "url": "http://ostrelports.example/",
+  "weight": 6
+ },
+ {
+  "filetype": "csv",
+  "host": "ostrelports.example",
+  "path": "/data/ports.csv",
+  "text": "port latitude longitude light. Brackmouth Carrowby Dunnow Eastrill Fenmouth Grinnock Hollstrand Kessing Lorrow Marlby Midhaven Norrick Orlet Ostrey Pikesund Quenmouth Rasker Skellhaven Stennow Tarnwick Thornsund Ullow Vennholm Wexby",
+  "title": "ports.csv",
+  "url": "http://ostrelports.example/data/ports.csv",
+  "weight": 2
+ },
+ {
+  "filetype": "csv",
+  "host": "ostrelports.example",
+  "path": "/data/tides-tarnwick-2027-03.csv",
+  "text": "date high_1 high_2 low_1 low_2. Tide times at Tarnwick, March 2027.",
+  "title": "tides-tarnwick-2027-03.csv",
+  "url": "http://ostrelports.example/data/tides-tarnwick-2027-03.csv",
+  "weight": 2
+ },
+ {
+  "filetype": "pdf",
+  "host": "ostrelports.example",
+  "path": "/notices/ntm-2027-04.pdf",
+  "text": "Notice to mariners 04/2027. Brackmouth quay, north face. Repairs after the December storm continue until 30 April 2027.",
+  "title": "Notice to mariners 04/2027",
+  "url": "http://ostrelports.example/notices/ntm-2027-04.pdf",
+  "weight": 3
+ },
+ {
+  "filetype": "html",
+  "host": "ostrelports.example",
+  "path": "/ports",
+  "text": "Ports and lights of the Ostrel Coast The position given is that of each port's light, in decimal degrees. South and west are negative. A light is described as it looks from seaward in daylight. Port Latitude Longitude Light Brackmouth -41.2221 -19.3246 Red tower, white lantern Carrowby -41.1034 -19.1582 Yellow tower, black lantern Dunnow -41.2588 -19.3901 Green tower Eastrill -41.3704 -19.4466 White tower, red lantern, no bands Fenmouth -41.1490 -19.2217 Black and white chequered tower Grinnock -41.1876 -19.2760 Red tower, one white band Hollstrand -41.7519 -19.9930 White tower, green lantern Kessing -41.4733 -19.6689 Red and white striped tower, vertical stripes Lorrow -41.5460 -19.7012 Yellow tower, two black bands Marlby -41.5022 -19.7334 Lattice mast, no tower Midhaven -41.6235 -19.8344 White tower, one green band Norrick -41.6608 -19.8901 Black tower, yellow lantern Orlet -41.7052 -19.9467 Red tower, two white bands Ostrey -41.5871 -19.7790 Grey stone tower, unpainted Pikesund -41.3185 -19.5460 White tower, three red bands Quenmouth -41.7986 -20.0475 Green tower, white lantern Rasker -41.8423 -20.0918 White tower, one red band Skellhaven -41.4390 -19.6105 Black tower, one white band Stennow -41.8890 -20.1406 Grey stone tower, white lantern Tarnwick -41.3066 -19.4120 White tower, one black band Thornsund -41.9244 -20.1873 Red lattice mast Ullow -41.0611 -19.1049 White tower, black lantern, no bands Vennholm -41.3712 -19.5480 White tower, two red bands Wexby -41.4127 -19.5832 Yellow tower, one red band The same list as a file: /data/ports.csv",
+  "title": "Ports and lights of the Ostrel Coast - Ostrel Coast Harbour Board",
+  "url": "http://ostrelports.example/ports",
+  "weight": 6
+ },
+ {
+  "filetype": "html",
+  "host": "pastedock.example",
+  "path": "/",
+  "text": "Pastedock Paste text, get a link. Public pastes are listed here for ninety days. Paste Title Posted Bytes b4t9wa fizzbuzz.py 2027-02-27 86 h2c7tn tide times feb 2027-02-03 120 z8w4np chowder for 12 2027-01-29 104 k3v9qd radio log 2027-01-20 145 q7m2xk deploy.env (old box) 2027-01-11 254 u6j3fs shift swap 2026-12-14 110 c9d8lz nmea sample 2026-12-02 119 m5r1ye packing list 2026-11-18 62 A paste as plain text: /raw/ and its name.",
+  "title": "Pastedock",
+  "url": "http://pastedock.example/",
+  "weight": 5
+ },
+ {
+  "filetype": "html",
+  "host": "pastedock.example",
+  "path": "/p/h2c7tn",
+  "text": "tide times feb Posted 2027-02-03. Raw text Tarnwick high water, first week of February 01 FEB 0412 1638 02 FEB 0455 1721 03 FEB 0540 1806 04 FEB 0628 1855",
+  "title": "tide times feb - Pastedock",
+  "url": "http://pastedock.example/p/h2c7tn",
+  "weight": 2
+ },
+ {
+  "filetype": "html",
+  "host": "pastedock.example",
+  "path": "/p/q7m2xk",
+  "text": "deploy.env (old box) Posted 2027-01-11. Raw text # deploy.env - web deploy settings for the OLD box # tarnwick ferries. the old box is the test copy since the move. do not commit this file. DEPLOY_HOST=198.51.100.14 DEPLOY_PATH=/srv/www/tarnwick HTTP_AUTH_USER=deploy HTTP_AUTH_PASS=c7g2-h72u-uba3-8467",
+  "title": "deploy.env (old box) - Pastedock",
+  "url": "http://pastedock.example/p/q7m2xk",
+  "weight": 2
+ },
+ {
+  "filetype": "html",
+  "host": "pastedock.example",
+  "path": "/p/u6j3fs",
+  "text": "shift swap Posted 2026-12-14. Raw text Can anyone take my 3 JAN early on the Petrel? I will take any late in the same block. Ask at the ticket hall.",
+  "title": "shift swap - Pastedock",
+  "url": "http://pastedock.example/p/u6j3fs",
+  "weight": 2
+ },
+ {
+  "filetype": "html",
+  "host": "quayboard.example",
+  "path": "/",
+  "text": "Quayboard The coast's forum. Be civil, and do not post tide times you have not checked. Anyone got the Tarnwick spring rota? (3 posts) Is the old Tarnwick web server still up? (3 posts) Best lens for lighthouse shots (4 posts) For sale: outboard parts (1 posts) Brackmouth tide times wrong on the board (2 posts) A member's page is at /member/ and their name.",
+  "title": "Quayboard",
+  "url": "http://quayboard.example/",
+  "weight": 5
+ },
+ {
+  "filetype": "html",
+  "host": "quayboard.example",
+  "path": "/t/1090",
+  "text": "Brackmouth tide times wrong on the board nine_knots : The quay board at Brackmouth is an hour out again. maren_o : Thank you. Fixed this morning.",
+  "title": "Brackmouth tide times wrong on the board - Quayboard",
+  "url": "http://quayboard.example/t/1090",
+  "weight": 2
+ },
+ {
+  "filetype": "html",
+  "host": "quayboard.example",
+  "path": "/t/1101",
+  "text": "For sale: outboard parts twostroke : Clearing the shed. Carburettors, two gearbox housings, a box of impellers. Collect from Tarnwick.",
+  "title": "For sale: outboard parts - Quayboard",
+  "url": "http://quayboard.example/t/1101",
+  "weight": 2
+ },
+ {
+  "filetype": "html",
+  "host": "quayboard.example",
+  "path": "/t/1120",
+  "text": "Best lens for lighthouse shots harbourcat : Looking for something wide that does not flare. saltpixel : A 24mm prime, stopped down. Everything I put on Lensdrift is shot with one. harbourcat : Same name there? saltpixel : Same name everywhere.",
+  "title": "Best lens for lighthouse shots - Quayboard",
+  "url": "http://quayboard.example/t/1120",
+  "weight": 3
+ },
+ {
+  "filetype": "html",
+  "host": "quayboard.example",
+  "path": "/t/1164",
+  "text": "Is the old Tarnwick web server still up? nine_knots : The address the ferry site had before 2024 still answers. It asks for a password now. saltpixel : It is a test copy. Nothing to see. nine_knots : DNS Attic says otherwise about \"nothing\", but fine.",
+  "title": "Is the old Tarnwick web server still up? - Quayboard",
+  "url": "http://quayboard.example/t/1164",
+  "weight": 4
+ },
+ {
+  "filetype": "html",
+  "host": "quayboard.example",
+  "path": "/t/1182",
+  "text": "Anyone got the Tarnwick spring rota? deckhand_pol : Lost my copy. It used to be you could pull the export straight off the company website if you knew the address. twostroke : You still can, and that is not something to say out loud. Ask Ines for a copy. deckhand_pol : Understood.",
+  "title": "Anyone got the Tarnwick spring rota? - Quayboard",
+  "url": "http://quayboard.example/t/1182",
+  "weight": 4
+ },
+ {
+  "filetype": "html",
+  "host": "www.tarnwick.example",
+  "path": "/",
+  "text": "Tarnwick Ferries Three boats, six ports, and the first sailing on time since 1974. We carry people, vans and the post between Tarnwick and the ports of the Ostrel Coast, every day the weather allows. This spring: a seventh port joins the timetable. Read the announcement. Sailing today? See the routes and crossing times , or book online .",
+  "title": "Tarnwick Ferries",
+  "url": "http://www.tarnwick.example/",
+  "weight": 10
+ },
+ {
+  "filetype": "html",
+  "host": "www.tarnwick.example",
+  "path": "/careers",
+  "text": "Work on the boats We are hiring two deckhands and a night engineer for the spring timetable. Crew work a four-on, three-off rota out of Tarnwick. The rota for each block goes to crew four weeks ahead. To apply, send a covering letter and your sea-service record to our crewing lead, Ines Varrow, at i.varrow@tarnwick.example. Everybody here has an address like hers, so if you have met one of us on the quay you already know how to write to them. We do not use agencies.",
+  "title": "Careers - Tarnwick Ferries",
+  "url": "http://www.tarnwick.example/careers",
+  "weight": 6
+ },
+ {
+  "filetype": "html",
+  "host": "www.tarnwick.example",
+  "path": "/contact",
+  "text": "Contact Tarnwick Ferries Ltd, 1 Ferry Steps, Tarnwick. General enquiries: info@tarnwick.example. Press: press@tarnwick.example. Lost property is kept at the ticket hall for thirty days.",
+  "title": "Contact - Tarnwick Ferries",
+  "url": "http://www.tarnwick.example/contact",
+  "weight": 5
+ },
+ {
+  "filetype": "pdf",
+  "host": "www.tarnwick.example",
+  "path": "/files/timetable-spring-2027.pdf",
+  "text": "Tarnwick Ferries spring timetable 2027. Sailings from Tarnwick to Brackmouth, Dunnow, Eastrill, Skellhaven and Marlby. A seventh port joins on 18 March.",
+  "title": "Tarnwick Ferries spring timetable 2027",
+  "url": "http://www.tarnwick.example/files/timetable-spring-2027.pdf",
+  "weight": 3
+ },
+ {
+  "filetype": "csv",
+  "host": "www.tarnwick.example",
+  "path": "/ops-share/crew-rota-spring-2027.csv",
+  "text": null,
+  "title": "",
+  "url": "http://www.tarnwick.example/ops-share/crew-rota-spring-2027.csv",
+  "weight": 0
+ },
+ {
+  "filetype": "html",
+  "host": "www.tarnwick.example",
+  "path": "/press",
+  "text": "Press 23 February 2027: A seventh port for Tarnwick Ferries 2 November 2026: Winter timetable starts 16 November Press enquiries: Wren Castellane, press@tarnwick.example.",
+  "title": "Press - Tarnwick Ferries",
+  "url": "http://www.tarnwick.example/press",
+  "weight": 7
+ },
+ {
+  "filetype": "html",
+  "host": "www.tarnwick.example",
+  "path": "/press/new-berth",
+  "text": "A seventh port for Tarnwick Ferries 23 February 2027 Tarnwick Ferries will open a new berth this spring, the first addition to its routes in nineteen years. The berth is built and the linkspan is in. Where it is stays under wraps until the launch on 18 March 2027, when the first sailing will carry invited guests from Tarnwick. First light at the new berth. Photo: Tarnwick Ferries. Managing Director Maren Oskarby said: \"People have guessed for a year. They can guess for three more weeks.\"",
+  "title": "A seventh port for Tarnwick Ferries - Tarnwick Ferries",
+  "url": "http://www.tarnwick.example/press/new-berth",
+  "weight": 6
+ },
+ {
+  "filetype": "html",
+  "host": "www.tarnwick.example",
+  "path": "/press/winter-timetable",
+  "text": "Winter timetable starts 16 November 2 November 2026 From 16 November the last sailing from Brackmouth leaves at 1810 and the Marlby boat runs four days a week. The Tarnwick light on a November evening. Photo: Tarnwick Ferries. The winter rota has gone to crew. Passengers will find the new times on the quay boards and on our routes page.",
+  "title": "Winter timetable starts 16 November - Tarnwick Ferries",
+  "url": "http://www.tarnwick.example/press/winter-timetable",
+  "weight": 4
+ },
+ {
+  "filetype": "html",
+  "host": "www.tarnwick.example",
+  "path": "/routes",
+  "text": "Routes and crossing times Route Crossing Boat Tarnwick - Brackmouth 40 minutes MV Ostrel Star Tarnwick - Dunnow 25 minutes MV Ostrel Star Tarnwick - Eastrill - Skellhaven 1 hour 50 minutes MV Harrier Tarnwick - Marlby 2 hours 30 minutes MV Petrel A seventh port joins the timetable on 18 March 2027. We will say which at the launch. The spring timetable to print: timetable-spring-2027.pdf . Every port on the coast, with its position and the light to steer for, is listed by the harbour board at ostrelports.example/ports .",
+  "title": "Routes and crossing times - Tarnwick Ferries",
+  "url": "http://www.tarnwick.example/routes",
+  "weight": 8
+ },
+ {
+  "filetype": "html",
+  "host": "www.tarnwick.example",
+  "path": "/staff",
+  "text": "The people who run the boats Tarnwick Ferries is fifty-one people. These five are the ones you are most likely to deal with. Any of them will answer a question on Quayboard, the coast's forum, where they post under the names shown. Name Role On Quayboard as About Maren Oskarby Managing Director maren_o Joined as a deckhand in 1991 and has run the company since 2009. Tobin Achterberg Fleet Engineer twostroke Keeps three boats and eleven engines honest. Ines Varrow Crewing and People Lead ivarrow Writes the rota and hires the people on it. Dariusz Pellan Harbour Systems Administrator saltpixel Looks after the booking system, the ticket gates and everything with a cable. Usually behind a camera when a boat is launched. Wren Castellane Press and Communications Officer wrencast The voice on the quay loudspeaker and the name on every press release.",
+  "title": "Staff - Tarnwick Ferries",
+  "url": "http://www.tarnwick.example/staff",
+  "weight": 7
+ }
+]

@@ -1,0 +1,87 @@
+# Tarnwick Ferries ops share. Crew only, do not forward. Export key: @@FLAG:rota@@
+# block: spring 2027, 1 MAR to 28 MAR. exported by: saltpixel. mirrored nightly to rota-mirror.
+date,vessel,master,engineer,deckhand_1,deckhand_2
+2027-03-01,MV Ostrel Star,J Marrick,T Achterberg,P Loddon,K Varney
+2027-03-01,MV Harrier,S Okonjo,R Tallis,B Hesk,M Dray
+2027-03-01,MV Petrel,A Quillon,F Norrow,P Loddon,C Wend
+2027-03-02,MV Ostrel Star,J Marrick,T Achterberg,P Loddon,K Varney
+2027-03-02,MV Harrier,S Okonjo,R Tallis,B Hesk,M Dray
+2027-03-02,MV Petrel,A Quillon,F Norrow,P Loddon,C Wend
+2027-03-03,MV Ostrel Star,J Marrick,T Achterberg,P Loddon,K Varney
+2027-03-03,MV Harrier,S Okonjo,R Tallis,B Hesk,M Dray
+2027-03-03,MV Petrel,A Quillon,F Norrow,P Loddon,C Wend
+2027-03-04,MV Ostrel Star,S Okonjo,R Tallis,B Hesk,M Dray
+2027-03-04,MV Harrier,A Quillon,F Norrow,P Loddon,C Wend
+2027-03-04,MV Petrel,J Marrick,R Tallis,K Varney,L Bracken
+2027-03-05,MV Ostrel Star,S Okonjo,R Tallis,B Hesk,M Dray
+2027-03-05,MV Harrier,A Quillon,F Norrow,P Loddon,C Wend
+2027-03-05,MV Petrel,J Marrick,R Tallis,K Varney,L Bracken
+2027-03-06,MV Ostrel Star,S Okonjo,R Tallis,B Hesk,M Dray
+2027-03-06,MV Harrier,A Quillon,F Norrow,P Loddon,C Wend
+2027-03-06,MV Petrel,J Marrick,R Tallis,K Varney,L Bracken
+2027-03-07,MV Ostrel Star,S Okonjo,R Tallis,B Hesk,M Dray
+2027-03-07,MV Harrier,A Quillon,F Norrow,P Loddon,C Wend
+2027-03-07,MV Petrel,J Marrick,R Tallis,K Varney,L Bracken
+2027-03-08,MV Ostrel Star,A Quillon,F Norrow,P Loddon,C Wend
+2027-03-08,MV Harrier,J Marrick,R Tallis,K Varney,L Bracken
+2027-03-08,MV Petrel,J Marrick,T Achterberg,P Loddon,K Varney
+2027-03-09,MV Ostrel Star,A Quillon,F Norrow,P Loddon,C Wend
+2027-03-09,MV Harrier,J Marrick,R Tallis,K Varney,L Bracken
+2027-03-09,MV Petrel,J Marrick,T Achterberg,P Loddon,K Varney
+2027-03-10,MV Ostrel Star,A Quillon,F Norrow,P Loddon,C Wend
+2027-03-10,MV Harrier,J Marrick,R Tallis,K Varney,L Bracken
+2027-03-10,MV Petrel,J Marrick,T Achterberg,P Loddon,K Varney
+2027-03-11,MV Ostrel Star,A Quillon,F Norrow,P Loddon,C Wend
+2027-03-11,MV Harrier,J Marrick,R Tallis,K Varney,L Bracken
+2027-03-11,MV Petrel,J Marrick,T Achterberg,P Loddon,K Varney
+2027-03-12,MV Ostrel Star,J Marrick,R Tallis,K Varney,L Bracken
+2027-03-12,MV Harrier,J Marrick,T Achterberg,P Loddon,K Varney
+2027-03-12,MV Petrel,S Okonjo,R Tallis,B Hesk,M Dray
+2027-03-13,MV Ostrel Star,J Marrick,R Tallis,K Varney,L Bracken
+2027-03-13,MV Harrier,J Marrick,T Achterberg,P Loddon,K Varney
+2027-03-13,MV Petrel,S Okonjo,R Tallis,B Hesk,M Dray
+2027-03-14,MV Ostrel Star,J Marrick,R Tallis,K Varney,L Bracken
+2027-03-14,MV Harrier,J Marrick,T Achterberg,P Loddon,K Varney
+2027-03-14,MV Petrel,S Okonjo,R Tallis,B Hesk,M Dray
+2027-03-15,MV Ostrel Star,J Marrick,R Tallis,K Varney,L Bracken
+2027-03-15,MV Harrier,J Marrick,T Achterberg,P Loddon,K Varney
+2027-03-15,MV Petrel,S Okonjo,R Tallis,B Hesk,M Dray
+2027-03-16,MV Ostrel Star,J Marrick,T Achterberg,P Loddon,K Varney
+2027-03-16,MV Harrier,S Okonjo,R Tallis,B Hesk,M Dray
+2027-03-16,MV Petrel,A Quillon,F Norrow,P Loddon,C Wend
+2027-03-17,MV Ostrel Star,J Marrick,T Achterberg,P Loddon,K Varney
+2027-03-17,MV Harrier,S Okonjo,R Tallis,B Hesk,M Dray
+2027-03-17,MV Petrel,A Quillon,F Norrow,P Loddon,C Wend
+2027-03-18,MV Ostrel Star,J Marrick,T Achterberg,P Loddon,K Varney
+2027-03-18,MV Harrier,S Okonjo,R Tallis,B Hesk,M Dray
+2027-03-18,MV Petrel,A Quillon,F Norrow,P Loddon,C Wend
+2027-03-19,MV Ostrel Star,J Marrick,T Achterberg,P Loddon,K Varney
+2027-03-19,MV Harrier,S Okonjo,R Tallis,B Hesk,M Dray
+2027-03-19,MV Petrel,A Quillon,F Norrow,P Loddon,C Wend
+2027-03-20,MV Ostrel Star,S Okonjo,R Tallis,B Hesk,M Dray
+2027-03-20,MV Harrier,A Quillon,F Norrow,P Loddon,C Wend
+2027-03-20,MV Petrel,J Marrick,R Tallis,K Varney,L Bracken
+2027-03-21,MV Ostrel Star,S Okonjo,R Tallis,B Hesk,M Dray
+2027-03-21,MV Harrier,A Quillon,F Norrow,P Loddon,C Wend
+2027-03-21,MV Petrel,J Marrick,R Tallis,K Varney,L Bracken
+2027-03-22,MV Ostrel Star,S Okonjo,R Tallis,B Hesk,M Dray
+2027-03-22,MV Harrier,A Quillon,F Norrow,P Loddon,C Wend
+2027-03-22,MV Petrel,J Marrick,R Tallis,K Varney,L Bracken
+2027-03-23,MV Ostrel Star,S Okonjo,R Tallis,B Hesk,M Dray
+2027-03-23,MV Harrier,A Quillon,F Norrow,P Loddon,C Wend
+2027-03-23,MV Petrel,J Marrick,R Tallis,K Varney,L Bracken
+2027-03-24,MV Ostrel Star,A Quillon,F Norrow,P Loddon,C Wend
+2027-03-24,MV Harrier,J Marrick,R Tallis,K Varney,L Bracken
+2027-03-24,MV Petrel,J Marrick,T Achterberg,P Loddon,K Varney
+2027-03-25,MV Ostrel Star,A Quillon,F Norrow,P Loddon,C Wend
+2027-03-25,MV Harrier,J Marrick,R Tallis,K Varney,L Bracken
+2027-03-25,MV Petrel,J Marrick,T Achterberg,P Loddon,K Varney
+2027-03-26,MV Ostrel Star,A Quillon,F Norrow,P Loddon,C Wend
+2027-03-26,MV Harrier,J Marrick,R Tallis,K Varney,L Bracken
+2027-03-26,MV Petrel,J Marrick,T Achterberg,P Loddon,K Varney
+2027-03-27,MV Ostrel Star,A Quillon,F Norrow,P Loddon,C Wend
+2027-03-27,MV Harrier,J Marrick,R Tallis,K Varney,L Bracken
+2027-03-27,MV Petrel,J Marrick,T Achterberg,P Loddon,K Varney
+2027-03-28,MV Ostrel Star,J Marrick,R Tallis,K Varney,L Bracken
+2027-03-28,MV Harrier,J Marrick,T Achterberg,P Loddon,K Varney
+2027-03-28,MV Petrel,S Okonjo,R Tallis,B Hesk,M Dray

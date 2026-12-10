@@ -1,0 +1,34 @@
+# The box every cadet gets for the pivoting night: three hosts, built from one image and
+# told apart by the one word each is started with (box/lab.py says what each one is).
+#
+#   workspace .10 ---> jump .20 ---> app .21 ---> vault .22
+#
+# The order matters twice. The runner gives out .20, .21 and .22 in the order written, and it
+# plants every flag in the first service, which is also the address `c3t start` prints. So
+# jump is first: it is the one host a cadet can reach, and the only one that is handed flags.
+#
+# Memory: jump is where a cadet's own tools run (a dozen sshd sessions, chisel, a ligolo
+# agent), so it has the most. vault is one small service.
+#
+# CPU: three quarters of one between the three. The runner adds up what every running box
+# asks for and refuses the next cadet past 32 CPUs, so a box of three services cannot ask
+# for what a box of one does: at 0.75 a full roster of forty fits, and these hosts idle.
+services:
+  jump:
+    image: c3t-exercise/lab-pivoting-tunneling-box:local
+    build: box
+    command: [jump]
+    mem_limit: 256m
+    cpus: 0.4
+  app:
+    image: c3t-exercise/lab-pivoting-tunneling-box:local
+    build: box
+    command: [app]
+    mem_limit: 192m
+    cpus: 0.25
+  vault:
+    image: c3t-exercise/lab-pivoting-tunneling-box:local
+    build: box
+    command: [vault]
+    mem_limit: 128m
+    cpus: 0.1

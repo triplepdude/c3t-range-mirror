@@ -1,0 +1,97 @@
+{
+ "aliases": {
+  "tarnwick.example": "www.tarnwick.example",
+  "www.certwake.example": "certwake.example",
+  "www.deckhands.example": "deckhands.example",
+  "www.dnsattic.example": "dnsattic.example",
+  "www.gullroost.example": "gullroost.example",
+  "www.lensdrift.example": "lensdrift.example",
+  "www.ostrelcourier.example": "ostrelcourier.example",
+  "www.ostrelports.example": "ostrelports.example",
+  "www.pastedock.example": "pastedock.example",
+  "www.quayboard.example": "quayboard.example",
+  "www.trawl.example": "trawl.example"
+ },
+ "domains": [
+  "brinehost.example",
+  "certwake.example",
+  "deckhands.example",
+  "dnsattic.example",
+  "gullroost.example",
+  "lensdrift-cdn.example",
+  "lensdrift.example",
+  "mailquay.example",
+  "namewharf.example",
+  "ostrelcourier.example",
+  "ostrelports.example",
+  "pastedock.example",
+  "postbuoy.example",
+  "quayboard.example",
+  "tarnwick.example",
+  "trawl.example"
+ ],
+ "flags": {
+  "crewroom": "/tmp/flags/crewroom",
+  "mirror": "/tmp/flags/mirror",
+  "rota": "/tmp/flags/rota",
+  "staging": "/tmp/flags/staging"
+ },
+ "forbidden": {
+  "www.tarnwick.example": [
+   "/ops-share/",
+   "/press/drafts/"
+  ]
+ },
+ "login": {
+  "staging.tarnwick.example": {
+   "password": "c7g2-h72u-uba3-8467",
+   "realm": "Tarnwick staging",
+   "user": "deploy"
+  }
+ },
+ "no_such_member": {
+  "quayboard.example": "/member/"
+ },
+ "not_real": "Part of the C3T OSINT lab. Nobody and nothing on this page exists.",
+ "public": [
+  [
+   "trawl.example",
+   "Trawl, a search engine"
+  ],
+  [
+   "certwake.example",
+   "Certwake, a search of the certificate transparency log"
+  ],
+  [
+   "dnsattic.example",
+   "DNS Attic: old DNS answers, and WHOIS records by e-mail address"
+  ],
+  [
+   "pastedock.example",
+   "Pastedock, a paste site"
+  ],
+  [
+   "lensdrift.example",
+   "Lensdrift, a photo-sharing site"
+  ],
+  [
+   "quayboard.example",
+   "Quayboard, the coast's forum"
+  ],
+  [
+   "ostrelports.example",
+   "the Ostrel Coast harbour board"
+  ],
+  [
+   "www.tarnwick.example",
+   "Tarnwick Ferries, the company this is all about"
+  ]
+ ],
+ "results_shown": 6,
+ "tools": {
+  "certwake.example": "certificates",
+  "dnsattic.example": "attic",
+  "trawl.example": "search"
+ },
+ "watched": "tarnwick.example"
+}

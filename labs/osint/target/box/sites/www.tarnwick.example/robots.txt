@@ -1,0 +1,5 @@
+# robots.txt for www.tarnwick.example
+User-agent: *
+Disallow: /ops-share/
+Disallow: /press/drafts/
+Sitemap: http://www.tarnwick.example/sitemap.xml

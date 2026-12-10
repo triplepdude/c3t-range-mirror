@@ -1,0 +1,6 @@
+# deploy.env - web deploy settings for the OLD box
+# tarnwick ferries. the old box is the test copy since the move. do not commit this file.
+DEPLOY_HOST=198.51.100.14
+DEPLOY_PATH=/srv/www/tarnwick
+HTTP_AUTH_USER=deploy
+HTTP_AUTH_PASS=c7g2-h72u-uba3-8467

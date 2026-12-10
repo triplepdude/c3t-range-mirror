@@ -1,0 +1,486 @@
+{
+ "addresses": {
+  "192.0.2.10": [
+   [
+    "trawl.example",
+    "2013-03-14",
+    "present"
+   ]
+  ],
+  "192.0.2.101": [
+   [
+    "mx1.mailquay.example",
+    "2011-03-12",
+    "present"
+   ]
+  ],
+  "192.0.2.102": [
+   [
+    "mx2.mailquay.example",
+    "2011-03-12",
+    "present"
+   ]
+  ],
+  "192.0.2.111": [
+   [
+    "ns1.brinehost.example",
+    "2012-03-13",
+    "present"
+   ]
+  ],
+  "192.0.2.112": [
+   [
+    "ns2.brinehost.example",
+    "2012-03-13",
+    "present"
+   ]
+  ],
+  "192.0.2.20": [
+   [
+    "certwake.example",
+    "2016-03-17",
+    "present"
+   ]
+  ],
+  "192.0.2.30": [
+   [
+    "dnsattic.example",
+    "2016-03-17",
+    "present"
+   ]
+  ],
+  "192.0.2.40": [
+   [
+    "pastedock.example",
+    "2017-03-18",
+    "present"
+   ]
+  ],
+  "192.0.2.50": [
+   [
+    "lensdrift.example",
+    "2022-08-30",
+    "present"
+   ],
+   [
+    "www.lensdrift.example",
+    "2022-08-30",
+    "present"
+   ]
+  ],
+  "192.0.2.51": [
+   [
+    "lensdrift.example",
+    "2018-02-11",
+    "2022-08-30"
+   ],
+   [
+    "www.lensdrift.example",
+    "2018-02-11",
+    "2022-08-30"
+   ],
+   [
+    "beta.lensdrift.example",
+    "2023-05-06",
+    "2023-11-02"
+   ]
+  ],
+  "192.0.2.52": [
+   [
+    "lensdrift-cdn.example",
+    "2022-08-30",
+    "present"
+   ]
+  ],
+  "192.0.2.60": [
+   [
+    "ostrelports.example",
+    "2010-03-11",
+    "present"
+   ]
+  ],
+  "192.0.2.70": [
+   [
+    "ostrelcourier.example",
+    "2012-03-13",
+    "present"
+   ]
+  ],
+  "192.0.2.80": [
+   [
+    "quayboard.example",
+    "2017-03-18",
+    "present"
+   ]
+  ],
+  "192.0.2.90": [
+   [
+    "deckhands.example",
+    "2017-03-18",
+    "present"
+   ]
+  ],
+  "198.51.100.14": [
+   [
+    "tarnwick.example",
+    "2011-05-02",
+    "2024-06-17"
+   ],
+   [
+    "www.tarnwick.example",
+    "2011-05-02",
+    "2024-06-17"
+   ],
+   [
+    "staging.tarnwick.example",
+    "2024-07-02",
+    "present"
+   ],
+   [
+    "ns1.tarnwick.example",
+    "2011-05-02",
+    "2019-09-04"
+   ]
+  ],
+  "198.51.100.53": [
+   [
+    "ns-old.tarnwick.example",
+    "2019-09-04",
+    "present"
+   ],
+   [
+    "gullroost.example",
+    "2019-09-01",
+    "present"
+   ],
+   [
+    "www.gullroost.example",
+    "2019-09-01",
+    "present"
+   ],
+   [
+    "ns.gullroost.example",
+    "2019-09-01",
+    "present"
+   ]
+  ],
+  "203.0.113.80": [
+   [
+    "tarnwick.example",
+    "2024-06-17",
+    "present"
+   ],
+   [
+    "www.tarnwick.example",
+    "2024-06-17",
+    "present"
+   ]
+  ],
+  "203.0.113.81": [
+   [
+    "booking.tarnwick.example",
+    "2024-06-20",
+    "present"
+   ]
+  ]
+ },
+ "mail": {
+  "hostmaster@lensdrift.example": [
+   [
+    "lensdrift.example",
+    "2018-01-22",
+    "present"
+   ],
+   [
+    "lensdrift-cdn.example",
+    "2022-08-11",
+    "present"
+   ]
+  ],
+  "longshore77@postbuoy.example": [
+   [
+    "tarnwick.example",
+    "2019-09-02",
+    "present"
+   ],
+   [
+    "gullroost.example",
+    "2019-08-30",
+    "present"
+   ]
+  ],
+  "m.oskarby@tarnwick.example": [
+   [
+    "tarnwick.example",
+    "2011-04-19",
+    "2019-09-02"
+   ]
+  ]
+ },
+ "names": {
+  "beta.lensdrift.example": [
+   [
+    "2023-05-06",
+    "2023-11-02",
+    "A",
+    "192.0.2.51"
+   ]
+  ],
+  "booking.tarnwick.example": [
+   [
+    "2024-06-20",
+    "present",
+    "A",
+    "203.0.113.81"
+   ]
+  ],
+  "certwake.example": [
+   [
+    "2016-03-17",
+    "present",
+    "A",
+    "192.0.2.20"
+   ]
+  ],
+  "deckhands.example": [
+   [
+    "2017-03-18",
+    "present",
+    "A",
+    "192.0.2.90"
+   ]
+  ],
+  "dnsattic.example": [
+   [
+    "2016-03-17",
+    "present",
+    "A",
+    "192.0.2.30"
+   ]
+  ],
+  "gullroost.example": [
+   [
+    "2019-09-01",
+    "present",
+    "A",
+    "198.51.100.53"
+   ]
+  ],
+  "lensdrift-cdn.example": [
+   [
+    "2022-08-30",
+    "present",
+    "A",
+    "192.0.2.52"
+   ]
+  ],
+  "lensdrift.example": [
+   [
+    "2018-02-11",
+    "2022-08-30",
+    "A",
+    "192.0.2.51"
+   ],
+   [
+    "2022-08-30",
+    "present",
+    "A",
+    "192.0.2.50"
+   ]
+  ],
+  "mx1.mailquay.example": [
+   [
+    "2011-03-12",
+    "present",
+    "A",
+    "192.0.2.101"
+   ]
+  ],
+  "mx2.mailquay.example": [
+   [
+    "2011-03-12",
+    "present",
+    "A",
+    "192.0.2.102"
+   ]
+  ],
+  "ns-old.tarnwick.example": [
+   [
+    "2019-09-04",
+    "present",
+    "A",
+    "198.51.100.53"
+   ]
+  ],
+  "ns.gullroost.example": [
+   [
+    "2019-09-01",
+    "present",
+    "A",
+    "198.51.100.53"
+   ]
+  ],
+  "ns1.brinehost.example": [
+   [
+    "2012-03-13",
+    "present",
+    "A",
+    "192.0.2.111"
+   ]
+  ],
+  "ns1.tarnwick.example": [
+   [
+    "2011-05-02",
+    "2019-09-04",
+    "A",
+    "198.51.100.14"
+   ]
+  ],
+  "ns2.brinehost.example": [
+   [
+    "2012-03-13",
+    "present",
+    "A",
+    "192.0.2.112"
+   ]
+  ],
+  "ostrelcourier.example": [
+   [
+    "2012-03-13",
+    "present",
+    "A",
+    "192.0.2.70"
+   ]
+  ],
+  "ostrelports.example": [
+   [
+    "2010-03-11",
+    "present",
+    "A",
+    "192.0.2.60"
+   ]
+  ],
+  "pastedock.example": [
+   [
+    "2017-03-18",
+    "present",
+    "A",
+    "192.0.2.40"
+   ]
+  ],
+  "quayboard.example": [
+   [
+    "2017-03-18",
+    "present",
+    "A",
+    "192.0.2.80"
+   ]
+  ],
+  "staging.tarnwick.example": [
+   [
+    "2024-07-02",
+    "present",
+    "A",
+    "198.51.100.14"
+   ]
+  ],
+  "tarnwick.example": [
+   [
+    "2011-05-02",
+    "2024-06-17",
+    "A",
+    "198.51.100.14"
+   ],
+   [
+    "2024-06-17",
+    "present",
+    "A",
+    "203.0.113.80"
+   ]
+  ],
+  "trawl.example": [
+   [
+    "2013-03-14",
+    "present",
+    "A",
+    "192.0.2.10"
+   ]
+  ],
+  "www.gullroost.example": [
+   [
+    "2019-09-01",
+    "present",
+    "A",
+    "198.51.100.53"
+   ]
+  ],
+  "www.lensdrift.example": [
+   [
+    "2018-02-11",
+    "2022-08-30",
+    "A",
+    "192.0.2.51"
+   ],
+   [
+    "2022-08-30",
+    "present",
+    "A",
+    "192.0.2.50"
+   ]
+  ],
+  "www.tarnwick.example": [
+   [
+    "2011-05-02",
+    "2024-06-17",
+    "A",
+    "198.51.100.14"
+   ],
+   [
+    "2024-06-17",
+    "present",
+    "A",
+    "203.0.113.80"
+   ]
+  ]
+ },
+ "registrations": {
+  "gullroost.example": [
+   [
+    "2019-08-30",
+    "present",
+    "Private Person",
+    "longshore77@postbuoy.example"
+   ]
+  ],
+  "lensdrift-cdn.example": [
+   [
+    "2022-08-11",
+    "present",
+    "Hostmaster",
+    "hostmaster@lensdrift.example"
+   ]
+  ],
+  "lensdrift.example": [
+   [
+    "2018-01-22",
+    "present",
+    "Hostmaster",
+    "hostmaster@lensdrift.example"
+   ]
+  ],
+  "tarnwick.example": [
+   [
+    "2011-04-19",
+    "2019-09-02",
+    "Maren Oskarby",
+    "m.oskarby@tarnwick.example"
+   ],
+   [
+    "2019-09-02",
+    "present",
+    "Domain Administrator",
+    "longshore77@postbuoy.example"
+   ]
+  ]
+ }
+}

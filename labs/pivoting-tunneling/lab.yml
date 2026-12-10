@@ -1,0 +1,418 @@
+title: 'Pivoting and tunneling: three hosts deep'
+summary: >-
+  Carry your tools through an SSH jump host into a network that will not answer you: local,
+  dynamic and remote forwards, proxychains, chisel and ligolo-ng.
+syllabus: >-
+  SSH local/remote/dynamic forwards, proxychains, chisel/ligolo-ng, double pivots into
+  segmented networks
+scenario: >-
+  The records office has one host you can reach: a jump host, at the address c3t start
+  prints. Your account on it is analyst and the password is harbor-27. Behind it are an
+  intranet host called app and a vault that only app may talk to. Neither will answer your
+  workspace: scan them and every port is closed or filtered. Your tools are here and what is
+  worth reading is in there, so tonight you carry your traffic through the jump host, one
+  tunnel at a time, until you are three hosts deep.
+objectives:
+  - Forward a local port through an SSH server to a service only that server can reach
+  - Run curl and nmap through a SOCKS proxy made with ssh -D, alone and under proxychains
+  - Catch a connection that starts inside a network with a remote forward
+  - Chain two hops to reach a host that trusts only the host behind the first one
+  - Carry chisel or ligolo-ng to a host with no internet, and say what each does that ssh cannot
+tools: [ssh, scp, ssh-copy-id, ssh-keygen, sshpass, curl, nmap, proxychains4, nc, ss, ip,
+        hostname, id, uname, chisel, ligolo-proxy, ligolo-agent, tmux, sudo, pgrep, pkill,
+        kill, man, cat, grep, sed, awk, cut, sort, head, tail, tr, seq, date, sleep,
+        timeout, printf, echo]
+target:
+  profile: personal
+  hostname: jump
+  network: true
+  ttl_minutes: 150
+opens: '16:30'
+closes_after_days: 6
+solve_seconds: 600
+guide: |
+  ## The problem
+
+  Your tools are in your workspace. What you want is behind a host that will talk to you,
+  on hosts that will not. Tonight's network is the smallest one with that shape:
+
+  ```
+  workspace ---> jump host ---> inside host ---> the host behind it
+  nmap, curl     sshd           trusts jump      trusts the inside host
+  ```
+
+  Scan an inside address from your workspace and every port is `closed` or `filtered`.
+  Closed is the host answering "nothing here". Filtered is no answer at all: your packet
+  was dropped, and that is the port worth reaching. A tunnel reaches it. Your connection
+  rides inside SSH to the jump host, and the jump host makes the connection that the
+  inside is willing to accept.
+
+  `c3t start` prints your box's address: that is the jump host. `172.24.7.20`, `wiki` and
+  `db` below are examples. Tonight's names are in the tasks and on the jump host's banner,
+  so log in and read it first:
+
+  ```
+  ssh analyst@172.24.7.20
+  ```
+
+  The first time, ssh asks whether to trust the host's key: answer `yes`, the whole word.
+  The password does not show as you type it. `exit` brings you back to your workspace,
+  and your workspace is where every command below is typed unless it says otherwise.
+
+  ## Local forward: -L
+
+  `-L` opens a port in your workspace. Whatever connects to it comes out at the far end of
+  the SSH connection, where the server opens a new connection to the host and port you
+  named.
+
+  ```
+  ssh -N -f -L 8000:wiki:8000 analyst@172.24.7.20
+
+  workspace                   jump host               wiki
+  127.0.0.1:8000 === ssh ===> sshd ---- new TCP ----> wiki:8000
+  ssh listens here            the jump host opens this one
+  ```
+
+  Read it as `-L LOCALPORT:HOST:PORT`. The server looks `HOST` up and connects to it, not
+  you. So a name only the jump host knows works, and `127.0.0.1` means the jump host
+  itself, which is how you reach a service that listens on its loopback and nowhere else.
+  `-N` runs no command. `-f` drops to the background once you have typed the password.
+
+  ```
+  ss -ltn                        # workspace: 127.0.0.1:8000 is listening
+  curl http://127.0.0.1:8000/    # and wiki answers on it
+  pgrep -a ssh                   # every ssh you left running, by number
+  kill 4242                      # stop one
+  ```
+
+  A forward that cannot bind its local port says so and goes to the background anyway,
+  connected and forwarding nothing. `-o ExitOnForwardFailure=yes` makes it exit instead.
+
+  > Tired of the password? `ssh-copy-id analyst@172.24.7.20` leaves your public key on the
+  > jump host, and it stops asking. If it says you have no identities, run
+  > `ssh-keygen -t ed25519` first and press Enter at each question.
+
+  ## Through one host to the next: -J
+
+  `-J` logs in to a second host by way of the first. You type two passwords, and the
+  second host sees the jump host connecting, not you.
+
+  ```
+  ssh -J analyst@172.24.7.20 analyst@wiki
+  ```
+
+  Every forward works on the end of a `-J`, and then it is the last host in the chain
+  that opens the connection. That is a double pivot: a host that trusts only `wiki` is
+  reached by a forward that ends on `wiki`.
+
+  ```
+  ssh -N -f -J analyst@172.24.7.20 -L 5432:db:5432 analyst@wiki
+
+  workspace === ssh === jump === ssh === wiki ---- new TCP ----> db:5432
+  127.0.0.1:5432
+  ```
+
+  With `-J` the second login is encrypted from your workspace to `wiki`: the jump host
+  relays it and cannot read it. Log in to the jump host and run ssh from there, and you
+  have typed the second password into a machine you do not control.
+
+  ## Dynamic forward: -D
+
+  One `-L` reaches one port. `-D` turns ssh into a SOCKS proxy: one listener in your
+  workspace, and each client says where it wants to go.
+
+  ```
+  ssh -N -f -D 1080 analyst@172.24.7.20
+  curl --socks5-hostname 127.0.0.1:1080 http://wiki:8000/
+  ```
+
+  `--socks5-hostname` hands the name to the proxy to look up at the far end, the one
+  place an inside name is sure to mean something. Your workspace on this range happens to
+  know tonight's names; on an engagement it will not. Through SOCKS the site is asked for
+  `http://wiki:8000/`, its real name. Through a `-L` it is asked for
+  `http://127.0.0.1:8000/`, and a site that serves by name can tell the difference.
+
+  ## proxychains: for tools that do not speak SOCKS
+
+  `proxychains4` sends a program's TCP connections through a proxy without the program
+  knowing. Its own configuration is in `/etc` and points somewhere else, so write yours
+  and name it with `-f`:
+
+  ```
+  printf 'strict_chain\nproxy_dns\n[ProxyList]\n' > ~/pc.conf
+  echo 'socks5 127.0.0.1 1080' >> ~/pc.conf
+  proxychains4 -q -f ~/pc.conf curl http://wiki:8000/
+  sudo proxychains4 -q -f ~/pc.conf nmap -sT -Pn -n 172.24.7.21
+  ```
+
+  nmap needs three things to go through a proxy. Leave one out and it scans from your
+  workspace instead, and reports what your workspace can see: nothing open.
+
+  - `-sT` makes ordinary connections. nmap's default here is a SYN scan made of raw
+    packets, and raw packets do not pass through a proxy.
+  - `-Pn` skips the ping, which is not TCP either. `-n` skips the name lookups.
+  - `sudo`, because nmap on Kali carries file capabilities, and the loader does not let
+    proxychains into a program that holds privileges unless root runs it.
+
+  Each probe is a round trip through the tunnel. Scan the default thousand ports, not
+  `-p-`, and give nmap an address: the jump host's banner lists them. Leave `-q` off to
+  watch each connection go through, or fail.
+
+  ## Remote forward: -R
+
+  `-R` is `-L` backwards. The listener is on the server, and what connects to it comes
+  out in your workspace. Use it when something inside calls out and you want to answer.
+
+  ```
+  ssh -N -f -R 0.0.0.0:7000:127.0.0.1:7000 analyst@172.24.7.20
+  nc -l -p 7000
+
+  inside host ---> jump:7000 === ssh ===> workspace 127.0.0.1:7000
+                   sshd listens here      nc is waiting here
+  ```
+
+  The listener is on the jump host, so that is where to look: log in and run `ss -ltn`.
+  `0.0.0.0:7000` can be reached by other hosts. `127.0.0.1:7000` cannot, and it is what
+  you get without the leading `0.0.0.0:`, or on any server whose `GatewayPorts` is `no`,
+  which is the default. Most reverse tunnels that "do nothing" are that one line of `ss`.
+
+  ## Carrying a tool in
+
+  The jump host has no tools and no internet. `scp` copies a file over the SSH you
+  already have, into the account's home directory:
+
+  ```
+  scp /usr/bin/chisel analyst@172.24.7.20:
+  ```
+
+  A binary from your workspace runs there if the CPU is the same (`uname -m` on both) and
+  the C library there is not older than the one it was built for. Go programs, which
+  chisel and ligolo-ng are, ask very little of it.
+
+  ## chisel: a tunnel of your own
+
+  An SSH server decides where its forwards may go. When it will not go where you need,
+  ssh says `open failed: administratively prohibited`, and the answer is a tunnel sshd
+  has no say in. chisel is one binary, server and client. Start the server in your
+  workspace and have the client call back from the jump host:
+
+  ```
+  chisel server --reverse --port 8000            # workspace
+  ./chisel client 172.24.7.10:8000 R:1081:socks   # jump host
+  curl --socks5-hostname 127.0.0.1:1081 http://wiki:8000/      # workspace
+  ```
+
+  Each of the first two holds its terminal: log in a second time, or use `tmux`.
+  `hostname -I` prints your workspace's address. `R:1081:socks` makes the server listen
+  on its own `127.0.0.1:1081` and the client the far end of a SOCKS proxy: connections
+  leave the jump host as an ordinary program's, under none of sshd's rules. Point a
+  second proxychains file at 1081 to scan through it.
+
+  When the inside cannot call out, turn it round: `./chisel server --port 8000 --socks5`
+  on the jump host, `chisel client 172.24.7.20:8000 1081:socks` in your workspace. And
+  `R:5353:db:5353/udp` forwards a UDP port, which nothing in ssh will.
+
+  ## ligolo-ng: a route, not a proxy
+
+  A proxy has to be explained to every tool. ligolo-ng gives your workspace a network
+  interface instead: packets you route into it come out as connections made by an agent
+  on the jump host. nmap, curl and nc need no options, and UDP works.
+
+  ```
+  sudo ip tuntap add user $(id -un) mode tun ligolo
+  sudo ip link set ligolo up
+  ligolo-proxy -selfcert               # asks about a web UI, once: n
+  ```
+
+  In a second terminal, copy the agent in, log in to the jump host and start it there:
+
+  ```
+  scp /usr/bin/ligolo-agent analyst@172.24.7.20:           # workspace
+  ./ligolo-agent -connect 172.24.7.10:11601 -ignore-cert   # jump host
+  ```
+
+  The proxy says `Agent joined`. At its prompt type `session`, press Enter on the agent,
+  then type `start`. Last, in your workspace, say which addresses go into the tunnel:
+
+  ```
+  sudo ip route add 172.24.7.21/32 dev ligolo
+  echo hello | nc -u -w 2 172.24.7.21 5353
+  ```
+
+  Route single addresses (`/32`). Your workspace is on the same network as your box, and
+  a wider route that takes in the jump host's own address sends the tunnel's own packets
+  into the tunnel, which stops it. Route `240.0.0.1/32` and that address is the agent's
+  own loopback. `sudo ip link del ligolo` takes the interface and its routes away.
+
+  ## When something is wrong
+
+  | You see | What it is |
+  |---|---|
+  | `HOST IDENTIFICATION HAS CHANGED` | An older box had this address. `ssh-keygen -R 172.24.7.20` forgets it |
+  | `Address already in use` | That local port already has a forward. `pgrep -a ssh` finds it |
+  | ssh or curl to an inside host sits there | It is filtered and nothing is coming back. Ctrl-C, and go through the jump host |
+  | `Connection reset` from curl through a `-L` | The server would not, or could not, open the far side. Run the forward without `-f` and ssh says which |
+  | A forward that connects and then hangs | The far host dropped the packet: it does not trust the host your forward ends on |
+  | Every port closed under proxychains | The proxy is down (`ss -ltn`), or the scan went round it: `sudo`, `-sT`, `-Pn` |
+tasks:
+  - id: 1
+    title: Log in to the jump host
+    text: >-
+      Log in to your box over SSH as analyst, with the password in the scenario. The banner
+      it greets you with carries the host's asset tag. Hand in the asset tag.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      ssh analyst@ADDRESS, where ADDRESS is the one c3t start printed. Answer yes to the
+      question about the host key, then type the password. The tag is at the end of the
+      banner's first line.
+    solution: Removed from the public mirror.
+  - id: 2
+    title: Reach a loopback port
+    text: >-
+      The jump host runs a status page that listens on its own loopback and nowhere else:
+      127.0.0.1, TCP port 8081. Forward a port in your workspace to it, fetch /flag with
+      curl, and hand the flag in.
+    tier: all
+    points: 10
+    verify: flag
+    flag_location: /opt/lab/flags/loopback
+    hint: >-
+      ssh -N -f -L 8081:127.0.0.1:8081 analyst@ADDRESS. The 127.0.0.1 in the middle is
+      looked up on the jump host, so it means the jump host. Then, in your workspace,
+      curl http://127.0.0.1:8081/flag
+    solution: Removed from the public mirror.
+  - id: 3
+    title: Forward to the intranet
+    text: >-
+      app serves the office intranet on TCP port 8080, to the jump host and nobody else.
+      Forward a local port through the jump host to it, fetch /flag, and hand the flag in.
+    tier: all
+    points: 15
+    verify: flag
+    flag_location: /opt/lab/flags/intranet
+    hint: >-
+      The last task's command with a different middle: LOCALPORT:app:8080. The jump host
+      looks the name app up, and it knows it. Pick a local port you are not already using,
+      then curl http://127.0.0.1:LOCALPORT/flag
+    solution: Removed from the public mirror.
+  - id: 4
+    title: Hop to app
+    text: >-
+      Your account works on app too, but only from the jump host. Log in to app from your
+      workspace with one command, using the jump host as the way through. The banner app
+      greets you with names its build. Hand in the build name.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      ssh -J analyst@ADDRESS analyst@app. You are asked for the password twice, once by
+      each host. The build is at the end of the first line of app's banner.
+    solution: Removed from the public mirror.
+  - id: 5
+    title: Ask by name through SOCKS
+    text: >-
+      The intranet's /staff page answers only when it is asked for by the site's own name,
+      http://app:8080/staff. Open a SOCKS proxy through the jump host with ssh -D, fetch
+      the page through it with curl, and hand in the flag on it.
+    tier: all
+    points: 15
+    verify: flag
+    flag_location: /opt/lab/flags/byname
+    hint: >-
+      ssh -N -f -D 1080 analyst@ADDRESS, then
+      curl --socks5-hostname 127.0.0.1:1080 http://app:8080/staff. Through the proxy you
+      type the site's real name, and that is the only name this page answers to.
+    solution: Removed from the public mirror.
+  - id: 6
+    title: Scan through the proxy
+    text: >-
+      vault lets the jump host connect to exactly one TCP port, and it is among nmap's
+      default thousand. Find it by scanning vault with nmap through your SOCKS proxy, under
+      proxychains. Hand in the port number.
+    tier: all
+    points: 15
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      The jump host's banner gives vault's address. Write ~/pc.conf as the guide shows,
+      then sudo proxychains4 -q -f ~/pc.conf nmap -sT -Pn -n VAULT-ADDRESS. Without sudo
+      and -sT the scan goes round the proxy and finds nothing open.
+    solution: Removed from the public mirror.
+  - id: 7
+    title: Catch the check-in
+    text: >-
+      An agent on app posts a check-in to the jump host on TCP port 9000 every few seconds,
+      and nothing listens there. Make the jump host listen, with a remote forward that leads
+      to a listener in your workspace. The check-in carries a flag.
+    tier: stretch
+    points: 25
+    verify: flag
+    flag_location: /opt/lab/flags/callback
+    hint: >-
+      ssh -N -f -R 0.0.0.0:9000:127.0.0.1:9000 analyst@ADDRESS, then nc -l -p 9000 and
+      wait. If ss -ltn on the jump host shows 127.0.0.1:9000, the forward is listening
+      where app cannot reach it. The intranet's /agent page says what the agent last saw.
+    solution: Removed from the public mirror.
+  - id: 8
+    title: Double pivot to the vault
+    text: >-
+      The vault serves app and nobody else: ask it from the jump host and it refuses you.
+      Reach the port you found from your workspace through both hosts, the jump host and
+      then app, fetch /flag, and hand the flag in.
+    tier: stretch
+    points: 30
+    verify: flag
+    flag_location: /opt/lab/flags/vault
+    hint: >-
+      A forward can ride a jump: ssh -N -f -J analyst@ADDRESS -L 7000:vault:PORT
+      analyst@app. The -L is opened by app, the last host in the chain, so the vault sees
+      app asking. Then curl http://127.0.0.1:7000/flag
+    solution: Removed from the public mirror.
+  - id: 9
+    title: The port ssh will not open
+    text: >-
+      app has a third TCP port. It answers the jump host and nothing else, and the jump
+      host's sshd refuses to forward to it. Carry chisel to the jump host, run a tunnel of
+      your own from there, find the port, fetch /flag from it, and hand the flag in.
+    tier: stretch
+    points: 30
+    verify: flag
+    flag_location: /opt/lab/flags/ops
+    hint: >-
+      scp /usr/bin/chisel analyst@ADDRESS: then chisel server --reverse --port 8000 in
+      your workspace and ./chisel client YOUR-ADDRESS:8000 R:1081:socks on the jump host.
+      127.0.0.1:1081 is now a SOCKS proxy sshd has no say in. Scan app through it.
+    solution: Removed from the public mirror.
+  - id: 10
+    title: Why ssh refused
+    text: >-
+      sshd on the jump host forwards to some destinations and refuses every other. The
+      reason is one keyword in that server's configuration file. Hand in the keyword.
+    tier: stretch
+    points: 20
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      The file is /etc/ssh/sshd_config on the jump host, and any account can read it. Find
+      the line that lists hosts and ports. man sshd_config in your workspace says what its
+      first word does.
+    solution: Removed from the public mirror.
+  - id: 11
+    title: A route, not a proxy
+    text: >-
+      app answers telemetry on UDP port 5140, to the jump host only: send it the word flag
+      and one comes back. SSH forwards and its SOCKS proxy carry TCP and nothing else. Get
+      a datagram there and back with ligolo-ng, or with a chisel UDP forward.
+    tier: stretch
+    points: 40
+    verify: flag
+    flag_location: /opt/lab/flags/telemetry
+    hint: >-
+      With ligolo-ng started and a /32 route to app's address through it:
+      echo flag | nc -u -w 2 APP-ADDRESS 5140. With chisel, add R:5140:app:5140/udp to the
+      client's command and send to 127.0.0.1 instead.
+    solution: Removed from the public mirror.

@@ -1,0 +1,479 @@
+title: 'Cryptography II: strong ciphers, used wrongly'
+summary: Break RSA and AES without breaking either one, through an exponent, a prime, a mode, a nonce or an error message.
+syllabus: >-
+  RSA attacks (small e, common modulus, weak factors), AES ECB/CBC pitfalls & padding
+  oracle, nonce reuse
+scenario: >-
+  A contractor has delivered a message vault to a port office and says it is secure because
+  it uses AES and RSA. You are the assessor. Your box is a copy of the vault with flags in
+  it that are yours alone, and a folder of intercepted files came with it. Nothing tonight
+  breaks AES or RSA. Every task breaks the way the vault used one of them: an exponent that
+  is too small, primes that are too close, a mode that shows its plaintext, a nonce used
+  twice, a token nobody authenticated, and an error message that says too much.
+objectives:
+  - Recover an RSA message when e is small, the primes are weak or the modulus is shared
+  - Tell ECB from every other mode by its repeated blocks, and say what that gives away
+  - Read a CTR message sent under a reused nonce, and forge a CBC token by flipping bits
+  - Decrypt CBC through a padding oracle, one byte at a time
+  - Say why authenticated encryption from a library stops every attack you ran tonight
+tools: [python3, curl, xxd, sort, uniq, wc, gzip, cat, cp, mkdir, sed]
+target:
+  profile: personal
+  ttl_minutes: 150
+opens: '16:30'
+closes_after_days: 6
+solve_seconds: 600
+guide: |
+  ## Your box
+
+  Your box is the vault. It speaks JSON on port 80, and its first page lists the rest:
+
+  ```
+  BOX=172.24.7.20
+  curl -s http://$BOX/
+  curl -s http://$BOX/rsa/small
+  curl -s http://$BOX/cbc/token -d '{"name": "mallory"}'
+  ```
+
+  That address is an example; use the one `c3t start` printed. A big number comes back as
+  a decimal string and bytes come back as hex. curl is for looking. The work is arithmetic,
+  so do it in Python: type `python3` and work at its prompt, or put the lines in a file and
+  run the file.
+
+  ```
+  import requests
+  BOX = 'http://172.24.7.20'
+  page = requests.get(BOX + '/rsa/small').json()
+  n, e, c = int(page['n']), page['e'], int(page['c'])
+  got = requests.post(BOX + '/cbc/token', json={'name': 'mallory'}).json()
+  token = bytes.fromhex(got['token'])
+  ```
+
+  RSA works on numbers and a flag is text, so you will go both ways:
+
+  ```
+  from Cryptodome.Util.number import bytes_to_long, long_to_bytes
+  bytes_to_long(b'hi')        # 26729
+  long_to_bytes(26729)        # b'hi'
+  ```
+
+  Three things stop everybody once:
+
+  | Python says | Because |
+  |---|---|
+  | `No module named 'Crypto'` | Writeups import from `Crypto`. Here the same package is installed as `Cryptodome` |
+  | A `TypeError` that mentions `'str'` | A number from the box is a string until `int()` has had it |
+  | Nothing, for minutes | A power with no modulus. `pow(c, d, n)` reduces as it goes and finishes at once |
+
+  The sections below follow the tasks, in order. A block that begins `python3 -c` is a
+  whole example to run at the shell, with numbers small enough to check by eye. Run it,
+  then do the same thing to your own numbers.
+
+  ## ECB: the same block in, the same block out
+
+  AES encrypts exactly 16 bytes. A mode is the rule for using it on anything longer. ECB is
+  the rule with nothing in it: cut the message into 16-byte blocks and encrypt each one
+  alone. So equal blocks of plaintext come out as equal blocks of ciphertext, and anybody
+  can see where a message repeats. No other mode ever repeats a block.
+
+  `xxd -p -c 16` prints a file one block to a line, and `uniq -d` keeps the lines that turn
+  up more than once. In the evidence directory:
+
+  ```
+  for f in intercepts/*.bin; do
+    echo "$(xxd -p -c 16 $f | sort | uniq -d | wc -l) $f"
+  done
+  ```
+
+  One file does not say 0. It is a picture, one pixel to a block, so its shape came through
+  the encryption. Print a character for each block, `#` where it differs from the first:
+
+  ```
+  python3 -c "
+  d = open('intercepts/NAME.bin', 'rb').read()
+  b = [d[i:i+16] for i in range(0, len(d), 16)]
+  for r in range(0, len(b), 64):
+      print(''.join('#' if x != b[0] else ' ' for x in b[r:r+64]))"
+  ```
+
+  This is known as the ECB penguin, after the picture that made it famous. The `#` alone
+  on the last line is a block of padding. A compressor sees the pattern too:
+  `gzip -c FILE | wc -c` is tiny for the ECB file and full size for the rest.
+
+  ## RSA in six lines
+
+  Pick two primes and everything else follows:
+
+  ```
+  python3 -c "
+  p, q, e = 61, 53, 17
+  n = p * q                  # public, with e
+  phi = (p - 1) * (q - 1)    # needs the primes
+  d = pow(e, -1, phi)        # private: e times d is 1 mod phi
+  c = pow(65, e, n)          # encrypt the message 65
+  print(n, d, c, pow(c, d, n))"
+  ```
+
+  It prints `3233 2753 2790 65`. Anybody can encrypt with n and e. Decrypting needs d, d
+  needs phi, and phi needs the primes, so RSA is exactly as strong as n is hard to factor.
+  The vault's moduli are 1024 bits and you will not factor one by force. Each key gives
+  itself away another way.
+
+  This is textbook RSA: the message goes in as a bare number. Real RSA pads it with random
+  bytes first (OAEP), and half of tonight works only because the vault does not.
+
+  ## Small e
+
+  With e = 3 and a short message, m cubed is smaller than n. Then the `mod n` never
+  happens, c is an ordinary cube, and its cube root is the message. No key is involved.
+
+  ```
+  python3 -c "
+  import gmpy2
+  c = 26729 ** 3
+  root, exact = gmpy2.iroot(c, 3)
+  print(root, exact)
+  low, high = 0, c
+  while low < high:
+      mid = (low + high) // 2
+      if mid ** 3 < c: low = mid + 1
+      else: high = mid
+  print(low)"
+  ```
+
+  It prints `26729 True`, then `26729` again: `iroot` gives the root and whether it was
+  exact, and the loop finds the same root by hand, halving the range until one number is
+  left. `long_to_bytes(root)` is then the message. Raising c to the power 1/3 is no use:
+  that is floating point, right for about fifteen digits of a root that has sixty. When a
+  cube has gone past n once or twice, add n to c and try again until the root is exact.
+
+  ## Primes too close
+
+  If p and q are close, both sit beside the square root of n, and Fermat's method finds
+  them:
+
+  ```
+  n = a*a - b*b = (a - b) * (a + b)
+  ```
+
+  Start a just above the square root and step up until a*a - n is a perfect square.
+
+  ```
+  python3 -c "
+  import math
+  n = 1022117
+  a = math.isqrt(n) + 1
+  while math.isqrt(a * a - n) ** 2 != a * a - n:
+      a += 1
+  b = math.isqrt(a * a - n)
+  print(a - b, a + b)"
+  ```
+
+  It prints `1009 1013`. `math.isqrt` is exact at any size and `math.sqrt` is not. With
+  the primes in hand, the six lines give d, and `pow(c, d, n)` is the message.
+
+  The loop runs once whenever the primes agree in their top half, however long they are.
+  `sympy.factorint(n)` tries Fermat before anything slow, which is why it cracks a key like
+  this at once and would never finish on a sound one.
+
+  ## CTR: a nonce used twice
+
+  CTR turns AES into a stream cipher: it encrypts a counter that starts from a nonce, and
+  XORs the result, the keystream, with the message. It is the XOR you broke two weeks ago,
+  with a key as long as the message. That is safe until a keystream is used twice, and the
+  keystream depends only on the key and the nonce.
+
+  ```
+  python3 -c "
+  stream = bytes.fromhex('a1b2c3d4e5f6')        # nobody tells you this
+  c1 = bytes(x ^ k for x, k in zip(b'attack', stream))
+  c2 = bytes(x ^ k for x, k in zip(b'retire', stream))
+  found = bytes(x ^ p for x, p in zip(c1, b'attack'))
+  print(bytes(x ^ k for x, k in zip(c2, found)))"
+  ```
+
+  It prints `b'retire'`. One message you know gives up the keystream, and the keystream
+  reads everything else sent under that nonce. In AES-GCM the same mistake costs more: a
+  repeated nonce there also leaks the key that authenticates, so messages can be forged.
+
+  ## CBC: flip a bit, forge a token
+
+  CBC XORs each plaintext block with the ciphertext block before it, and the first with a
+  random iv that is sent in front. Equal blocks no longer show. Decryption is:
+
+  ```
+  plaintext block = D(ciphertext block) XOR the ciphertext block before
+  ```
+
+  The last part of that line is yours to edit. XOR a byte of one ciphertext block with
+  anything, and the same byte of the next block's plaintext is XORed with the same thing.
+  To turn a byte you know is `0` into `9`, XOR the byte in the same place one block
+  earlier with `ord('0') ^ ord('9')`:
+
+  ```
+  python3 -c "
+  token = bytearray.fromhex('00' * 48)
+  token[16 + 4] ^= ord('0') ^ ord('9')
+  print(token.hex())"
+  ```
+
+  In a token of an iv and two blocks, bytes 0-15 are the iv, 16-31 the first block and
+  32-47 the second. That edit is to byte 4 of the first block, so byte 4 of the second
+  block's plaintext changes. Pick a name that puts what you want to change in a later
+  block than what must stay: `user=` and eleven letters are exactly 16 bytes.
+
+  The block you edit decrypts to noise, so this works when the service ignores what it
+  cannot read. Edit the iv instead and the first block changes with no noise at all.
+  Encryption hides a message. It does not stop anybody changing one.
+
+  ## Stretch: a shared prime
+
+  A device that makes its key at first boot, before it has gathered any randomness, can
+  pick a prime that another device picked too. Neither modulus factors alone. Together they
+  fall at once, because a greatest common divisor is instant at any size:
+
+  ```
+  python3 -c "
+  import math
+  n1, n2 = 1009 * 2003, 1009 * 3001
+  p = math.gcd(n1, n2)
+  print(p, n1 // p, n2 // p)"
+  ```
+
+  It prints `1009 2003 3001`. With many keys, try every pair.
+
+  ## Stretch: a common modulus
+
+  One message encrypted twice under the same n with two exponents needs no factoring. If
+  e1 and e2 share no factor, there are whole numbers s and t with s*e1 + t*e2 = 1 (Bezout).
+  Raise c1 to the power s and c2 to the power t, multiply, and the exponents of m add up
+  to 1:
+
+  ```
+  python3 -c "
+  import gmpy2
+  n, e1, e2, m = 3233, 17, 7, 65
+  c1, c2 = pow(m, e1, n), pow(m, e2, n)
+  g, s, t = gmpy2.gcdext(e1, e2)
+  print(g, s, t, pow(c1, int(s), n) * pow(c2, int(t), n) % n)"
+  ```
+
+  It prints `1 -2 5 65`. One of s and t is always negative, and `pow` with a modulus takes
+  a negative exponent by inverting first.
+
+  ## Stretch: ECB, one byte at a time
+
+  When a service encrypts your bytes followed by a secret, ECB lets you choose what shares
+  a block with the secret. Send 15 bytes and the first block is your 15 and the secret's
+  first byte. Send 15 and a guess, up to 256 times, until the first block comes back the
+  same. That is one byte. Then send 14.
+
+  ```
+  15 sent        AAAAAAAAAAAAAAA?    ? is the secret's first byte
+  with a guess   AAAAAAAAAAAAAAAf    the same block, if the guess is right
+  14 sent        AAAAAAAAAAAAAAf?    one byte known, one to find
+  ```
+
+  Whatever the service puts in front of your bytes counts toward the 16, so send that much
+  less. When a block is used up, watch the next block. `ecb_start.py` in the evidence
+  directory has the request written. Sixteen bytes in, one block out, wherever they sit:
+  put all 256 guesses in one request as 256 blocks, and a byte costs one question.
+
+  ## Stretch: the padding oracle
+
+  CBC needs whole blocks, so the last is padded. PKCS#7 adds n bytes of value n: one `01`,
+  or `02 02`, up to sixteen `10`s when the message already fits. A service that says
+  whether the padding was good, by an error, a status code or a slower answer, will decrypt
+  anything for you.
+
+  Send one ciphertext block C with an iv of your own, F. The service computes D(C) XOR F
+  and checks the padding. Run F[15] through all 256 values. When the answer is ok, the
+  plaintext ended in `01`, so D(C)[15] is F[15] XOR 01. Worked: ok comes at F[15] = 3c, so
+  D(C)[15] is 3d. The real block before C has 4f there, so the real plaintext byte is
+  3d XOR 4f = 72, the letter r.
+
+  Next set F[15] to D(C)[15] XOR 02, so that the last byte comes out as `02`, and search
+  F[14] for the value that makes `02 02`. Then `03 03 03`, leftwards: at most 256 questions
+  a byte. XOR the finished D(C) with the block that really came before, or the real iv.
+
+  The first search can lie. If the byte before happens to come out as `02`, then `02 02`
+  is ok as well as `01`. On an ok, change F[14] and ask again: a true `01` stays ok.
+  `oracle_start.py` has the requests written. The oracle runs backwards too: learn D of
+  any block, choose the block in front, and the pair decrypts to whatever you want.
+
+  ## The one rule
+
+  Every mistake tonight was made by somebody putting the parts together by hand: a mode,
+  a nonce, an exponent, a padding check. The rule is not to. Use authenticated encryption,
+  through the one call a library gives you for it. AES-GCM puts a tag on the ciphertext
+  and refuses to decrypt a single byte when the tag is wrong, so a flipped bit or an
+  oracle's question is thrown out before anything reads it.
+
+  ```
+  python3 -c "
+  from Cryptodome.Cipher import AES
+  from Cryptodome.Random import get_random_bytes
+  key, nonce = get_random_bytes(16), get_random_bytes(12)
+  lock = AES.new(key, AES.MODE_GCM, nonce=nonce)
+  sealed, tag = lock.encrypt_and_digest(b'role=guest')
+  unlock = AES.new(key, AES.MODE_GCM, nonce=nonce)
+  print(unlock.decrypt_and_verify(sealed, tag))"
+  ```
+
+  Change one byte of `sealed` and the last line raises `MAC check failed`. The rest is the
+  same rule again: a new nonce for every message, and RSA only through the library's
+  padded modes, OAEP to encrypt and PSS to sign.
+tasks:
+  - id: 1
+    title: Spot the ECB
+    text: >-
+      intercepts/ in the evidence directory holds one picture, sent by ten sites, each
+      encrypting it with AES under a key of its own. Nine used CBC and one used ECB. Hand
+      in the name of the file that was encrypted with ECB.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      ECB turns equal 16-byte blocks into equal blocks and no other mode repeats one.
+      xxd -p -c 16 FILE prints a block to a line. Put sort and uniq -d after it and see
+      which file has a line left.
+    solution: Removed from the public mirror.
+  - id: 2
+    title: Take a cube root
+    text: >-
+      Your box serves /rsa/small: a flag of your own encrypted with RSA, with e = 3 and
+      no padding. The flag cubed is smaller than n. Recover the flag and hand it in.
+    tier: all
+    points: 10
+    verify: flag
+    flag_location: /opt/lab/flags/small
+    hint: >-
+      c is the flag cubed and nothing more, because the cube never reached n. Take the
+      exact cube root of c with gmpy2.iroot, then turn that number back into bytes with
+      long_to_bytes.
+    solution: Removed from the public mirror.
+  - id: 3
+    title: Factor a weak modulus
+    text: >-
+      /rsa/close serves a 1024-bit modulus whose two primes are very close together.
+      The modulus is the same on every box. Factor it and hand in the last six digits of
+      the smaller prime.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      Close primes sit either side of the square root of n. Start a at math.isqrt(n) + 1
+      and test whether a*a - n is a perfect square. When it is, call its root b: the
+      primes are a - b and a + b.
+    solution: Removed from the public mirror.
+  - id: 4
+    title: Decrypt with the private key
+    text: >-
+      /rsa/close also serves c: a flag of your own, encrypted under that modulus with
+      e = 65537. You have the primes now. Work out the private exponent d, decrypt c and
+      hand in the flag.
+    tier: all
+    points: 15
+    verify: flag
+    flag_location: /opt/lab/flags/close
+    hint: >-
+      phi is (p - 1) * (q - 1), d is pow(e, -1, phi) and the message is pow(c, d, n). The
+      guide's six lines do exactly this with small numbers. long_to_bytes turns the
+      message into text.
+    solution: Removed from the public mirror.
+  - id: 5
+    title: Read the second message
+    text: >-
+      /ctr/messages serves two messages encrypted with AES in CTR mode, under one key and
+      the same nonce. You are given what the first one says. The second is a flag of your
+      own. Recover it and hand it in.
+    tier: all
+    points: 10
+    verify: flag
+    flag_location: /opt/lab/flags/ctr
+    hint: >-
+      The same key and nonce make the same keystream. The first ciphertext XOR its
+      plaintext is that keystream, and the keystream XOR the second ciphertext is the
+      flag. Make everything bytes first: bytes.fromhex() for a ciphertext, .encode() for
+      the text.
+    solution: Removed from the public mirror.
+  - id: 6
+    title: Promote yourself
+    text: >-
+      /cbc/token gives anybody a login token: user=NAME;role=guest, encrypted with AES in
+      CBC mode and not authenticated. /cbc/admin gives a flag to a token that says
+      role=admin, and nobody will issue you one. Change the token you were given and hand
+      in the flag.
+    tier: all
+    points: 15
+    verify: flag
+    flag_location: /opt/lab/flags/token
+    hint: >-
+      Ask for a token with an eleven-letter name, so that ;role=guest starts the second
+      block. The first ciphertext block is bytes 16 to 31 of the token, after the iv. XOR
+      its byte 6 with ord('g') ^ ord('a') and the g of guest decrypts as an a. Four more
+      letters to go.
+    solution: Removed from the public mirror.
+  - id: 7
+    title: Six keys, one mistake
+    text: >-
+      /rsa/fleet serves the public keys of six gateways and a flag of your own encrypted
+      to one of them. Each key is 1024 bits and none is weak alone. The gateways made their
+      primes at first boot from the same poor random source. Recover the flag.
+    tier: stretch
+    points: 20
+    verify: flag
+    flag_location: /opt/lab/flags/fleet
+    hint: >-
+      When two moduli share a prime, their greatest common divisor is that prime, and
+      math.gcd is instant at any size. Try every pair of the six. One pair does not give 1.
+    solution: Removed from the public mirror.
+  - id: 8
+    title: One message, two exponents
+    text: >-
+      /rsa/common serves one flag of your own encrypted twice under the same
+      modulus, once with e = 17 and once with e = 65537. The modulus is sound and will not
+      factor. Recover the flag from the two ciphertexts.
+    tier: stretch
+    points: 25
+    verify: flag
+    flag_location: /opt/lab/flags/common
+    hint: >-
+      17 and 65537 share no factor, so some s and t give 17*s + 65537*t = 1, and then c1
+      to the s times c2 to the t is the message, mod n. gmpy2.gcdext(17, 65537) hands you
+      s and t. One is negative and pow() copes.
+    solution: Removed from the public mirror.
+  - id: 9
+    title: One byte at a time
+    text: >-
+      /ecb/encrypt takes bytes from you, puts note= in front of them and a flag of your
+      own after them, and returns the lot encrypted with AES in ECB mode, as often as you
+      ask. Recover the flag without the key. ecb_start.py in the evidence directory has the
+      request written.
+    tier: stretch
+    points: 30
+    verify: flag
+    flag_location: /opt/lab/flags/ecb
+    hint: >-
+      note= is 5 bytes. Send 10 and the first block is note=, your 10 and the first byte
+      of the flag: fifteen bytes you know and one you do not. Try all 256 for it until a
+      block you built matches. Then send 9.
+    solution: Removed from the public mirror.
+  - id: 10
+    title: Ask the oracle
+    text: >-
+      /padding/message serves a flag of your own encrypted with AES in CBC mode.
+      /padding/check decrypts any iv and ciphertext you send and says only whether the
+      padding was valid. Use that one answer, a few thousand times, to read the flag.
+      oracle_start.py has the requests written.
+    tier: stretch
+    points: 40
+    verify: flag
+    flag_location: /opt/lab/flags/padding
+    hint: >-
+      Send one block with an iv of your own and run the iv's last byte through all 256
+      values until the padding is ok. The plaintext then ends in 01, so D(block)[15] is
+      your byte XOR 1. Set the last byte to come out as 02 and search byte 14.
+    solution: Removed from the public mirror.

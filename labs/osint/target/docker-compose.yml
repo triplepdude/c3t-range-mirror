@@ -1,0 +1,14 @@
+# The box every cadet gets for the OSINT lab: one service that plays a small invented
+# internet. Web sites on 80 told apart by Host header, WHOIS on 43, DNS on 53 (see
+# box/server.py). Nothing in it is a weakness; everything a cadet needs is published on it.
+#
+# read_only: the server keeps the whole internet in memory and writes nothing. The flags
+# are planted under /tmp, which is the one place a read-only box can be written.
+services:
+  box:
+    image: c3t-exercise/lab-osint-box:local
+    build: box
+    hostname: internet
+    read_only: true
+    mem_limit: 192m
+    cpus: 0.5
