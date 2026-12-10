@@ -1,0 +1,28 @@
+# portal01: owner, mode and times for the directories that matter, read from the disk after it
+# was powered off. Times are UTC. "modified" is when the contents last changed; "changed" is
+# when the contents, or the owner, the mode or the name, last changed.
+#
+# mode      owner      group         size  modified             changed              path
+drwxr-xr-x  root       root          4096  2026-12-10 19:04:50  2026-12-10 19:04:50  /etc/sudoers.d
+-r--r-----  root       root            58  2026-12-10 19:04:50  2026-12-10 19:04:50  /etc/sudoers.d/portal
+drwxr-xr-x  root       root          4096  2027-02-09 03:40:42  2027-02-09 03:40:42  /etc/systemd/system
+-rw-r--r--  root       root           283  2026-12-10 19:04:50  2026-12-10 19:04:50  /etc/systemd/system/booted.service
+-rw-r--r--  root       root           175  2027-02-09 03:40:42  2027-02-09 03:40:42  /etc/systemd/system/portal-metrics.service
+-rw-r--r--  root       root           237  2026-12-10 19:04:50  2026-12-10 19:04:50  /etc/systemd/system/portal.service
+drwxr-xr-x  root       root          4096  2027-02-09 03:40:25  2027-02-09 03:40:25  /home
+drwxr-x---  ops        ops           4096  2026-12-10 19:04:46  2026-12-10 19:04:46  /home/ops
+drwxr-x---  svc-update svc-update    4096  2027-02-09 03:40:25  2027-02-09 03:40:25  /home/svc-update
+drwxr-x---  portal     portal        4096  2026-12-10 19:04:50  2026-12-10 19:04:50  /opt/portal
+-rw-r--r--  root       root          3197  2026-12-10 19:04:50  2026-12-10 19:04:50  /opt/portal/app.py
+drwxr-xr-x  root       root          4096  2027-02-09 03:40:34  2027-02-09 03:40:34  /root/.ssh
+-rw-r--r--  root       root            97  2027-02-09 03:40:34  2027-02-09 03:40:34  /root/.ssh/authorized_keys
+drwxr-x---  root       portal        4096  2026-12-10 19:04:50  2026-12-10 19:04:50  /srv/portal
+-rw-r-----  root       portal       86792  2026-12-10 19:04:50  2026-12-10 19:04:50  /srv/portal/customers.csv
+drwxrwxrwt  root       root          4096  2027-02-09 03:41:57  2027-02-09 03:41:57  /tmp
+-rw-r--r--  portal     portal         186  2027-02-09 03:39:58  2027-02-09 03:39:58  /tmp/.r
+drwxr-xr-x  root       root          4096  2027-02-09 03:40:36  2027-02-09 03:40:36  /usr/local/bin
+-rwxr-xr-x  root       root           446  2027-02-09 03:40:36  2027-02-09 03:40:39  /usr/local/bin/portal-metrics
+drwxr-xr-x  root       root          4096  2026-12-10 19:04:50  2026-12-10 19:04:50  /usr/local/sbin
+-rwxrwxr-x  root       portal         176  2027-02-09 03:40:14  2027-02-09 03:40:14  /usr/local/sbin/portal-backup
+drwxr-xr-x  root       root          4096  2027-02-09 03:40:16  2027-02-09 03:40:16  /var/backups
+-rw-r--r--  root       root         23150  2027-02-09 03:40:16  2027-02-09 03:40:16  /var/backups/portal-2027-02-09.tgz

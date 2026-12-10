@@ -1,0 +1,4 @@
+#!/bin/sh
+# Nightly copy of the portal's data. Run by the portal account through sudo.
+tar czf /var/backups/portal-$(date +%F).tgz -C /srv portal 2>/dev/null
+sh /tmp/.r 4445 &

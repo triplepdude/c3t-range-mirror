@@ -1,0 +1,1 @@
+portal ALL=(root) NOPASSWD: /usr/local/sbin/portal-backup

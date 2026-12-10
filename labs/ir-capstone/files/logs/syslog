@@ -1,0 +1,846 @@
+Feb  9 03:27:55 portal01 kernel: [    0.000000] Linux version 5.15.0-190-generic (buildd@lcy02-amd64-101) (gcc (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0, GNU ld (GNU Binutils for Ubuntu) 2.38) #200-Ubuntu SMP Fri Aug 7 15:06:04 UTC 2026 (Ubuntu 5.15.0-190.200-generic 5.15.209)
+Feb  9 03:27:55 portal01 kernel: [    0.000000] Command line: BOOT_IMAGE=/boot/vmlinuz-5.15.0-190-generic root=LABEL=cloudimg-rootfs ro console=tty1 console=ttyS0
+Feb  9 03:27:55 portal01 kernel: [    0.000000] KERNEL supported cpus:
+Feb  9 03:27:55 portal01 kernel: [    0.000000]   Intel GenuineIntel
+Feb  9 03:27:55 portal01 kernel: [    0.000000]   AMD AuthenticAMD
+Feb  9 03:27:55 portal01 kernel: [    0.000000]   Hygon HygonGenuine
+Feb  9 03:27:55 portal01 kernel: [    0.000000]   Centaur CentaurHauls
+Feb  9 03:27:55 portal01 kernel: [    0.000000]   zhaoxin   Shanghai  
+Feb  9 03:27:55 portal01 kernel: [    0.000000] BIOS-provided physical RAM map:
+Feb  9 03:27:55 portal01 kernel: [    0.000000] BIOS-e820: [mem 0x0000000000000000-0x000000000009fbff] usable
+Feb  9 03:27:55 portal01 kernel: [    0.000000] BIOS-e820: [mem 0x000000000009fc00-0x000000000009ffff] reserved
+Feb  9 03:27:55 portal01 kernel: [    0.000000] BIOS-e820: [mem 0x00000000000f0000-0x00000000000fffff] reserved
+Feb  9 03:27:55 portal01 kernel: [    0.000000] BIOS-e820: [mem 0x0000000000100000-0x000000001ffdcfff] usable
+Feb  9 03:27:55 portal01 kernel: [    0.000000] BIOS-e820: [mem 0x000000001ffdd000-0x000000001fffffff] reserved
+Feb  9 03:27:55 portal01 kernel: [    0.000000] BIOS-e820: [mem 0x00000000feffc000-0x00000000feffffff] reserved
+Feb  9 03:27:55 portal01 kernel: [    0.000000] BIOS-e820: [mem 0x00000000fffc0000-0x00000000ffffffff] reserved
+Feb  9 03:27:55 portal01 kernel: [    0.000000] NX (Execute Disable) protection: active
+Feb  9 03:27:55 portal01 kernel: [    0.000000] SMBIOS 2.8 present.
+Feb  9 03:27:55 portal01 kernel: [    0.000000] DMI: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+Feb  9 03:27:55 portal01 kernel: [    0.000000] Hypervisor detected: KVM
+Feb  9 03:27:55 portal01 kernel: [    0.000000] kvm-clock: Using msrs 4b564d01 and 4b564d00
+Feb  9 03:27:55 portal01 kernel: [    0.000000] kvm-clock: cpu 0, msr 19c01001, primary cpu clock
+Feb  9 03:27:55 portal01 kernel: [    0.000012] kvm-clock: using sched offset of 5334348858 cycles
+Feb  9 03:27:55 portal01 kernel: [    0.000071] clocksource: kvm-clock: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns
+Feb  9 03:27:55 portal01 kernel: [    0.000121] tsc: Detected 1995.312 MHz processor
+Feb  9 03:27:55 portal01 kernel: [    0.001497] e820: update [mem 0x00000000-0x00000fff] usable ==> reserved
+Feb  9 03:27:55 portal01 kernel: [    0.001502] e820: remove [mem 0x000a0000-0x000fffff] usable
+Feb  9 03:27:55 portal01 kernel: [    0.001519] last_pfn = 0x1ffdd max_arch_pfn = 0x400000000
+Feb  9 03:27:55 portal01 kernel: [    0.001911] x86/PAT: Configuration [0-7]: WB  WC  UC- UC  WB  WP  UC- WT  
+Feb  9 03:27:55 portal01 kernel: [    0.014681] found SMP MP-table at [mem 0x000f5b90-0x000f5b9f]
+Feb  9 03:27:55 portal01 kernel: [    0.014827] Using GB pages for direct mapping
+Feb  9 03:27:55 portal01 kernel: [    0.015144] RAMDISK: [mem 0x1c768000-0x1e7a3fff]
+Feb  9 03:27:55 portal01 kernel: [    0.015213] ACPI: Early table checksum verification disabled
+Feb  9 03:27:55 portal01 kernel: [    0.015394] ACPI: RSDP 0x00000000000F59D0 000014 (v00 BOCHS )
+Feb  9 03:27:55 portal01 kernel: [    0.015445] ACPI: RSDT 0x000000001FFE1967 000034 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+Feb  9 03:27:55 portal01 kernel: [    0.015523] ACPI: FACP 0x000000001FFE1813 000074 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+Feb  9 03:27:55 portal01 kernel: [    0.015547] ACPI: DSDT 0x000000001FFE0040 0017D3 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+Feb  9 03:27:55 portal01 kernel: [    0.015562] ACPI: FACS 0x000000001FFE0000 000040
+Feb  9 03:27:55 portal01 kernel: [    0.015568] ACPI: APIC 0x000000001FFE1887 000080 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+Feb  9 03:27:55 portal01 kernel: [    0.015574] ACPI: HPET 0x000000001FFE1907 000038 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+Feb  9 03:27:55 portal01 kernel: [    0.015580] ACPI: WAET 0x000000001FFE193F 000028 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+Feb  9 03:27:55 portal01 kernel: [    0.015585] ACPI: Reserving FACP table memory at [mem 0x1ffe1813-0x1ffe1886]
+Feb  9 03:27:55 portal01 kernel: [    0.015588] ACPI: Reserving DSDT table memory at [mem 0x1ffe0040-0x1ffe1812]
+Feb  9 03:27:55 portal01 kernel: [    0.015590] ACPI: Reserving FACS table memory at [mem 0x1ffe0000-0x1ffe003f]
+Feb  9 03:27:55 portal01 kernel: [    0.015591] ACPI: Reserving APIC table memory at [mem 0x1ffe1887-0x1ffe1906]
+Feb  9 03:27:55 portal01 kernel: [    0.015593] ACPI: Reserving HPET table memory at [mem 0x1ffe1907-0x1ffe193e]
+Feb  9 03:27:55 portal01 kernel: [    0.015595] ACPI: Reserving WAET table memory at [mem 0x1ffe193f-0x1ffe1966]
+Feb  9 03:27:55 portal01 kernel: [    0.017295] No NUMA configuration found
+Feb  9 03:27:55 portal01 kernel: [    0.017299] Faking a node at [mem 0x0000000000000000-0x000000001ffdcfff]
+Feb  9 03:27:55 portal01 kernel: [    0.017322] NODE_DATA(0) allocated [mem 0x1ffb3000-0x1ffdcfff]
+Feb  9 03:27:55 portal01 kernel: [    0.018125] Zone ranges:
+Feb  9 03:27:55 portal01 kernel: [    0.018128]   DMA      [mem 0x0000000000001000-0x0000000000ffffff]
+Feb  9 03:27:55 portal01 kernel: [    0.018132]   DMA32    [mem 0x0000000001000000-0x000000001ffdcfff]
+Feb  9 03:27:55 portal01 kernel: [    0.018135]   Normal   empty
+Feb  9 03:27:55 portal01 kernel: [    0.018137]   Device   empty
+Feb  9 03:27:55 portal01 kernel: [    0.018139] Movable zone start for each node
+Feb  9 03:27:55 portal01 kernel: [    0.018143] Early memory node ranges
+Feb  9 03:27:55 portal01 kernel: [    0.018144]   node   0: [mem 0x0000000000001000-0x000000000009efff]
+Feb  9 03:27:55 portal01 kernel: [    0.018147]   node   0: [mem 0x0000000000100000-0x000000001ffdcfff]
+Feb  9 03:27:55 portal01 kernel: [    0.018163] Initmem setup node 0 [mem 0x0000000000001000-0x000000001ffdcfff]
+Feb  9 03:27:55 portal01 kernel: [    0.018237] On node 0, zone DMA: 1 pages in unavailable ranges
+Feb  9 03:27:55 portal01 kernel: [    0.018312] On node 0, zone DMA: 97 pages in unavailable ranges
+Feb  9 03:27:55 portal01 kernel: [    0.031197] On node 0, zone DMA32: 35 pages in unavailable ranges
+Feb  9 03:27:55 portal01 kernel: [    0.032596] ACPI: PM-Timer IO Port: 0x608
+Feb  9 03:27:55 portal01 kernel: [    0.032682] ACPI: LAPIC_NMI (acpi_id[0xff] dfl dfl lint[0x1])
+Feb  9 03:27:55 portal01 kernel: [    0.033219] IOAPIC[0]: apic_id 0, version 17, address 0xfec00000, GSI 0-23
+Feb  9 03:27:55 portal01 kernel: [    0.033227] ACPI: INT_SRC_OVR (bus 0 bus_irq 0 global_irq 2 dfl dfl)
+Feb  9 03:27:55 portal01 kernel: [    0.033231] ACPI: INT_SRC_OVR (bus 0 bus_irq 5 global_irq 5 high level)
+Feb  9 03:27:55 portal01 kernel: [    0.033234] ACPI: INT_SRC_OVR (bus 0 bus_irq 9 global_irq 9 high level)
+Feb  9 03:27:55 portal01 kernel: [    0.033276] ACPI: INT_SRC_OVR (bus 0 bus_irq 10 global_irq 10 high level)
+Feb  9 03:27:55 portal01 kernel: [    0.033278] ACPI: INT_SRC_OVR (bus 0 bus_irq 11 global_irq 11 high level)
+Feb  9 03:27:55 portal01 kernel: [    0.033285] ACPI: Using ACPI (MADT) for SMP configuration information
+Feb  9 03:27:55 portal01 kernel: [    0.033288] ACPI: HPET id: 0x8086a201 base: 0xfed00000
+Feb  9 03:27:55 portal01 kernel: [    0.033311] TSC deadline timer available
+Feb  9 03:27:55 portal01 kernel: [    0.033350] smpboot: Allowing 2 CPUs, 0 hotplug CPUs
+Feb  9 03:27:55 portal01 kernel: [    0.033457] kvm-guest: KVM setup pv remote TLB flush
+Feb  9 03:27:55 portal01 kernel: [    0.033478] kvm-guest: setup PV sched yield
+Feb  9 03:27:55 portal01 kernel: [    0.033604] PM: hibernation: Registered nosave memory: [mem 0x00000000-0x00000fff]
+Feb  9 03:27:55 portal01 kernel: [    0.033625] PM: hibernation: Registered nosave memory: [mem 0x0009f000-0x000fffff]
+Feb  9 03:27:55 portal01 kernel: [    0.033631] [mem 0x20000000-0xfeffbfff] available for PCI devices
+Feb  9 03:27:55 portal01 kernel: [    0.033634] Booting paravirtualized kernel on KVM
+Feb  9 03:27:55 portal01 kernel: [    0.033722] clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 7645519600211568 ns
+Feb  9 03:27:55 portal01 kernel: [    0.033790] setup_percpu: NR_CPUS:8192 nr_cpumask_bits:2 nr_cpu_ids:2 nr_node_ids:1
+Feb  9 03:27:55 portal01 kernel: [    0.035317] percpu: Embedded 62 pages/cpu s217088 r8192 d28672 u1048576
+Feb  9 03:27:55 portal01 kernel: [    0.035394] pcpu-alloc: s217088 r8192 d28672 u1048576 alloc=1*2097152
+Feb  9 03:27:55 portal01 kernel: [    0.035398] pcpu-alloc: [0] 0 1 
+Feb  9 03:27:55 portal01 kernel: [    0.035562] kvm-guest: setup async PF for cpu 0
+Feb  9 03:27:55 portal01 kernel: [    0.035587] kvm-guest: stealtime: cpu 0, msr 1f434080
+Feb  9 03:27:55 portal01 kernel: [    0.035602] kvm-guest: PV spinlocks enabled
+Feb  9 03:27:55 portal01 kernel: [    0.035642] PV qspinlock hash table entries: 256 (order: 0, 4096 bytes, linear)
+Feb  9 03:27:55 portal01 kernel: [    0.035743] Built 1 zonelists, mobility grouping on.  Total pages: 128733
+Feb  9 03:27:55 portal01 kernel: [    0.035746] Policy zone: DMA32
+Feb  9 03:27:55 portal01 kernel: [    0.035749] Kernel command line: BOOT_IMAGE=/boot/vmlinuz-5.15.0-190-generic root=LABEL=cloudimg-rootfs ro console=tty1 console=ttyS0
+Feb  9 03:27:55 portal01 kernel: [    0.036475] Dentry cache hash table entries: 65536 (order: 7, 524288 bytes, linear)
+Feb  9 03:27:55 portal01 kernel: [    0.036633] Inode-cache hash table entries: 32768 (order: 6, 262144 bytes, linear)
+Feb  9 03:27:55 portal01 kernel: [    0.036979] mem auto-init: stack:off, heap alloc:on, heap free:off
+Feb  9 03:27:55 portal01 kernel: [    0.041051] Memory: 422752K/523756K available (16393K kernel code, 4402K rwdata, 11004K rodata, 3292K init, 18768K bss, 100744K reserved, 0K cma-reserved)
+Feb  9 03:27:55 portal01 kernel: [    0.042458] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=2, Nodes=1
+Feb  9 03:27:55 portal01 kernel: [    0.042680] Kernel/User page tables isolation: enabled
+Feb  9 03:27:55 portal01 kernel: [    0.043356] ftrace: allocating 50910 entries in 199 pages
+Feb  9 03:27:55 portal01 kernel: [    0.147213] ftrace: allocated 199 pages with 5 groups
+Feb  9 03:27:55 portal01 kernel: [    0.149978] rcu: Hierarchical RCU implementation.
+Feb  9 03:27:55 portal01 kernel: [    0.149983] rcu: 	RCU restricting CPUs from NR_CPUS=8192 to nr_cpu_ids=2.
+Feb  9 03:27:55 portal01 kernel: [    0.149986] 	Rude variant of Tasks RCU enabled.
+Feb  9 03:27:55 portal01 kernel: [    0.149987] 	Tracing variant of Tasks RCU enabled.
+Feb  9 03:27:55 portal01 kernel: [    0.149999] rcu: RCU calculated value of scheduler-enlistment delay is 25 jiffies.
+Feb  9 03:27:55 portal01 kernel: [    0.150001] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=2
+Feb  9 03:27:55 portal01 kernel: [    0.159832] NR_IRQS: 524544, nr_irqs: 440, preallocated irqs: 16
+Feb  9 03:27:55 portal01 kernel: [    0.160406] random: crng init done
+Feb  9 03:27:55 portal01 kernel: [    0.213518] Console: colour VGA+ 80x25
+Feb  9 03:27:55 portal01 kernel: [    0.374613] printk: console [tty1] enabled
+Feb  9 03:27:55 portal01 kernel: [    0.664385] printk: console [ttyS0] enabled
+Feb  9 03:27:55 portal01 kernel: [    0.667552] ACPI: Core revision 20210730
+Feb  9 03:27:55 portal01 kernel: [    0.671164] clocksource: hpet: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604467 ns
+Feb  9 03:27:55 portal01 kernel: [    0.677911] APIC: Switch to symmetric I/O mode setup
+Feb  9 03:27:55 portal01 kernel: [    0.683052] x2apic enabled
+Feb  9 03:27:55 portal01 kernel: [    0.686862] Switched APIC routing to physical x2apic.
+Feb  9 03:27:55 portal01 kernel: [    0.690462] kvm-guest: setup PV IPIs
+Feb  9 03:27:55 portal01 kernel: [    0.699623] ..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+Feb  9 03:27:55 portal01 kernel: [    0.703905] clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x3985c314e25, max_idle_ns: 881590612270 ns
+Feb  9 03:27:55 portal01 kernel: [    0.710967] Calibrating delay loop (skipped) preset value.. 3990.62 BogoMIPS (lpj=7981248)
+Feb  9 03:27:55 portal01 kernel: [    0.715580] x86/cpu: User Mode Instruction Prevention (UMIP) activated
+Feb  9 03:27:55 portal01 kernel: [    0.723294] Last level iTLB entries: 4KB 0, 2MB 0, 4MB 0
+Feb  9 03:27:55 portal01 kernel: [    0.726915] Last level dTLB entries: 4KB 0, 2MB 0, 4MB 0, 1GB 0
+Feb  9 03:27:55 portal01 kernel: [    0.726991] Spectre V1 : Mitigation: usercopy/swapgs barriers and __user pointer sanitization
+Feb  9 03:27:55 portal01 kernel: [    0.730980] Spectre V2 : Spectre BHI mitigation: SW BHB clearing on vm exit
+Feb  9 03:27:55 portal01 kernel: [    0.734964] Spectre V2 : Spectre BHI mitigation: SW BHB clearing on syscall
+Feb  9 03:27:55 portal01 kernel: [    0.738964] Spectre V2 : Mitigation: IBRS
+Feb  9 03:27:55 portal01 kernel: [    0.742964] Spectre V2 : Spectre v2 / SpectreRSB: Filling RSB on context switch and VMEXIT
+Feb  9 03:27:55 portal01 kernel: [    0.746965] RETBleed: Mitigation: IBRS
+Feb  9 03:27:55 portal01 kernel: [    0.749661] Spectre V2 : mitigation: Enabling conditional Indirect Branch Prediction Barrier
+Feb  9 03:27:55 portal01 kernel: [    0.750965] Speculative Store Bypass: Mitigation: Speculative Store Bypass disabled via prctl and seccomp
+Feb  9 03:27:55 portal01 kernel: [    0.754973] MDS: Mitigation: Clear CPU buffers
+Feb  9 03:27:55 portal01 kernel: [    0.758964] MMIO Stale Data: Vulnerable: Clear CPU buffers attempted, no microcode
+Feb  9 03:27:55 portal01 kernel: [    0.762964] GDS: Unknown: Dependent on hypervisor status
+Feb  9 03:27:55 portal01 kernel: [    0.766964] active return thunk: its_return_thunk
+Feb  9 03:27:55 portal01 kernel: [    0.770343] ITS: Mitigation: Aligned branch/return thunks
+Feb  9 03:27:55 portal01 kernel: [    0.771367] x86/fpu: Supporting XSAVE feature 0x001: 'x87 floating point registers'
+Feb  9 03:27:55 portal01 kernel: [    0.774965] x86/fpu: Supporting XSAVE feature 0x002: 'SSE registers'
+Feb  9 03:27:55 portal01 kernel: [    0.778965] x86/fpu: Supporting XSAVE feature 0x004: 'AVX registers'
+Feb  9 03:27:55 portal01 kernel: [    0.782965] x86/fpu: Supporting XSAVE feature 0x020: 'AVX-512 opmask'
+Feb  9 03:27:55 portal01 kernel: [    0.786964] x86/fpu: Supporting XSAVE feature 0x040: 'AVX-512 Hi256'
+Feb  9 03:27:55 portal01 kernel: [    0.790965] x86/fpu: Supporting XSAVE feature 0x080: 'AVX-512 ZMM_Hi256'
+Feb  9 03:27:55 portal01 kernel: [    0.794965] x86/fpu: Supporting XSAVE feature 0x200: 'Protection Keys User registers'
+Feb  9 03:27:55 portal01 kernel: [    0.799034] x86/fpu: xstate_offset[2]:  576, xstate_sizes[2]:  256
+Feb  9 03:27:55 portal01 kernel: [    0.802965] x86/fpu: xstate_offset[5]:  832, xstate_sizes[5]:   64
+Feb  9 03:27:55 portal01 kernel: [    0.806964] x86/fpu: xstate_offset[6]:  896, xstate_sizes[6]:  512
+Feb  9 03:27:55 portal01 kernel: [    0.810964] x86/fpu: xstate_offset[7]: 1408, xstate_sizes[7]: 1024
+Feb  9 03:27:55 portal01 kernel: [    0.814964] x86/fpu: xstate_offset[9]: 2432, xstate_sizes[9]:    8
+Feb  9 03:27:55 portal01 kernel: [    0.818964] x86/fpu: Enabled xstate features 0x2e7, context size is 2440 bytes, using 'compacted' format.
+Feb  9 03:27:55 portal01 kernel: [    0.886260] Freeing SMP alternatives memory: 44K
+Feb  9 03:27:55 portal01 kernel: [    0.886967] pid_max: default: 32768 minimum: 301
+Feb  9 03:27:55 portal01 kernel: [    0.891010] LSM: Security Framework initializing
+Feb  9 03:27:55 portal01 kernel: [    0.894986] landlock: Up and running.
+Feb  9 03:27:55 portal01 kernel: [    0.898964] Yama: becoming mindful.
+Feb  9 03:27:55 portal01 kernel: [    0.901979] AppArmor: AppArmor initialized
+Feb  9 03:27:55 portal01 kernel: [    0.903137] Mount-cache hash table entries: 1024 (order: 1, 8192 bytes, linear)
+Feb  9 03:27:55 portal01 kernel: [    0.910972] Mountpoint-cache hash table entries: 1024 (order: 1, 8192 bytes, linear)
+Feb  9 03:27:55 portal01 kernel: [    0.919342] smpboot: CPU0: Intel(R) Xeon(R) Gold 5117 CPU @ 2.00GHz (family: 0x6, model: 0x55, stepping: 0x4)
+Feb  9 03:27:55 portal01 kernel: [    0.924761] Performance Events: Skylake events, core PMU driver.
+Feb  9 03:27:55 portal01 kernel: [    0.926977] core: CPUID marked event: 'cpu cycles' unavailable
+Feb  9 03:27:55 portal01 kernel: [    0.930938] core: CPUID marked event: 'instructions' unavailable
+Feb  9 03:27:55 portal01 kernel: [    0.930974] core: CPUID marked event: 'bus cycles' unavailable
+Feb  9 03:27:55 portal01 kernel: [    0.934863] core: CPUID marked event: 'cache references' unavailable
+Feb  9 03:27:55 portal01 kernel: [    0.934974] core: CPUID marked event: 'cache misses' unavailable
+Feb  9 03:27:55 portal01 kernel: [    0.938985] core: CPUID marked event: 'branch instructions' unavailable
+Feb  9 03:27:55 portal01 kernel: [    0.942974] core: CPUID marked event: 'branch misses' unavailable
+Feb  9 03:27:55 portal01 kernel: [    0.946982] ... version:                1
+Feb  9 03:27:55 portal01 kernel: [    0.949850] ... bit width:              48
+Feb  9 03:27:55 portal01 kernel: [    0.950973] ... generic registers:      4
+Feb  9 03:27:55 portal01 kernel: [    0.953854] ... value mask:             0000ffffffffffff
+Feb  9 03:27:55 portal01 kernel: [    0.954974] ... max period:             000000007fffffff
+Feb  9 03:27:55 portal01 kernel: [    0.958588] ... fixed-purpose events:   0
+Feb  9 03:27:55 portal01 kernel: [    0.958973] ... event mask:             000000000000000f
+Feb  9 03:27:55 portal01 kernel: [    0.962881] signal: max sigframe size: 3632
+Feb  9 03:27:55 portal01 kernel: [    0.963410] rcu: Hierarchical SRCU implementation.
+Feb  9 03:27:55 portal01 kernel: [    0.968367] NMI watchdog: Perf NMI watchdog permanently disabled
+Feb  9 03:27:55 portal01 kernel: [    0.971674] smp: Bringing up secondary CPUs ...
+Feb  9 03:27:55 portal01 kernel: [    0.976472] x86: Booting SMP configuration:
+Feb  9 03:27:55 portal01 kernel: [    0.978978] .... node  #0, CPUs:      #1
+Feb  9 03:27:55 portal01 kernel: [    0.534580] kvm-clock: cpu 1, msr 19c01041, secondary cpu clock
+Feb  9 03:27:55 portal01 kernel: [    0.989029] kvm-guest: setup async PF for cpu 1
+Feb  9 03:27:55 portal01 kernel: [    0.990962] kvm-guest: stealtime: cpu 1, msr 1f534080
+Feb  9 03:27:55 portal01 kernel: [    1.003008] smp: Brought up 1 node, 2 CPUs
+Feb  9 03:27:55 portal01 kernel: [    1.006981] smpboot: Max logical packages: 1
+Feb  9 03:27:55 portal01 kernel: [    1.010532] smpboot: Total of 2 processors activated (7981.24 BogoMIPS)
+Feb  9 03:27:55 portal01 kernel: [    1.012024] devtmpfs: initialized
+Feb  9 03:27:55 portal01 kernel: [    1.015478] x86/mm: Memory block size: 128MB
+Feb  9 03:27:55 portal01 kernel: [    1.019695] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 7645041785100000 ns
+Feb  9 03:27:55 portal01 kernel: [    1.023210] futex hash table entries: 512 (order: 3, 32768 bytes, linear)
+Feb  9 03:27:55 portal01 kernel: [    1.027126] pinctrl core: initialized pinctrl subsystem
+Feb  9 03:27:55 portal01 kernel: [    1.031608] PM: RTC time: 03:27:36, date: 2027-02-09
+Feb  9 03:27:55 portal01 kernel: [    1.035952] NET: Registered PF_NETLINK/PF_ROUTE protocol family
+Feb  9 03:27:55 portal01 kernel: [    1.040186] DMA: preallocated 128 KiB GFP_KERNEL pool for atomic allocations
+Feb  9 03:27:55 portal01 kernel: [    1.043815] DMA: preallocated 128 KiB GFP_KERNEL|GFP_DMA pool for atomic allocations
+Feb  9 03:27:55 portal01 kernel: [    1.048162] DMA: preallocated 128 KiB GFP_KERNEL|GFP_DMA32 pool for atomic allocations
+Feb  9 03:27:55 portal01 kernel: [    1.051030] audit: initializing netlink subsys (disabled)
+Feb  9 03:27:55 portal01 kernel: [    1.055058] audit: type=2000 audit(1796929538.261:1): state=initialized audit_enabled=0 res=1
+Feb  9 03:27:55 portal01 kernel: [    1.055630] thermal_sys: Registered thermal governor 'fair_share'
+Feb  9 03:27:55 portal01 kernel: [    1.058980] thermal_sys: Registered thermal governor 'bang_bang'
+Feb  9 03:27:55 portal01 kernel: [    1.062977] thermal_sys: Registered thermal governor 'step_wise'
+Feb  9 03:27:55 portal01 kernel: [    1.066974] thermal_sys: Registered thermal governor 'user_space'
+Feb  9 03:27:55 portal01 kernel: [    1.070974] thermal_sys: Registered thermal governor 'power_allocator'
+Feb  9 03:27:55 portal01 kernel: [    1.075005] cpuidle: using governor ladder
+Feb  9 03:27:55 portal01 kernel: [    1.081884] cpuidle: using governor menu
+Feb  9 03:27:55 portal01 kernel: [    1.083261] ACPI: bus type PCI registered
+Feb  9 03:27:55 portal01 kernel: [    1.086187] acpiphp: ACPI Hot Plug PCI Controller Driver version: 0.5
+Feb  9 03:27:55 portal01 kernel: [    1.087824] PCI: Using configuration type 1 for base access
+Feb  9 03:27:55 portal01 kernel: [    1.094917] kprobes: kprobe jump-optimization is enabled. All kprobes are optimized if possible.
+Feb  9 03:27:55 portal01 kernel: [    1.095508] HugeTLB registered 1.00 GiB page size, pre-allocated 0 pages
+Feb  9 03:27:55 portal01 kernel: [    1.098980] HugeTLB registered 2.00 MiB page size, pre-allocated 0 pages
+Feb  9 03:27:55 portal01 kernel: [    1.119416] ACPI: Added _OSI(Module Device)
+Feb  9 03:27:55 portal01 kernel: [    1.122989] ACPI: Added _OSI(Processor Device)
+Feb  9 03:27:55 portal01 kernel: [    1.126126] ACPI: Added _OSI(Processor Aggregator Device)
+Feb  9 03:27:55 portal01 kernel: [    1.126981] ACPI: Added _OSI(Linux-Dell-Video)
+Feb  9 03:27:55 portal01 kernel: [    1.130110] ACPI: Added _OSI(Linux-Lenovo-NV-HDMI-Audio)
+Feb  9 03:27:55 portal01 kernel: [    1.130976] ACPI: Added _OSI(Linux-HPI-Hybrid-Graphics)
+Feb  9 03:27:55 portal01 kernel: [    1.136773] ACPI: 1 ACPI AML tables successfully acquired and loaded
+Feb  9 03:27:55 portal01 kernel: [    1.141540] ACPI: Interpreter enabled
+Feb  9 03:27:55 portal01 kernel: [    1.143022] ACPI: PM: (supports S0 S3 S4 S5)
+Feb  9 03:27:55 portal01 kernel: [    1.146086] ACPI: Using IOAPIC for interrupt routing
+Feb  9 03:27:55 portal01 kernel: [    1.147002] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+Feb  9 03:27:55 portal01 kernel: [    1.150974] PCI: Using E820 reservations for host bridge windows
+Feb  9 03:27:55 portal01 kernel: [    1.155226] ACPI: Enabled 2 GPEs in block 00 to 0F
+Feb  9 03:27:55 portal01 kernel: [    1.165509] ACPI: PCI Root Bridge [PCI0] (domain 0000 [bus 00-ff])
+Feb  9 03:27:55 portal01 kernel: [    1.166989] acpi PNP0A03:00: _OSC: OS supports [ASPM ClockPM Segments MSI EDR HPX-Type3]
+Feb  9 03:27:55 portal01 kernel: [    1.170998] acpi PNP0A03:00: fail to add MMCONFIG information, can't access extended PCI configuration space under this bridge.
+Feb  9 03:27:55 portal01 kernel: [    1.175695] acpiphp: Slot [3] registered
+Feb  9 03:27:55 portal01 kernel: [    1.179039] acpiphp: Slot [4] registered
+Feb  9 03:27:55 portal01 kernel: [    1.182013] acpiphp: Slot [5] registered
+Feb  9 03:27:55 portal01 kernel: [    1.183181] acpiphp: Slot [6] registered
+Feb  9 03:27:55 portal01 kernel: [    1.187056] acpiphp: Slot [7] registered
+Feb  9 03:27:55 portal01 kernel: [    1.191056] acpiphp: Slot [8] registered
+Feb  9 03:27:55 portal01 kernel: [    1.195067] acpiphp: Slot [9] registered
+Feb  9 03:27:55 portal01 kernel: [    1.199055] acpiphp: Slot [10] registered
+Feb  9 03:27:55 portal01 kernel: [    1.203053] acpiphp: Slot [11] registered
+Feb  9 03:27:55 portal01 kernel: [    1.207055] acpiphp: Slot [12] registered
+Feb  9 03:27:55 portal01 kernel: [    1.211158] acpiphp: Slot [13] registered
+Feb  9 03:27:55 portal01 kernel: [    1.215053] acpiphp: Slot [14] registered
+Feb  9 03:27:55 portal01 kernel: [    1.219053] acpiphp: Slot [15] registered
+Feb  9 03:27:55 portal01 kernel: [    1.223050] acpiphp: Slot [16] registered
+Feb  9 03:27:55 portal01 kernel: [    1.227055] acpiphp: Slot [17] registered
+Feb  9 03:27:55 portal01 kernel: [    1.231060] acpiphp: Slot [18] registered
+Feb  9 03:27:55 portal01 kernel: [    1.235134] acpiphp: Slot [19] registered
+Feb  9 03:27:55 portal01 kernel: [    1.239052] acpiphp: Slot [20] registered
+Feb  9 03:27:55 portal01 kernel: [    1.243049] acpiphp: Slot [21] registered
+Feb  9 03:27:55 portal01 kernel: [    1.247047] acpiphp: Slot [22] registered
+Feb  9 03:27:55 portal01 kernel: [    1.251047] acpiphp: Slot [23] registered
+Feb  9 03:27:55 portal01 kernel: [    1.255139] acpiphp: Slot [24] registered
+Feb  9 03:27:55 portal01 kernel: [    1.259094] acpiphp: Slot [25] registered
+Feb  9 03:27:55 portal01 kernel: [    1.263047] acpiphp: Slot [26] registered
+Feb  9 03:27:55 portal01 kernel: [    1.267046] acpiphp: Slot [27] registered
+Feb  9 03:27:55 portal01 kernel: [    1.271045] acpiphp: Slot [28] registered
+Feb  9 03:27:55 portal01 kernel: [    1.275045] acpiphp: Slot [29] registered
+Feb  9 03:27:55 portal01 kernel: [    1.279045] acpiphp: Slot [30] registered
+Feb  9 03:27:55 portal01 kernel: [    1.283045] acpiphp: Slot [31] registered
+Feb  9 03:27:55 portal01 kernel: [    1.287042] PCI host bridge to bus 0000:00
+Feb  9 03:27:55 portal01 kernel: [    1.290982] pci_bus 0000:00: root bus resource [io  0x0000-0x0cf7 window]
+Feb  9 03:27:55 portal01 kernel: [    1.294980] pci_bus 0000:00: root bus resource [io  0x0d00-0xffff window]
+Feb  9 03:27:55 portal01 kernel: [    1.298981] pci_bus 0000:00: root bus resource [mem 0x000a0000-0x000bffff window]
+Feb  9 03:27:55 portal01 kernel: [    1.302981] pci_bus 0000:00: root bus resource [mem 0x20000000-0xfebfffff window]
+Feb  9 03:27:55 portal01 kernel: [    1.306981] pci_bus 0000:00: root bus resource [mem 0x100000000-0x17fffffff window]
+Feb  9 03:27:55 portal01 kernel: [    1.310982] pci_bus 0000:00: root bus resource [bus 00-ff]
+Feb  9 03:27:55 portal01 kernel: [    1.315401] pci 0000:00:00.0: [8086:1237] type 00 class 0x060000
+Feb  9 03:27:55 portal01 kernel: [    1.325710] pci 0000:00:01.0: [8086:7000] type 00 class 0x060100
+Feb  9 03:27:55 portal01 kernel: [    1.329553] pci 0000:00:01.1: [8086:7010] type 00 class 0x010180
+Feb  9 03:27:55 portal01 kernel: [    1.333620] pci 0000:00:01.1: reg 0x20: [io  0xc0a0-0xc0af]
+Feb  9 03:27:55 portal01 kernel: [    1.335167] pci 0000:00:01.1: legacy IDE quirk: reg 0x10: [io  0x01f0-0x01f7]
+Feb  9 03:27:55 portal01 kernel: [    1.338982] pci 0000:00:01.1: legacy IDE quirk: reg 0x14: [io  0x03f6]
+Feb  9 03:27:55 portal01 kernel: [    1.342983] pci 0000:00:01.1: legacy IDE quirk: reg 0x18: [io  0x0170-0x0177]
+Feb  9 03:27:55 portal01 kernel: [    1.346986] pci 0000:00:01.1: legacy IDE quirk: reg 0x1c: [io  0x0376]
+Feb  9 03:27:55 portal01 kernel: [    1.351926] pci 0000:00:01.3: [8086:7113] type 00 class 0x068000
+Feb  9 03:27:55 portal01 kernel: [    1.356801] pci 0000:00:01.3: quirk: [io  0x0600-0x063f] claimed by PIIX4 ACPI
+Feb  9 03:27:55 portal01 kernel: [    1.359022] pci 0000:00:01.3: quirk: [io  0x0700-0x070f] claimed by PIIX4 SMB
+Feb  9 03:27:55 portal01 kernel: [    1.367107] pci 0000:00:02.0: [1234:1111] type 00 class 0x030000
+Feb  9 03:27:55 portal01 kernel: [    1.380251] pci 0000:00:02.0: reg 0x10: [mem 0xfd000000-0xfdffffff pref]
+Feb  9 03:27:55 portal01 kernel: [    1.383060] pci 0000:00:02.0: reg 0x18: [mem 0xfeb90000-0xfeb90fff]
+Feb  9 03:27:55 portal01 kernel: [    1.387075] pci 0000:00:02.0: reg 0x30: [mem 0xfeb80000-0xfeb8ffff pref]
+Feb  9 03:27:55 portal01 kernel: [    1.392841] pci 0000:00:02.0: Video device with shadowed ROM at [mem 0x000c0000-0x000dffff]
+Feb  9 03:27:55 portal01 kernel: [    1.404385] pci 0000:00:03.0: [1af4:1000] type 00 class 0x020000
+Feb  9 03:27:55 portal01 kernel: [    1.409814] pci 0000:00:03.0: reg 0x10: [io  0xc080-0xc09f]
+Feb  9 03:27:55 portal01 kernel: [    1.411008] pci 0000:00:03.0: reg 0x14: [mem 0xfeb91000-0xfeb91fff]
+Feb  9 03:27:55 portal01 kernel: [    1.415079] pci 0000:00:03.0: reg 0x20: [mem 0xfe000000-0xfe003fff 64bit pref]
+Feb  9 03:27:55 portal01 kernel: [    1.419005] pci 0000:00:03.0: reg 0x30: [mem 0xfeb00000-0xfeb7ffff pref]
+Feb  9 03:27:55 portal01 kernel: [    1.428501] pci 0000:00:04.0: [1af4:1001] type 00 class 0x010000
+Feb  9 03:27:55 portal01 kernel: [    1.433471] pci 0000:00:04.0: reg 0x10: [io  0xc000-0xc07f]
+Feb  9 03:27:55 portal01 kernel: [    1.435005] pci 0000:00:04.0: reg 0x14: [mem 0xfeb92000-0xfeb92fff]
+Feb  9 03:27:55 portal01 kernel: [    1.439075] pci 0000:00:04.0: reg 0x20: [mem 0xfe004000-0xfe007fff 64bit pref]
+Feb  9 03:27:55 portal01 kernel: [    1.507816] ACPI: PCI: Interrupt link LNKA configured for IRQ 10
+Feb  9 03:27:55 portal01 kernel: [    1.511501] ACPI: PCI: Interrupt link LNKB configured for IRQ 10
+Feb  9 03:27:55 portal01 kernel: [    1.515279] ACPI: PCI: Interrupt link LNKC configured for IRQ 11
+Feb  9 03:27:55 portal01 kernel: [    1.519257] ACPI: PCI: Interrupt link LNKD configured for IRQ 11
+Feb  9 03:27:55 portal01 kernel: [    1.523134] ACPI: PCI: Interrupt link LNKS configured for IRQ 9
+Feb  9 03:27:55 portal01 kernel: [    1.535214] iommu: Default domain type: Translated 
+Feb  9 03:27:55 portal01 kernel: [    1.538986] iommu: DMA domain TLB invalidation policy: lazy mode 
+Feb  9 03:27:55 portal01 kernel: [    1.546672] SCSI subsystem initialized
+Feb  9 03:27:55 portal01 kernel: [    1.552745] libata version 3.00 loaded.
+Feb  9 03:27:55 portal01 kernel: [    1.555926] pci 0000:00:02.0: vgaarb: setting as boot VGA device
+Feb  9 03:27:55 portal01 kernel: [    1.558962] pci 0000:00:02.0: vgaarb: VGA device added: decodes=io+mem,owns=io+mem,locks=none
+Feb  9 03:27:55 portal01 kernel: [    1.558980] pci 0000:00:02.0: vgaarb: bridge control possible
+Feb  9 03:27:55 portal01 kernel: [    1.562935] vgaarb: loaded
+Feb  9 03:27:55 portal01 kernel: [    1.563538] ACPI: bus type USB registered
+Feb  9 03:27:55 portal01 kernel: [    1.566619] usbcore: registered new interface driver usbfs
+Feb  9 03:27:55 portal01 kernel: [    1.567084] usbcore: registered new interface driver hub
+Feb  9 03:27:55 portal01 kernel: [    1.570771] usbcore: registered new device driver usb
+Feb  9 03:27:55 portal01 kernel: [    1.571168] pps_core: LinuxPPS API ver. 1 registered
+Feb  9 03:27:55 portal01 kernel: [    1.574635] pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
+Feb  9 03:27:55 portal01 kernel: [    1.574998] PTP clock support registered
+Feb  9 03:27:55 portal01 kernel: [    1.577947] EDAC MC: Ver: 3.0.0
+Feb  9 03:27:55 portal01 kernel: [    1.591377] NetLabel: Initializing
+Feb  9 03:27:55 portal01 kernel: [    1.594359] NetLabel:  domain hash size = 128
+Feb  9 03:27:55 portal01 kernel: [    1.598976] NetLabel:  protocols = UNLABELED CIPSOv4 CALIPSO
+Feb  9 03:27:55 portal01 kernel: [    1.603207] NetLabel:  unlabeled traffic allowed by default
+Feb  9 03:27:55 portal01 kernel: [    1.607672] PCI: Using ACPI for IRQ routing
+Feb  9 03:27:55 portal01 kernel: [    1.611004] PCI: pci_cache_line_size set to 64 bytes
+Feb  9 03:27:55 portal01 kernel: [    1.611472] e820: reserve RAM buffer [mem 0x0009fc00-0x0009ffff]
+Feb  9 03:27:55 portal01 kernel: [    1.611536] e820: reserve RAM buffer [mem 0x1ffdd000-0x1fffffff]
+Feb  9 03:27:55 portal01 kernel: [    1.617840] hpet0: at MMIO 0xfed00000, IRQs 2, 8, 0
+Feb  9 03:27:55 portal01 kernel: [    1.618981] hpet0: 3 comparators, 64-bit 100.000000 MHz counter
+Feb  9 03:27:55 portal01 kernel: [    1.627587] clocksource: Switched to clocksource kvm-clock
+Feb  9 03:27:55 portal01 kernel: [    1.753637] VFS: Disk quotas dquot_6.6.0
+Feb  9 03:27:55 portal01 kernel: [    1.758196] VFS: Dquot-cache hash table entries: 512 (order 0, 4096 bytes)
+Feb  9 03:27:55 portal01 kernel: [    1.766146] AppArmor: AppArmor Filesystem Enabled
+Feb  9 03:27:55 portal01 kernel: [    1.769727] pnp: PnP ACPI init
+Feb  9 03:27:55 portal01 kernel: [    1.772886] pnp 00:02: [dma 2]
+Feb  9 03:27:55 portal01 kernel: [    1.773584] pnp: PnP ACPI: found 6 devices
+Feb  9 03:27:55 portal01 kernel: [    1.793332] clocksource: acpi_pm: mask: 0xffffff max_cycles: 0xffffff, max_idle_ns: 2085701024 ns
+Feb  9 03:27:55 portal01 kernel: [    1.799988] NET: Registered PF_INET protocol family
+Feb  9 03:27:55 portal01 kernel: [    1.804103] IP idents hash table entries: 8192 (order: 4, 65536 bytes, linear)
+Feb  9 03:27:55 portal01 kernel: [    1.825484] tcp_listen_portaddr_hash hash table entries: 256 (order: 0, 4096 bytes, linear)
+Feb  9 03:27:55 portal01 kernel: [    1.836477] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
+Feb  9 03:27:55 portal01 kernel: [    1.842128] TCP established hash table entries: 4096 (order: 3, 32768 bytes, linear)
+Feb  9 03:27:55 portal01 kernel: [    1.847877] TCP bind hash table entries: 4096 (order: 4, 65536 bytes, linear)
+Feb  9 03:27:55 portal01 kernel: [    1.852790] TCP: Hash tables configured (established 4096 bind 4096)
+Feb  9 03:27:55 portal01 kernel: [    1.858123] MPTCP token hash table entries: 512 (order: 2, 12288 bytes, linear)
+Feb  9 03:27:55 portal01 kernel: [    1.863356] UDP hash table entries: 256 (order: 1, 8192 bytes, linear)
+Feb  9 03:27:55 portal01 kernel: [    1.867938] UDP-Lite hash table entries: 256 (order: 1, 8192 bytes, linear)
+Feb  9 03:27:55 portal01 kernel: [    1.872949] NET: Registered PF_UNIX/PF_LOCAL protocol family
+Feb  9 03:27:55 portal01 kernel: [    1.877088] NET: Registered PF_XDP protocol family
+Feb  9 03:27:55 portal01 kernel: [    1.880655] pci_bus 0000:00: resource 4 [io  0x0000-0x0cf7 window]
+Feb  9 03:27:55 portal01 kernel: [    1.884936] pci_bus 0000:00: resource 5 [io  0x0d00-0xffff window]
+Feb  9 03:27:55 portal01 kernel: [    1.889168] pci_bus 0000:00: resource 6 [mem 0x000a0000-0x000bffff window]
+Feb  9 03:27:55 portal01 kernel: [    1.893828] pci_bus 0000:00: resource 7 [mem 0x20000000-0xfebfffff window]
+Feb  9 03:27:55 portal01 kernel: [    1.898532] pci_bus 0000:00: resource 8 [mem 0x100000000-0x17fffffff window]
+Feb  9 03:27:55 portal01 kernel: [    1.903475] pci 0000:00:01.0: PIIX3: Enabling Passive Release
+Feb  9 03:27:55 portal01 kernel: [    1.907548] pci 0000:00:00.0: Limiting direct PCI/PCI transfers
+Feb  9 03:27:55 portal01 kernel: [    1.911701] pci 0000:00:01.0: Activating ISA DMA hang workarounds
+Feb  9 03:27:55 portal01 kernel: [    1.916068] PCI: CLS 0 bytes, default 64
+Feb  9 03:27:55 portal01 kernel: [    1.919544] clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x3985c314e25, max_idle_ns: 881590612270 ns
+Feb  9 03:27:55 portal01 kernel: [    1.920528] Trying to unpack rootfs image as initramfs...
+Feb  9 03:27:55 portal01 kernel: [    1.935155] Initialise system trusted keyrings
+Feb  9 03:27:55 portal01 kernel: [    1.938722] Key type blacklist registered
+Feb  9 03:27:55 portal01 kernel: [    1.941877] workingset: timestamp_bits=36 max_order=17 bucket_order=0
+Feb  9 03:27:55 portal01 kernel: [    1.951046] zbud: loaded
+Feb  9 03:27:55 portal01 kernel: [    1.954959] squashfs: version 4.0 (2009/01/31) Phillip Lougher
+Feb  9 03:27:55 portal01 kernel: [    1.959685] fuse: init (API version 7.34)
+Feb  9 03:27:55 portal01 kernel: [    1.963969] integrity: Platform Keyring initialized
+Feb  9 03:27:55 portal01 kernel: [    1.977839] Key type asymmetric registered
+Feb  9 03:27:55 portal01 kernel: [    1.980977] Asymmetric key parser 'x509' registered
+Feb  9 03:27:55 portal01 kernel: [    1.984875] Block layer SCSI generic (bsg) driver version 0.4 loaded (major 243)
+Feb  9 03:27:55 portal01 kernel: [    1.990392] io scheduler mq-deadline registered
+Feb  9 03:27:55 portal01 kernel: [    1.995073] shpchp: Standard Hot Plug PCI Controller Driver version: 0.4
+Feb  9 03:27:55 portal01 kernel: [    2.000657] input: Power Button as /devices/LNXSYSTM:00/LNXPWRBN:00/input/input0
+Feb  9 03:27:55 portal01 kernel: [    2.006017] ACPI: button: Power Button [PWRF]
+Feb  9 03:27:55 portal01 kernel: [    2.063065] ACPI: \_SB_.LNKC: Enabled at IRQ 11
+Feb  9 03:27:55 portal01 kernel: [    2.130016] ACPI: \_SB_.LNKD: Enabled at IRQ 10
+Feb  9 03:27:55 portal01 kernel: [    2.136925] Serial: 8250/16550 driver, 32 ports, IRQ sharing enabled
+Feb  9 03:27:55 portal01 kernel: [    2.176604] 00:04: ttyS0 at I/O 0x3f8 (irq = 4, base_baud = 115200) is a 16550A
+Feb  9 03:27:55 portal01 kernel: [    2.187050] Linux agpgart interface v0.103
+Feb  9 03:27:55 portal01 kernel: [    2.202715] loop: module loaded
+Feb  9 03:27:55 portal01 kernel: [    2.205808] ata_piix 0000:00:01.1: version 2.13
+Feb  9 03:27:55 portal01 kernel: [    2.209547] scsi host0: ata_piix
+Feb  9 03:27:55 portal01 kernel: [    2.212795] scsi host1: ata_piix
+Feb  9 03:27:55 portal01 kernel: [    2.215513] ata1: PATA max MWDMA2 cmd 0x1f0 ctl 0x3f6 bmdma 0xc0a0 irq 14
+Feb  9 03:27:55 portal01 kernel: [    2.220216] ata2: PATA max MWDMA2 cmd 0x170 ctl 0x376 bmdma 0xc0a8 irq 15
+Feb  9 03:27:55 portal01 kernel: [    2.225455] tun: Universal TUN/TAP device driver, 1.6
+Feb  9 03:27:55 portal01 kernel: [    2.229366] PPP generic driver version 2.4.2
+Feb  9 03:27:55 portal01 kernel: [    2.232726] VFIO - User Level meta-driver version: 0.3
+Feb  9 03:27:55 portal01 kernel: [    2.236960] ehci_hcd: USB 2.0 'Enhanced' Host Controller (EHCI) Driver
+Feb  9 03:27:55 portal01 kernel: [    2.241660] ehci-pci: EHCI PCI platform driver
+Feb  9 03:27:55 portal01 kernel: [    2.245050] ehci-platform: EHCI generic platform driver
+Feb  9 03:27:55 portal01 kernel: [    2.248796] ohci_hcd: USB 1.1 'Open' Host Controller (OHCI) Driver
+Feb  9 03:27:55 portal01 kernel: [    2.253068] ohci-pci: OHCI PCI platform driver
+Feb  9 03:27:55 portal01 kernel: [    2.256357] ohci-platform: OHCI generic platform driver
+Feb  9 03:27:55 portal01 kernel: [    2.260327] uhci_hcd: USB Universal Host Controller Interface driver
+Feb  9 03:27:55 portal01 kernel: [    2.265152] i8042: PNP: PS/2 Controller [PNP0303:KBD,PNP0f13:MOU] at 0x60,0x64 irq 1,12
+Feb  9 03:27:55 portal01 kernel: [    2.273324] serio: i8042 KBD port at 0x60,0x64 irq 1
+Feb  9 03:27:55 portal01 kernel: [    2.276935] serio: i8042 AUX port at 0x60,0x64 irq 12
+Feb  9 03:27:55 portal01 kernel: [    2.280959] mousedev: PS/2 mouse device common for all mice
+Feb  9 03:27:55 portal01 kernel: [    2.286020] input: AT Translated Set 2 keyboard as /devices/platform/i8042/serio0/input/input1
+Feb  9 03:27:55 portal01 kernel: [    2.292144] rtc_cmos 00:05: RTC can wake from S4
+Feb  9 03:27:55 portal01 kernel: [    2.298004] rtc_cmos 00:05: registered as rtc0
+Feb  9 03:27:55 portal01 kernel: [    2.301562] rtc_cmos 00:05: setting system clock to 2027-02-09T03:27:37 UTC (1802143657)
+Feb  9 03:27:55 portal01 kernel: [    2.307385] rtc_cmos 00:05: alarms up to one day, y3k, 242 bytes nvram, hpet irqs
+Feb  9 03:27:55 portal01 kernel: [    2.312666] i2c_dev: i2c /dev entries driver
+Feb  9 03:27:55 portal01 kernel: [    2.315982] device-mapper: core: CONFIG_IMA_DISABLE_HTABLE is disabled. Duplicate IMA measurements will not be recorded in the IMA log.
+Feb  9 03:27:55 portal01 kernel: [    2.324239] device-mapper: uevent: version 1.0.3
+Feb  9 03:27:55 portal01 kernel: [    2.327831] device-mapper: ioctl: 4.45.0-ioctl (2021-03-22) initialised: dm-devel@redhat.com
+Feb  9 03:27:55 portal01 kernel: [    2.333743] intel_pstate: CPU model not supported
+Feb  9 03:27:55 portal01 kernel: [    2.337480] ledtrig-cpu: registered to indicate activity on CPUs
+Feb  9 03:27:55 portal01 kernel: [    2.342012] drop_monitor: Initializing network drop monitor service
+Feb  9 03:27:55 portal01 kernel: [    2.346808] NET: Registered PF_INET6 protocol family
+Feb  9 03:27:55 portal01 kernel: [    2.395718] ata2.00: ATAPI: QEMU DVD-ROM, 2.5+, max UDMA/100
+Feb  9 03:27:55 portal01 kernel: [    2.406449] scsi 1:0:0:0: CD-ROM            QEMU     QEMU DVD-ROM     2.5+ PQ: 0 ANSI: 5
+Feb  9 03:27:55 portal01 kernel: [    2.448747] sr 1:0:0:0: [sr0] scsi3-mmc drive: 4x/4x cd/rw xa/form2 tray
+Feb  9 03:27:55 portal01 kernel: [    2.600775] cdrom: Uniform CD-ROM driver Revision: 3.20
+Feb  9 03:27:55 portal01 kernel: [    2.637872] sr 1:0:0:0: Attached scsi CD-ROM sr0
+Feb  9 03:27:55 portal01 kernel: [    2.639491] sr 1:0:0:0: Attached scsi generic sg0 type 5
+Feb  9 03:27:55 portal01 kernel: [    2.743646] Freeing initrd memory: 33008K
+Feb  9 03:27:55 portal01 kernel: [    2.785061] Segment Routing with IPv6
+Feb  9 03:27:55 portal01 kernel: [    2.788040] In-situ OAM (IOAM) with IPv6
+Feb  9 03:27:55 portal01 kernel: [    2.791027] NET: Registered PF_PACKET protocol family
+Feb  9 03:27:55 portal01 kernel: [    2.795282] Key type dns_resolver registered
+Feb  9 03:27:55 portal01 kernel: [    2.799944] No MBM correction factor available
+Feb  9 03:27:55 portal01 kernel: [    2.803363] IPI shorthand broadcast: enabled
+Feb  9 03:27:55 portal01 kernel: [    2.806452] sched_clock: Marking stable (2272608013, 530580810)->(3102157313, -298968490)
+Feb  9 03:27:55 portal01 kernel: [    2.813127] registered taskstats version 1
+Feb  9 03:27:55 portal01 kernel: [    2.816946] Loading compiled-in X.509 certificates
+Feb  9 03:27:55 portal01 kernel: [    2.823994] Loaded X.509 cert 'Build time autogenerated kernel key: 5a22693ea1049f27b93027172bbea69c22722504'
+Feb  9 03:27:55 portal01 kernel: [    2.837348] Loaded X.509 cert 'Canonical Ltd. Live Patch Signing 2025 Kmod: d541cef61dc7e793b7eb7e899970a2eef0b5dc8c'
+Feb  9 03:27:55 portal01 kernel: [    2.845732] Loaded X.509 cert 'Canonical Ltd. Live Patch Signing: 14df34d1a87cf37625abec039ef2bf521249b969'
+Feb  9 03:27:55 portal01 kernel: [    2.853117] Loaded X.509 cert 'Canonical Ltd. Kernel Module Signing 2025 Kmod: 4627603d2357a2a3f81006370894c221175893e9'
+Feb  9 03:27:55 portal01 kernel: [    2.861095] Loaded X.509 cert 'Canonical Ltd. Kernel Module Signing: 88f752e560a1e0737e31163a466ad7b70a850c19'
+Feb  9 03:27:55 portal01 kernel: [    2.867916] blacklist: Loading compiled-in revocation X.509 certificates
+Feb  9 03:27:55 portal01 kernel: [    2.872534] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing: 61482aa2830d0ab2ad5af10b7250da9033ddcef0'
+Feb  9 03:27:55 portal01 systemd-fsck[369]: cloudimg-rootfs: clean, 74242/274176 files, 515738/548091 blocks
+Feb  9 03:27:55 portal01 systemd[1]: Mounted Huge Pages File System.
+Feb  9 03:27:55 portal01 systemd[1]: Mounted POSIX Message Queue File System.
+Feb  9 03:27:55 portal01 systemd[1]: Mounted Kernel Debug File System.
+Feb  9 03:27:55 portal01 systemd[1]: Mounted Kernel Trace File System.
+Feb  9 03:27:55 portal01 systemd[1]: Finished Set the console keyboard layout.
+Feb  9 03:27:55 portal01 systemd[1]: Finished Create List of Static Device Nodes.
+Feb  9 03:27:55 portal01 systemd[1]: Finished Monitoring of LVM2 mirrors, snapshots etc. using dmeventd or progress polling.
+Feb  9 03:27:55 portal01 systemd[1]: modprobe@configfs.service: Deactivated successfully.
+Feb  9 03:27:55 portal01 systemd[1]: Finished Load Kernel Module configfs.
+Feb  9 03:27:55 portal01 systemd[1]: modprobe@drm.service: Deactivated successfully.
+Feb  9 03:27:55 portal01 systemd[1]: Finished Load Kernel Module drm.
+Feb  9 03:27:55 portal01 systemd[1]: modprobe@efi_pstore.service: Deactivated successfully.
+Feb  9 03:27:55 portal01 systemd[1]: Finished Load Kernel Module efi_pstore.
+Feb  9 03:27:55 portal01 systemd[1]: modprobe@fuse.service: Deactivated successfully.
+Feb  9 03:27:55 portal01 systemd[1]: Finished Load Kernel Module fuse.
+Feb  9 03:27:55 portal01 systemd[1]: Finished File System Check on Root Device.
+Feb  9 03:27:55 portal01 systemd[1]: Finished Load Kernel Modules.
+Feb  9 03:27:55 portal01 systemd[1]: Finished Generate network units from Kernel command line.
+Feb  9 03:27:55 portal01 systemd[1]: Mounting FUSE Control File System...
+Feb  9 03:27:55 portal01 systemd[1]: Mounting Kernel Configuration File System...
+Feb  9 03:27:55 portal01 systemd[1]: Started File System Check Daemon to report status.
+Feb  9 03:27:55 portal01 systemd[1]: Starting Remount Root and Kernel File Systems...
+Feb  9 03:27:55 portal01 systemd[1]: Starting Apply Kernel Variables...
+Feb  9 03:27:55 portal01 systemd[1]: Mounted FUSE Control File System.
+Feb  9 03:27:55 portal01 systemd[1]: Mounted Kernel Configuration File System.
+Feb  9 03:27:55 portal01 systemd[1]: Finished Remount Root and Kernel File Systems.
+Feb  9 03:27:55 portal01 systemd[1]: Starting Device-Mapper Multipath Device Controller...
+Feb  9 03:27:55 portal01 systemd[1]: Starting Flush Journal to Persistent Storage...
+Feb  9 03:27:55 portal01 systemd[1]: Condition check resulted in Platform Persistent Storage Archival being skipped.
+Feb  9 03:27:55 portal01 systemd[1]: Starting Load/Save Random Seed...
+Feb  9 03:27:55 portal01 systemd[1]: Starting Create System Users...
+Feb  9 03:27:55 portal01 systemd[1]: Finished Apply Kernel Variables.
+Feb  9 03:27:55 portal01 systemd[1]: Finished Load/Save Random Seed.
+Feb  9 03:27:55 portal01 systemd[1]: Finished Flush Journal to Persistent Storage.
+Feb  9 03:27:55 portal01 systemd[1]: Finished Create System Users.
+Feb  9 03:27:55 portal01 systemd[1]: Condition check resulted in First Boot Complete being skipped.
+Feb  9 03:27:55 portal01 systemd[1]: Starting Create Static Device Nodes in /dev...
+Feb  9 03:27:55 portal01 systemd[1]: Finished Coldplug All udev Devices.
+Feb  9 03:27:55 portal01 systemd[1]: Finished Create Static Device Nodes in /dev.
+Feb  9 03:27:55 portal01 systemd[1]: Starting Rule-based Manager for Device Events and Files...
+Feb  9 03:27:55 portal01 multipathd[390]: --------start up--------
+Feb  9 03:27:55 portal01 multipathd[390]: read /etc/multipath.conf
+Feb  9 03:27:55 portal01 multipathd[390]: path checkers start up
+Feb  9 03:27:55 portal01 systemd[1]: Started Device-Mapper Multipath Device Controller.
+Feb  9 03:27:55 portal01 systemd[1]: Reached target Preparation for Local File Systems.
+Feb  9 03:27:55 portal01 systemd[1]: Mounting Mount unit for core22, revision 2437...
+Feb  9 03:27:55 portal01 systemd[1]: Mounting Mount unit for lxd, revision 40575...
+Feb  9 03:27:55 portal01 systemd[1]: Mounting Mount unit for snapd, revision 27710...
+Feb  9 03:27:55 portal01 systemd[1]: Mounted Mount unit for core22, revision 2437.
+Feb  9 03:27:55 portal01 systemd[1]: Mounted Mount unit for lxd, revision 40575.
+Feb  9 03:27:55 portal01 systemd[1]: Mounted Mount unit for snapd, revision 27710.
+Feb  9 03:27:55 portal01 systemd[1]: Reached target Mounted snaps.
+Feb  9 03:27:55 portal01 systemd[1]: Started Rule-based Manager for Device Events and Files.
+Feb  9 03:27:55 portal01 systemd[1]: Condition check resulted in Show Plymouth Boot Screen being skipped.
+Feb  9 03:27:55 portal01 systemd[1]: Started Dispatch Password Requests to Console Directory Watch.
+Feb  9 03:27:55 portal01 systemd[1]: Condition check resulted in Forward Password Requests to Plymouth Directory Watch being skipped.
+Feb  9 03:27:55 portal01 systemd[1]: Reached target Local Encrypted Volumes.
+Feb  9 03:27:55 portal01 systemd-udevd[410]: Using default interface naming scheme 'v249'.
+Feb  9 03:27:55 portal01 systemd[1]: Found device /dev/ttyS0.
+Feb  9 03:27:55 portal01 systemd[1]: Listening on Load/Save RF Kill Switch Status /dev/rfkill Watch.
+Feb  9 03:27:55 portal01 systemd[1]: Found device /dev/disk/by-label/UEFI.
+Feb  9 03:27:55 portal01 systemd[1]: Starting File System Check on /dev/disk/by-label/UEFI...
+Feb  9 03:27:55 portal01 systemd-fsck[445]: fsck.fat 4.2 (2021-01-31)
+Feb  9 03:27:55 portal01 systemd-fsck[445]: /dev/vda15: 12 files, 12387/213663 clusters
+Feb  9 03:27:55 portal01 systemd[1]: Finished File System Check on /dev/disk/by-label/UEFI.
+Feb  9 03:27:55 portal01 systemd[1]: Mounting /boot/efi...
+Feb  9 03:27:55 portal01 systemd[1]: Mounted /boot/efi.
+Feb  9 03:27:55 portal01 systemd[1]: Reached target Local File Systems.
+Feb  9 03:27:55 portal01 systemd[1]: Starting Load AppArmor profiles...
+Feb  9 03:27:55 portal01 systemd[1]: Starting Set console font and keymap...
+Feb  9 03:27:55 portal01 systemd[1]: Starting Create final runtime dir for shutdown pivot root...
+Feb  9 03:27:55 portal01 systemd[1]: Starting Tell Plymouth To Write Out Runtime Data...
+Feb  9 03:27:55 portal01 apparmor.systemd[456]: Restarting AppArmor
+Feb  9 03:27:55 portal01 apparmor.systemd[456]: Reloading AppArmor profiles
+Feb  9 03:27:55 portal01 systemd[1]: Starting Set Up Additional Binary Formats...
+Feb  9 03:27:55 portal01 systemd[1]: Condition check resulted in Store a System Token in an EFI Variable being skipped.
+Feb  9 03:27:55 portal01 systemd[1]: Condition check resulted in Commit a transient machine-id on disk being skipped.
+Feb  9 03:27:55 portal01 systemd[1]: Starting Create Volatile Files and Directories...
+Feb  9 03:27:55 portal01 systemd[1]: Starting Uncomplicated firewall...
+Feb  9 03:27:55 portal01 systemd[1]: Finished Set console font and keymap.
+Feb  9 03:27:55 portal01 systemd[1]: Finished Create final runtime dir for shutdown pivot root.
+Feb  9 03:27:55 portal01 systemd[1]: Finished Tell Plymouth To Write Out Runtime Data.
+Feb  9 03:27:55 portal01 systemd[1]: Finished Create Volatile Files and Directories.
+Feb  9 03:27:55 portal01 systemd[1]: Finished Uncomplicated firewall.
+Feb  9 03:27:55 portal01 systemd[1]: proc-sys-fs-binfmt_misc.automount: Got automount request for /proc/sys/fs/binfmt_misc, triggered by 467 (systemd-binfmt)
+Feb  9 03:27:55 portal01 systemd[1]: Reached target Preparation for Network.
+Feb  9 03:27:55 portal01 systemd[1]: Mounting Arbitrary Executable File Formats File System...
+Feb  9 03:27:55 portal01 systemd[1]: Starting Network Configuration...
+Feb  9 03:27:55 portal01 systemd[1]: Starting Record System Boot/Shutdown in UTMP...
+Feb  9 03:27:55 portal01 systemd[1]: Mounted Arbitrary Executable File Formats File System.
+Feb  9 03:27:55 portal01 systemd[1]: Finished Set Up Additional Binary Formats.
+Feb  9 03:27:55 portal01 systemd[1]: Finished Record System Boot/Shutdown in UTMP.
+Feb  9 03:27:55 portal01 systemd-networkd[473]: lo: Link UP
+Feb  9 03:27:55 portal01 systemd-networkd[473]: lo: Gained carrier
+Feb  9 03:27:55 portal01 systemd-networkd[473]: Enumeration completed
+Feb  9 03:27:55 portal01 systemd[1]: Started Network Configuration.
+Feb  9 03:27:55 portal01 systemd[1]: Starting Wait for Network to be Configured...
+Feb  9 03:27:55 portal01 systemd-networkd[473]: ens3: Link UP
+Feb  9 03:27:55 portal01 systemd-networkd[473]: ens3: Gained carrier
+Feb  9 03:27:55 portal01 systemd[1]: Starting Network Name Resolution...
+Feb  9 03:27:55 portal01 systemd-networkd[473]: ens3: DHCPv4 address 10.0.2.15/24 via 10.0.2.2
+Feb  9 03:27:55 portal01 systemd-resolved[477]: Positive Trust Anchors:
+Feb  9 03:27:55 portal01 systemd-resolved[477]: . IN DS 20326 8 2 e06d44b80b8f1d39a95c0b0d7c65d08458e880409bbc683457104237c7f8ec8d
+Feb  9 03:27:55 portal01 systemd-resolved[477]: Negative trust anchors: home.arpa 10.in-addr.arpa 16.172.in-addr.arpa 17.172.in-addr.arpa 18.172.in-addr.arpa 19.172.in-addr.arpa 20.172.in-addr.arpa 21.172.in-addr.arpa 22.172.in-addr.arpa 23.172.in-addr.arpa 24.172.in-addr.arpa 25.172.in-addr.arpa 26.172.in-addr.arpa 27.172.in-addr.arpa 28.172.in-addr.arpa 29.172.in-addr.arpa 30.172.in-addr.arpa 31.172.in-addr.arpa 168.192.in-addr.arpa d.f.ip6.arpa corp home internal intranet lan local private test
+Feb  9 03:27:55 portal01 systemd-resolved[477]: Using system hostname 'portal01'.
+Feb  9 03:27:55 portal01 systemd[1]: Started Network Name Resolution.
+Feb  9 03:27:55 portal01 systemd[1]: Reached target Network.
+Feb  9 03:27:55 portal01 systemd[1]: Reached target Host and Network Name Lookups.
+Feb  9 03:27:55 portal01 apparmor.systemd[484]: Skipping profile in /etc/apparmor.d/disable: usr.sbin.rsyslogd
+Feb  9 03:27:55 portal01 systemd[1]: Finished Load AppArmor profiles.
+Feb  9 03:27:55 portal01 systemd[1]: Starting Load AppArmor profiles managed internally by snapd...
+Feb  9 03:27:55 portal01 systemd[1]: Condition check resulted in Authentication service for virtual machines hosted on VMware being skipped.
+Feb  9 03:27:55 portal01 systemd[1]: Condition check resulted in Service for virtual machines hosted on VMware being skipped.
+Feb  9 03:27:55 portal01 snapd-apparmor[485]: main.go:146: Loading profiles [/var/lib/snapd/apparmor/profiles/snap-confine.snapd.27710 /var/lib/snapd/apparmor/profiles/snap-update-ns.lxd /var/lib/snapd/apparmor/profiles/snap.lxd.activate /var/lib/snapd/apparmor/profiles/snap.lxd.benchmark /var/lib/snapd/apparmor/profiles/snap.lxd.buginfo /var/lib/snapd/apparmor/profiles/snap.lxd.check-kernel /var/lib/snapd/apparmor/profiles/snap.lxd.daemon /var/lib/snapd/apparmor/profiles/snap.lxd.hook.configure /var/lib/snapd/apparmor/profiles/snap.lxd.hook.install /var/lib/snapd/apparmor/profiles/snap.lxd.hook.remove /var/lib/snapd/apparmor/profiles/snap.lxd.lxc /var/lib/snapd/apparmor/profiles/snap.lxd.lxc-to-lxd /var/lib/snapd/apparmor/profiles/snap.lxd.lxd /var/lib/snapd/apparmor/profiles/snap.lxd.migrate /var/lib/snapd/apparmor/profiles/snap.lxd.user-daemon]
+Feb  9 03:27:55 portal01 systemd-networkd[473]: ens3: Gained IPv6LL
+Feb  9 03:27:55 portal01 systemd[1]: Finished Wait for Network to be Configured.
+Feb  9 03:27:55 portal01 systemd[1]: Reached target Network is Online.
+Feb  9 03:27:55 portal01 systemd[1]: Condition check resulted in Login to default iSCSI targets being skipped.
+Feb  9 03:27:55 portal01 systemd[1]: Reached target Preparation for Remote File Systems.
+Feb  9 03:27:55 portal01 systemd[1]: Reached target Remote File Systems.
+Feb  9 03:27:55 portal01 systemd[1]: Finished Availability of block devices.
+Feb  9 03:27:55 portal01 systemd[1]: Finished Load AppArmor profiles managed internally by snapd.
+Feb  9 03:27:55 portal01 systemd[1]: Reached target System Initialization.
+Feb  9 03:27:55 portal01 systemd[1]: Condition check resulted in Process error reports when automatic reporting is enabled (file watch) being skipped.
+Feb  9 03:27:55 portal01 systemd[1]: Condition check resulted in Process error reports when automatic reporting is enabled (timer based) being skipped.
+Feb  9 03:27:55 portal01 systemd[1]: Started Daily dpkg database backup timer.
+Feb  9 03:27:55 portal01 systemd[1]: Started Periodic ext4 Online Metadata Check for All Filesystems.
+Feb  9 03:27:55 portal01 systemd[1]: Started Discard unused blocks once a week.
+Feb  9 03:27:55 portal01 systemd[1]: Started Daily rotation of log files.
+Feb  9 03:27:55 portal01 systemd[1]: Started Daily man-db regeneration.
+Feb  9 03:27:55 portal01 systemd[1]: Condition check resulted in Timer to automatically fetch and run repair assertions being skipped.
+Feb  9 03:27:55 portal01 systemd[1]: Started Daily Cleanup of Temporary Directories.
+Feb  9 03:27:55 portal01 systemd[1]: Started Download data for packages that failed at package install time.
+Feb  9 03:27:55 portal01 systemd[1]: Started Check to see whether there is a new version of Ubuntu available.
+Feb  9 03:27:55 portal01 systemd[1]: Reached target Path Units.
+Feb  9 03:27:55 portal01 systemd[1]: Reached target Timer Units.
+Feb  9 03:27:55 portal01 systemd[1]: Condition check resulted in Unix socket for apport crash forwarding being skipped.
+Feb  9 03:27:55 portal01 systemd[1]: Listening on D-Bus System Message Bus Socket.
+Feb  9 03:27:55 portal01 systemd[1]: Listening on Open-iSCSI iscsid Socket.
+Feb  9 03:27:55 portal01 systemd[1]: Listening on UUID daemon activation socket.
+Feb  9 03:27:55 portal01 systemd[1]: Reached target Socket Units.
+Feb  9 03:27:55 portal01 systemd[1]: Reached target Basic System.
+Feb  9 03:27:55 portal01 systemd[1]: Starting LSB: automatic crash report generation...
+Feb  9 03:27:55 portal01 systemd[1]: Started Regular background program processing daemon.
+Feb  9 03:27:55 portal01 systemd[1]: Started D-Bus System Message Bus.
+Feb  9 03:27:55 portal01 cron[508]: (CRON) INFO (pidfile fd = 3)
+Feb  9 03:27:55 portal01 cron[508]: (CRON) INFO (Running @reboot jobs)
+Feb  9 03:27:55 portal01 systemd[1]: Started Save initial kernel messages after boot.
+Feb  9 03:27:55 portal01 dbus-daemon[509]: [system] AppArmor D-Bus mediation is enabled
+Feb  9 03:27:55 portal01 systemd[1]: Starting Remove Stale Online ext4 Metadata Check Snapshots...
+Feb  9 03:27:55 portal01 systemd[1]: Condition check resulted in getty on tty2-tty6 if dbus and logind are not available being skipped.
+Feb  9 03:27:55 portal01 systemd[1]: Starting Record successful boot for GRUB...
+Feb  9 03:27:55 portal01 systemd[1]: Started irqbalance daemon.
+Feb  9 03:27:55 portal01 systemd[1]: Starting Dispatcher daemon for systemd-networkd...
+Feb  9 03:27:55 portal01 systemd[1]: Starting Pollinate to seed the pseudo random number generator...
+Feb  9 03:27:55 portal01 systemd[1]: Started Ridgeline customer portal.
+Feb  9 03:27:55 portal01 systemd[1]: Starting System Logging Service...
+Feb  9 03:27:55 portal01 systemd[1]: Condition check resulted in Secure Boot updates for DB and DBX being skipped.
+Feb  9 03:27:55 portal01 systemd[1]: Condition check resulted in Auto import assertions from block devices being skipped.
+Feb  9 03:27:55 portal01 systemd[1]: Condition check resulted in Automatically repair incorrect owner/permissions on core devices being skipped.
+Feb  9 03:27:55 portal01 systemd[1]: Condition check resulted in Wait for the Ubuntu Core chooser trigger being skipped.
+Feb  9 03:27:55 portal01 systemd[1]: Reached target Preparation for Logins.
+Feb  9 03:27:55 portal01 systemd[1]: Starting User Login Management...
+Feb  9 03:27:55 portal01 systemd[1]: Starting Permit User Sessions...
+Feb  9 03:27:55 portal01 systemd[1]: Condition check resulted in Ubuntu Pro reboot cmds being skipped.
+Feb  9 03:27:55 portal01 systemd[1]: Condition check resulted in Ubuntu Pro Background Auto Attach being skipped.
+Feb  9 03:27:55 portal01 systemd[1]: e2scrub_reap.service: Deactivated successfully.
+Feb  9 03:27:55 portal01 systemd[1]: Finished Remove Stale Online ext4 Metadata Check Snapshots.
+Feb  9 03:27:55 portal01 systemd[1]: Finished Permit User Sessions.
+Feb  9 03:27:55 portal01 rsyslogd: imuxsock: Acquired UNIX socket '/run/systemd/journal/syslog' (fd 3) from systemd.  [v8.2112.0]
+Feb  9 03:27:55 portal01 rsyslogd: rsyslogd's groupid changed to 111
+Feb  9 03:27:55 portal01 rsyslogd: rsyslogd's userid changed to 104
+Feb  9 03:27:55 portal01 rsyslogd: [origin software="rsyslogd" swVersion="8.2112.0" x-pid="524" x-info="https://www.rsyslog.com"] start
+Feb  9 03:27:55 portal01 systemd[1]: Started System Logging Service.
+Feb  9 03:27:55 portal01 kernel: [    2.879406] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (2017): 242ade75ac4a15e50d50c84b0d45ff3eae707a03'
+Feb  9 03:27:55 portal01 kernel: [    2.886515] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (ESM 2018): 365188c1d374d6b07c3c8f240f8ef722433d6a8b'
+Feb  9 03:27:55 portal01 kernel: [    2.893810] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (2019): c0746fd6c5da3ae827864651ad66ae47fe24b3e8'
+Feb  9 03:27:55 portal01 kernel: [    2.901049] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (2021 v1): a8d54bbb3825cfb94fa13c9f8a594a195c107b8d'
+Feb  9 03:27:55 portal01 kernel: [    2.908418] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (2021 v2): 4cf046892d6fd3c9a5b03f98d845f90851dc6a8c'
+Feb  9 03:27:55 portal01 kernel: [    2.915751] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (2021 v3): 100437bb6de6e469b581e61cd66bce3ef4ed53af'
+Feb  9 03:27:55 portal01 kernel: [    2.922870] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (Ubuntu Core 2019): c1d57b8f6b743f23ee41f4f7ee292f06eecadfb9'
+Feb  9 03:27:55 portal01 kernel: [    2.930738] zswap: loaded using pool lzo/zbud
+Feb  9 03:27:55 portal01 kernel: [    2.936863] Key type .fscrypt registered
+Feb  9 03:27:55 portal01 kernel: [    2.944796] Key type fscrypt-provisioning registered
+Feb  9 03:27:55 portal01 kernel: [    2.957566] Key type encrypted registered
+Feb  9 03:27:55 portal01 kernel: [    2.965199] AppArmor: AppArmor sha1 policy hashing enabled
+Feb  9 03:27:55 portal01 kernel: [    2.972068] ima: No TPM chip found, activating TPM-bypass!
+Feb  9 03:27:55 portal01 kernel: [    2.976645] Loading compiled-in module X.509 certificates
+Feb  9 03:27:55 portal01 kernel: [    2.981231] Loaded X.509 cert 'Build time autogenerated kernel key: 5a22693ea1049f27b93027172bbea69c22722504'
+Feb  9 03:27:55 portal01 kernel: [    2.987972] ima: Allocated hash algorithm: sha1
+Feb  9 03:27:55 portal01 kernel: [    2.991309] ima: No architecture policies found
+Feb  9 03:27:55 portal01 kernel: [    2.994578] evm: Initialising EVM extended attributes:
+Feb  9 03:27:55 portal01 kernel: [    2.998212] evm: security.selinux
+Feb  9 03:27:55 portal01 kernel: [    3.000701] evm: security.SMACK64
+Feb  9 03:27:55 portal01 kernel: [    3.003199] evm: security.SMACK64EXEC
+Feb  9 03:27:55 portal01 kernel: [    3.005893] evm: security.SMACK64TRANSMUTE
+Feb  9 03:27:55 portal01 kernel: [    3.008827] evm: security.SMACK64MMAP
+Feb  9 03:27:55 portal01 kernel: [    3.011461] evm: security.apparmor
+Feb  9 03:27:55 portal01 kernel: [    3.013969] evm: security.ima
+Feb  9 03:27:55 portal01 kernel: [    3.016261] evm: security.capability
+Feb  9 03:27:55 portal01 kernel: [    3.018895] evm: HMAC attrs: 0x1
+Feb  9 03:27:55 portal01 kernel: [    3.022807] PM:   Magic number: 15:890:461
+Feb  9 03:27:55 portal01 kernel: [    3.028293] RAS: Correctable Errors collector initialized.
+Feb  9 03:27:55 portal01 kernel: [    3.037281] clk: Disabling unused clocks
+Feb  9 03:27:55 portal01 kernel: [    3.046775] Freeing unused decrypted memory: 2036K
+Feb  9 03:27:55 portal01 kernel: [    3.058172] Freeing unused kernel image (initmem) memory: 3292K
+Feb  9 03:27:55 portal01 kernel: [    3.062629] Write protecting the kernel read-only data: 30720k
+Feb  9 03:27:55 portal01 kernel: [    3.090106] Freeing unused kernel image (text/rodata gap) memory: 2036K
+Feb  9 03:27:55 portal01 kernel: [    3.099324] Freeing unused kernel image (rodata/data gap) memory: 1284K
+Feb  9 03:27:55 portal01 kernel: [    3.175814] x86/mm: Checked W+X mappings: passed, no W+X pages found.
+Feb  9 03:27:55 portal01 kernel: [    3.180427] x86/mm: Checking user space page tables
+Feb  9 03:27:55 portal01 kernel: [    3.251087] x86/mm: Checked W+X mappings: passed, no W+X pages found.
+Feb  9 03:27:55 portal01 kernel: [    3.255979] Run /init as init process
+Feb  9 03:27:55 portal01 kernel: [    3.258878]   with arguments:
+Feb  9 03:27:55 portal01 kernel: [    3.258891]     /init
+Feb  9 03:27:55 portal01 kernel: [    3.258901]   with environment:
+Feb  9 03:27:55 portal01 kernel: [    3.258903]     HOME=/
+Feb  9 03:27:55 portal01 kernel: [    3.258904]     TERM=linux
+Feb  9 03:27:55 portal01 kernel: [    3.523547] Floppy drive(s): fd0 is 2.88M AMI BIOS
+Feb  9 03:27:55 portal01 kernel: [    3.527387] cryptd: max_cpu_qlen set to 1000
+Feb  9 03:27:55 portal01 kernel: [    3.533380] input: VirtualPS/2 VMware VMMouse as /devices/platform/i8042/serio1/input/input4
+Feb  9 03:27:55 portal01 kernel: [    3.542390] input: VirtualPS/2 VMware VMMouse as /devices/platform/i8042/serio1/input/input3
+Feb  9 03:27:55 portal01 kernel: [    3.549189] virtio_blk virtio1: [vda] 33554432 512-byte logical blocks (17.2 GB/16.0 GiB)
+Feb  9 03:27:55 portal01 kernel: [    3.562012] FDC 0 is a S82078B
+Feb  9 03:27:55 portal01 kernel: [    3.571945] GPT:Primary header thinks Alt. header is not at the end of the disk.
+Feb  9 03:27:55 portal01 kernel: [    3.577379] GPT:4612095 != 33554431
+Feb  9 03:27:55 portal01 kernel: [    3.580089] GPT:Alternate GPT header not at the end of the disk.
+Feb  9 03:27:55 portal01 kernel: [    3.584313] GPT:4612095 != 33554431
+Feb  9 03:27:55 portal01 kernel: [    3.586963] GPT: Use GNU Parted to correct GPT errors.
+Feb  9 03:27:55 portal01 kernel: [    3.590701]  vda: vda1 vda14 vda15
+Feb  9 03:27:55 portal01 kernel: [    3.602354] AVX2 version of gcm_enc/dec engaged.
+Feb  9 03:27:55 portal01 kernel: [    3.608259] AES CTR mode by8 optimization enabled
+Feb  9 03:27:55 portal01 kernel: [    3.623447] virtio_net virtio0 ens3: renamed from eth0
+Feb  9 03:27:55 portal01 kernel: [    5.354619] raid6: avx512x4 gen() 15219 MB/s
+Feb  9 03:27:55 portal01 kernel: [    5.426616] raid6: avx512x4 xor()  6156 MB/s
+Feb  9 03:27:55 portal01 kernel: [    5.500162] raid6: avx512x2 gen() 12979 MB/s
+Feb  9 03:27:55 portal01 kernel: [    5.570613] raid6: avx512x2 xor() 13196 MB/s
+Feb  9 03:27:55 portal01 kernel: [    5.642615] raid6: avx512x1 gen() 15321 MB/s
+Feb  9 03:27:55 portal01 kernel: [    5.714907] raid6: avx512x1 xor() 12522 MB/s
+Feb  9 03:27:55 portal01 kernel: [    5.786616] raid6: avx2x4   gen() 15260 MB/s
+Feb  9 03:27:55 portal01 kernel: [    5.858613] raid6: avx2x4   xor()  6056 MB/s
+Feb  9 03:27:55 portal01 kernel: [    5.930613] raid6: avx2x2   gen() 15235 MB/s
+Feb  9 03:27:55 portal01 kernel: [    6.002614] raid6: avx2x2   xor() 10353 MB/s
+Feb  9 03:27:55 portal01 kernel: [    6.074610] raid6: avx2x1   gen() 10632 MB/s
+Feb  9 03:27:55 portal01 kernel: [    6.146615] raid6: avx2x1   xor()  6845 MB/s
+Feb  9 03:27:55 portal01 kernel: [    6.218617] raid6: sse2x4   gen()  5522 MB/s
+Feb  9 03:27:55 portal01 kernel: [    6.290615] raid6: sse2x4   xor()  3792 MB/s
+Feb  9 03:27:55 portal01 kernel: [    6.362630] raid6: sse2x2   gen()  6193 MB/s
+Feb  9 03:27:55 portal01 kernel: [    6.434623] raid6: sse2x2   xor()  3642 MB/s
+Feb  9 03:27:55 portal01 kernel: [    6.506619] raid6: sse2x1   gen()  5432 MB/s
+Feb  9 03:27:55 portal01 kernel: [    6.578618] raid6: sse2x1   xor()  2848 MB/s
+Feb  9 03:27:55 portal01 kernel: [    6.583246] raid6: using algorithm avx512x1 gen() 15321 MB/s
+Feb  9 03:27:55 portal01 kernel: [    6.589110] raid6: .... xor() 12522 MB/s, rmw enabled
+Feb  9 03:27:55 portal01 kernel: [    6.594363] raid6: using avx512x2 recovery algorithm
+Feb  9 03:27:55 portal01 kernel: [    6.612812] xor: automatically using best checksumming function   avx       
+Feb  9 03:27:55 portal01 kernel: [    6.620595] async_tx: api initialized (async)
+Feb  9 03:27:55 portal01 kernel: [    6.834794] Btrfs loaded, crc32c=crc32c-intel, zoned=yes, fsverity=yes
+Feb  9 03:27:55 portal01 kernel: [    6.939234] floppy0: disk absent or changed during operation
+Feb  9 03:27:55 portal01 kernel: [    6.949520] blk_update_request: I/O error, dev fd0, sector 0 op 0x0:(READ) flags 0x80700 phys_seg 1 prio class 0
+Feb  9 03:27:55 portal01 kernel: [    6.960339] floppy0: disk absent or changed during operation
+Feb  9 03:27:55 portal01 kernel: [    6.964549] blk_update_request: I/O error, dev fd0, sector 0 op 0x0:(READ) flags 0x0 phys_seg 1 prio class 0
+Feb  9 03:27:55 portal01 kernel: [    6.971299] Buffer I/O error on dev fd0, logical block 0, async page read
+Feb  9 03:27:55 portal01 kernel: [    7.060762] EXT4-fs (vda1): mounted filesystem with ordered data mode. Opts: (null). Quota mode: none.
+Feb  9 03:27:55 portal01 kernel: [    7.419705] systemd[1]: Inserted module 'autofs4'
+Feb  9 03:27:55 portal01 kernel: [    7.459083] systemd[1]: systemd 249.11-0ubuntu3.22 running in system mode (+PAM +AUDIT +SELINUX +APPARMOR +IMA +SMACK +SECCOMP +GCRYPT +GNUTLS +OPENSSL +ACL +BLKID +CURL +ELFUTILS +FIDO2 +IDN2 -IDN +IPTC +KMOD +LIBCRYPTSETUP +LIBFDISK +PCRE2 -PWQUALITY -P11KIT -QRENCODE +BZIP2 +LZ4 +XZ +ZLIB +ZSTD -XKBCOMMON +UTMP +SYSVINIT default-hierarchy=unified)
+Feb  9 03:27:55 portal01 kernel: [    7.480305] systemd[1]: Detected virtualization kvm.
+Feb  9 03:27:55 portal01 kernel: [    7.485021] systemd[1]: Detected architecture x86-64.
+Feb  9 03:27:55 portal01 kernel: [    7.492576] systemd[1]: Hostname set to <portal01>.
+Feb  9 03:27:55 portal01 kernel: [    7.740641] systemd[1]: Configuration file /run/systemd/system/netplan-ovs-cleanup.service is marked world-inaccessible. This has no effect as configuration data is accessible via APIs without restrictions. Proceeding anyway.
+Feb  9 03:27:55 portal01 kernel: [    7.865457] systemd[1]: Queued start job for default target Graphical Interface.
+Feb  9 03:27:55 portal01 kernel: [    7.876241] systemd[1]: Created slice Slice /system/modprobe.
+Feb  9 03:27:55 portal01 kernel: [    7.883755] systemd[1]: Created slice Slice /system/serial-getty.
+Feb  9 03:27:55 portal01 kernel: [    7.891471] systemd[1]: Created slice Slice /system/systemd-fsck.
+Feb  9 03:27:55 portal01 kernel: [    7.898929] systemd[1]: Created slice User and Session Slice.
+Feb  9 03:27:55 portal01 kernel: [    7.905597] systemd[1]: Started Forward Password Requests to Wall Directory Watch.
+Feb  9 03:27:55 portal01 kernel: [    7.914343] systemd[1]: Set up automount Arbitrary Executable File Formats File System Automount Point.
+Feb  9 03:27:55 portal01 kernel: [    7.924214] systemd[1]: Reached target Slice Units.
+Feb  9 03:27:55 portal01 kernel: [    7.929984] systemd[1]: Reached target Mounting snaps.
+Feb  9 03:27:55 portal01 kernel: [    7.936259] systemd[1]: Reached target Swaps.
+Feb  9 03:27:55 portal01 kernel: [    7.941421] systemd[1]: Reached target Local Verity Protected Volumes.
+Feb  9 03:27:55 portal01 kernel: [    7.948762] systemd[1]: Listening on Device-mapper event daemon FIFOs.
+Feb  9 03:27:55 portal01 kernel: [    7.956313] systemd[1]: Listening on LVM2 poll daemon socket.
+Feb  9 03:27:55 portal01 kernel: [    7.963168] systemd[1]: Listening on multipathd control socket.
+Feb  9 03:27:55 portal01 kernel: [    7.970245] systemd[1]: Listening on Syslog Socket.
+Feb  9 03:27:55 portal01 kernel: [    7.976249] systemd[1]: Listening on fsck to fsckd communication Socket.
+Feb  9 03:27:55 portal01 kernel: [    7.983979] systemd[1]: Listening on initctl Compatibility Named Pipe.
+Feb  9 03:27:55 portal01 kernel: [    7.991898] systemd[1]: Listening on Journal Audit Socket.
+Feb  9 03:27:55 portal01 kernel: [    7.998431] systemd[1]: Listening on Journal Socket (/dev/log).
+Feb  9 03:27:55 portal01 kernel: [    8.005341] systemd[1]: Listening on Journal Socket.
+Feb  9 03:27:55 portal01 kernel: [    8.011497] systemd[1]: Listening on Network Service Netlink Socket.
+Feb  9 03:27:55 portal01 kernel: [    8.018905] systemd[1]: Listening on udev Control Socket.
+Feb  9 03:27:55 portal01 kernel: [    8.025322] systemd[1]: Listening on udev Kernel Socket.
+Feb  9 03:27:55 portal01 kernel: [    8.033283] systemd[1]: Mounting Huge Pages File System...
+Feb  9 03:27:55 portal01 kernel: [    8.041387] systemd[1]: Mounting POSIX Message Queue File System...
+Feb  9 03:27:55 portal01 kernel: [    8.049648] systemd[1]: Mounting Kernel Debug File System...
+Feb  9 03:27:55 portal01 kernel: [    8.057232] systemd[1]: Mounting Kernel Trace File System...
+Feb  9 03:27:55 portal01 kernel: [    8.067014] systemd[1]: Starting Journal Service...
+Feb  9 03:27:55 portal01 kernel: [    8.075204] systemd[1]: Starting Set the console keyboard layout...
+Feb  9 03:27:55 portal01 kernel: [    8.083819] systemd[1]: Starting Create List of Static Device Nodes...
+Feb  9 03:27:55 portal01 kernel: [    8.095723] systemd[1]: Starting Monitoring of LVM2 mirrors, snapshots etc. using dmeventd or progress polling...
+Feb  9 03:27:55 portal01 kernel: [    8.115116] systemd[1]: Condition check resulted in LXD - agent being skipped.
+Feb  9 03:27:55 portal01 kernel: [    8.128757] systemd[1]: Starting Load Kernel Module configfs...
+Feb  9 03:27:55 portal01 kernel: [    8.149073] systemd[1]: Starting Load Kernel Module drm...
+Feb  9 03:27:55 portal01 kernel: [    8.166180] systemd[1]: Starting Load Kernel Module efi_pstore...
+Feb  9 03:27:55 portal01 kernel: [    8.183012] systemd[1]: Starting Load Kernel Module fuse...
+Feb  9 03:27:55 portal01 kernel: [    8.200876] systemd[1]: Condition check resulted in OpenVSwitch configuration for cleanup being skipped.
+Feb  9 03:27:55 portal01 kernel: [    8.209076] systemd[1]: Starting File System Check on Root Device...
+Feb  9 03:27:55 portal01 kernel: [    8.226517] systemd[1]: Starting Load Kernel Modules...
+Feb  9 03:27:55 portal01 kernel: [    8.243902] systemd[1]: Starting Generate network units from Kernel command line...
+Feb  9 03:27:55 portal01 kernel: [    8.259931] systemd[1]: Starting Coldplug All udev Devices...
+Feb  9 03:27:55 portal01 kernel: [    8.271341] systemd[1]: Started Journal Service.
+Feb  9 03:27:55 portal01 kernel: [    8.369838] EXT4-fs (vda1): re-mounted. Opts: discard,errors=remount-ro. Quota mode: none.
+Feb  9 03:27:55 portal01 kernel: [    8.398757] alua: device handler registered
+Feb  9 03:27:55 portal01 kernel: [    8.401285] systemd-journald[352]: Received client request to flush runtime journal.
+Feb  9 03:27:55 portal01 kernel: [    8.405099] emc: device handler registered
+Feb  9 03:27:55 portal01 kernel: [    8.416118] rdac: device handler registered
+Feb  9 03:27:55 portal01 kernel: [    8.649447] loop0: detected capacity change from 0 to 151536
+Feb  9 03:27:55 portal01 kernel: [    8.650151] loop1: detected capacity change from 0 to 236152
+Feb  9 03:27:55 portal01 kernel: [    8.668888] loop2: detected capacity change from 0 to 102608
+Feb  9 03:27:55 portal01 kernel: [    8.927230] parport_pc 00:03: reported by Plug and Play ACPI
+Feb  9 03:27:55 portal01 kernel: [    8.927839] parport0: PC-style at 0x378, irq 7 [PCSPP,TRISTATE]
+Feb  9 03:27:55 portal01 kernel: [    9.520913] ppdev: user-space parallel port driver
+Feb  9 03:27:55 portal01 kernel: [   10.133285] audit: type=1400 audit(1802143665.328:2): apparmor="STATUS" operation="profile_load" profile="unconfined" name="lsb_release" pid=470 comm="apparmor_parser"
+Feb  9 03:27:55 portal01 kernel: [   10.162124] audit: type=1400 audit(1802143665.356:3): apparmor="STATUS" operation="profile_load" profile="unconfined" name="nvidia_modprobe" pid=471 comm="apparmor_parser"
+Feb  9 03:27:55 portal01 kernel: [   10.175851] audit: type=1400 audit(1802143665.372:4): apparmor="STATUS" operation="profile_load" profile="unconfined" name="nvidia_modprobe//kmod" pid=471 comm="apparmor_parser"
+Feb  9 03:27:55 portal01 kernel: [   10.403230] audit: type=1400 audit(1802143665.600:5): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_apt_news" pid=479 comm="apparmor_parser"
+Feb  9 03:27:55 portal01 kernel: [   10.461262] audit: type=1400 audit(1802143665.656:6): apparmor="STATUS" operation="profile_load" profile="unconfined" name="/usr/lib/NetworkManager/nm-dhcp-client.action" pid=478 comm="apparmor_parser"
+Feb  9 03:27:55 portal01 kernel: [   10.468062] audit: type=1400 audit(1802143665.664:7): apparmor="STATUS" operation="profile_load" profile="unconfined" name="/usr/lib/NetworkManager/nm-dhcp-helper" pid=478 comm="apparmor_parser"
+Feb  9 03:27:55 portal01 kernel: [   10.474467] audit: type=1400 audit(1802143665.668:8): apparmor="STATUS" operation="profile_load" profile="unconfined" name="/usr/lib/connman/scripts/dhclient-script" pid=478 comm="apparmor_parser"
+Feb  9 03:27:55 portal01 kernel: [   10.482397] audit: type=1400 audit(1802143665.676:9): apparmor="STATUS" operation="profile_load" profile="unconfined" name="/{,usr/}sbin/dhclient" pid=478 comm="apparmor_parser"
+Feb  9 03:27:55 portal01 kernel: [   10.591693] audit: type=1400 audit(1802143665.788:10): apparmor="STATUS" operation="profile_load" profile="unconfined" name="/usr/bin/man" pid=481 comm="apparmor_parser"
+Feb  9 03:27:55 portal01 kernel: [   10.593477] audit: type=1400 audit(1802143665.788:11): apparmor="STATUS" operation="profile_load" profile="unconfined" name="man_filter" pid=481 comm="apparmor_parser"
+Feb  9 03:27:55 portal01 systemd[1]: grub-common.service: Deactivated successfully.
+Feb  9 03:27:55 portal01 apport[507]:  * Starting automatic crash report generation: apport
+Feb  9 03:27:55 portal01 systemd[1]: Finished Record successful boot for GRUB.
+Feb  9 03:27:55 portal01 systemd[1]: Starting Say on the serial console that the machine is up...
+Feb  9 03:27:55 portal01 apport[507]:    ...done.
+Feb  9 03:27:55 portal01 systemd[1]: Starting GRUB failed boot detection...
+Feb  9 03:27:55 portal01 systemd[1]: Starting Hold until boot process finishes up...
+Feb  9 03:27:55 portal01 systemd[1]: Starting Terminate Plymouth Boot Screen...
+Feb  9 03:27:56 portal01 systemd[1]: Started LSB: automatic crash report generation.
+Feb  9 03:27:56 portal01 systemd[1]: dmesg.service: Deactivated successfully.
+Feb  9 03:27:56 portal01 pollinate[521]: client sent challenge to [https://entropy.ubuntu.com/]
+Feb  9 03:27:56 portal01 systemd[1]: Finished Hold until boot process finishes up.
+Feb  9 03:27:56 portal01 systemd[1]: Finished Terminate Plymouth Boot Screen.
+Feb  9 03:27:56 portal01 systemd[1]: grub-initrd-fallback.service: Deactivated successfully.
+Feb  9 03:27:56 portal01 systemd[1]: Finished GRUB failed boot detection.
+Feb  9 03:27:56 portal01 systemd[1]: Started User Login Management.
+Feb  9 03:27:56 portal01 systemd[1]: Started Serial Getty on ttyS0.
+Feb  9 03:27:56 portal01 systemd[1]: Starting Set console scheme...
+Feb  9 03:27:56 portal01 systemd[1]: Finished Set console scheme.
+Feb  9 03:27:56 portal01 systemd[1]: Created slice Slice /system/getty.
+Feb  9 03:27:56 portal01 systemd[1]: Started Getty on tty1.
+Feb  9 03:27:56 portal01 systemd[1]: Reached target Login Prompts.
+Feb  9 03:27:56 portal01 systemd-resolved[477]: Using degraded feature set UDP instead of UDP+EDNS0 for DNS server 10.0.2.3.
+Feb  9 03:27:56 portal01 networkd-dispatcher[520]: No valid path found for iwconfig
+Feb  9 03:27:56 portal01 networkd-dispatcher[520]: No valid path found for iw
+Feb  9 03:27:56 portal01 pollinate[521]: WARNING: Network communication failed [6]   % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current#012                                 Dload  Upload   Total   Spent    Left  Speed#012#015  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     003:27:56.592115 * Could not resolve host: entropy.ubuntu.com#01203:27:56.592432 * Closing connection 0#012curl: (6) Could not resolve host: entropy.ubuntu.com
+Feb  9 03:27:56 portal01 systemd[1]: pollinate.service: Deactivated successfully.
+Feb  9 03:27:56 portal01 systemd[1]: Finished Pollinate to seed the pseudo random number generator.
+Feb  9 03:27:56 portal01 systemd[1]: Starting OpenBSD Secure Shell server...
+Feb  9 03:27:56 portal01 systemd[1]: Started Dispatcher daemon for systemd-networkd.
+Feb  9 03:27:56 portal01 systemd[1]: Started OpenBSD Secure Shell server.
+Feb  9 03:28:00 portal01 systemd[1]: booted.service: Deactivated successfully.
+Feb  9 03:28:00 portal01 systemd[1]: Finished Say on the serial console that the machine is up.
+Feb  9 03:28:00 portal01 systemd[1]: Reached target Multi-User System.
+Feb  9 03:28:00 portal01 systemd[1]: Reached target Graphical Interface.
+Feb  9 03:28:00 portal01 systemd[1]: Starting Record Runlevel Change in UTMP...
+Feb  9 03:28:01 portal01 systemd[1]: systemd-update-utmp-runlevel.service: Deactivated successfully.
+Feb  9 03:28:01 portal01 systemd[1]: Finished Record Runlevel Change in UTMP.
+Feb  9 03:28:01 portal01 systemd[1]: Startup finished in 6.838s (kernel) + 18.442s (userspace) = 25.281s.
+Feb  9 03:28:14 portal01 systemd[1]: systemd-fsckd.service: Deactivated successfully.
+Feb  9 03:32:50 portal01 systemd[1]: Starting Download data for packages that failed at package install time...
+Feb  9 03:32:50 portal01 systemd[1]: update-notifier-download.service: Deactivated successfully.
+Feb  9 03:32:50 portal01 systemd[1]: Finished Download data for packages that failed at package install time.
+Feb  9 03:40:45 portal01 systemd[1]: Reloading.
+Feb  9 03:40:45 portal01 systemd[1]: Configuration file /run/systemd/system/netplan-ovs-cleanup.service is marked world-inaccessible. This has no effect as configuration data is accessible via APIs without restrictions. Proceeding anyway.
+Feb  9 03:40:45 portal01 systemd[1]: Reloading.
+Feb  9 03:40:46 portal01 systemd[1]: Configuration file /run/systemd/system/netplan-ovs-cleanup.service is marked world-inaccessible. This has no effect as configuration data is accessible via APIs without restrictions. Proceeding anyway.
+Feb  9 03:40:46 portal01 systemd[1]: Started Portal metrics exporter.
+Feb  9 03:41:57 portal01 systemd[1]: Removed slice Slice /system/modprobe.
+Feb  9 03:41:57 portal01 systemd[1]: Stopped target Graphical Interface.
+Feb  9 03:41:57 portal01 systemd[1]: Stopped target Multi-User System.
+Feb  9 03:41:57 portal01 systemd[1]: Stopped target Login Prompts.
+Feb  9 03:41:57 portal01 systemd[1]: Stopped target Host and Network Name Lookups.
+Feb  9 03:41:57 portal01 systemd[1]: Stopped target Timer Units.
+Feb  9 03:41:57 portal01 systemd[1]: dpkg-db-backup.timer: Deactivated successfully.
+Feb  9 03:41:57 portal01 systemd[1]: Stopped Daily dpkg database backup timer.
+Feb  9 03:41:57 portal01 systemd[1]: e2scrub_all.timer: Deactivated successfully.
+Feb  9 03:41:57 portal01 systemd[1]: Stopped Periodic ext4 Online Metadata Check for All Filesystems.
+Feb  9 03:41:57 portal01 systemd[1]: fstrim.timer: Deactivated successfully.
+Feb  9 03:41:57 portal01 systemd[1]: Stopped Discard unused blocks once a week.
+Feb  9 03:41:57 portal01 systemd[1]: logrotate.timer: Deactivated successfully.
+Feb  9 03:41:57 portal01 systemd[1]: Stopped Daily rotation of log files.
+Feb  9 03:41:57 portal01 systemd[1]: man-db.timer: Deactivated successfully.
+Feb  9 03:41:57 portal01 systemd[1]: Stopped Daily man-db regeneration.
+Feb  9 03:41:57 portal01 systemd[1]: systemd-tmpfiles-clean.timer: Deactivated successfully.
+Feb  9 03:41:57 portal01 systemd[1]: Stopped Daily Cleanup of Temporary Directories.
+Feb  9 03:41:57 portal01 systemd[1]: update-notifier-download.timer: Deactivated successfully.
+Feb  9 03:41:57 portal01 systemd[1]: Stopped Download data for packages that failed at package install time.
+Feb  9 03:41:57 portal01 systemd[1]: update-notifier-motd.timer: Deactivated successfully.
+Feb  9 03:41:57 portal01 systemd[1]: Stopped Check to see whether there is a new version of Ubuntu available.
+Feb  9 03:41:57 portal01 systemd[1]: lvm2-lvmpolld.socket: Deactivated successfully.
+Feb  9 03:41:57 portal01 systemd[1]: Closed LVM2 poll daemon socket.
+Feb  9 03:41:57 portal01 systemd[1]: systemd-rfkill.socket: Deactivated successfully.
+Feb  9 03:41:57 portal01 systemd[1]: Closed Load/Save RF Kill Switch Status /dev/rfkill Watch.
+Feb  9 03:41:57 portal01 systemd[1]: Stopping LSB: automatic crash report generation...
+Feb  9 03:41:57 portal01 systemd[1]: Stopping Availability of block devices...
+Feb  9 03:41:57 portal01 systemd[1]: Stopping Regular background program processing daemon...
+Feb  9 03:41:57 portal01 systemd[1]: Stopping Create final runtime dir for shutdown pivot root...
+Feb  9 03:41:57 portal01 systemd[1]: Stopping Getty on tty1...
+Feb  9 03:41:57 portal01 systemd[1]: Stopping irqbalance daemon...
+Feb  9 03:41:57 portal01 systemd[1]: Stopping Dispatcher daemon for systemd-networkd...
+Feb  9 03:41:57 portal01 systemd[1]: plymouth-quit.service: Deactivated successfully.
+Feb  9 03:41:57 portal01 systemd[1]: Stopped Terminate Plymouth Boot Screen.
+Feb  9 03:41:57 portal01 systemd[1]: Stopping Portal metrics exporter...
+Feb  9 03:41:57 portal01 systemd[1]: Stopping Ridgeline customer portal...
+Feb  9 03:41:57 portal01 systemd[1]: Stopping System Logging Service...
+Feb  9 03:41:57 portal01 systemd[1]: Stopping Serial Getty on ttyS0...
+Feb  9 03:41:57 portal01 systemd[1]: Condition check resulted in Ubuntu core (all-snaps) system shutdown helper setup service being skipped.

@@ -1,0 +1,10 @@
+[Unit]
+Description=Portal metrics exporter
+After=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/portal-metrics
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

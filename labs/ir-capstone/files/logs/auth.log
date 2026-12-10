@@ -1,0 +1,16 @@
+Feb  9 03:27:55 portal01 systemd-logind[526]: Watching system buttons on /dev/input/event0 (Power Button)
+Feb  9 03:27:55 portal01 systemd-logind[526]: Watching system buttons on /dev/input/event1 (AT Translated Set 2 keyboard)
+Feb  9 03:27:55 portal01 systemd-logind[526]: New seat seat0.
+Feb  9 03:27:56 portal01 sshd[604]: Server listening on 0.0.0.0 port 22.
+Feb  9 03:27:56 portal01 sshd[604]: Server listening on :: port 22.
+Feb  9 03:40:16 portal01 sudo:   portal : TTY=pts/0 ; PWD=/opt/portal ; USER=root ; COMMAND=/usr/local/sbin/portal-backup
+Feb  9 03:40:16 portal01 sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1003)
+Feb  9 03:40:16 portal01 sudo: pam_unix(sudo:session): session closed for user root
+Feb  9 03:40:25 portal01 useradd[2090]: new group: name=svc-update, GID=1004
+Feb  9 03:40:25 portal01 useradd[2090]: new user: name=svc-update, UID=1004, GID=1004, home=/home/svc-update, shell=/bin/bash, from=/dev/pts/2
+Feb  9 03:40:28 portal01 chpasswd[2104]: pam_unix(chpasswd:chauthtok): password changed for svc-update
+Feb  9 03:40:31 portal01 usermod[2109]: add 'svc-update' to group 'sudo'
+Feb  9 03:40:31 portal01 usermod[2109]: add 'svc-update' to shadow group 'sudo'
+Feb  9 03:41:57 portal01 systemd-logind[526]: Power key pressed.
+Feb  9 03:41:57 portal01 systemd-logind[526]: Powering Off...
+Feb  9 03:41:57 portal01 systemd-logind[526]: System is powering down.

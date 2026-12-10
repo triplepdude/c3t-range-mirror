@@ -1,0 +1,13 @@
+[Unit]
+Description=Ridgeline customer portal
+After=network-online.target
+
+[Service]
+User=portal
+Group=portal
+WorkingDirectory=/opt/portal
+ExecStart=/usr/bin/python3 /opt/portal/app.py
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

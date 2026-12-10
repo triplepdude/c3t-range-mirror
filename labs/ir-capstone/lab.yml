@@ -1,0 +1,476 @@
+title: 'IR capstone: one night on portal01'
+summary: One incident, four kinds of evidence, one page at the end. Logs, a capture, a memory image and a disk.
+syllabus: >-
+  End-to-end incident: logs + PCAP + memory image -> timeline, IOCs, root cause, 1-page IR
+  report
+scenario: >-
+  Twelve days after fs01, Ridgeline Logistics has another bad night. At 0341 on 9 FEB a
+  sensor caught the customer portal, portal01, holding a connection to an address outside
+  the company. The on-call engineer copied its memory while it ran, powered it off, and
+  pulled its logs, a capture of every packet it sent or received that night, and a handful
+  of files from its disk. You are the response team. Before the day shift arrives the
+  operations manager wants one page: what happened and when, how they got in, what they
+  took, what to search the rest of the company for, and what to fix.
+objectives:
+  - Work one incident across logs, a capture, a memory image and a disk, and say which source proves what
+  - Pivot - take an address, a time, an account or a file name from one source and find it in the others
+  - Build a single timeline on one clock, every line with its source
+  - Separate how an intruder got in from how they became root, and name the fix for each
+  - Write a one-page incident report that somebody can act on without having seen the evidence
+tools: [cat, ls, less, head, wc, grep, awk, sed, sort, uniq, cut, tshark, capinfos, vol, tar, mkdir, cp,
+        nano, vim, python3]
+target:
+  profile: none
+closes_after_days: 6
+solve_seconds: 1500
+deliverable: The core handed in, and your one-page report passing c3t check 9 and filed with c3t notes.
+artifacts:
+  - name: portal01.mem
+    sha256: 5e8c11c8fdd33b5a33a0e245795eacb194b307cc855f951cb16b7b9e0284a50d
+    bytes: 553781315
+    made_by: image/make.sh
+guide: |
+  ## Start here
+
+  `c3t start` prints where the evidence is. Go there and read the note first. It says what
+  each file is, who is who on the network, and that every clock tonight is UTC.
+
+  ```
+  cat README.txt
+  ls -la . disk disk/tmp
+  ```
+
+  Then start the slow thing before anything else. The first Volatility run on an image
+  takes about three minutes while it works out which kernel it is looking at, and every
+  run after it takes ten seconds. Put it in the background and get on with the logs:
+
+  ```
+  mkdir -p ~/ir-capstone
+  vol -q -s symbols -f portal01.mem linux.psaux \
+      > ~/ir-capstone/psaux.txt 2>/dev/null &
+  ```
+
+  The evidence is read-only. Everything you make goes in `~/ir-capstone`.
+
+  ## One night, six witnesses
+
+  Each source saw the night from one place, and none of them saw all of it.
+
+  | Source | It saw | It is blind to |
+  |---|---|---|
+  | `logs/access.log` | every web request, with the real client's address | what the server did because of one |
+  | `logs/auth.log` | sudo, new accounts, logins | whatever did not go through them |
+  | `logs/syslog` | services starting and stopping | what a service did once it was up |
+  | `portal01.pcap` | every packet, to the microsecond, and what it carried if that was not encrypted | everything that stayed inside the machine |
+  | `portal01.mem` | one moment: processes, connections, what was typed into a shell | anything that had already ended |
+  | `disk/` | what was left: code, rules, owners, modes, times | what was deleted |
+
+  A finding is solid when two of them agree. Say which two.
+
+  ## Pivot
+
+  You start with one fact, the sensor's alert, and every step after it is the same move.
+  Take the one thing you know (an address, a time, an account, a file name) and ask every
+  source about it. Each answer hands you the next thing to ask.
+
+  ```
+  grep -rl '192.0.2.150' logs disk
+  grep -c '192.0.2.150' logs/access.log
+  grep '192.0.2.150' logs/access.log | head -3
+  ```
+
+  That is the help desk's office, as an example: which files mention it, how often, and
+  what it did. An address in the web log, in the capture and in memory is your intruder.
+  An address in one of them is usually somebody doing their job.
+
+  ## The web log
+
+  The client is field 1, the time field 4, the path field 7 and the status field 9.
+
+  ```
+  awk '{print $1}' logs/access.log | sort | uniq -c | sort -rn | head -5
+  awk '{print $9}' logs/access.log | sort | uniq -c
+  grep ' 192.0.2.150 ' logs/access.log | awk '{print $4, $7, $9}'
+  ```
+
+  The loudest client is rarely the one that got in, and tonight a customer is nearly as
+  loud as anybody. What marks a scanner is not volume but answers: hundreds of requests
+  for things that are not there, each one told 404. What marks a break-in is the opposite:
+  a handful of requests to one page, each one told 200.
+
+  Punctuation in a request is written as a percent sign and two hex digits: `%3B` is a
+  semicolon, `%20` a space, `%3A` a colon. sed puts them back:
+
+  ```
+  grep 'host=' logs/access.log | sed 's/%3B/;/g; s/%20/ /g; s/%3A/:/g'
+  ```
+
+  A semicolon in something that is meant to be a host name is not a typing mistake.
+
+  ## auth.log and syslog
+
+  Both are small tonight, and after 0339 every line in them matters.
+
+  ```
+  grep -E 'sudo|useradd|usermod|chpasswd' logs/auth.log
+  awk '$3 >= "03:39:00"' logs/syslog
+  ```
+
+  sudo writes down who ran what as whom, and `COMMAND=` ends the line. The second command
+  is a time window: the clock is the third field, and comparing it as text works because
+  every stamp is the same width.
+
+  ## The capture
+
+  Ask for a table before you read a packet, and ask for UTC, because your workspace's
+  clock is not the evidence's.
+
+  ```
+  tshark -r portal01.pcap -q -z conv,tcp | head -15
+  tshark -r portal01.pcap -Y 'ip.src == 10.0.2.15 && tcp.flags.syn == 1
+      && tcp.flags.ack == 0' -T fields -e frame.time_utc -e tcp.stream \
+      -e ip.dst -e tcp.dstport
+  ```
+
+  The second lists every connection portal01 itself opened. A web server answers
+  connections. One that starts them has to be explained, every time. The number in the
+  second column is the stream: follow one and tshark prints what each side said, in order.
+
+  ```
+  tshark -r portal01.pcap -q -z follow,tcp,ascii,0 | head -30
+  ```
+
+  Stream 0 is only the first conversation of the night; use the number you want. Lines
+  with a tab in front are the far side's.
+
+  Web requests reach portal01 from the load balancer, so `ip.src` is no use for telling
+  clients apart. The real client is in a header:
+
+  ```
+  tshark -r portal01.pcap -Y http.request -T fields \
+      -e http.x_forwarded_for -e http.request.uri | head -5
+  ```
+
+  A file that crossed in the clear can be written back out, an upload as well as a
+  download. Ask first what portal01 itself requested or sent, so you know which names you
+  want. Then carve everything and pick those out:
+
+  ```
+  tshark -r portal01.pcap -Y 'http.request && ip.src == 10.0.2.15' \
+      -T fields -e http.request.method -e http.host -e http.request.uri
+  mkdir -p ~/ir-capstone/web
+  tshark -r portal01.pcap -q --export-objects http,$HOME/ir-capstone/web
+  ls ~/ir-capstone/web | wc -l
+  ```
+
+  That is more than fifteen hundred files, nearly all of them the tracking page and the
+  scanner's refusals. `ls ~/ir-capstone/web | grep -v '('` hides the repeats.
+
+  ## Memory
+
+  By now the first run has finished: `jobs` says Done and the file is there.
+
+  ```
+  grep -v '\[' ~/ir-capstone/psaux.txt | less
+  vol -q -s symbols -f portal01.mem linux.pstree 2>/dev/null | less
+  vol -q -s symbols -f portal01.mem linux.sockstat 2>/dev/null | grep TCP
+  vol -q -s symbols -f portal01.mem linux.bash 2>/dev/null
+  ```
+
+  | Plugin | The question it answers |
+  |---|---|
+  | `linux.psaux` | what is running, and with what command line |
+  | `linux.pstree` | who started it |
+  | `linux.sockstat` | who it is talking to |
+  | `linux.bash` | what was typed into each shell, and when |
+
+  `grep -v '\['` leaves out the kernel's own threads, whose names are in square brackets.
+  Three things to look for: a shell whose parent is not a login, a process that belongs to
+  a service's account and is not the service, and a connection that goes out when
+  everything else comes in. `2>/dev/null` hides a harmless traceback Volatility prints as
+  it exits.
+
+  Tonight the intruder's traffic was in the clear, so the capture has what they typed. It
+  usually is not. Memory is then the only place their commands are, and the shell keeps
+  them whether or not it was told to write a history file.
+
+  ## The disk
+
+  `disk/` holds files under the paths they had on portal01, and `disk/listing.txt` says who
+  owned what, with what mode, and when it last changed. Some of what matters is hidden: a
+  name that begins with a dot only shows with `ls -a`.
+
+  ```
+  ls -la disk/tmp disk/root
+  cat disk/listing.txt
+  cat disk/etc/sudoers.d/*
+  ```
+
+  Read a mode in threes: owner, group, everybody else. `rwxr-x---` is a file its owner can
+  change, its group can read and run, and nobody else can touch. As three octal digits that
+  is 750, because r is 4, w is 2 and x is 1. The question for a root cause is always the
+  same: who can change a thing that somebody more powerful will run?
+
+  A time in the listing is evidence as well. A file that changed while the intruder was on
+  the machine was changed by the intruder until you can show otherwise.
+
+  ## One timeline
+
+  One line for each event: the time in UTC, what happened, where you saw it. Keep them in a
+  file and let sort put them in order.
+
+  ```
+  nano ~/ir-capstone/timeline.txt
+  sort ~/ir-capstone/timeline.txt
+  ```
+
+  The sources will disagree by a second here and there. The web log stamps a request when
+  it arrives, sudo when it runs the command, the capture when the packet passed, the
+  listing when the file was last written. That is not a contradiction. Use the source that
+  saw the event itself, and say which it was.
+
+  ## Root cause
+
+  There are two questions and they have different answers. How did the intruder's first
+  command get to run? That is the way in. Why was that enough to own the machine? That is
+  the way up. Each ends at something in `disk/` you can point to: a line of code, a rule, a
+  permission. Keep asking why until the answer is a thing somebody could change tomorrow.
+  "They exploited the portal" is what happened. The line that let them is the cause.
+
+  ## The report
+
+  The night comes down to one page that somebody will act on without having seen any of
+  the evidence.
+
+  ```
+  cp report-template.md ~/ir-capstone/report.md
+  nano ~/ir-capstone/report.md
+  c3t check 9
+  c3t notes --file ~/ir-capstone/report.md
+  ```
+
+  - **Summary first.** Three or four sentences: what happened, how they got in, what they
+    took, whether they can still get back in. Most readers stop there.
+  - **A timeline in UTC, every line with its source.** A time nobody can check is an
+    opinion.
+  - **Indicators written exactly.** Somebody will paste them into a search.
+  - **Root cause is two things**, and every recommendation answers a finding.
+
+  `c3t check 9` reads the shape of the report and not its quality: the parts are there, the
+  times are in order, the indicators are named. It says what is missing. `c3t notes --file`
+  puts the page in your record, which is where your section leader reads it.
+
+  ## When something is wrong
+
+  | It says | Do this |
+  |---|---|
+  | `Read-only file system` | You are writing in the evidence directory. Write in `~/ir-capstone` |
+  | `Unsatisfied requirement` from vol | You left out `-s symbols`, or you are not in the evidence directory |
+  | Times five hours out | That is your workspace's clock. Use `frame.time_utc`, or `-t ud` |
+  | Nothing in `disk/tmp` | `ls -la` |
+tasks:
+  - id: 1
+    title: Who was knocking
+    text: >-
+      One client asked portal01 for more than two hundred pages that do not exist, inside
+      ten seconds. Hand in its address.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      A page that is not there is answered 404, and the status is field 9 of access.log.
+      Print field 1 of every line whose field 9 is 404, then sort | uniq -c | sort -rn.
+    solution: Removed from the public mirror.
+  - id: 2
+    title: The door
+    text: >-
+      The scan found one page that takes a host name and runs a command with it. The help
+      desk uses it honestly. The intruder did not. Hand in the page's path, without the
+      question mark and what follows it.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      List what the address from task 1 asked for that was answered 200 and not 404. One of
+      those pages takes a host= parameter, and the help desk's office asks for the same page.
+    solution: Removed from the public mirror.
+  - id: 3
+    title: What it was made to fetch
+    text: >-
+      The intruder's last request to that page made portal01 download a script. Hand in the
+      full URL it was downloaded from.
+    tier: all
+    points: 15
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      The request is in access.log with its punctuation encoded; the guide's sed line puts it
+      back. Or ask the capture what portal01 itself requested: -Y 'http.request && ip.src ==
+      10.0.2.15' with -e http.host -e http.request.uri.
+    solution: Removed from the public mirror.
+  - id: 4
+    title: The way up
+    text: >-
+      Seconds later the web application's account ran one command as root. Hand in that
+      command, with its full path.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: sudo writes a line to auth.log for every command it runs, ending in COMMAND=. grep sudo logs/auth.log
+    solution: Removed from the public mirror.
+  - id: 5
+    title: A new account
+    text: >-
+      As root, the intruder made an account of their own and put it in the sudo group. Hand
+      in its name.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: grep -E 'useradd|usermod' logs/auth.log
+    solution: Removed from the public mirror.
+  - id: 6
+    title: What still runs
+    text: >-
+      The intruder installed a service so that portal01 would call them after every restart.
+      It was running when memory was taken. Hand in the service's name.
+    tier: all
+    points: 15
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      syslog has a Started line less than half a minute after the new account. Its unit file
+      is under disk/etc/systemd/system, with a time in disk/listing.txt that is not 10 DEC.
+      linux.psaux shows the process.
+    solution: Removed from the public mirror.
+  - id: 7
+    title: Where it calls
+    text: Hand in the TCP port that service connects to on the intruder's address.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      linux.sockstat lists every socket with the process that holds it: grep for ESTABLISHED.
+      The capture's conversation table says the same, and so does the program itself in disk/.
+    solution: Removed from the public mirror.
+  - id: 8
+    title: What left
+    text: >-
+      Before anybody noticed, the intruder sent one file out of the building. Hand in the
+      name it was sent under.
+    tier: all
+    points: 15
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      A file leaves a web server as an upload: an HTTP POST that portal01 sends. Filter the
+      capture on http.request.method == POST and print ip.dst and http.request.uri.
+    solution: Removed from the public mirror.
+  - id: 9
+    title: The one-page report
+    text: >-
+      Copy report-template.md from the evidence to ~/ir-capstone/report.md and fill it in:
+      summary, timeline, indicators, root cause, recommendations. One page. Run c3t check 9
+      until it passes, then file it with c3t notes --file ~/ir-capstone/report.md.
+    tier: all
+    points: 40
+    verify: script
+    check: checks/report.sh
+    hint: >-
+      c3t check 9 says what is missing. The indicators it looks for are the answers to tasks 1
+      to 8, written exactly, and the timeline wants times as 03:27:55 in the first column.
+    solution: Removed from the public mirror.
+  - id: 10
+    title: From first knock to root
+    text: >-
+      How many seconds passed between the first request the scanner sent and the intruder
+      running a command as root? Take the first from access.log and the second from auth.log.
+    tier: stretch
+    points: 20
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      The first line in access.log from the address in task 1, and the sudo line from task 4.
+      Both clocks are UTC, so it is a subtraction.
+    solution: Removed from the public mirror.
+  - id: 11
+    title: The password they set
+    text: >-
+      The new account was given a password, and the intruder typed it where it could be
+      seen. Hand in the password.
+    tier: stretch
+    points: 20
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      Their shell was a plain TCP connection from portal01 to them: nothing in it was
+      encrypted. Find its stream among the connections portal01 opened and follow it. Memory
+      has the same line: linux.bash.
+    solution: Removed from the public mirror.
+  - id: 12
+    title: How much left
+    text: >-
+      Carve the file from task 8 out of the capture and open it. How many customers are in
+      it? Count the records, not the heading line.
+    tier: stretch
+    points: 25
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      --export-objects http,DIR writes every object HTTP carried into DIR, uploads included.
+      tar tzf lists what an archive holds and tar xzf -C unpacks it somewhere you can write.
+    solution: Removed from the public mirror.
+  - id: 13
+    title: The key they left
+    text: >-
+      The intruder left a second way back in that needs no password: an SSH key that logs in
+      as root. A key's line ends in a comment, and this one names its owner. Hand in the
+      name after the @.
+    tier: stretch
+    points: 15
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: ls -la disk/root shows a directory ls alone does not. The comment is the last word of the key's line.
+    solution: Removed from the public mirror.
+  - id: 14
+    title: Why sudo was enough
+    text: >-
+      The command from task 4 was a script the web application's account was allowed to run
+      as root. That alone is not a hole. The script's own permissions made it one. Hand in
+      its mode as three octal digits.
+    tier: stretch
+    points: 20
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      disk/listing.txt has a line for the script: mode, owner, group. Read who besides root
+      may write to it, then turn the nine letters into three digits the way the guide does.
+    solution: Removed from the public mirror.
+  - id: 15
+    title: The line that let them in
+    text: >-
+      disk/opt/portal/app.py is the web application itself. One call in it hands a visitor's
+      text to a shell. Hand in the number of the line that call is on.
+    tier: stretch
+    points: 20
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      Look for where the program starts another program: grep -n subprocess. The dangerous
+      part is the argument that asks for a shell.
+    solution: Removed from the public mirror.
+  - id: 16
+    title: Still connected
+    text: >-
+      When the memory was taken, how many separate processes on portal01 held an open TCP
+      connection to the intruder's address?
+    tier: stretch
+    points: 15
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: linux.sockstat, grep for the address from task 1, and count the lines that say ESTABLISHED.
+    solution: Removed from the public mirror.
