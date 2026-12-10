@@ -2905,14 +2905,21 @@ workspace, which reaches the same API with their own credential and their own au
 
     for cmd, brief, detail in (
         ('deploy', 'stage an approved exercise for a date', """\
-Stage the approved exercise for a practice date so cadets can start it.
+Stage what a practice date runs on, so cadets can start it.
 
-Fetches the exercise repository's merged main, and refuses unless that exact commit
-carries a c3t/exercise success status posted by the c3t-platform account - the context
-name alone is forgeable by anyone with write access. It then re-reads the local CI
-receipt, re-hashes the tested image archive, loads those exact image IDs, and stages the
-files read-only under /srv/c3t/exercises. It never rebuilds a Dockerfile or pulls a tag
-after approval, and it refuses to reuse an exercise id with different files.
+ON A LAB NIGHT, which is every skills night of the spring, that is the night's lab from
+labs/ in the installed platform. Its proof is checked first, and if the lab, the workspace
+image or the lab's own box has changed since, the lab is proven again here before it is
+staged; a lab that cannot be proven is not staged, and this fails saying which task.
+Staging a night a second time when nothing has changed changes nothing.
+
+ON A NIGHT WITH AN AUTHORED EXERCISE, as in the fall, it fetches the exercise repository's
+merged main, and refuses unless that exact commit carries a c3t/exercise success status
+posted by the c3t-platform account - the context name alone is forgeable by anyone with
+write access. It then re-reads the local CI receipt, re-hashes the tested image archive,
+loads those exact image IDs, and stages the files read-only under /srv/c3t/exercises. It
+never rebuilds a Dockerfile or pulls a tag after approval, and it refuses to reuse an
+exercise id with different files.
 
 Section Drill Boards for the date are compiled first, so a board-only night still works.
 c3t-deploy.timer does this at 0300 for the following day."""),

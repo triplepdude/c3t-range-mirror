@@ -421,6 +421,26 @@ class EvidenceTheRangeHolds(unittest.TestCase):
             self.assertIn('bytes here and the lab expects', labs.stale('demo-lab'))
 
 
+class TheLeadsSheet(unittest.TestCase):
+    """`lab key` weeks ahead: headed with the night the calendar gives the lab."""
+
+    def printed(self, range_, lab='demo-lab'):
+        out = io.StringIO()
+        with range_.running(), contextlib.redirect_stdout(out):
+            labs.main(argparse.Namespace(action='key', lab=lab))
+        return out.getvalue()
+
+    def test_it_names_the_labs_own_night_and_follows_it_when_the_night_moves(self):
+        range_ = Range(self)
+        sheet = self.printed(range_)
+        self.assertIn('Practice: sp27-demo   Date: 2027-01-07', sheet)
+        self.assertIn('## The key, task by task', sheet)
+        range_.calendar[0]['date'] = '2027-01-08'               # the CIC moved the night
+        self.assertIn('Practice: sp27-demo   Date: 2027-01-08', self.printed(range_))
+        range_.calendar[0]['lab'] = 'another-lab'               # a lab no night uses yet
+        self.assertIn('(not on the calendar) demo-lab', self.printed(range_))
+
+
 class OneProofAtATime(unittest.TestCase):
     """Proofs share the demo account. A person is told the range is busy; a timer waits."""
 

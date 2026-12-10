@@ -603,7 +603,16 @@ def main(args):
         if on_roster and not roles & admin.KEY_ROLES:
             raise ValueError("A lab's key is for the XO, the CIC and the coaches.")
         data = labtools.load(args.lab)
-        made = labtools.definition(args.lab, f'(not staged) {args.lab}', dt.date.today(), data['title'], data=data)
+        # The sheet is headed with the night the calendar gives this lab, as it stands now,
+        # so a lead reading it weeks ahead sees their own date and not today's.
+        import reschedule
+        night = next((row for row in reschedule.calendar()[0] if row.get('lab') == args.lab), None)
+        if night:
+            made = labtools.definition(args.lab, night['id'], dt.date.fromisoformat(night['date']),
+                                       night['topic'], night.get('leader'), data=data)
+        else:
+            made = labtools.definition(args.lab, f'(not on the calendar) {args.lab}', dt.date.today(),
+                                       data['title'], data=data)
         print(labtools.key_text(args.lab, data, made))
         return None
     if action == 'evidence':
