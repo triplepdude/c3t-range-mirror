@@ -76,6 +76,26 @@ def who():
     return os.getenv('SUDO_USER') or os.getenv('USER') or 'root'
 
 
+def ask(path, data):
+    """Ask the API, and hand a refusal back as the sentence it was written as.
+
+    A refusal here is the answer somebody needs - "that night holds 4 attendance_events" -
+    and common.request reports it as a path, a status code and a line of JSON.
+    """
+    try:
+        return request(path, data)
+    except RuntimeError as exc:
+        text = str(exc)
+        if ': HTTP 4' in text and '{' in text:
+            try:
+                detail = json.loads(text[text.index('{'):]).get('detail')
+            except ValueError:
+                detail = None
+            if detail:
+                raise ValueError(str(detail)) from None
+        raise
+
+
 def find(days, what, verb='move'):
     """The practice somebody means by a date or by an id."""
     if isinstance(what, dt.date):
@@ -198,7 +218,13 @@ def apply_moves(pairs, reason, dry_run):
     import calendarledger
     payload = {'moves': [{'id': day['id'], 'date': target.isoformat()} for day, target in pairs],
                'by': who(), 'reason': reason or ''}
-    check = request('/internal/practices/move', dict(payload, dry_run=True))
+    for day, target in pairs:
+        if dt.date.fromisoformat(day['date']) < today():
+            raise ValueError(f"{day['topic']} was on {short(day['date'])}, which has passed. "
+                             'A night that has happened does not move.')
+        if target < today():
+            raise ValueError(f'{short(target)} has passed; a practice cannot be moved into it.')
+    check = ask('/internal/practices/move', dict(payload, dry_run=True))
     if dry_run:
         return check
     written = []
@@ -207,7 +233,7 @@ def apply_moves(pairs, reason, dry_run):
             written.append((day, calendarledger.record(
                 {'id': day['id'], 'date': target.isoformat(), 'was': day['date'],
                  'by': who(), 'reason': reason or ''})))
-        result = request('/internal/practices/move', payload)
+        result = ask('/internal/practices/move', payload)
     except Exception:
         # Put the ledger back the way it was, by saying so, rather than by deleting lines:
         # the file is a record and is never rewritten.
@@ -327,8 +353,8 @@ def cancel(args):
     # Asked of the same endpoint a move asks, as a move to a date nobody will use, because
     # the questions are the same ones: does anybody hold a record, has a board been worked.
     far = dt.date(dt.date.fromisoformat(day['date']).year + 5, 12, 31)
-    check = request('/internal/practices/move',
-                    {'moves': [{'id': day['id'], 'date': far.isoformat()}], 'dry_run': True})
+    check = ask('/internal/practices/move',
+                {'moves': [{'id': day['id'], 'date': far.isoformat()}], 'dry_run': True})
     if args.dry_run:
         print(f"Nothing changed. This would take {day['topic']} off {short(day['date'])}.")
         return check

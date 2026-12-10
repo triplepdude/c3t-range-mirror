@@ -276,7 +276,7 @@ class MovingAPractice(unittest.TestCase):
 
     def test_a_refusal_from_the_database_leaves_the_calendar_where_it_was(self):
         # The dry run passes and the real call is refused: somebody logged in between the two.
-        answers = iter([None, 'HTTP 409: sp-pcap holds 1 attendance_events'])
+        answers = iter([None, '/internal/practices/move: HTTP 409: {"detail":"sp-pcap holds 1 attendance_events."}'])
         answer = self.range.request
 
         def request(path, data=None, runner=False):
@@ -285,11 +285,25 @@ class MovingAPractice(unittest.TestCase):
                 if refusal:
                     raise RuntimeError(refusal)
             return answer(path, data, runner)
-        with patch.object(self.range, 'request', request), self.assertRaisesRegex(RuntimeError, 'holds 1'):
+        # ... and what reaches the person is the sentence, not a path and a status code.
+        with patch.object(self.range, 'request', request), \
+                self.assertRaisesRegex(ValueError, r'^sp-pcap holds 1 attendance_events\.$'):
             self.range.run('move', what=dt.date(2027, 1, 7), to=dt.date(2027, 1, 8))
         self.assertEqual(self.date_of('sp-pcap'), '2027-01-07')
         changes = calendarledger.load(self.range.ledger)
         self.assertEqual(len(changes), 2, 'the ledger says what happened rather than forgetting it')
+
+    def test_a_night_that_has_passed_is_refused_before_anything_is_asked(self):
+        with patch.object(reschedule, 'today', lambda: dt.date(2027, 1, 10)):
+            args = argparse.Namespace(action='move', reason='', dry_run=False,
+                                      what=dt.date(2027, 1, 7), to=dt.date(2027, 1, 20))
+            with patch.object(reschedule, 'request', self.range.request), \
+                    patch.object(reschedule, 'calendar', self.range.calendar), \
+                    patch.object(reschedule, 'sync', self.range.sync), \
+                    patch.dict(os.environ, {'C3T_CALENDAR_LEDGER': str(self.range.ledger)}), \
+                    self.assertRaisesRegex(ValueError, 'which has passed'):
+                reschedule.main(args)
+        self.assertEqual(self.range.moves(dry=True), [])
 
     def test_a_swap_is_one_request_carrying_both(self):
         self.range.run('swap', first=dt.date(2027, 1, 7), second=dt.date(2027, 1, 12))
