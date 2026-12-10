@@ -204,7 +204,10 @@ class WhatIsStaged(ALabInATemporaryTree):
         self.assertEqual(self.made()['content'], before)
 
     def test_the_tree_is_one_the_runner_and_the_api_both_accept(self):
-        from app.api import validate_definition
+        try:
+            from app.api import validate_definition
+        except ImportError as exc:                     # a laptop with no FastAPI installed
+            self.skipTest(f'the API is not importable here: {exc}')
         from runner.service import validate_exercise
         made = self.made()
         staged = labtools.write_tree('demo-lab', made, self.tree / 'staged')

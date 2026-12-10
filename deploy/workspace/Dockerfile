@@ -113,6 +113,27 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && ln -sf /usr/bin/pyinstxtractor /usr/local/bin/pyinstxtractor.py \
     && ln -sf /usr/share/peass/linpeas/linpeas.sh /usr/local/bin/linpeas.sh \
     && gunzip -k /usr/share/wordlists/rockyou.txt.gz
+# What the spring's labs tell a cadet to type.
+#
+# The spring is labs, and a lab names its tools in lab.yml. These are the ones the fall's
+# decks never needed: YARA for malware triage; the Windows artifact readers, because the
+# evidence is Windows and the workspace is not; chisel, ligolo-ng and sshuttle for pivoting;
+# unsquashfs for firmware; gmpy2 and z3 for the arithmetic the crypto nights turn into; and
+# CyberChef, which opens in the desktop's Firefox from the Kali menu.
+#
+# sshpass is here for the same reason a cadet wants it: a jump box with a password, inside a
+# script. oletools and analyzeMFT are not packaged by Kali and come from PyPI.
+#
+# In a layer of its own, after the fall's, so adding a lab's tool does not fetch Ghidra again.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    yara python3-yara ssdeep python3-lief bulk-extractor name-that-hash \
+    regripper libhivex-bin python3-hivex libregf-utils libscca-utils liblnk-utils libevtx-utils \
+    libfsntfs-utils \
+    chisel ligolo-ng sshuttle sshpass krb5-user enum4linux-ng \
+    squashfs-tools patchelf ropper gef \
+    python3-gmpy2 python3-z3 python3-dpkt cyberchef \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip3 install --no-cache-dir --break-system-packages oletools analyzeMFT
 COPY deploy/workspace/lessontools.py /usr/local/lib/c3t-lessontools.py
 COPY deploy/workspace/lesson-commands.txt /usr/local/share/c3t/lesson-commands.txt
 RUN python3 /usr/local/lib/c3t-lessontools.py --check /usr/local/share/c3t/lesson-commands.txt

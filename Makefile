@@ -1,7 +1,7 @@
 PY  ?= python3
 OUT ?= out
 
-.PHONY: all one check test export manuals dates posters clean
+.PHONY: all one check test export manuals dates posters labs clean
 
 ## Build every practice deck into out/
 all:
@@ -12,14 +12,20 @@ one:
 	@test -n "$(DATE)" || { echo "usage: make one DATE=2026-10-14"; exit 1; }
 	$(PY) build.py $(DATE) --out "$(OUT)"
 
-## Validate every submitted section plan. Run before opening a pull request.
+## Validate every section plan, every lesson and every lab. Run before opening a pull request.
 check:
 	@$(PY) sectionplans.py
 	@$(PY) lessondata.py
+	@$(PY) labtools.py
 
 test:
 	$(PY) -m unittest discover -s tests -p 'test_generator*.py'
 	$(PY) -m unittest discover -s tests -p 'test_lessontools*.py'
+	$(PY) -m unittest discover -s tests -p 'test_labs*.py'
+
+## Every lab night on the calendar, and whether its lab holds to its contract.
+labs:
+	@$(PY) labtools.py
 
 ## Show the practice calendar. Change it with: python3 practices.py move 21SEP 22SEP
 dates:
