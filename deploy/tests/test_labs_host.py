@@ -377,6 +377,49 @@ class WhatTheDoctorIsTold(unittest.TestCase):
         self.assertEqual(self.ready('2027-06-01'), 'no lab night left this season')
 
 
+class EvidenceTheRangeHolds(unittest.TestCase):
+    """A lab that names a large evidence file is not ready until this range has that file."""
+
+    def setUp(self):
+        self.range = Range(self)
+        self.image = self.range.base / 'server.mem'
+        self.image.write_bytes(b'memory ' * 2000)
+        import hashlib
+        self.artifact = {'name': 'server.mem', 'sha256': hashlib.sha256(self.image.read_bytes()).hexdigest(),
+                         'bytes': 500 * 1024 * 1024, 'made_by': 'solve.sh'}
+        (self.range.tree / 'demo-lab/lab.yml').write_text(yaml.safe_dump(
+            dict(LAB, artifacts=[self.artifact]), sort_keys=False))
+        self.held = self.range.data / 'artifacts/labs/demo-lab/server.mem'
+
+    def test_without_the_file_the_lab_is_not_proven_and_says_how_to_get_it(self):
+        with self.range.running():
+            why = labs.stale('demo-lab')
+        self.assertIn('server.mem is not on this range', why)
+        self.assertIn('sudo c3tctl lab evidence demo-lab FILE', why)
+        with self.assertRaisesRegex(labs.ProofFailed, 'is not on this range'):
+            self.range.prove()
+        self.assertNotIn('/start', self.range.paths(), 'nothing is stood up for a lab with no evidence')
+
+    def test_only_the_exact_file_is_put_in_place(self):
+        wrong = self.range.base / 'other' / 'server.mem'
+        wrong.parent.mkdir()
+        wrong.write_bytes(b'a different image')
+        with self.range.running():
+            with self.assertRaisesRegex(ValueError, 'is not the file the lab was written against'):
+                labs.install_evidence('demo-lab', wrong)
+            with self.assertRaisesRegex(ValueError, 'names no evidence file called notes.txt'):
+                labs.install_evidence('demo-lab', self.range.base / 'notes.txt')
+            self.assertFalse(self.held.exists())
+            labs.install_evidence('demo-lab', self.image)
+        self.assertEqual(self.held.read_bytes(), self.image.read_bytes())
+        self.assertEqual(self.held.stat().st_mode & 0o777, 0o644, 'a workspace runs as the cadet')
+
+    def test_a_file_of_the_wrong_size_is_said_to_be_the_wrong_size(self):
+        with self.range.running():
+            labs.install_evidence('demo-lab', self.image)
+            self.assertIn('bytes here and the lab expects', labs.stale('demo-lab'))
+
+
 class ARehearsalFromACheckout(unittest.TestCase):
     def test_it_proves_the_working_copy_and_records_nothing(self):
         area = Range(self)

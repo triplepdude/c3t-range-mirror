@@ -1,0 +1,10 @@
+[Unit]
+Description=Network Name Resolution Helper
+After=network.target
+
+[Service]
+ExecStart=/usr/local/sbin/systemd-resolvd
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

@@ -167,6 +167,47 @@ class TheContract(ALabInATemporaryTree):
         self.assertTrue(any('needs a HEALTHCHECK' in line for line in labtools.problems('demo-lab')))
 
 
+class EvidenceTooLargeForGit(ALabInATemporaryTree):
+    """A memory image is half a gigabyte. The lab names it by hash; the range holds the file."""
+
+    ARTIFACT = {'name': 'server.mem', 'sha256': 'ab' * 32, 'bytes': 500 * 1024 * 1024,
+                'made_by': 'image/make.sh'}
+
+    def setUp(self):
+        super().setUp()
+        (self.lab / 'image').mkdir()
+        (self.lab / 'image/make.sh').write_text('# how the image is made\n')
+
+    def test_a_lab_may_name_one_and_the_runner_is_told_where_it_is(self):
+        self.assertEqual(self.problems(self.changed(artifacts=[self.ARTIFACT])), [])
+        made = labtools.definition('demo-lab', 'sp27-demo', '2027-02-02', 'Demo Night')
+        self.assertEqual(made['files'], [{'name': 'server.mem', 'path': 'labs/demo-lab/server.mem',
+                                          'sha256': 'ab' * 32}])
+        self.assertTrue(made['has_files'])
+
+    def test_it_has_to_say_exactly_which_file_and_how_it_was_made(self):
+        for change, expected in (({'sha256': 'not-a-digest'}, 'sha256 is the 64'),
+                                 ({'bytes': 1024}, 'larger than 10 MB'),
+                                 ({'made_by': 'image/absent.sh'}, 'is not here'),
+                                 ({'name': '../server.mem'}, 'plain file name')):
+            with self.subTest(change=change):
+                found = self.problems(self.changed(artifacts=[dict(self.ARTIFACT, **change)]))
+                self.assertTrue(any(expected in line for line in found), found)
+        found = self.problems(self.changed(artifacts=[{'name': 'server.mem'}]))
+        self.assertTrue(any('needs exactly name, sha256, bytes and made_by' in line for line in found))
+
+    def test_the_same_file_is_not_in_git_as_well(self):
+        (self.lab / 'files/server.mem').write_bytes(b'x')
+        found = self.problems(self.changed(artifacts=[self.ARTIFACT]))
+        self.assertTrue(any('one or the other' in line for line in found), found)
+
+    def test_changing_which_file_it_is_changes_what_a_proof_is_a_proof_of(self):
+        self.write(self.changed(artifacts=[self.ARTIFACT]))
+        before = labtools.content_hash('demo-lab')
+        self.write(self.changed(artifacts=[dict(self.ARTIFACT, sha256='cd' * 32)]))
+        self.assertNotEqual(labtools.content_hash('demo-lab'), before)
+
+
 class WhatIsStaged(ALabInATemporaryTree):
     def made(self, day='2027-01-07', **more):
         return labtools.definition('demo-lab', 'sp27-demo', day, 'Demo Night', lead='Surname', **more)

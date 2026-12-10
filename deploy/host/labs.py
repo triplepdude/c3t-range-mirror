@@ -140,8 +140,55 @@ def receipts():
         return {}
 
 
+def missing_evidence(lab):
+    """The large evidence a lab names that this range does not hold, as sentences."""
+    labtools = tools()
+    out = []
+    for artifact in labtools.read(lab).get('artifacts') or []:
+        held = DATA / 'artifacts' / labtools.artifact_path(lab, artifact['name'])
+        if not held.is_file() or held.is_symlink():
+            out.append(f"its evidence file {artifact['name']} is not on this range; "
+                       f"labs/{lab}/{artifact['made_by']} makes it, and "
+                       f"sudo c3tctl lab evidence {lab} FILE puts it in place")
+        elif held.stat().st_size != artifact['bytes']:
+            out.append(f"its evidence file {artifact['name']} is {held.stat().st_size} bytes here and "
+                       f"the lab expects {artifact['bytes']}")
+    return out
+
+
+def install_evidence(lab, source):
+    """Put one large evidence file where the runner will look for it, if it is the right file."""
+    labtools = tools()
+    source = Path(source)
+    wanted = {artifact['name']: artifact for artifact in labtools.load(lab).get('artifacts') or []}
+    if source.name not in wanted:
+        raise ValueError(f"{lab} names no evidence file called {source.name}. It names: "
+                         + (', '.join(sorted(wanted)) or 'none'))
+    if not source.is_file() or source.is_symlink():
+        raise ValueError(f'{source} is not a regular file')
+    sys.path.insert(0, str(SOURCE / 'deploy'))
+    from runner.service import file_sha256
+    digest = file_sha256(source)
+    if digest != wanted[source.name]['sha256']:
+        raise ValueError(f"{source} is not the file the lab was written against: its SHA-256 is "
+                         f"{digest[:16]}... and lab.yml says {wanted[source.name]['sha256'][:16]}... "
+                         'If the evidence was rebuilt, the answers changed with it: update lab.yml.')
+    held = DATA / 'artifacts' / labtools.artifact_path(lab, source.name)
+    held.parent.mkdir(parents=True, exist_ok=True)
+    for folder in (held.parent.parent, held.parent):
+        os.chmod(folder, 0o755)
+    partial = held.with_name(held.name + '.new')
+    shutil.copyfile(source, partial)
+    os.chmod(partial, 0o644)
+    os.replace(partial, held)
+    return held
+
+
 def stale(lab, receipt=None):
     """Why a lab's proof does not stand, or None when it does."""
+    absent = missing_evidence(lab)
+    if absent:
+        return absent[0]
     receipt = receipts().get(lab) if receipt is None else receipt
     if not receipt:
         return 'it has never been proven on this range'
@@ -283,6 +330,9 @@ def prove(lab, during_practice=False, keep=False, say=print):
                                    closes=(now + dt.timedelta(hours=2)).isoformat(timespec='seconds'))
         results, passed = [], False
         try:
+            absent = missing_evidence(lab)
+            if absent:
+                raise ProofFailed(absent[0])
             labtools.write_tree(lab, made, STAGED / proof_id, data=data)
             validate_exercise(STAGED / proof_id / 'exercise.yml')
             request('/stage', {'exercise': {'id': proof_id}}, runner=True)
@@ -534,6 +584,11 @@ def main(args):
         data = labtools.load(args.lab)
         made = labtools.definition(args.lab, f'(not staged) {args.lab}', dt.date.today(), data['title'], data=data)
         print(labtools.key_text(args.lab, data, made))
+        return None
+    if action == 'evidence':
+        held = install_evidence(args.lab, args.file)
+        print(f'  in place  {held}  ({held.stat().st_size // 1048576} MB). It is in every snapshot from now.')
+        print(f'  next      sudo c3tctl lab prove {args.lab}')
         return None
     if action == 'build':
         wanted = labtools.names() if args.all else [args.lab]

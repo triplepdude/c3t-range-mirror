@@ -3343,6 +3343,8 @@ examples:
   sudo c3tctl lab key pcap-analysis      the lead's sheet and the key, before it is staged
   sudo c3tctl lab prove pcap-analysis --from ~/ay27-practical-lessons
                                          rehearse a lab from a checkout, before it is installed
+  sudo c3tctl lab evidence memory-forensics ~/fs01.mem
+                                         put a large evidence file in place, checked by hash
 """)
     lab_actions = lab_parser.add_subparsers(dest='action', metavar='ACTION')
     lab_list = lab_actions.add_parser('list', help='every lab night from today, and its state')
@@ -3365,6 +3367,13 @@ examples:
     lab_build.add_argument('--all', action='store_true', help='every lab that has a target')
     lab_key = lab_actions.add_parser('key', help="the lead's sheet and the key for one lab")
     lab_key.add_argument('lab', metavar='LAB')
+    lab_evidence = lab_actions.add_parser(
+        'evidence', help='put a large evidence file a lab names where the range looks for it',
+        description='Some evidence is too large for git: a memory image is half a gigabyte. A lab '
+                    'names such a file by its SHA-256, and this copies the file you built into '
+                    '/srv/c3t/artifacts/labs/<lab>/ after checking it is that exact file.')
+    lab_evidence.add_argument('lab', metavar='LAB')
+    lab_evidence.add_argument('file', metavar='FILE', help='the file, named as lab.yml names it')
 
     moving = add('reschedule', 'move a practice, swap two, or name who leads one', """\
 Change the calendar on the range, in one command, with everything that belongs to it.

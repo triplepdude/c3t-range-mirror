@@ -15,6 +15,11 @@ repository as a directory:
       KEY.md        the lead's sheet: how the night runs, and how each task is done
       build.py      how files/ was made, so it can be made again
 
+A piece of evidence too large for git - a memory image is half a gigabyte - is named in
+lab.yml under `artifacts` by its SHA-256 and lives on the range under
+/srv/c3t/artifacts/labs/<lab>/. The lab says how it was made, and the range refuses to stage
+the lab without the exact file.
+
     python3 labtools.py            every lab night, and whether its lab holds up (make check)
     python3 labtools.py pcap-analysis          one lab, in full
 
@@ -156,7 +161,7 @@ def problems(lab, data=None):
 
     unknown = sorted(set(data) - {'title', 'summary', 'scenario', 'objectives', 'guide', 'tools',
                                   'target', 'opens', 'closes_after_days', 'tasks', 'deliverable',
-                                  'solve_seconds', 'syllabus'})
+                                  'solve_seconds', 'syllabus', 'artifacts'})
     if unknown:
         fail('lab.yml', 'unknown field(s): ' + ', '.join(unknown))
     text(data.get('title'), 'title', 8, 70)
@@ -184,6 +189,26 @@ def problems(lab, data=None):
     if 'solve_seconds' in data and not (isinstance(data['solve_seconds'], int)
                                         and 30 <= data['solve_seconds'] <= 1800):
         fail('solve_seconds', 'how long the solver may take, 30 to 1800')
+
+    for index, artifact in enumerate(data.get('artifacts') or [], 1):
+        where = f'artifacts[{index}]'
+        if not isinstance(artifact, dict) or set(artifact) != {'name', 'sha256', 'bytes', 'made_by'}:
+            fail(where, 'needs exactly name, sha256, bytes and made_by')
+            continue
+        if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,60}', str(artifact['name'])):
+            fail(where, 'name is a plain file name, as it will appear in the evidence directory')
+        if not re.fullmatch(r'[0-9a-f]{64}', str(artifact['sha256'])):
+            fail(where, 'sha256 is the 64 lowercase hex digits of the exact file')
+        if not isinstance(artifact['bytes'], int) or not MAX_FILE < artifact['bytes'] <= 2 * 1024 ** 3:
+            fail(where, 'bytes is its size; an artifact is larger than 10 MB (or it belongs in '
+                        'files/) and no larger than 2 GB')
+        made = str(artifact['made_by'])
+        if not (base / made).is_file():
+            fail(where, f'made_by names the script in this lab that makes it; {made} is not here')
+        if (base / 'files' / str(artifact['name'])).exists():
+            fail(where, f"files/{artifact['name']} is also in git; it is one or the other")
+    if data.get('artifacts') is not None and not isinstance(data['artifacts'], list):
+        fail('artifacts', 'a list')
 
     target = data.get('target') or {}
     profile = target.get('profile') if isinstance(target, dict) else None
@@ -341,6 +366,11 @@ def load(lab):
     return data
 
 
+def artifact_path(lab, name):
+    """Where a lab's large evidence lives, relative to the range's artifact store."""
+    return f'labs/{lab}/{name}'
+
+
 def window(day, data, zone=None):
     """(opens, closes) for a lab on one practice date, as timestamps with their offset."""
     from zoneinfo import ZoneInfo
@@ -383,8 +413,14 @@ def definition(lab, practice_id, day, lesson, lead=None, data=None, source_commi
         'objectives': list(data['objectives']), 'guide': data['guide'], 'tools': list(data['tools']),
         'mode': 'practice', 'opens': opens or bound[0], 'closes': closes or bound[1], 'draft': False,
         'target': target, 'tasks': tasks, 'origin': 'lab', 'lab': lab, 'content': content_hash(lab),
-        'has_files': any((folder(lab) / 'files').glob('*')) if (folder(lab) / 'files').is_dir() else False,
+        'has_files': bool(data.get('artifacts')) or (
+            any((folder(lab) / 'files').glob('*')) if (folder(lab) / 'files').is_dir() else False),
     }
+    if data.get('artifacts'):
+        # The runner's own word for evidence held outside the exercise tree: it checks the
+        # digest and links the one copy into every cadet's evidence directory.
+        made['files'] = [{'name': artifact['name'], 'path': artifact_path(lab, artifact['name']),
+                          'sha256': artifact['sha256']} for artifact in data['artifacts']]
     if source_commit:
         made['source_commit'] = source_commit
     return made

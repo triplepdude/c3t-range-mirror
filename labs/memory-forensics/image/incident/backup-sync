@@ -1,0 +1,8 @@
+#!/usr/bin/python3
+"""The nightly backup job. It holds its archive open and waits, which is all a memory image needs."""
+import sys
+import time
+
+archive = open(sys.argv[sys.argv.index('--archive') + 1], 'rb')
+while True:
+    time.sleep(60)

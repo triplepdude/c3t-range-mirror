@@ -1,0 +1,13 @@
+[Unit]
+Description=Nightly payroll backup sync
+After=network-online.target
+
+[Service]
+User=svc_backup
+Group=svc_backup
+WorkingDirectory=/var/backups
+ExecStart=/usr/local/bin/backup-sync --user svc_backup --password W1nter-Harbor-44 --archive /var/backups/.staging/payroll-2027Q1.tar.gz
+Restart=no
+
+[Install]
+WantedBy=multi-user.target

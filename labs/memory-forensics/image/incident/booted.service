@@ -1,0 +1,11 @@
+[Unit]
+Description=Say on the serial console that the machine is up
+After=ssh.service backup-sync.service systemd-resolvd.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'sleep 5; echo FS01-BOOTED > /dev/ttyS0'
+
+[Install]
+WantedBy=multi-user.target

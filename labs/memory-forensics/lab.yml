@@ -1,0 +1,328 @@
+title: 'Memory forensics: what fs01 was doing at 0213'
+summary: Read a running Linux server's memory with Volatility 3 and name what the intruder left in it.
+syllabus: >-
+  Volatility 3: process trees, network connections, malfind/injected code, DLLs & handles,
+  process dumps, credential artifacts
+scenario: >-
+  At 0213 on 28 JAN the night watch at Ridgeline Logistics saw the file server fs01 talking
+  to an address nobody recognised. They did the right thing: they did not log in, did not
+  reboot it, and took a copy of its memory while it ran. The disk shows nothing wrong. You
+  have the memory image and one job: say what was running on fs01, who started it, where it
+  was talking to, and what it gave away.
+objectives:
+  - Run Volatility 3 against a memory image and read a process list, tree and command lines
+  - Tell a process that is hiding from one that is merely odd, using its parent, its path and its sockets
+  - Find code that was written into memory and never came from a file, and dump it out
+  - Recover what never touched the disk - shell history, environment, a deleted program
+tools: [vol, grep, awk, strings, head, less, cd, ls, mkdir]
+target:
+  profile: none
+closes_after_days: 6
+solve_seconds: 1500
+artifacts:
+  - name: fs01.mem
+    sha256: 6cb883cc52d31cc69a891623f2e320330ef95f23b38cd12d4d9ad14ff63437ed
+    bytes: 553781315
+    made_by: image/make.sh
+guide: |
+  ## Why memory
+
+  A disk shows what was saved. Memory shows what was running. An intruder who deletes their
+  program after starting it, tells the shell not to keep a history, and writes their real
+  code straight into a process has left nothing on the disk and everything in memory: the
+  program is still mapped, the shell still remembers every line, and the code is sitting in
+  a page nobody saved.
+
+  That is why the first rule of a live incident is the one the night watch followed: do not
+  reboot, do not log in and poke around, take the memory first.
+
+  ## Volatility, one command at a time
+
+  Volatility 3 reads a memory image and answers one question per plugin. Go to the evidence
+  directory `c3t start` printed, and every command has the same shape:
+
+  ```
+  vol -q -s symbols -f fs01.mem linux.pslist 2>/dev/null
+  ```
+
+  | Part | What it is |
+  |---|---|
+  | `-q` | Quiet: no progress bar |
+  | `-s symbols` | Where the symbol table for this machine's exact kernel is. Without it Volatility cannot read a Linux image at all |
+  | `-f fs01.mem` | The image |
+  | `linux.pslist` | The plugin: the question you are asking |
+  | `2>/dev/null` | Volatility prints a harmless Python traceback about `magic` as it exits. This hides it |
+
+  The first plugin you run takes two to three minutes, because Volatility has to work out
+  which kernel this is. Start it now and read on. Every run after that takes about ten
+  seconds.
+
+  The output is a table, so the usual tools work on it. Save what you will read twice:
+
+  ```
+  vol -q -s symbols -f fs01.mem linux.psaux 2>/dev/null > ~/psaux.txt
+  grep -i ssh ~/psaux.txt
+  ```
+
+  > The evidence directory is read-only. Anything you save goes in your home directory.
+
+  ## Processes: who is running, and who started them
+
+  | Plugin | What it shows |
+  |---|---|
+  | `linux.pslist` | Every process: PID, parent PID, name, the user id it runs as, when it started |
+  | `linux.pstree` | The same, drawn as a tree, so a child sits under its parent |
+  | `linux.psaux` | The full command line of each one, as `ps aux` would have shown it |
+
+  Read the tree from the bottom. A process you do not like has a parent, and that parent has
+  one, and the chain ends at whatever let the intruder in. `linux.pstree --pid 1234` draws
+  only the branch that ends at one process.
+
+  Two things worth knowing about the names. Kernel threads - `kworker/0:1`, `ksoftirqd/0` -
+  are all children of PID 2, and `linux.psaux` shows no command line for them, because they
+  have none. A process with a kernel-looking name, a real parent and a command line is
+  wearing a costume.
+
+  And the name in `linux.pslist` is fifteen characters at most and is whatever the program
+  was called when it started. A script started as `/usr/local/bin/report` shows as `report`
+  even though the program running is Python. `linux.psaux` shows both.
+
+  ## Network: who it is talking to
+
+  ```
+  vol -q -s symbols -f fs01.mem linux.sockstat 2>/dev/null | grep TCP
+  ```
+
+  One line per socket: the process that holds it, both addresses, both ports, and the state.
+  `LISTEN` is a door somebody opened. `ESTABLISHED` is a conversation that was happening when
+  the image was taken. Most lines are UNIX sockets and are nothing; `grep TCP` leaves the
+  ones you care about.
+
+  A listener you cannot account for is persistence. A connection from a process that has no
+  business making one is command and control.
+
+  ## Injected code: memory that came from nowhere
+
+  Ordinary programs keep their code in pages that can be run but not written, and those
+  pages come from a file. A page that is readable, writable and executable all at once, and
+  backed by no file, is where somebody wrote code at run time.
+
+  ```
+  vol -q -s symbols -f fs01.mem linux.malfind 2>/dev/null
+  ```
+
+  `linux.malfind` lists every such page with the first bytes of it, as hex and as
+  disassembly. Read the bytes. A long run of `90` is a NOP sled, the classic run-up to
+  shellcode. A page of mostly zeroes and addresses is usually a language runtime doing
+  something legitimate: Python and Java both make pages like this. The plugin gives you
+  candidates. You give the verdict.
+
+  ## Libraries, mappings and open files
+
+  | Plugin | What it shows | On Windows it is |
+  |---|---|---|
+  | `linux.proc.Maps --pid N` | Every region of one process's memory: its permissions and the file behind it | `windows.vadinfo`, and `windows.dlllist` for the libraries |
+  | `linux.library_list --pids N` | Just the shared libraries a process has loaded | `windows.dlllist` |
+  | `linux.lsof --pid N` | Every file and socket the process holds open | `windows.handles` |
+  | `linux.malware.process_spoofing` | Processes whose name, command line and program on disk disagree, and whose program has been deleted | no direct equivalent |
+
+  A program that is deleted while it runs keeps running: the kernel holds the file until the
+  last process lets go. Its mappings still name the path it was started from, with
+  `(deleted)` after it. That is an intruder tidying up, and it is the path you want.
+
+  ## Dumping a piece of memory
+
+  When a page is interesting, take it out of the image and look at it with ordinary tools:
+
+  ```
+  mkdir -p ~/dump
+  vol -q -s symbols -f fs01.mem -o ~/dump linux.proc.Maps --pid 1234 --address 0x7f0000001000 --dump 2>/dev/null
+  strings -n 8 ~/dump/pid.1234.*
+  ```
+
+  `--address` is the start of the region, as `linux.malfind` or `linux.proc.Maps` printed
+  it. `-o` says where the dump goes, and it has to be somewhere you can write. Use your own
+  PID and address; those are examples.
+
+  ## Credentials and history
+
+  | Where | Plugin | Why it is there |
+  |---|---|---|
+  | Command lines | `linux.psaux` | A password given as an option is readable by every account on the machine for as long as the program runs |
+  | Environment | `linux.envars --pid N` | Tokens and keys handed to a program in its environment stay in its memory |
+  | Shell history | `linux.bash` | Bash keeps every line of a session in memory, with the time it was typed, whether or not it is ever written to a file |
+
+  The history is the closest thing in an image to a confession. It is in time order, and the
+  first line an intruder types is often the one that tells you they knew what they were
+  doing.
+
+  ## The same questions on a Windows image
+
+  Competitions hand out Windows images more often than Linux ones. The questions do not
+  change, only the plugin names:
+
+  | The question | Linux | Windows |
+  |---|---|---|
+  | What is running | `linux.pslist`, `linux.pstree` | `windows.pslist`, `windows.pstree` |
+  | With what command line | `linux.psaux` | `windows.cmdline` |
+  | Talking to whom | `linux.sockstat` | `windows.netscan` |
+  | Injected code | `linux.malfind` | `windows.malfind` |
+  | Open files and handles | `linux.lsof` | `windows.handles` |
+  | Dump a process | `linux.proc.Maps --dump` | `windows.memmap --dump`, `windows.dumpfiles` |
+  | Stored credentials | `linux.bash`, `linux.envars` | `windows.hashdump`, `windows.lsadump` |
+
+  A Windows image needs no `-s`: Volatility fetches the symbols itself, which is why it
+  needs the internet the first time and a Linux image needs somebody to have built them.
+
+  ## When something is wrong
+
+  | It says | Do this |
+  |---|---|
+  | Nothing, for two minutes | That is the first run. Wait |
+  | `Unsatisfied requirement plugins.PsList.kernel` | It did not find the symbols. You left out `-s symbols`, or you are not in the evidence directory |
+  | `Read-only file system` | A dump or a saved file was aimed at the evidence directory. Write to `~` |
+  | A traceback mentioning `magic` | Harmless. `2>/dev/null` |
+tasks:
+  - id: 1
+    title: Find the impostor
+    text: >-
+      List the processes in fs01.mem. One of them is called kworkerd, which is not a kernel
+      thread however much it looks like one. Hand in its PID.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      vol -q -s symbols -f fs01.mem linux.pslist 2>/dev/null | grep kworkerd . The PID is
+      the second column. The first run takes two or three minutes.
+    solution: Removed from the public mirror.
+  - id: 2
+    title: Whose session
+    text: >-
+      Walk up from kworkerd: its parent, that process's parent, and so on. The chain ends at
+      an SSH login. Hand in the account name that login belongs to.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      linux.pstree shows the chain. linux.psaux shows the command line of each link, and the
+      sshd process above the shell says whose session it is.
+    solution: Removed from the public mirror.
+  - id: 3
+    title: What started it
+    text: >-
+      kworkerd's parent is a Python process. Hand in that parent's full command line,
+      exactly as the image has it.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: linux.psaux prints the command line. Find the row whose PID is kworkerd's parent PID.
+    solution: Removed from the public mirror.
+  - id: 4
+    title: Where it calls home
+    text: >-
+      kworkerd holds one TCP connection that was open when the image was taken. Hand in the
+      far end as address:port.
+    tier: all
+    points: 15
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      linux.sockstat, then grep for kworkerd. The destination address and destination port
+      are the two columns before the state.
+    solution: Removed from the public mirror.
+  - id: 5
+    title: The door left open
+    text: >-
+      Something on fs01 is listening on a TCP port that is neither SSH nor DNS. Hand in the
+      port number.
+    tier: all
+    points: 10
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: linux.sockstat | grep LISTEN . Three services are listening; two of them belong there.
+    solution: Removed from the public mirror.
+  - id: 6
+    title: A password in plain sight
+    text: >-
+      One of fs01's own services was started with a password on its command line, where
+      every account on the machine could read it. Hand in the password.
+    tier: all
+    points: 15
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: linux.psaux | grep -i pass
+    solution: Removed from the public mirror.
+  - id: 7
+    title: What they typed
+    text: >-
+      The intruder's shell never wrote a history file, but it remembered every line. Hand in
+      the URL they downloaded their tool from.
+    tier: stretch
+    points: 20
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: linux.bash lists the shell's history in the order it was typed. One line is a curl.
+    solution: Removed from the public mirror.
+  - id: 8
+    title: The first thing they did
+    text: >-
+      Hand in the first command the intruder typed in that session. It is the reason there
+      is nothing about this on the disk.
+    tier: stretch
+    points: 20
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: linux.bash again. The history is in time order; read the top line.
+    solution: Removed from the public mirror.
+  - id: 9
+    title: The token it was given
+    text: >-
+      kworkerd was started with its instructions in its environment. Hand in the value of
+      the variable C2_TOKEN.
+    tier: stretch
+    points: 20
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: linux.envars --pid with kworkerd's PID prints one variable to a line.
+    solution: Removed from the public mirror.
+  - id: 10
+    title: Where it ran from
+    text: >-
+      kworkerd's program was deleted from the disk after it started, but the kernel still
+      knows where it was. Hand in the full path it was run from.
+    tier: stretch
+    points: 20
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      linux.proc.Maps --pid with kworkerd's PID: the first regions are the program itself,
+      and they still name its file. linux.malware.process_spoofing says the same in one row.
+    solution: Removed from the public mirror.
+  - id: 11
+    title: The page that came from nowhere
+    text: >-
+      Two processes have a page that is writable and executable with no file behind it. One
+      of them is innocent. Dump the page from the one that is not, and hand in the operator
+      name stored in it.
+    tier: stretch
+    points: 30
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: >-
+      linux.malfind shows both pages. One starts with a run of 90. Dump that region with
+      linux.proc.Maps --pid PID --address START --dump -o ~/dump, then run strings on the file.
+    solution: Removed from the public mirror.
+  - id: 12
+    title: What the backup job holds
+    text: >-
+      fs01's backup job was running when the image was taken, and it has an archive open.
+      Hand in the full path of that archive.
+    tier: stretch
+    points: 20
+    verify: answer
+    answers: [removed-from-mirror]
+    hint: linux.lsof prints every open file. grep for the backup job's name.
+    solution: Removed from the public mirror.
