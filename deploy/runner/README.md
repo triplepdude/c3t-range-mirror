@@ -148,6 +148,12 @@ C3T_ARTIFACT=/artifact       # present only for an uploaded file
 
 `/work` is the cadet's persistent home, `/exercise` contains trusted checker
 sources, and `/artifact` is one API-stored file. All are mounted read-only.
+
+`/exercise` is not the whole staged exercise. It holds the directory the checker
+is in (`/exercise/checks/` for a lab) and the evidence (`/exercise/files/`), and
+nothing else: `exercise.yml` carries every accepted answer and `offline/` is the
+lead's key, and a checker runs as the cadet on files the cadet wrote. Keep a
+checker's data beside it, and never print back what a cadet's file contains.
 Stored artifacts need read access for the cadet UID (the API writes mode 0644
 inside its non-cadet-accessible artifact directory). Paths outside the exercise
 or artifact directory, including symlink escapes, are rejected.

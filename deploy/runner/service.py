@@ -1006,6 +1006,23 @@ class Runner:
             time.sleep(1)
         raise RunnerError("VM guest agent did not become ready in 90 seconds; check golden image DHCP/guest agent")
 
+    @staticmethod
+    def checker_mounts(folder, checker):
+        """What a checker is shown of its exercise: the directory it lives in, and the evidence.
+
+        It used to be shown the whole staged tree, and that tree holds exercise.yml - every
+        accepted answer - and the lead's key. A checker runs as the cadet, on files the cadet
+        wrote, and a link in the cadet's home to /exercise/exercise.yml is a file like any
+        other to a checker that prints a line of what it was given. No checker has been found
+        doing that. The answers are kept out of the room all the same.
+        """
+        relative = checker.relative_to(folder)
+        shown = [(checker, relative.name)] if len(relative.parts) == 1 else \
+                [(folder / relative.parts[0], relative.parts[0])]
+        if (folder / "files").is_dir() and relative.parts[0] != "files":
+            shown.append((folder / "files", "files"))
+        return [arg for source, name in shown for arg in ("--volume", f"{source}:/exercise/{name}:ro")]
+
     def verify(self, request):
         with self.operation("verify:" + str(request.get("user", request.get("uid")))):
             return self._verify(request)
@@ -1045,7 +1062,7 @@ class Runner:
                 "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true", "--read-only",
                 "--memory", "512m", "--cpus", "1", "--pids-limit", "64",
                 "--tmpfs", "/tmp:rw,nosuid,nodev,size=64m", "--workdir", "/work",
-                "--volume", f"{folder}:/exercise:ro", "--volume", f"{self.root / 'workspaces' / user}:/work:ro",
+                *self.checker_mounts(folder, checker), "--volume", f"{self.root / 'workspaces' / user}:/work:ro",
                 "--env", f"C3T_CADET={user}", "--env", f"C3T_TASK={task['id']}",
                 "--env", f"C3T_TARGET={instance['target_ip'] or ''}", "--env", "C3T_WORKDIR=/work"]
         if path:

@@ -205,6 +205,30 @@ class RunnerTests(unittest.TestCase):
         self.assertIn("/work:ro", " ".join(args))
         self.assertNotIn("docker.sock", " ".join(args))
 
+    def test_a_checker_is_shown_its_own_directory_and_the_evidence_and_not_the_answers(self):
+        # The staged tree holds exercise.yml, with every accepted answer, and the lead's key.
+        # A checker runs as the cadet on files the cadet wrote; a link in their home to
+        # /exercise/exercise.yml must point at nothing.
+        self.runner.start(self.request)
+        self.runner.verify({"uid": "a.cadet", "exercise": self.definition, "task_id": 2})
+        args = next(args for args, _ in self.runtime.calls
+                    if any(str(a).startswith("c3t-check-") for a in args) and args[1] == "run")
+        shown = [args[i + 1] for i, value in enumerate(args) if value == "--volume"]
+        inside = sorted(mount.split(":")[1] for mount in shown)
+        self.assertIn("/exercise/tasks", inside)
+        self.assertNotIn("/exercise", inside, "the whole tree is the answers as well")
+        self.assertFalse(any("exercise.yml" in mount or "offline" in mount for mount in shown), shown)
+
+        folder = Path(self.temp.name) / "one-lab"
+        (folder / "checks").mkdir(parents=True)
+        (folder / "files").mkdir()
+        mounts = Runner.checker_mounts(folder, folder / "checks" / "timeline.sh")
+        self.assertEqual(mounts, ["--volume", f"{folder}/checks:/exercise/checks:ro",
+                                  "--volume", f"{folder}/files:/exercise/files:ro"])
+        alone = Runner.checker_mounts(folder, folder / "check.sh")
+        self.assertEqual(alone[:2], ["--volume", f"{folder}/check.sh:/exercise/check.sh:ro"],
+                         "a checker beside the manifest is shown by itself, not with its directory")
+
     def test_verifier_infrastructure_error_is_not_cadet_failure(self):
         self.runner.start(self.request)
         self.runtime.check_result = (125, "daemon unavailable")
