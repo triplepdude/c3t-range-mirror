@@ -28,6 +28,12 @@ headed *September 2026 plan* are kept as they were written, because the reasonin
 holds, and their details may not. For what to type, the role manuals are the reference:
 `c3t howto`, or `https://172.31.1.2/handbook`.
 
+**The spring is different, and section 24 is where it is written down.** From 5 JAN 2027 a
+practice is taught on the range, as one lab for the whole team, and not from a deck. The
+calendar can be changed with one command, a lab is proven on this range before any cadet
+sees it, and a lab has two tiers where the fall had four. Sections 1 to 23 describe the
+platform those things run on and are still true of it.
+
 This document plus the AY27 practice decks are sufficient to build the platform. The decks
 supply the content of every exercise; this document supplies the schema, the architecture,
 and the build order. Where the two overlap, the deck is authoritative for *what* cadets do
@@ -1429,7 +1435,9 @@ Rules that keep it useful:
 | `c3tctl thm import <csv>` | Bulk-set THM percentages, e.g. after a review session |
 | `c3tctl backup` | A snapshot: Postgres, Gitea, artifacts, secrets and every cadet's home, restored in scratch containers before it is called complete |
 | `c3tctl restore --verify` | Rehearse restoring a snapshot. Touches nothing live |
-| `c3tctl doctor` | Pre-flight: services, disk, quotas, firewall, units, backups, the last canary |
+| `c3tctl doctor` | Pre-flight: services, disk, quotas, firewall, units, the next lab and the next deck, backups, the last canary |
+| `c3tctl reschedule` | The calendar from today. `move`, `swap`, `undo`, `lead`, `cancel` and `restore` change it; see section 24 |
+| `c3tctl lab` | Every lab night from today and whether its lab is written, proven and staged. `prove`, `key` and `evidence`; see section 24 |
 | `c3tctl canary` | Log in as the demo account, use the shell and the desktop, run the isolation probes |
 | `c3tctl upgrade --from DIR` | Move the range to the commit checked out in DIR: build, refuse during practice, install, restart, check |
 | `c3tctl brief` | Everything waiting on the XO and the CIC. Also on the dashboard's Range page |
@@ -1861,3 +1869,140 @@ test 4 load-bearing. Test them; do not assume them.
    current owner is still available to watch.
 2. **GPU for 20 NOV.** Optional. Decide by late October if you want it in place for the
    Password Cracking lesson.
+
+---
+
+## 24. The spring: lab nights
+
+*Added 10 December 2026, from the code as it runs.*
+
+The fall taught from a deck and exercised on the range afterwards, and the range was barely
+used: six hand-ins in a semester. The spring turns that round. For each skills night on the
+CIC's calendar there is one **lab**, the same for every cadet, worked on the range from the
+first minute, and the guide inside the lab is the lesson. A night with nothing to build (the
+RF sessions, the competition work sessions, the hotwashes and reviews) is on the calendar
+as a `session` and needs nothing from this machine but a login.
+
+### What a lab is
+
+A directory, `labs/<name>/`, in the platform repository, installed with the platform:
+
+| File | What it is |
+|---|---|
+| `lab.yml` | The scenario, the objectives, the guide, the tools it uses, and the tasks with what each accepts |
+| `files/` | Evidence every cadet gets, read-only, at `~/exercises/<practice id>/` |
+| `target/` | A box of the cadet's own, if the lab has one: a compose file and an image built on this host |
+| `checks/` | The checker behind each task that is graded by a script |
+| `solve.sh`, `break.sh` | The solver that works every task with a cadet's tools, and the known-bad work every checker must refuse |
+| `KEY.md` | The sheet for the cadet who leads the night: the timing, the brief, where it sticks |
+
+[`labs/README.md`](../labs/README.md) is the authoring guide and `labtools.py` is the
+contract, enforced: `make check` runs it, and a lab that fails it is never staged.
+
+**Two tiers, not four.** A lab's tasks are `all`, the core that everybody finishes and the
+range grades, or `stretch`, which is required of nobody and is where an experienced cadet
+spends the second hour. `grey+`, `gold+` and `black` still mean what they meant for the
+fall's exercises and for a section's Drill Board. "Finished the core" is what the dashboard
+counts.
+
+**Four ways to grade.** An exact `answer`; a `flag` that is different for every cadet and is
+planted in that cadet's own box; a `script` that inspects what the cadet left in their home
+directory; and `manual`, for stretch tasks only, because a hand-in that waits for a person
+is how the fall's review queue went unread.
+
+**What a cadet types.** `c3t lab` is the guide (and **Lab guide** in the browser is the same
+text). `c3t start` gives them the evidence and their box. `c3t tasks`, `c3t submit 3
+<answer>`, `c3t check 9`, `c3t hint 3`.
+
+| Night | Lab | Box | Evidence |
+|---|---|---|---|
+| Tue 5 JAN | `range-check` | personal | small files |
+| Thu 7 JAN | `pcap-analysis` | none | two captures |
+| Tue 12 JAN | `log-analysis` | none | five logs from two machines |
+| Thu 28 JAN | `windows-forensics` | | |
+| Tue 2 FEB | `memory-forensics` | none | a memory image, held as an artifact |
+| Thu 4 FEB | `web-exploitation-2` | personal | |
+| Tue 9 FEB | `malware-triage` | | |
+| Thu 11 FEB | `ir-capstone` | none | logs, a capture, a memory image (artifact), files from a disk |
+| Tue 16 FEB | `pivoting-tunneling` | personal, three hosts | |
+| Thu 25 FEB | `cryptography-1` | personal | ciphertexts and hashes |
+| Tue 2 MAR | `rev-2` | none | programs and a firmware image |
+| Thu 4 MAR | `osint` | personal | |
+| Tue 9 MAR | `binary-exploitation-1` | | |
+| Thu 11 MAR | `cryptography-2` | personal | intercepts |
+| Tue 16 MAR | `active-directory` | | |
+| Thu 18 MAR | `attack-defend` | | |
+| Tue 23 MAR | `ncl-mock-game` | | |
+
+`sudo c3tctl lab` prints this list from the live calendar, with each lab's state. A row
+with nothing after the lab's name is a lab that was still being written on the day this
+section was.
+
+### Proven before it is staged
+
+A lab reaches cadets only after this range has solved it. `sudo c3tctl lab prove LAB`
+stages the lab under a name of its own, starts it on the real runner for the demo account,
+runs `solve.sh` inside that real workspace, hands every answer to the grader a cadet's
+answer meets, and then shows every checker the work in `break.sh`, which it must refuse.
+The receipt, in `/srv/c3t/lab-proofs.json`, names three things: the lab's content, the
+workspace image and the lab's own box images. Change any of them and the proof no longer
+stands.
+
+- `sudo c3tctl deploy --date DATE` stages a lab for its night, and proves it first if its
+  proof does not stand. `c3t-deploy.timer` does that at 0300 the night before.
+- `sudo c3tctl upgrade` proves again every lab the new commit changed. A rebuilt workspace
+  image unproves all of them at once; of those, only the lab nights inside a week are
+  proven on the spot and the rest wait for their own 0300.
+- `sudo c3tctl doctor` has a check for it, **next lab**, and fails when the next lab night
+  is close and its lab is not written, not proven or not staged. `c3tctl brief` lists the
+  nights ahead that are not ready.
+- A proof works as the demo account. It will not start during a practice, and two cannot
+  run at once.
+
+**Evidence too large for git.** A memory image is half a gigabyte. A lab names such a file
+in `lab.yml` by its SHA-256, the range keeps the one copy under
+`/srv/c3t/artifacts/labs/<lab>/`, and `sudo c3tctl lab evidence LAB FILE` puts it there
+after checking it is that exact file. Two labs have one: `memory-forensics` and
+`ir-capstone`. Those two files are in every backup snapshot and are **not** in the
+repository or the offsite seed, so a range rebuilt from GitHub alone has to get them back
+from a snapshot (`/var/lib/c3t/backups/NAME/artifacts/`). Failing that, each lab's
+`image/make.sh` stages its incident again, and the answers have to be taken again from
+what comes out: the lab's proof says which ones moved.
+
+### A calendar that moves
+
+`schedule.py` is the season as it was planned and stays that way. What actually happens to
+it is recorded on the range, in `/etc/c3t/calendar.json`, by one command:
+
+```
+sudo c3tctl reschedule                          the calendar from today, and every change
+sudo c3tctl reschedule move 7jan 8jan --reason "post-wide formation"
+sudo c3tctl reschedule swap 2feb 4feb
+sudo c3tctl reschedule undo 8jan
+sudo c3tctl reschedule lead 12jan a.cadet
+sudo c3tctl reschedule cancel 26jan --reason "snow"       and restore, to put it back
+```
+
+A practice keeps its id, its lab and its lead when it moves; a lab carries no date of its
+own, so nobody edits one to move a night. The command refuses, and changes nothing, when
+anybody already has a record against the practice, when either date is in the past, when
+the new date is taken (`swap` exchanges two), or when a Drill Board for the old date has
+been worked on. Section plans are filed for a date and stay with it; the command names the
+ones that were filed so their Section Leaders can refile. The CIC, the XO and the coaches
+can run it, from a shell or from **The calendar** in the `c3t` menu, and every change
+records who made it and why.
+
+### The room's screen
+
+On a lab night the dashboard's first page is laid out for a projector: the four section
+tiles beside **The lab, task by task**, which shows for each task how many have solved it
+and how many took the hint. The page refreshes itself every fifteen seconds without
+reloading, so it can stay up from 1630 to 1820 untouched. It shows counts, never who.
+
+### Who may merge
+
+Merge authority in Gitea follows the roster's roles and nothing else: the CIC and the
+coaches administer and merge, the XO writes and merges, and whoever no longer holds a role
+drops to what a cadet has the next time the roster syncs. The XO changed on 10 DEC 2026
+and nothing was edited by hand but the roster.
+

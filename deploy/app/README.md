@@ -113,14 +113,15 @@ c3t help sl
 ```
 
 Every command is listed by `c3t help`, and documented for the person who types it in the
-role manuals (`c3t howto`). For a cadet they are `status`, `tasks`, `start`, `submit`,
+role manuals (`c3t howto`). For a cadet they are `status`, `lab`, `tasks`, `start`, `submit`,
 `check`, `upload`, `evidence`, `notes`, `hint`, `reset`, `extend`, `history`, `exercises`,
 `boards`, `drills`, `decks`, `attest --agree`, `web`, `console`, `desktop`, `htb`, `thm`,
 `async`, `profile`, `welcome`, `howto` and `help`. Assessment starts require the explicit attestation; hints are
 disabled, the projector suppresses assessment standings, and task timing is kept.
 Red → Grey → Gold → Black is the tier ladder. Cadets may attempt any task; required
-minimums follow `all`, `grey+`, `gold+`, and `black`. Required notes are reflected in
-the release readiness signal, independently of the task minimum.
+minimums follow `all`, `grey+`, `gold+`, and `black`. A spring lab uses two tiers only:
+`all`, the core everybody finishes, and `stretch`, which is required of nobody. Required
+notes are reflected in the release readiness signal, independently of the task minimum.
 
 Section Leaders use `roster`, `roster confirm`, `progress`, `review`, `report`,
 `htb review`, and `thm set` within their own section. XO, CIC, and platform owner

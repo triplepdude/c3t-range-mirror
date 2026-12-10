@@ -800,6 +800,20 @@ any lab the upgrade touched and any lab night inside a week.
 | `... is not proven`, and `prove` fails | The lab cannot be solved as shipped. It names the task | Tell the platform owner tonight. The lab will not be staged until it is fixed |
 | `labs/<name> is not written` | The night is on the calendar and its lab is not in this commit | The same |
 | `it is not staged`, on the day | The 0300 run did not happen or failed | `sudo c3tctl deploy --date today` |
+| `its evidence file ... is not on this range` | The lab needs a file too large for the repository | See below |
+
+**Two labs need a file that is not in the repository.** Memory Forensics and the IR
+Capstone each read a memory image of half a gigabyte. The range keeps one copy of each
+under `/srv/c3t/artifacts/labs/`, and both are in every snapshot. If the range is ever
+rebuilt from GitHub alone they are the one thing that does not come back by itself:
+
+1. Copy them out of the newest snapshot:
+   `sudo rsync -a /var/lib/c3t/backups/NAME/artifacts/labs/ /srv/c3t/artifacts/labs/`
+2. Prove both labs: `sudo c3tctl lab prove memory-forensics`, then `ir-capstone`.
+
+With no snapshot to copy from, each lab's `image/make.sh` stages its incident again. What
+comes out is a different image with different answers, so that is a job for the platform
+owner and not for the night before.
 
 For the lead: `sudo c3tctl lab key <lab>` prints how the night runs, where it sticks, and
 every answer. It works weeks ahead; `sudo c3tctl key` prints the same for tonight once the

@@ -1,5 +1,13 @@
 # AY27 Spring — the plan
 
+> **Superseded in part, 10 DEC 2026.** The CIC set the spring's calendar on 10 DEC: twenty-
+> eight practices from 5 JAN to 4 MAY, seventeen of them lab nights taught on the range and
+> not from a deck. That calendar is `schedule.py`, the labs are under `labs/`, and how it
+> all runs is section 24 of [`BFE-Server.md`](BFE-Server.md). What follows is the plan of
+> 14 NOV as it was written. Its diagnosis in section 1 is the reason the spring is built
+> the way it is; where its calendar or its content differ from `schedule.py`, the calendar
+> is right.
+
 Written 14 NOV 2026, against the fall semester as it actually ran rather than as it was
 drawn up. Three things drive it: the range is barely used, the spring is CCDC season, and
 this host turns out to have room for a desktop per cadet.

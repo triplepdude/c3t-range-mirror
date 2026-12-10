@@ -23,6 +23,12 @@ cannot land it, so one of those five reading it and merging it is the second pai
 every change. Repository admin, which is the power to rewrite this rule, is narrower still:
 the CIC and the coaches.
 
+**The spring's team labs are not in this repository.** From 5 JAN 2027 the lab the whole
+team works on a practice night is part of the platform itself. It is installed with the
+platform by the CIC or the XO, and the range solves it from end to end before any cadet
+sees it. What belongs here is unchanged: a runnable target a Section Leader builds for
+their own section's Drill Board, and the fall's exercises.
+
 Sign in at **https://172.31.1.2/git/** from the EECSNet VPN. Your laptop has to trust the range
 certificate before git will clone anything, and the password git asks for is your Gitea one
 rather than the first-login password from your handout. Both are covered once, under **Before
