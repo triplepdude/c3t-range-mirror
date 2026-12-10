@@ -929,6 +929,17 @@ def test_the_dashboard_keeps_itself_current_without_reloading_and_still_does_wit
     assert 'Refreshes every 15 seconds' in html and 'id="asof"' in html
 
 
+def test_a_browser_is_told_to_check_its_copy_of_the_stylesheet_and_the_script_every_time():
+    # Without a caching header the browser guesses, and keeps a stylesheet for a tenth of
+    # its age: the page from today's upgrade wore last month's styles on the projector.
+    client = TestClient(web.app, base_url='https://172.31.1.2')
+    for name in ('dashboard.css', 'dashboard.js', 'handbook.css'):
+        first = client.get(f'/static/{name}')
+        assert first.status_code == 200 and first.headers['cache-control'] == 'no-cache', name
+        again = client.get(f'/static/{name}', headers={'If-None-Match': first.headers['etag']})
+        assert again.status_code == 304 and again.headers['cache-control'] == 'no-cache', name
+
+
 def test_every_dashboard_view_is_the_one_template_so_every_one_of_them_refreshes():
     for data in ({'section_grid': True, 'practice': 'p', 'grid_tasks': [], 'progress': []},
                  {'reports': [{'text': 'AAR'}]}, {'exercises': [{'date': 'd', 'lesson': 'l', 'deployed': True}]}):
@@ -952,6 +963,13 @@ def test_a_lab_night_is_drawn_as_one_lab_and_a_task_board():
     assert '<td>core</td>' in html and '<td>stretch</td>' in html
     assert '4 of 5' in html and '0 of 5' in html
     assert '1 · Find the evidence' in html and '<td>3</td>' in html
+    assert '<table class="board">' in html
+    # Twenty tasks is the most a lab may have, and the whole board has to stay on the one
+    # screen at the front of the room. Past twelve it is drawn closer together.
+    data['board'] = [{'task_id': number, 'tier': 'all', 'points': 10, 'solved': 0, 'of': 5, 'hints': 0,
+                      'title': 'A task'} for number in range(1, 17)]
+    assert '<table class="board dense">' in web.render('Tonight', data).body.decode()
+    assert '.board.dense' in (STATIC / 'dashboard.css').read_text()
     data['practice']['kind'], data['board'] = 'lesson', []
     html = web.render('Tonight', data).body.decode()
     assert 'at tier minimum' in html and 'task by task' not in html

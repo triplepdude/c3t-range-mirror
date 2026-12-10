@@ -27,7 +27,24 @@ CONSOLE_BASE = 17000
 
 ROOT = Path(__file__).parent
 app = FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
-app.mount('/static',StaticFiles(directory=ROOT/'static'),name='static')
+class CurrentStatic(StaticFiles):
+    """The stylesheets and scripts, with the browser told to ask every time whether its copy is current.
+
+    They were served with no caching header at all, which leaves the browser to guess, and
+    its guess is a tenth of the file's age: a stylesheet last changed in November is kept
+    for days. So a page drawn by today's upgrade was styled and scripted by last month's
+    files until somebody thought to reload it hard. The answer to "is mine current" is
+    nearly always a 304 with no body, which costs nothing on a page that asks four times a
+    minute anyway.
+    """
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers['Cache-Control'] = 'no-cache'
+        return response
+
+
+app.mount('/static',CurrentStatic(directory=ROOT/'static'),name='static')
 templates = Environment(loader=FileSystemLoader(ROOT/'templates'),autoescape=select_autoescape(['html']))
 PUBLIC_CACHE = None
 
