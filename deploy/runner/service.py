@@ -278,7 +278,7 @@ def validate_exercise(path):
         if not isinstance(task.get("id"), int) or task["id"] < 1 or task["id"] in ids:
             raise RunnerError("Task IDs must be unique positive integers")
         ids.add(task["id"])
-        if task.get("tier") not in ("all", "gold+", "grey+", "black") or not task.get("text"):
+        if task.get("tier") not in ("all", "gold+", "grey+", "black", "stretch") or not task.get("text"):
             raise RunnerError("Every task needs text and a valid tier")
         if task.get("verify") not in ("flag", "answer", "script", "artifact", "manual"):
             raise RunnerError("Unknown verification type")

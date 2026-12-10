@@ -269,17 +269,22 @@ MONTHS = {name: number for number, name in enumerate(
 DAY_MONTH_YEAR = re.compile(r'(\d{1,2})([a-z]{3})(\d{2}|\d{4})?')
 
 
-def date_arg(value):
+def date_arg(value, today=None):
     """Accept ISO dates and the way the team actually writes them.
 
     today, tomorrow and yesterday; 2026-09-11; and 11SEP2026, 11sep26 or 11SEP, in any
-    case and with spaces, hyphens, slashes, commas and dots ignored. A missing year means
-    the current one. ISO is tried first, so nothing that used to parse stops parsing.
+    case and with spaces, hyphens, slashes, commas and dots ignored. ISO is tried first, so
+    nothing that used to parse stops parsing.
+
+    A missing year means whichever such date is nearest to today. It used to mean the
+    current year, which was right for exactly as long as the season sat inside one: in
+    December `07JAN` is next month, and it was being read as eleven months ago.
     """
     text = value.strip()
+    today = today or dt.date.today()
     relative = {'today': 0, 'tomorrow': 1, 'yesterday': -1}.get(text.lower())
     if relative is not None:
-        return dt.date.today() + dt.timedelta(days=relative)
+        return today + dt.timedelta(days=relative)
     try:
         return dt.date.fromisoformat(text)
     except ValueError:
@@ -287,8 +292,18 @@ def date_arg(value):
     match = DAY_MONTH_YEAR.fullmatch(re.sub(r'[\s\-/,.]', '', text.lower()))
     if match and match.group(2) in MONTHS:
         day, month, year = match.groups()
-        year = dt.date.today().year if year is None else int(year)
         try:
+            if year is None:
+                candidates = []
+                for candidate in (today.year - 1, today.year, today.year + 1):
+                    try:
+                        candidates.append(dt.date(candidate, MONTHS[month], int(day)))
+                    except ValueError:              # 29 FEB in a year that has none
+                        continue
+                if not candidates:
+                    raise ValueError(f'there is no {day} {month.upper()}')
+                return min(candidates, key=lambda date: abs((date - today).days))
+            year = int(year)
             return dt.date(year + 2000 if year < 100 else year, MONTHS[month], int(day))
         except ValueError as exc:
             raise argparse.ArgumentTypeError(f'{value!r}: {exc}') from None
@@ -1376,6 +1391,14 @@ def upgrade_range(checkout, dry_run=False, during_practice=False):
             if unit.endswith(('.timer', '.path')) and unit not in CONDITIONAL_UNITS:
                 run(['systemctl', 'enable', '--now', unit], capture_output=True)
         print('  units installed: ' + ', '.join(units))
+    if 'calendar' in actions:
+        # After the API is back, because the seed is loaded through it, and it may be this
+        # very upgrade that taught the API what a spring practice is.
+        seeded, _ = __import__('reschedule').sync()
+        print(f"  calendar loaded: {seeded.get('seeded')} practice(s)"
+              + (f", {len(seeded['retired'])} retired" if seeded.get('retired') else '')
+              + (f"; kept where they are recorded: {', '.join(seeded['held_on_old_date'])}"
+                 if seeded.get('held_on_old_date') else ''))
     atomic_write(stamp, commit + '\n', mode=0o644)
     # A timer that fired while the API or the runner was down found nobody home, and systemd
     # holds that against the unit until it next runs. On 1 DEC an upgrade restarted both at
@@ -2164,13 +2187,18 @@ def check_deck():
     sys.path.insert(0, str(SOURCE))
     try:
         import schedule
-        upcoming = sorted(row['date'] for row in schedule.DAYS
-                          if row['date'] >= dt.date.today().isoformat())
+        upcoming = sorted((row for row in schedule.DAYS
+                           if row['date'] >= dt.date.today().isoformat()),
+                          key=lambda row: row['date'])
     except Exception:                                              # noqa: BLE001
         return 'no schedule to check against'
     if not upcoming:
         return 'no practice left this season'
-    date = upcoming[0]
+    date = upcoming[0]['date']
+    if not schedule.has_deck(upcoming[0]):
+        # A lab night and a session have no deck to be stale. Whether the lab itself is
+        # ready is its own check, below this one.
+        return f"{date} is a {upcoming[0]['kind']} night ({upcoming[0]['topic']}); no deck is built for one"
     published = sorted(DECKS.glob(f'{date}-*.pptx'))
     if not published:
         raise ValueError(f'nothing published for {date}; c3tctl deck --date {date}')
@@ -2956,17 +2984,21 @@ leader on the night.""")
                                help='the raw rows, for a script rather than a person')
 
     add('schedule', 'load the practice calendar into the database', """\
-Rebuild the calendar seed from schedule.py and load it.
+Rebuild the calendar seed and load it.
 
-Seeds all 27 practice dates with their windows and leads, plus the HTB windows, section
-assignments and THM targets. Also writes the per-date authoring drafts under
-out/range, which preserve each deck's exact PE text and deliberately invent no targets,
-tiers or verifiers.
+The calendar is schedule.py with every change made by `c3tctl reschedule` applied. This
+seeds every practice in it with its window and lead, plus the HTB windows, section
+assignments and THM targets. It also writes the per-date authoring drafts for the fall's
+deck nights under out/range, which preserve each deck's exact PE text and deliberately
+invent no targets, tiers or verifiers. A spring lab needs no draft: it is under labs/.
 
-Practices the calendar no longer contains are retired, so moving a date converges instead
-of leaving the old one live alongside the new. Only rows this command created and that
-hold no attendance, task, instance or note are removed; anything with a record is kept
-and named in the output, and deployed exercises and Drill Boards are never touched."""
+Practices the calendar no longer contains are retired. Only rows this command created and
+that hold no attendance, task, instance or note are removed; anything with a record is kept
+and named in the output, and deployed exercises and Drill Boards are never touched. A
+practice that has a record and whose date differs from the calendar's stays where it is
+recorded, and is named too.
+
+`c3tctl reschedule` and `c3tctl upgrade` both run this themselves."""
         ).add_argument('action', choices=['sync'], help='only sync is supported')
 
     reaper = add('reap', 'destroy expired instances and expired visitors', """\
@@ -3215,6 +3247,83 @@ examples:
                                'offsite_repo in config.yml')
     seedling.add_argument('--push', action='store_true',
                           help='push with the deploy key in /etc/c3t/github-key')
+
+    moving = add('reschedule', 'move a practice, swap two, or name who leads one', """\
+Change the calendar on the range, in one command, with everything that belongs to it.
+
+With no action it prints the calendar from today and every change made to it here.
+
+A move changes the practice's date and nothing else about it: the id, the lab, the number
+a cadet types after --exercise and the lead all go with it. Its attendance window keeps its
+times, and if its lab is already staged the window that lab opens and closes in moves too.
+The login card, `c3t exercises`, the dashboard and `c3tctl deploy` all show the new date
+from that moment.
+
+It refuses, and changes nothing, when:
+  - anybody has a record against the practice: a login inside its window, a confirmed
+    attendance, a hand-in, a started box. That night happened, and history does not move
+  - the practice or its new date is already in the past
+  - the new date already has a practice. `swap` exchanges two
+  - a Drill Board compiled for the old date has been worked on
+
+A Drill Board for the old date that nobody has touched is retired with it. Section plans are
+filed for a date and stay with that date; the command names any that were filed so their
+Section Leaders can refile with `c3t plan`.
+
+Every change is written to /etc/c3t/calendar.json, which is the record of who moved what
+and why, and is inside every snapshot. schedule.py in the repository stays the season as it
+was planned; nothing there needs editing for a night that has to move.
+
+WHO CAN RUN IT. The CIC, the XO and the coaches: the people the c3t-admin group lets run
+c3tctl at all. From the `c3t` menu it is under The calendar.""", """\
+examples:
+  sudo c3tctl reschedule                            the calendar, and what has moved
+  sudo c3tctl reschedule move 07JAN 08JAN           move that night to another date
+  sudo c3tctl reschedule move 07JAN 08JAN --dry-run say what would happen, change nothing
+  sudo c3tctl reschedule move 07JAN 08JAN --reason "post closed for weather"
+  sudo c3tctl reschedule swap 07JAN 12JAN           two practices exchange dates
+  sudo c3tctl reschedule undo 08JAN                 back to where it was before its last move
+  sudo c3tctl reschedule lead 07JAN Surname         who leads it; `none` clears the name
+  sudo c3tctl reschedule cancel 21JAN --reason "..."   take a practice off the calendar
+  sudo c3tctl reschedule restore sp27-osint         put a cancelled one back
+  sudo c3tctl reschedule restore sp27-osint 30MAR   ... on a different date
+
+A date is written the way every other command takes it: 07JAN, 7jan27, 2027-01-07, today,
+tomorrow. A practice can also be named by its id, as `sudo c3tctl reschedule` prints it.
+""")
+    import reschedule as _reschedule
+    moves = moving.add_subparsers(dest='action', metavar='ACTION')
+    listing = moves.add_parser('list', help='the calendar from today, and every change made here')
+    for parser in (moving, listing):
+        parser.add_argument('--all', action='store_true', help='include the nights already gone by')
+        parser.add_argument('--json', action='store_true', help='the same facts, for a script')
+
+    def changing(name, brief):
+        parser = moves.add_parser(name, help=brief)
+        parser.add_argument('--reason', default='', metavar='TEXT',
+                            help='why, in a line. Kept in the ledger and the audit log')
+        parser.add_argument('--dry-run', action='store_true',
+                            help='ask every question and change nothing')
+        return parser
+    mover = changing('move', 'move one practice to another date')
+    mover.add_argument('what', type=_reschedule.what_arg, metavar='WHICH',
+                       help='the date the practice is on now, or its id')
+    mover.add_argument('to', type=date_arg, metavar='TO', help='the date to move it to')
+    swapper = changing('swap', 'exchange the dates of two practices')
+    swapper.add_argument('first', type=_reschedule.what_arg, metavar='WHICH')
+    swapper.add_argument('second', type=_reschedule.what_arg, metavar='WITH')
+    undoer = changing('undo', 'put a practice back where it was before its last move')
+    undoer.add_argument('what', type=_reschedule.what_arg, metavar='WHICH',
+                        help='the date it is on now, or its id')
+    leader = moves.add_parser('lead', help='name who leads a practice')
+    leader.add_argument('what', type=_reschedule.what_arg, metavar='WHICH')
+    leader.add_argument('who', metavar='NAME', help='the name to print, or `none` to clear it')
+    canceller = changing('cancel', 'take a practice off the calendar')
+    canceller.add_argument('what', type=_reschedule.what_arg, metavar='WHICH')
+    restorer = changing('restore', 'put a cancelled practice back')
+    restorer.add_argument('what', metavar='ID', help='the id of the cancelled practice')
+    restorer.add_argument('to', type=date_arg, nargs='?', metavar='DATE',
+                          help='a date other than the one it was last on')
 
     retire = add('retire', 'remove a deployed exercise the calendar no longer contains', """\
 Remove a deployed exercise that is no longer on the calendar.
@@ -3551,11 +3660,10 @@ The CIC gets the new records in their login banner; this is the whole file.""")
     elif args.command == 'roster':
         __import__('roster').sync()
     elif args.command == 'schedule':
-        seedfile = SOURCE / 'out/range/platform-seed.json'
-        run([SOURCE / '.venv/bin/python', SOURCE / 'export_lessons.py', '--out', SOURCE / 'out/range'])
-        seed = json.loads(seedfile.read_text())
-        print(request('/internal/practices', {'practices': seed['practices']}))
-        print(request('/internal/async-load', {k: seed[k] for k in ('windows', 'assignments', 'targets')}))
+        for answer in __import__('reschedule').sync():
+            print(answer)
+    elif args.command == 'reschedule':
+        __import__('reschedule').main(args)
     elif args.command == 'reap':
         reap_and_report(args)
     elif args.command == 'doctor':
@@ -4142,13 +4250,20 @@ def build_deck(day, force=False):
     sys.path.insert(0, str(SOURCE))
     try:
         import schedule
-        scheduled = [row['date'] for row in schedule.DAYS]
+        rows = {row['date']: row for row in schedule.DAYS}
     except Exception:                                              # noqa: BLE001
-        scheduled = []
-    if scheduled and date not in scheduled:
-        upcoming = [d for d in sorted(scheduled) if d >= dt.date.today().isoformat()]
+        rows = {}
+    if rows and date not in rows:
+        upcoming = [d for d in sorted(rows) if d >= dt.date.today().isoformat()]
         raise ValueError(f'No deck for {date}: no practice is scheduled that day.'
                          + (f' The next one is {upcoming[0]}.' if upcoming else ''))
+    if rows and not schedule.has_deck(rows[date]):
+        # Worded to begin "No deck for", which is what the timer's --quiet looks for.
+        row = rows[date]
+        raise ValueError(f"No deck for {date}: {row['topic']} is a {row['kind']} night. "
+                         + ('Its teaching is the lab guide, `c3t lab`, and it is staged with: '
+                            f'sudo c3tctl deploy --date {date}' if row['kind'] == 'lab' else
+                            'A session is run by its lead without one.'))
 
     checkout = DATA / 'lesson-source'
     sha = 'no-checkout'
@@ -4235,7 +4350,8 @@ def publish_ahead(days, quiet=False, force=False):
     sys.path.insert(0, str(SOURCE))
     try:
         import schedule
-        scheduled = sorted(row['date'] for row in schedule.DAYS)
+        # Deck nights only. A lab night in the window is not a deck that failed to build.
+        scheduled = sorted(row['date'] for row in schedule.DAYS if schedule.has_deck(row))
     except Exception as exc:                                           # noqa: BLE001
         raise ValueError(f'No lesson schedule to read: {exc}') from exc
     today = dt.date.today()
@@ -4737,7 +4853,7 @@ def answer_key(args):
 
 
 CHANGES_THE_BRIEF = frozenset({
-    'deploy', 'teardown', 'sections', 'roster', 'schedule', 'reap', 'approve',
+    'deploy', 'teardown', 'sections', 'roster', 'schedule', 'reschedule', 'reap', 'approve',
     'visitor', 'demo', 'retire', 'htb', 'thm', 'backup', 'plans', 'targets', 'deck',
     'canary', 'upgrade',
 })

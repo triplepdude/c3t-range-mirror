@@ -1,12 +1,22 @@
 #!/usr/bin/env python3
-"""Change the practice calendar without hand-editing schedule.py and hoping.
+"""Change the season plan without hand-editing schedule.py and hoping.
 
     python3 practices.py list
     python3 practices.py move 21SEP 22SEP
     python3 practices.py swap 21SEP 23SEP
     python3 practices.py add 16SEP --topic "Linux CLI" --lead LeaderB --slug linux-cli
+    python3 practices.py add 30MAR --topic "Cloud" --kind lab --id sp27-cloud --lab cloud
     python3 practices.py remove 16SEP
     python3 practices.py lead 21SEP LeaderC
+
+THIS IS NOT HOW A PRACTICE IS MOVED ON THE RANGE. That is one command the CIC or the XO runs
+on the host, and it needs no checkout and no pull request:
+
+    sudo c3tctl reschedule move 07JAN 08JAN
+
+This file edits the plan in the repository: schedule.py, as a commit. Use it when the season
+itself is being redrawn - a lesson added, the order changed for good - and use c3tctl for a
+night that has to move.
 
 WHY THIS EXISTS. schedule.py is the source of truth for every practice date, and it has to
 be, because the decks, the exercise ids, the HTB windows and the platform's own calendar are
@@ -36,10 +46,24 @@ SCHEDULE = ROOT / 'schedule.py'
 MONTHS = {name: index for index, name in enumerate(
     ('JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'), 1)}
 SHORT = {value: key for key, value in MONTHS.items()}
-KINDS = ('intro', 'lesson', 'reassessment', 'review', 'workshop')
+KINDS = ('intro', 'lesson', 'reassessment', 'review', 'workshop', 'lab', 'session')
 
 
-def parse_date(text, default_year=2026):
+def season_year(month):
+    """The year a month with no year means: the one this season has practices in.
+
+    The calendar runs September to May, so 21SEP is 2026 and 07JAN is 2027 whatever the
+    date is today. A month the season does not use falls in whichever year is nearer.
+    """
+    _, found = entries()
+    years = sorted({when.year for _, _, when in found if when.month == month})
+    if len(years) == 1:
+        return years[0]
+    first, last = found[0][2], found[-1][2]
+    return first.year if month >= first.month else last.year
+
+
+def parse_date(text, default_year=None):
     """Accept 21SEP, 21SEP2026, 2026-09-21 or 21sep26. The same spellings c3tctl takes."""
     text = text.strip()
     try:
@@ -54,7 +78,7 @@ def parse_date(text, default_year=2026):
     if month.upper() not in MONTHS:
         raise SystemExit(f'practices: no month called {month!r}')
     if year is None:
-        year = default_year
+        year = default_year or season_year(MONTHS[month.upper()])
     elif len(year) == 2:
         year = 2000 + int(year)
     return dt.date(int(year), MONTHS[month.upper()], int(day))
@@ -84,12 +108,15 @@ def field(line, name):
 
 def windows():
     """The HTB window boundaries, so a moved date lands in the right one."""
-    from schedule import HTB_WINDOWS
+    from schedule import BASELINE, HTB_WINDOWS
     spans = []
     for index, (label, _) in enumerate(HTB_WINDOWS):
         start, end = label.split('-')
-        opens = dt.date(2026, MONTHS[start[2:]], int(start[:2]))
-        closes = dt.date(2026, MONTHS[end[2:]], int(end[:2]))
+        # The year of the practices that already point at the window. The labels carry none.
+        year = min((int(day['date'][:4]) for day in BASELINE if day.get('htb') == index),
+                   default=int(BASELINE[0]['date'][:4]))
+        opens = dt.date(year, MONTHS[start[2:]], int(start[:2]))
+        closes = dt.date(year, MONTHS[end[2:]], int(end[:2]))
         spans.append((index, label, opens, closes))
     return spans
 
@@ -118,11 +145,13 @@ def reindex(line, date):
     line = re.sub(r'date="\d{4}-\d{2}-\d{2}"', f'date="{date.isoformat()}"', line)
     line = re.sub(r'day="[A-Za-z]{3}"', f'day="{date.strftime("%a")}"', line)
     index, label = window_for(date)
-    if index is None:
-        print(f'  ! {short(date)} falls outside every HTB window; leaving htb as it was.',
-              file=sys.stderr)
-    else:
-        line = re.sub(r'\bhtb=\d+', f'htb={index}', line)
+    # Only a practice that has an HTB window can be outside one. The spring's do not.
+    if re.search(r'\bhtb=\d+', line):
+        if index is None:
+            print(f'  ! {short(date)} falls outside every HTB window; leaving htb as it was.',
+                  file=sys.stderr)
+        else:
+            line = re.sub(r'\bhtb=\d+', f'htb={index}', line)
     return line, label
 
 
@@ -140,10 +169,10 @@ def command_list(args):
         index, label = window_for(date)
         topic = field(line, 'topic') or ''
         lead = field(line, 'leader') or '-'
-        slug = field(line, 'slug') or ''
+        slug = field(line, 'slug') or field(line, 'lab') or ''
         kind = field(line, 'kind') or ''
         print(f'  {short(date)}  {date.strftime("%a")}  {kind:<12} {topic:<32} '
-              f'{lead:<9} {label or "no window":<12} {slug}')
+              f'{lead:<9} {label or "-":<12} {slug}')
 
 
 def command_move(args):
@@ -192,18 +221,35 @@ def command_add(args):
     if args.slug and not (ROOT / 'content' / f'{args.slug}.py').exists():
         print(f'  ! content/{args.slug}.py does not exist yet. Write it before `make`.',
               file=sys.stderr)
+    spring = args.kind in ('lab', 'session')
+    if spring and not args.id:
+        raise SystemExit('practices: a lab or a session needs --id, a permanent name with no '
+                         'date in it, such as sp27-cloud')
+    if args.kind == 'lab' and not args.lab:
+        raise SystemExit('practices: a lab night needs --lab, naming labs/<lab>/')
+    if args.lab and not (ROOT / 'labs' / args.lab / 'lab.yml').exists():
+        print(f'  ! labs/{args.lab}/lab.yml does not exist yet. Write it before `make check`.',
+              file=sys.stderr)
+    if args.id and any(field(line, 'id') == args.id for _, line, _ in found):
+        raise SystemExit(f'practices: there is already a practice called {args.id}.')
     index, label = window_for(date)
-    parts = [f'date="{date.isoformat()}"', f'kind="{args.kind}"', f'day="{date.strftime("%a")}"',
-             f'topic="{args.topic}"',
-             f'leader="{args.lead}"' if args.lead else 'leader=None']
+    parts = [f'date="{date.isoformat()}"']
+    if args.id:
+        parts.append(f'id="{args.id}"')
+    parts += [f'kind="{args.kind}"', f'day="{date.strftime("%a")}"', f'topic="{args.topic}"',
+              f'leader="{args.lead}"' if args.lead else 'leader=None']
     if args.slug:
         parts.append(f'slug="{args.slug}"')
-    parts.append(f'htb={index if index is not None else 0}')
+    if args.lab:
+        parts.append(f'lab="{args.lab}"')
+    if not spring:
+        parts.append(f'htb={index if index is not None else 0}')
     if args.special:
         parts.append(f'special="{args.special}"')
     line = '    dict(' + ', '.join(parts) + '),'
     rewrite(lines, found + [(10 ** 6, line, date)],
-            f'Added {args.topic} on {short(date)} ({date.strftime("%a")}), HTB window {label}.')
+            f'Added {args.topic} on {short(date)} ({date.strftime("%a")})'
+            + (f', HTB window {label}.' if label and not spring else '.'))
     aftermath(args.slug, None, date, label)
 
 
@@ -214,7 +260,8 @@ def command_remove(args):
     rewrite(lines, [item for item in found if item[0] != number],
             f'Removed {field(line, "topic")} from {short(date)}.')
     print('\n  The practice row on the range is NOT removed by this. If it was ever deployed:')
-    print(f'    sudo c3tctl retire --exercise {date.isoformat()}-{field(line, "slug") or "<slug>"}')
+    print('    sudo c3tctl retire --exercise '
+          + (field(line, 'id') or f'{date.isoformat()}-{field(line, "slug") or "<slug>"}'))
     aftermath(None, date, None, None)
 
 
@@ -231,15 +278,15 @@ def command_lead(args):
 def aftermath(slug, source, target, label):
     """The four steps that carry a calendar change outward, in the order they must happen."""
     print('\n  Carry it outward, in this order:')
-    print('    make check                     the calendar and every section plan still validate')
+    print('    make check                     the calendar, every lab and every section plan still validate')
     print('    make export                    new PE drafts and the platform seed')
     print('    make                           rebuild the decks')
     if slug:
         print(f'    {"":30} content/{slug}.py has to exist for that to work')
-    print('    git commit && open a PR        c3t-exercises carries the exercise manifests')
-    print('    sudo c3tctl schedule sync      the range learns the new calendar')
+    print('    git commit && git push         a fall exercise also needs its c3t-exercises pull request')
+    print('    sudo c3tctl upgrade --from .   the range takes the new plan, and reloads the calendar')
     if target:
-        print(f'    sudo c3tctl deploy --date {short(target)}    stage it, once the PR is merged')
+        print(f'    sudo c3tctl deploy --date {short(target)}    stage it; the 0300 timer does this the night before')
     if source:
         print(f'\n  Check first that {short(source)} holds no records - moving a practice that has '
               'attendance\n  against it moves history. The range refuses to retire one that does:')
@@ -268,6 +315,8 @@ def main(argv=None):
     add.add_argument('--lead')
     add.add_argument('--slug', help='content/<slug>.py, required for a lesson')
     add.add_argument('--kind', choices=KINDS, default='lesson')
+    add.add_argument('--id', help='a permanent name with no date in it, required for a lab or a session')
+    add.add_argument('--lab', help='labs/<lab>/, required for a lab night')
     add.add_argument('--special', help='the specials.py key, for a non-lesson day')
 
     remove = sub.add_parser('remove', help='remove a practice date')

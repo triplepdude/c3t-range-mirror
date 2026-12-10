@@ -728,3 +728,173 @@ def test_the_body_ceiling_matches_what_each_handler_already_allows():
     assert body_ceiling('/v1/notes') > 200000 * 6, 'would break a note in a non-Latin script'
     assert body_ceiling('/v1/submit') < body_ceiling('/v1/upload'), 'a flag is not a file'
     assert body_ceiling('/anything/else') <= 64 * 1024
+
+
+# ---- A practice that moves -----------------------------------------------------------------
+
+def ahead(days):
+    return common.local_date() + timedelta(days=days)
+
+def window(date, start='16:20', end='18:20'):
+    zone = __import__('zoneinfo').ZoneInfo(os.getenv('C3T_TIMEZONE','America/New_York'))
+    stamp = lambda clock: __import__('datetime').datetime.fromisoformat(f'{date}T{clock}:00').replace(tzinfo=zone).isoformat()
+    return stamp(start), stamp(end)
+
+def seeded(client, host, **dates):
+    """Seed practices {id: date} the way `c3tctl schedule sync` does, beside the fixture's own."""
+    practices = [{'id':'test-exercise','date':str(common.local_date()),'lesson':'Test practice','lead':None,'kind':'practice',
+                  'window_start':window(common.local_date())[0],'window_end':window(common.local_date())[1]}]
+    for practice_id, date in dates.items():
+        begin, end = window(date)
+        practices.append({'id':practice_id,'date':str(date),'lesson':practice_id.title(),'lead':None,'kind':'lab',
+                          'window_start':begin,'window_end':end})
+    response = client.post('/internal/practices',json={'practices':practices},headers=host)
+    assert response.status_code==200,response.text
+    return response.json()
+
+def lab(practice_id, date):
+    opens, _ = window(date, start='16:30')
+    _, closes = window(date + timedelta(days=6), end='23:59')
+    return {'id':practice_id,'date':str(date),'lesson':practice_id.title(),'title':'A lab','mode':'practice',
+            'opens':opens,'closes':closes,'target':{'profile':'none'},
+            'tasks':[{'id':1,'tier':'all','text':'Core','verify':'answer','answers':['42'],'points':10},
+                     {'id':2,'tier':'stretch','text':'Further','verify':'answer','answers':['43'],'points':20}]}
+
+def local(stamp):
+    zone = __import__('zoneinfo').ZoneInfo(os.getenv('C3T_TIMEZONE','America/New_York'))
+    return common.parse_time(stamp).astimezone(zone)
+
+def move(client, host, dry_run=False, **dates):
+    return client.post('/internal/practices/move',headers=host,json={
+        'moves':[{'id':practice_id,'date':str(date)} for practice_id, date in dates.items()],
+        'by':'xo','reason':'weather','dry_run':dry_run})
+
+def test_a_practice_moves_whole_and_keeps_its_id(platform):
+    client,host,tokens,test_db,exercise,cadets = platform
+    seeded(client,host,pcap=ahead(10),logs=ahead(12))
+    assert client.post('/internal/exercises',json={'definition':lab('pcap',ahead(10))},headers=host).status_code==200
+    answer = move(client,host,dry_run=True,pcap=ahead(11))
+    assert answer.status_code==200 and answer.json()['dry_run']
+    with test_db() as conn:
+        assert conn.execute("SELECT date FROM practices WHERE id='pcap'").fetchone()['date']==ahead(10)
+    answer = move(client,host,pcap=ahead(11))
+    assert answer.status_code==200,answer.text
+    assert answer.json()['moved']==[{'id':'pcap','lesson':'Pcap','from':str(ahead(10)),'to':str(ahead(11)),'deployed':True}]
+    with test_db() as conn:
+        row = conn.execute("SELECT * FROM practices WHERE id='pcap'").fetchone()
+        tasks = conn.execute("SELECT count(*) n FROM tasks WHERE practice_id='pcap'").fetchone()['n']
+        audit = conn.execute("SELECT actor,data FROM audit_log WHERE action='practice.move'").fetchone()
+    assert row['date']==ahead(11) and tasks==2
+    assert (local(row['window_start']).strftime('%Y-%m-%d %H:%M'),local(row['window_end']).strftime('%H:%M'))==(f'{ahead(11)} 16:20','18:20')
+    definition = row['definition']
+    assert definition['date']==str(ahead(11))
+    assert local(definition['opens']).strftime('%Y-%m-%d %H:%M')==f'{ahead(11)} 16:30'
+    assert local(definition['closes']).strftime('%Y-%m-%d %H:%M')==f'{ahead(17)} 23:59'
+    assert answer.json()['definitions']['pcap']['date']==str(ahead(11))
+    assert audit['actor']=='xo' and audit['data']['reason']=='weather'
+    # The number a cadet types follows the practice, because the id did.
+    listing = client.get('/v1/exercises',headers=tokens['alice']).json()['exercises']
+    assert next(row for row in listing if row['id']=='pcap')['date']==str(ahead(11))
+
+def test_a_date_holds_one_practice_and_a_swap_is_how_two_exchange(platform):
+    client,host,tokens,test_db,exercise,cadets = platform
+    seeded(client,host,pcap=ahead(10),logs=ahead(12))
+    refused = move(client,host,pcap=ahead(12))
+    assert refused.status_code==409 and 'already has a practice: logs' in refused.json()['detail']
+    assert move(client,host,pcap=ahead(12),logs=ahead(10)).status_code==200
+    with test_db() as conn:
+        dates = {row['id']:row['date'] for row in conn.execute("SELECT id,date FROM practices WHERE id IN ('pcap','logs')").fetchall()}
+    assert dates=={'pcap':ahead(12),'logs':ahead(10)}
+    assert move(client,host,pcap=ahead(12)).status_code==422      # it is already there
+
+def test_a_night_somebody_has_a_record_on_does_not_move(platform):
+    client,host,tokens,test_db,exercise,cadets = platform
+    seeded(client,host,pcap=ahead(10))
+    with test_db() as conn:
+        conn.execute("INSERT INTO attendance_events(practice_id,uid) VALUES('pcap','alice')")
+    refused = move(client,host,pcap=ahead(11))
+    assert refused.status_code==409 and '1 attendance_events' in refused.json()['detail']
+    # Reseeding it onto another date is refused the same way, and says so rather than moving history.
+    answer = seeded(client,host,pcap=ahead(11))
+    assert answer['held_on_old_date']==['pcap']
+    with test_db() as conn:
+        assert conn.execute("SELECT date FROM practices WHERE id='pcap'").fetchone()['date']==ahead(10)
+
+def test_nothing_moves_into_the_past_or_out_of_it(platform):
+    client,host,tokens,test_db,exercise,cadets = platform
+    seeded(client,host,pcap=ahead(10))
+    assert move(client,host,pcap=ahead(-1)).status_code==409
+    with test_db() as conn:
+        conn.execute("UPDATE practices SET date=%s WHERE id='pcap'",(ahead(-3),))
+    assert move(client,host,pcap=ahead(4)).status_code==409
+    assert move(client,host,nothing=ahead(4)).status_code==404
+
+def test_an_untouched_board_goes_with_the_date_and_a_worked_one_stops_the_move(platform):
+    client,host,tokens,test_db,exercise,cadets = platform
+    seeded(client,host,pcap=ahead(10))
+    opens, closes = window(ahead(10),start='17:15',end='18:20')
+    board = {'id':f'section-{ahead(10)}-gold','date':str(ahead(10)),'lesson':'Pcap','title':'Gold drills','mode':'practice',
+             'opens':opens,'closes':closes,'target':{'profile':'none'},'origin':'section-plan','section':'gold',
+             'tasks':[{'id':1,'tier':'all','text':'A drill','verify':'manual','points':10}]}
+    assert client.post('/internal/exercises',json={'definition':board},headers=host).status_code==200
+    with test_db() as conn:
+        conn.execute('INSERT INTO submissions(practice_id,task_id,uid,accepted) VALUES(%s,1,%s,false)',(board['id'],'alice'))
+    refused = move(client,host,pcap=ahead(11))
+    assert refused.status_code==409 and board['id'] in refused.json()['detail']
+    with test_db() as conn:
+        conn.execute('DELETE FROM submissions WHERE practice_id=%s',(board['id'],))
+        conn.execute("INSERT INTO section_plans(practice_date,section,uid,body,state) VALUES(%s,'gold','leader','drills: []','submitted')",(ahead(10),))
+    answer = move(client,host,pcap=ahead(11))
+    assert answer.status_code==200,answer.text
+    assert answer.json()['boards_retired']==[board['id']]
+    assert answer.json()['plans_filed']==[{'date':str(ahead(10)),'section':'gold','state':'submitted'}]
+    with test_db() as conn:
+        assert not conn.execute('SELECT 1 FROM practices WHERE id=%s',(board['id'],)).fetchone()
+        assert conn.execute('SELECT practice_date FROM section_plans').fetchone()['practice_date']==ahead(10), \
+            'a plan is filed for a date and stays with it'
+
+def test_a_deployed_practice_reseeded_onto_another_date_moves_its_exercise_window_too(platform):
+    client,host,tokens,test_db,exercise,cadets = platform
+    seeded(client,host,pcap=ahead(10))
+    assert client.post('/internal/exercises',json={'definition':lab('pcap',ahead(10))},headers=host).status_code==200
+    seeded(client,host,pcap=ahead(13))
+    with test_db() as conn:
+        row = conn.execute("SELECT * FROM practices WHERE id='pcap'").fetchone()
+    assert row['date']==ahead(13)
+    assert local(row['definition']['opens']).strftime('%Y-%m-%d %H:%M')==f'{ahead(13)} 16:30'
+
+def test_redeploying_onto_a_new_date_is_the_same_instrument_and_the_row_follows(platform):
+    client,host,tokens,test_db,exercise,cadets = platform
+    seeded(client,host,pcap=ahead(10))
+    assert client.post('/internal/exercises',json={'definition':lab('pcap',ahead(10))},headers=host).status_code==200
+    assert client.post('/internal/exercises',json={'definition':lab('pcap',ahead(12))},headers=host).status_code==200
+    with test_db() as conn:
+        row = conn.execute("SELECT date,window_start FROM practices WHERE id='pcap'").fetchone()
+        conn.execute("INSERT INTO attendance_events(practice_id,uid) VALUES('pcap','alice')")
+    assert row['date']==ahead(12) and local(row['window_start']).strftime('%H:%M')=='16:20'
+    refused = client.post('/internal/exercises',json={'definition':lab('pcap',ahead(14))},headers=host)
+    assert refused.status_code==409 and 'cannot be deployed' in refused.json()['detail']
+
+def test_the_window_keeps_its_clock_time_across_the_start_of_daylight_time():
+    from datetime import datetime, timezone
+    before = datetime(2027,3,11,21,20,tzinfo=timezone.utc)          # 1620 EST on 11 MAR 2027
+    moved = api.same_clock(before,5)                                # 16 MAR, after the clocks change
+    assert moved.strftime('%Y-%m-%d %H:%M %z')=='2027-03-16 16:20 -0400'
+    assert api.same_clock('2027-03-11T16:20:00-05:00',-2).strftime('%Y-%m-%d %H:%M %z')=='2027-03-09 16:20 -0500'
+
+def test_a_stretch_task_is_required_of_nobody_and_still_scores(platform):
+    client,host,tokens,test_db,exercise,cadets = platform
+    today = common.local_date()
+    definition = lab('core-and-more',today)
+    definition['opens'] = opened(30)
+    assert client.post('/internal/exercises',json={'definition':definition},headers=host).status_code==200
+    base = {'exercise_id':'core-and-more'}
+    assert client.post('/v1/submit',json={**base,'task_id':1,'flag':'42'},headers=tokens['bob']).json()['accepted']
+    status = client.get('/v1/status',params=base,headers=tokens['bob']).json()['progress']
+    assert (status['required_complete'],status['required_total'],status['tier_minimum'])==(1,1,True)
+    assert client.post('/v1/submit',json={**base,'task_id':2,'flag':'43'},headers=tokens['bob']).json()['accepted']
+    status = client.get('/v1/status',params=base,headers=tokens['bob']).json()['progress']
+    assert status['above_tier_complete']==1 and sum(task['awarded'] for task in status['tasks'])==30
+    # and the same is true whichever section is asking
+    status = client.get('/v1/status',params=base,headers=tokens['xo']).json()['progress']
+    assert status['required_total']==1

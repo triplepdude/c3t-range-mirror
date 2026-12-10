@@ -17,6 +17,7 @@ import deckgen
 import export_lessons
 import lessondata
 import sectionplans
+import schedule
 from schedule import DAYS
 
 
@@ -24,7 +25,18 @@ class LessonDataTests(unittest.TestCase):
     def test_all_scheduled_lessons_satisfy_contract(self):
         for day in DAYS:
             with self.subTest(date=day["date"]):
-                lessondata.day_content(day)
+                if schedule.has_deck(day):
+                    lessondata.day_content(day)
+                else:
+                    # A lab night and a session have no deck, and asking for one says so
+                    # rather than handing back somebody else's.
+                    with self.assertRaises(lessondata.LessonError):
+                        lessondata.day_content(day)
+
+    def test_a_plan_can_be_filed_for_a_lab_night_and_not_for_a_session(self):
+        kinds = {day["kind"]: lessondata.takes_section_plans(day) for day in DAYS
+                 if day["kind"] in ("lesson", "lab", "session")}
+        self.assertEqual(kinds, {"lesson": True, "lab": True, "session": False})
 
     def test_loading_data_does_not_execute_python(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -111,6 +123,25 @@ class ExportTests(unittest.TestCase):
         practices = {practice["date"]: practice for practice in seed["practices"]}
         self.assertEqual(practices["2026-10-29"]["window_start"], "2026-10-29T16:20:00-04:00")
         self.assertEqual(practices["2026-11-02"]["window_start"], "2026-11-02T16:20:00-05:00")
+        # and again in the spring, when the clocks go the other way on 14 MAR 2027
+        self.assertEqual(practices["2027-03-11"]["window_start"], "2027-03-11T16:20:00-05:00")
+        self.assertEqual(practices["2027-03-16"]["window_start"], "2027-03-16T16:20:00-04:00")
+
+    def test_the_seed_carries_both_semesters_and_dates_the_fall_windows_in_the_fall(self):
+        seed = export_lessons.platform_seed()
+        by_id = {practice["id"]: practice for practice in seed["practices"]}
+        self.assertEqual(by_id["sp27-pcap-analysis"]["kind"], "lab")
+        self.assertEqual(by_id["sp27-pc8-r1-hotwash"]["kind"], "session")
+        self.assertIn("2026-09-21-networking", by_id, "a fall practice keeps the id its records are under")
+        # The window labels carry no year. With January on the calendar they must not
+        # become windows in 2027.
+        self.assertEqual({window["opens"][:4] for window in seed["windows"]}, {"2026"})
+
+    def test_a_lab_night_and_a_session_get_no_authoring_draft(self):
+        for day in DAYS:
+            if not schedule.has_deck(day):
+                with self.subTest(date=day["date"]):
+                    self.assertIsNone(export_lessons.exercise_metadata(day))
 
     def test_export_preserves_content_and_detects_drift(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -151,9 +182,9 @@ class DeckIntegrationTests(unittest.TestCase):
     def test_deck_contains_one_pe_and_exact_shared_tasks(self):
         import build
         from pptx import Presentation
-        day = next(day for day in DAYS if day["date"] == "2026-09-21")
+        day = next(day for day in build.DAYS if day["date"] == "2026-09-21")
         with tempfile.TemporaryDirectory() as directory, patch.object(build, "OUT", directory):
-            name, count = build.build_lesson(DAYS.index(day), day)
+            name, count = build.build_lesson(build.DAYS.index(day), day)
             deck = Presentation(Path(directory) / name)
             self.assertEqual(len(deck.slides), count)
             pe_slides = [slide for slide in deck.slides if any(

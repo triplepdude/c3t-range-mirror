@@ -87,7 +87,9 @@ worker receives candidate source, approved images and a trusted harness over hos
 SSH. Disposable jobs cannot initiate network connections or obtain approval credentials.
 
 `make export` creates the platform calendar/HTB seed and 26 **authoring drafts** that start
-from the deck's PE text. All 27 practice dates are seeded; the workshop has no platform PE.
+from the deck's PE text. All 55 practices of the year are seeded: the fall's 27 deck nights,
+of which the workshop has no platform PE, and the spring's 28 lab nights and sessions, which
+need no draft because a lab lives under `labs/`.
 Drafts require authored targets, tiers, verifiers, known-good/bad fixtures and offline assets
 before `draft: false`. The source contains no numeric THM targets: import the real values,
 never substitute invented percentages. See [exercise authoring](gitea/exercise-guide.md)

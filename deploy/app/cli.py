@@ -211,7 +211,7 @@ def dim_note(text, mode):
     return colour(text,'muted',mode)
 
 
-TIER_STYLE = {'all': 'accent', 'grey+': 'grey', 'gold+': 'gold', 'black': 'black'}
+TIER_STYLE = {'all': 'accent', 'grey+': 'grey', 'gold+': 'gold', 'black': 'black', 'stretch': 'muted'}
 
 # How a cadet hands this particular task in.
 #
@@ -1518,6 +1518,63 @@ def reset_the_demo_account(args):
         ctl(['reap', '--wipe-demo'], args.color)
 
 
+def reschedule_with_a_look_first(args, argv, question):
+    """Show what a calendar change would do, then ask, then do it.
+
+    The dry run is the same command with one flag, so what is shown is what will happen and
+    a refusal - somebody has a record on that night, the date is taken - is read before
+    anything is asked.
+    """
+    reason = tui.ask('  why, in a line - kept in the record (Return to skip)')
+    if reason:
+        argv = argv + ['--reason', reason]
+    looked = ctl(argv + ['--dry-run'], args.color)
+    if looked.returncode:
+        return
+    if tui.confirm(question, default=False):
+        ctl(argv, args.color)
+
+
+def move_a_practice(args):
+    """One night to another date, with its lab and its number.
+
+    The first thing asked is which night, from the list, because a typed date that is not a
+    practice is the commonest way for this to do nothing. The second is typed, because the
+    date it is going to is by definition not on the list yet.
+    """
+    date = practice_date('Move which night?')
+    if not date:
+        return
+    target = tui.ask('  to which date, as 08JAN or 2027-01-08')
+    if target:
+        reschedule_with_a_look_first(args, ['reschedule', 'move', date, target], 'Move it?')
+
+
+def swap_two_practices(args):
+    first = practice_date('Swap which night?')
+    if not first:
+        return
+    second = practice_date('With which night?')
+    if second and second != first:
+        reschedule_with_a_look_first(args, ['reschedule', 'swap', first, second], 'Swap them?')
+
+
+def name_who_leads(args):
+    date = practice_date('Who leads which night?')
+    if not date:
+        return
+    name = tui.ask('  the name to print, or none to clear it')
+    if name:
+        ctl(['reschedule', 'lead', date, name], args.color)
+
+
+def cancel_a_practice(args):
+    date = practice_date('Cancel which night?')
+    if date:
+        reschedule_with_a_look_first(args, ['reschedule', 'cancel', date],
+                                     'Take it off the calendar?')
+
+
 def admin_tree():
     """What an administrator can do, grouped the way a night actually goes."""
     return [
@@ -1537,6 +1594,17 @@ def admin_tree():
             ('Check the range', 'full checks including the live isolation probes',
              ctl_leaf(['doctor', '--network'])),
             ('Tear down a night', "destroys that night's running targets", tear_down_a_date),
+        ]),
+        ('The calendar', 'move a practice, swap two, name who leads', [
+            ('Show the calendar', 'from today, and everything that has been moved',
+             ctl_leaf(['reschedule'])),
+            ('Move a practice', 'to another date; it shows what would happen first',
+             move_a_practice),
+            ('Swap two practices', 'each takes the other date', swap_two_practices),
+            ('Name who leads a night', 'the name on the login card and the roster',
+             name_who_leads),
+            ('Cancel a practice', 'take it off the calendar; it can be put back',
+             cancel_a_practice),
         ]),
         ('People', 'the roster, visitors and the demo account', [
             ('Show the roster', 'every section, and who can actually log in',
@@ -1572,7 +1640,7 @@ def admin_tree():
             ('Back up now', 'database, Gitea and the identity files', ctl_leaf(['backup'])),
             ('Reap expired instances', 'as the ten-minute timer does', ctl_leaf(['reap'])),
             ('Rebuild every workspace', 'from the current image', rebuild_every_workspace),
-            ('Reload the schedule', 'after editing schedule.py', ctl_leaf(['schedule', 'sync'])),
+            ('Reload the schedule', 'load the calendar into the database again', ctl_leaf(['schedule', 'sync'])),
         ]),
     ]
 

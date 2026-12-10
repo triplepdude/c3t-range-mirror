@@ -239,13 +239,80 @@ def sync_roster(body: dict):
     return {'synced': len(rows), 'created': len(created), 'updated': len(updated),
             'deactivated': len(gone)}
 
+RECORD_TABLES = ('attendance', 'attendance_events', 'submissions', 'instances', 'notes', 'attestations')
+
+def records_held(conn, practice_id):
+    """What somebody has done against a practice, as {table: count}. Empty means nothing.
+
+    Tasks are not in here on purpose: a deployment writes those, not a cadet. Everything
+    else is a record of a person being somewhere or handing something in, and that is what
+    decides whether a practice is still a plan or already history.
+    """
+    held = {}
+    for table in RECORD_TABLES:
+        count = conn.execute(f'SELECT count(*) AS n FROM {table} WHERE practice_id=%s',
+                             (practice_id,)).fetchone()['n']
+        if count:
+            held[table] = count
+    return held
+
+def range_zone():
+    return __import__('zoneinfo').ZoneInfo(os.getenv('C3T_TIMEZONE', 'America/New_York'))
+
+def same_clock(value, days):
+    """A moment `days` later at the same time on the wall, as the range keeps time.
+
+    Not `value + timedelta(days)`: a practice moved from 11 MAR to 16 MAR crosses the start
+    of daylight time, and a window that opened at 1620 has to open at 1620, not at 1720.
+    """
+    zone = range_zone()
+    local = (value if isinstance(value, datetime) else validate_time(value)).astimezone(zone)
+    return datetime.combine(local.date() + timedelta(days=days), local.time(), zone)
+
+def on_another_date(row, new_date):
+    """A practices row as it would be on `new_date`: every clock time kept, every date moved."""
+    days = (new_date - row['date']).days
+    moved = {'date': new_date, 'window_start': same_clock(row['window_start'], days),
+             'window_end': same_clock(row['window_end'], days), 'definition': row['definition']}
+    if row['definition']:
+        moved['definition'] = {**row['definition'], 'date': str(new_date),
+                               'opens': same_clock(row['definition']['opens'], days).isoformat(),
+                               'closes': same_clock(row['definition']['closes'], days).isoformat()}
+    return moved
+
+def write_move(conn, row, new_date):
+    moved = on_another_date(row, new_date)
+    conn.execute('UPDATE practices SET date=%s,window_start=%s,window_end=%s,definition=%s WHERE id=%s',
+                 (moved['date'], moved['window_start'], moved['window_end'],
+                  Jsonb(moved['definition']) if moved['definition'] else None, row['id']))
+    return moved
+
 @app.post('/internal/practices', dependencies=[Depends(host_auth)])
 def seed_practices(body: dict):
+    held_in_place = []
     with db() as conn:
         for p in body['practices']:
             begin,end = validate_time(p['window_start']),validate_time(p['window_end'])
             if begin >= end:
                 raise ValueError('Practice window ends before it starts')
+            # A practice with a permanent id can be seeded onto a new date, which a fall
+            # practice never could: its id was its date, so a moved date was a new row. Two
+            # things follow. One that already holds records stays where it is and is named
+            # in the reply, because history does not move. And one that is deployed moves
+            # whole, its exercise window with it, or `c3t start` would go on answering about
+            # the night it used to be on.
+            old = conn.execute('SELECT * FROM practices WHERE id=%s', (p['id'],)).fetchone()
+            if old and str(old['date']) != str(p['date']):
+                if records_held(conn, p['id']):
+                    held_in_place.append(p['id'])
+                    conn.execute('UPDATE practices SET lesson=%s,lead=%s,kind=%s WHERE id=%s',
+                                 (p['lesson'],p.get('lead'),p['kind'],p['id']))
+                    continue
+                if old['definition']:
+                    write_move(conn, old, date_type.fromisoformat(str(p['date'])))
+                    conn.execute('UPDATE practices SET lesson=%s,lead=%s,kind=%s WHERE id=%s',
+                                 (p['lesson'],p.get('lead'),p['kind'],p['id']))
+                    continue
             conn.execute('INSERT INTO practices(id,date,lesson,lead,kind,window_start,window_end) VALUES(%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(id) DO UPDATE SET date=EXCLUDED.date,lesson=EXCLUDED.lesson,lead=EXCLUDED.lead,kind=EXCLUDED.kind,window_start=EXCLUDED.window_start,window_end=EXCLUDED.window_end',
                          (p['id'],p['date'],p['lesson'],p.get('lead'),p['kind'],begin,end))
         # Retire schedule rows the calendar no longer contains. Without this, moving a date
@@ -266,7 +333,107 @@ def seed_practices(body: dict):
             f'SELECT p.id FROM practices p WHERE {unseeded} AND ({referenced}) ORDER BY p.date', (seeded,)).fetchall()]
         retired = [r['id'] for r in conn.execute(
             f'DELETE FROM practices p WHERE {unseeded} AND NOT ({referenced}) RETURNING p.id', (seeded,)).fetchall()]
-    return {'seeded':len(body['practices']),'retired':retired,'kept_with_records':kept}
+    return {'seeded':len(body['practices']),'retired':retired,'kept_with_records':kept,
+            'held_on_old_date':held_in_place}
+
+
+@app.post('/internal/practices/move', dependencies=[Depends(host_auth)])
+def move_practices(body: dict):
+    """Move practices to other dates: every one named, or none of them.
+
+    WHAT MOVES. The practice row, its attendance window, and - when its exercise is already
+    deployed - the window that exercise opens and closes in. Every clock time is kept. The id
+    does not change, so the number a cadet types after --exercise does not change either.
+
+    WHAT REFUSES. A practice anybody has a record against: a login inside its window, a
+    confirmed attendance, a hand-in, a started box, a note, an attestation. That is a night
+    that happened, and a night that happened does not move. A date that would end up holding
+    two practices. And a Drill Board on a date being vacated that somebody has already been
+    signed off on, for the same reason as the first.
+
+    A Drill Board nobody has touched goes with the date it was compiled for: it is retired
+    here and named in the reply, so the host can remove what it staged. The plans it was
+    compiled from are not moved. A plan is filed for a date, and the reply says which dates
+    have one so the person moving the practice can tell its Section Leader.
+
+    `dry_run` answers every question above and changes nothing.
+    """
+    moves = body.get('moves') or []
+    if not moves:
+        raise ValueError('Name at least one practice to move')
+    wanted = {}
+    for move in moves:
+        wanted[str(move['id'])] = date_type.fromisoformat(str(move['date']))
+    by = str(body.get('by') or 'host')[:64]
+    reason = ' '.join(str(body.get('reason') or '').split())[:300]
+    dry = bool(body.get('dry_run'))
+    not_a_board = NOT_A_BOARD.replace('definition', 'p.definition')
+    with db() as conn:
+        rows = {}
+        for practice_id in wanted:
+            row = conn.execute('SELECT * FROM practices WHERE id=%s FOR UPDATE', (practice_id,)).fetchone()
+            if not row:
+                raise HTTPException(404, f'No practice called {practice_id}. `c3tctl schedule sync` '
+                                         'loads the calendar; `c3tctl reschedule list` shows it.')
+            if (row['definition'] or {}).get('origin') == 'section-plan':
+                raise ValueError(f'{practice_id} is a Drill Board. Move the practice it belongs to.')
+            rows[practice_id] = row
+        today = local_date()
+        vacated = set()
+        for practice_id, row in rows.items():
+            target = wanted[practice_id]
+            if target == row['date']:
+                raise ValueError(f"{practice_id} is already on {target}.")
+            held = records_held(conn, practice_id)
+            if held:
+                raise HTTPException(409, f"{practice_id} ({row['lesson']}, {row['date']}) holds "
+                                    + ', '.join(f'{count} {name}' for name, count in held.items())
+                                    + '. That night has happened, and a night that has happened does not move.')
+            if row['date'] < today:
+                raise HTTPException(409, f"{practice_id} was on {row['date']}, which has passed.")
+            if target < today:
+                raise HTTPException(409, f'{target} has passed; a practice cannot be moved into it.')
+            vacated.add(row['date'])
+        # No date may end up holding two practices. Counted against the whole table as it
+        # would be afterwards, so a swap - each of two practices onto the other's date -
+        # passes, and a move onto an occupied date does not.
+        for practice_id, target in wanted.items():
+            others = conn.execute(f'SELECT p.id,p.lesson FROM practices p WHERE p.date=%s AND p.id<>%s AND {not_a_board}',
+                                  (target, practice_id)).fetchall()
+            staying = [other for other in others if wanted.get(other['id'], target) == target]
+            landing = [other for other in wanted if other != practice_id and wanted[other] == target]
+            if staying or landing:
+                there = staying[0]['id'] if staying else landing[0]
+                raise HTTPException(409, f'{target} already has a practice: {there}. Swap the two, or move that one first.')
+        boards = conn.execute("SELECT id,date FROM practices WHERE date=ANY(%s) AND definition->>'origin'='section-plan' ORDER BY id",
+                              (sorted(vacated),)).fetchall()
+        for board in boards:
+            held = records_held(conn, board['id'])
+            if held:
+                raise HTTPException(409, f"{board['id']} holds " + ', '.join(f'{count} {name}' for name, count in held.items())
+                                    + '. A Drill Board somebody has worked on means that night happened.')
+        plans = conn.execute('SELECT practice_date,section,state FROM section_plans WHERE practice_date=ANY(%s) ORDER BY practice_date,section',
+                             (sorted(vacated),)).fetchall()
+        result = {'moved': [{'id': practice_id, 'lesson': rows[practice_id]['lesson'],
+                             'from': str(rows[practice_id]['date']), 'to': str(wanted[practice_id]),
+                             'deployed': bool(rows[practice_id]['definition'])} for practice_id in wanted],
+                  'boards_retired': [board['id'] for board in boards],
+                  'plans_filed': [{'date': str(plan['practice_date']), 'section': plan['section'], 'state': plan['state']} for plan in plans],
+                  'dry_run': dry}
+        if dry:
+            return result
+        for board in boards:
+            conn.execute('DELETE FROM tasks WHERE practice_id=%s', (board['id'],))
+            conn.execute('DELETE FROM practices WHERE id=%s', (board['id'],))
+        definitions = {}
+        for practice_id, row in rows.items():
+            moved = write_move(conn, row, wanted[practice_id])
+            if moved['definition']:
+                definitions[practice_id] = moved['definition']
+        audit(conn, by, 'practice.move', {'moves': result['moved'], 'boards_retired': result['boards_retired'], 'reason': reason})
+    # What the staged copy on disk has to say now, for the host to write beside the database.
+    result['definitions'] = definitions
+    return result
 
 def validate_definition(d):
     for field in ('id','date','lesson','title','mode','opens','closes','target','tasks'):
@@ -347,9 +514,11 @@ def deploy_exercise(body: dict):
     with db() as conn:
         previous = conn.execute('SELECT definition FROM practices WHERE id=%s', (d['id'],)).fetchone()
         # A new main-branch commit may only change another exercise. Provenance
-        # metadata is not the assessment instrument; its document remains exact.
+        # metadata is not the assessment instrument; its document remains exact. Nor is
+        # when it runs: the calendar decides that, and a practice the CIC has moved is the
+        # same instrument on another night.
         def instrument(value):
-            return {k:v for k,v in value.items() if k!='source_commit'}
+            return {k:v for k,v in value.items() if k not in ('source_commit','date','opens','closes')}
         if previous and previous['definition'] and instrument(previous['definition']) != instrument(d):
             used = conn.execute('SELECT 1 FROM submissions WHERE practice_id=%s LIMIT 1',(d['id'],)).fetchone()
             if used or previous['definition'].get('mode')=='assessment':
@@ -370,6 +539,18 @@ def deploy_exercise(body: dict):
             # who logged in before 1630 left no draft attendance row at all.
             begin = datetime.fromisoformat(str(d['date'])+'T16:20:00').replace(tzinfo=zone)
             end = begin.replace(hour=18,minute=20)
+        # Staged onto a different date than the row holds: the calendar moved it. The row
+        # follows, unless somebody already has a record against it - then the night happened
+        # where the row says, and what is being deployed is dated wrongly.
+        existing = conn.execute('SELECT date FROM practices WHERE id=%s', (d['id'],)).fetchone()
+        if existing and str(existing['date']) != str(d['date']) and d.get('origin')!='section-plan':
+            held = records_held(conn, d['id'])
+            if held:
+                raise HTTPException(409, f"{d['id']} is recorded on {existing['date']} and holds "
+                                    + ', '.join(f'{count} {name}' for name, count in held.items())
+                                    + f"; it cannot be deployed for {d['date']}.")
+            conn.execute('UPDATE practices SET date=%s,window_start=%s,window_end=%s WHERE id=%s',
+                         (str(d['date']),begin,end,d['id']))
         conn.execute('INSERT INTO practices(id,date,lesson,lead,kind,window_start,window_end,definition,deployed_at) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,now()) ON CONFLICT(id) DO UPDATE SET definition=EXCLUDED.definition,deployed_at=now()', (d['id'],str(d['date']),d['lesson'],d.get('lead'),d['mode'],begin,end,Jsonb(d)))
         conn.execute('DELETE FROM tasks WHERE practice_id=%s AND NOT(task_id=ANY(%s))', (d['id'],[t['id'] for t in d['tasks']]))
         for task in d['tasks']:
@@ -1796,12 +1977,7 @@ def retire_exercise(body: dict):
                            (exercise,)).fetchone()
         if not row:
             raise HTTPException(404, f'No practice called {exercise}')
-        held = {}
-        for table in ('attendance', 'attendance_events', 'submissions', 'instances', 'notes', 'attestations'):
-            count = conn.execute(f'SELECT count(*) AS n FROM {table} WHERE practice_id=%s',
-                                 (exercise,)).fetchone()['n']
-            if count:
-                held[table] = count
+        held = records_held(conn, exercise)
         if held:
             raise ValueError(
                 f'{exercise} holds ' + ', '.join(f'{n} {name}' for name, n in held.items())

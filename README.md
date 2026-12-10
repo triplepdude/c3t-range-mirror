@@ -80,8 +80,9 @@ which are what `c3t-lessons` is seeded with.
 
 | Path | What it is |
 |---|---|
-| `schedule.py` | The practice calendar: every practice day, its lesson, lead, HTB window and section assignments. Edit it with `practices.py` rather than by hand. |
-| `practices.py` | Change the calendar safely: `list`, `move`, `swap`, `add`, `remove`, `lead`. Keeps the weekday and the HTB window index in step with the date, preserves the comments, and prints the four commands that carry the change out to the range. |
+| `schedule.py` | The season as planned: every practice of both semesters, its lesson or lab, lead, HTB window and section assignments. Edit it with `practices.py` rather than by hand. |
+| `practices.py` | Change the season plan safely: `list`, `move`, `swap`, `add`, `remove`, `lead`. Keeps the weekday and the HTB window index in step with the date and prints the commands that carry the change out to the range. A night that has to move is not this; it is `sudo c3tctl reschedule` on the range. |
+| `calendarledger.py` | The changes the CIC and the XO have made on the range with `c3tctl reschedule`, read from `/etc/c3t/calendar.json` and applied on top of `schedule.py` whenever it is imported. A checkout has no ledger and sees the plan. |
 | `content/<slug>.py` | One lesson's content — objectives, concepts, demo, cheat sheet, section drills, practical exercise. One file per topic. |
 | `content/SCHEMA.md` | The contract every lesson file must satisfy, including the character limits that keep text inside the slides. Read before writing a new lesson. |
 | `specials.py` | The non-lesson days: intro, review Saturdays, reassessment, and the guest RF workshop. |
@@ -170,7 +171,23 @@ the Ubuntu host and are listed in the deployment runbook.
 
 ## Changing things
 
-**A date or a lead moved** — use `practices.py`, then rebuild:
+**A night has to move** — on the range, as the CIC or the XO, with no checkout and no pull
+request:
+
+```bash
+sudo c3tctl reschedule                       the calendar from today, and what has moved
+sudo c3tctl reschedule move 07JAN 08JAN --reason "post closed for weather"
+sudo c3tctl reschedule swap 07JAN 12JAN      two practices exchange dates
+sudo c3tctl reschedule lead 07JAN Surname    who leads it
+```
+
+The practice keeps its id, its lab and its number in `c3t exercises`; its attendance window
+and the window its lab opens in move with it. It refuses to move a night anybody has a record
+on. The change is written to `/etc/c3t/calendar.json`, which `schedule.py` applies on import,
+so nothing in this repository needs editing. `c3t howto xo` has the whole procedure.
+
+**The season plan itself changes** — a lesson added, the order redrawn for good. Use
+`practices.py`, then rebuild:
 
 ```bash
 python3 practices.py list                 every date, its lesson, lead and HTB window
@@ -178,17 +195,19 @@ python3 practices.py move 21SEP 22SEP     one practice to a different date
 python3 practices.py swap 21SEP 23SEP     exchange two
 python3 practices.py lead 21SEP LeaderC      change who teaches it
 python3 practices.py add 16SEP --topic "Linux CLI" --lead LeaderB --slug linux-cli
+python3 practices.py add 30MAR --topic "Cloud" --kind lab --id sp27-cloud --lab cloud
 python3 practices.py remove 16SEP
 ```
 
 It edits `schedule.py` in place, keeps `day` and the HTB window index in step with the new
-date, keeps the file in date order, preserves the comments, and prints the four commands that
-carry the change outward — `make check`, `make export`, `make`, and `c3tctl schedule sync` —
-in the order they have to happen. Awards slides and "next practice" links recompute themselves.
+date, keeps the file in date order, and prints the commands that carry the change outward —
+`make check`, `make export`, `make`, and `sudo c3tctl upgrade`, which reloads the calendar
+itself — in the order they have to happen. Awards slides and "next practice" links recompute
+themselves.
 
 A practice that already holds attendance is history and should not move. `practices.py` cannot
 see the database, so it warns and names the check rather than refusing; the range itself
-refuses to retire a practice that holds records.
+refuses to move or retire a practice that holds records.
 
 **A lesson's content** — edit `content/<slug>.py` against `SCHEMA.md`, rebuild that one date.
 

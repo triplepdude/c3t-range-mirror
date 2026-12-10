@@ -862,7 +862,7 @@ class BriefNoticesAnUnusedRange(unittest.TestCase):
     QUIET = [{'date': '2026-10-06', 'lesson': 'Bash', 'confirmed': 0, 'started': 0, 'handed_in': 0},
              {'date': '2026-10-07', 'lesson': 'Files', 'confirmed': 0, 'started': 0, 'handed_in': 0},
              {'date': '2026-10-08', 'lesson': 'Docker', 'confirmed': 0, 'started': 0, 'handed_in': 0}]
-    HELD = [{'uid': 's.leaderb', 'task_id': 1, 'practice_id': '2026-09-21-networking', 'days': 20}]
+    HELD = [{'uid': 'b.cadet', 'task_id': 1, 'practice_id': '2026-09-21-networking', 'days': 20}]
 
     def brief(self, waiting, nights):
         attention = module('attention_tests', ROOT / 'deploy/host/attention.py')
@@ -882,7 +882,7 @@ class BriefNoticesAnUnusedRange(unittest.TestCase):
         held = next(r for r in rows if r['kind'] == 'review')
         self.assertEqual(held['urgency'], 'now', 'work waiting 20 days is not a "when time allows"')
         self.assertIn('20 days', held['summary'])
-        self.assertIn('s.leaderb', held['detail'])
+        self.assertIn('b.cadet', held['detail'])
 
     def test_nights_with_no_attendance_confirmed_are_named(self):
         rows = self.brief([], self.QUIET)
@@ -940,7 +940,7 @@ class ApproveSaysWhatGiteaSaid(unittest.TestCase):
                     raise update_raises
                 return {}
             if path == '/user':
-                return {'login': 'r.ott'}
+                return {'login': 'x.officer'}
             if path.endswith('/reviews'):
                 return {}
             return {'state': 'open', 'head': {'ref': 'topic', 'sha': head,
@@ -948,7 +948,7 @@ class ApproveSaysWhatGiteaSaid(unittest.TestCase):
         with patch.object(admin, 'gitea_api', fake), \
              patch.object(admin, 'platform_status',
                           lambda repo, sha: {'status': 'success'}), \
-             patch.dict(os.environ, {'SUDO_USER': 'r.ott'}, clear=False), \
+             patch.dict(os.environ, {'SUDO_USER': 'x.officer'}, clear=False), \
              patch.object(admin, 'CONFIG_DIR', self.config):
             with self.assertRaises(ValueError) as caught:
                 admin.approve('c3t-exercises', 8)
@@ -2842,7 +2842,10 @@ class AnUpgradeKnowsWhatEachChangeMeans(unittest.TestCase):
                 ('docs/manuals.py', ['platform']),
                 # What only bootstrap applies is named as such, and is never half-applied here.
                 ('deploy/compose.yml', ['system']), ('deploy/schema.sql', ['system']),
-                ('deploy/host/sshd.conf', ['system']), ('deploy/host/sudoers', ['system'])):
+                ('deploy/host/sshd.conf', ['system']), ('deploy/host/sudoers', ['system']),
+                # A season plan that is installed and not loaded is a login card announcing
+                # a practice the API has never heard of.
+                ('schedule.py', ['calendar']), ('calendarledger.py', ['calendar'])):
             with self.subTest(name=name):
                 self.assertEqual(sorted(upgrade.plan([name])), actions)
 
@@ -2983,6 +2986,19 @@ class AnUpgradeChangesNothingUntilItHasProvenItCan(unittest.TestCase):
         self.assertEqual(order[-2:], ['doctor', 'canary'])
         self.assertLess(order.index('stamp'), order.index('doctor'))
 
+    def test_a_changed_season_plan_is_loaded_once_the_api_is_back_to_load_it(self):
+        import types
+        loader = types.SimpleNamespace(
+            sync=lambda: (self.events.append('load calendar') or {'seeded': 55}, {}))
+        with patch.dict(sys.modules, {'reschedule': loader}):
+            self.run_upgrade(['schedule.py', 'deploy/app/api.py'])
+        order = [event for event in self.events if event in ('wait the API', 'load calendar', 'stamp')]
+        self.assertEqual(order, ['wait the API', 'load calendar', 'stamp'])
+        # and an upgrade that did not touch the plan does not reload it
+        with patch.dict(sys.modules, {'reschedule': loader}):
+            self.run_upgrade(['deploy/app/api.py'])
+        self.assertNotIn('load calendar', self.events)
+
     def test_a_commit_that_does_not_build_leaves_the_range_exactly_as_it_was(self):
         with self.assertRaises(ValueError) as caught:
             self.run_upgrade(['deploy/app/web.py', 'deploy/workspace/Dockerfile'], build_fails='platform')
@@ -3070,7 +3086,7 @@ class ThePublicSeedPublishesOnlyWhatSomebodyChoseTo(unittest.TestCase):
     CONFIG = {'server_ip': '172.31.1.2', 'timezone': 'America/New_York', 'owner': 'CDT Somebody',
               'backup_retention_days': 14, 'offhost_backup': 'backup@vault.example:/srv/bfe',
               'offsite_repo': '/opt/c3t-public', 'alert_webhook': 'https://discord.com/api/webhooks/1/SECRET',
-              'platform_admins': ['l.sabetta'], 'merge_authorities': ['r.ott'], 'visitor_approval': 'pr',
+              'platform_admins': ['c.incharge'], 'merge_authorities': ['x.officer'], 'visitor_approval': 'pr',
               'a_key_added_next_year': 'something nobody has reviewed'}
 
     def test_a_webhook_url_never_reaches_the_public_repository(self):
@@ -3081,7 +3097,7 @@ class ThePublicSeedPublishesOnlyWhatSomebodyChoseTo(unittest.TestCase):
 
     def test_names_hosts_and_paths_are_not_published(self):
         published = yaml.safe_dump(admin.seed_config(self.CONFIG))
-        for private in ('Somebody', 'l.sabetta', 'r.ott', 'vault.example', '/opt/c3t-public'):
+        for private in ('Somebody', 'c.incharge', 'x.officer', 'vault.example', '/opt/c3t-public'):
             self.assertNotIn(private, published)
 
     def test_a_key_nobody_has_thought_about_is_hidden_until_somebody_does(self):
@@ -3118,7 +3134,7 @@ class TheRangeSaysSoWhenItNeedsSomebody(unittest.TestCase):
                                        for u, k, s, d in rows]}
 
     BACKUP = ('now', 'platform', 'c3t-backup.service failed', 'The unit will not retry.')
-    REVIEW = ('now', 'review', '1 hand-in(s) waiting for a sign-off', 's.leaderb task 1')
+    REVIEW = ('now', 'review', '1 hand-in(s) waiting for a sign-off', 'b.cadet task 1')
     DEMO = ('later', 'platform', 'Shared demo account is enabled', 'Enabled by lettucec')
 
     def notify(self, payload, url='https://discord.com/api/webhooks/1/x', fails=False, hidden=()):

@@ -249,6 +249,17 @@ def banner(user, today=None):
     if day:
         when = 'today' if away == 0 else 'tomorrow' if away == 1 else f'in {away} days'
         row('NEXT', f"{day['day']} {day['date']}  {day['topic']}  {dim(when)}")
+        # What a session is for, or that the night is a lab. A calendar line reading "PC8
+        # Team R1 Work Session" does not say what to bring to it.
+        try:
+            import schedule
+            note = schedule.NOTES.get(day.get('id'))
+        except Exception:
+            note = None
+        if day.get('kind') == 'lab':
+            row('', dim('a lab night: c3t lab reads the guide, c3t start opens it'))
+        elif note:
+            row('', dim(note if len(note) <= 96 else note[:93] + '...'))
     label, box = htb_for(section, today)
     if label:
         row('HTB', f"{box}   {dim(label)}")

@@ -300,16 +300,20 @@ def load_all(strict=False, plan_dir=None):
         return plans, problems
 
     try:
-        from schedule import DAYS
-        from lessondata import special_key
-        from specials import SPECIALS
-        valid_dates = {day["date"] for day in DAYS if day["kind"] == "lesson"
-                       or SPECIALS[special_key(day)].get("drills")}
+        from schedule import BASELINE, DAYS
+        from lessondata import takes_section_plans
+        valid_dates = {day["date"] for day in DAYS if takes_section_plans(day)}
+        # A date a practice has since moved away from. A plan filed there was right when it
+        # was filed, and `c3tctl reschedule` carries it to the new date as a pull request;
+        # the old file is history and is passed over without a complaint on every compile.
+        vacated = ({day["planned"] for day in DAYS if day.get("planned")}
+                   | {day["date"] for day in BASELINE} - {day.get("planned", day["date"]) for day in DAYS}
+                   ) - valid_dates
     except ImportError:
         # Running as check.py inside a bare c3t-lessons checkout, which holds plans and
         # nothing else. Everything except "is this a practice day" still applies; that one
         # check needs schedule.py and is made again by CI on the host before merge.
-        valid_dates = None
+        valid_dates, vacated = None, set()
     seen = set()
     for date in sorted(os.listdir(directory)):
         ddir = os.path.join(directory, date)
@@ -325,7 +329,8 @@ def load_all(strict=False, plan_dir=None):
                     problems.append((rel, "directory must be a practice date, as 2026-10-14"))
                     continue
             elif date not in valid_dates:
-                problems.append((rel, "date is not a practice day with section training in schedule.py"))
+                if date not in vacated or strict:
+                    problems.append((rel, "date is not a practice day with section training in schedule.py"))
                 continue
             if section not in SECTION_KEYS:
                 problems.append((rel, f"filename must be one of {', '.join(SECTION_KEYS)}"))

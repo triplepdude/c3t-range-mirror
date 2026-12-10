@@ -796,7 +796,8 @@ sudo c3tctl htb load FILE          load a reviewed Hack The Box export
 sudo c3tctl thm set a.cadet 55 --path NCL     record a TryHackMe percentage
 
 The calendar
-sudo c3tctl schedule sync          teach the range a changed calendar
+sudo c3tctl reschedule             the calendar from today, and what has moved
+sudo c3tctl schedule sync          load the calendar into the database again
 sudo c3tctl retire --exercise ID   drop a staged exercise the calendar dropped
 
 The machine
@@ -807,27 +808,74 @@ sudo c3tctl monitor                take a health reading for the dashboard
 sudo c3tctl prune                  old build cache and superseded workspace images
 ```
 
-### When the calendar changes
+Sections are replayed from the section a cadet was in on the night in question, not the one
+they are in today, so an old report does not change when the roster does.
 
-Dates move. Use `practices.py` in the platform repository rather than editing `schedule.py` by
-hand - it keeps the weekday and the HTB window index in step with the new date and prints the
-four commands that carry the change outward, in the order they have to happen.
+## Moving a practice
+
+Post closes for weather, a parade lands on a Tuesday, a competition round runs long. One
+command moves the night, on the range. You do not need the repository and nothing has to be
+merged.
+
+1. Look at the calendar: `sudo c3tctl reschedule`
+2. Ask what the move would do. Nothing changes:
+   `sudo c3tctl reschedule move 07JAN 08JAN --dry-run`
+3. Move it, and say why. The reason is kept:
+   `sudo c3tctl reschedule move 07JAN 08JAN --reason "post closed for weather"`
+4. Tell the team. Nothing on the range does that for you.
+
+The practice keeps its lab, its lead and the number cadets type after `--exercise`. The login
+card, `c3t exercises` and the dashboard show the new date at once, and the lab is staged for
+the new date at 0300 the night before, or immediately if that is already tonight or tomorrow.
+
+| You want to | Type |
+|---|---|
+| Move one night | `sudo c3tctl reschedule move 07JAN 08JAN` |
+| Exchange two nights | `sudo c3tctl reschedule swap 07JAN 12JAN` |
+| Put one back where it was | `sudo c3tctl reschedule undo 08JAN` |
+| Name who leads a night | `sudo c3tctl reschedule lead 07JAN Surname` |
+| Take a night off the calendar | `sudo c3tctl reschedule cancel 21JAN --reason "..."` |
+| Put a cancelled night back | `sudo c3tctl reschedule restore sp27-osint` |
+
+A date is written the way every other command takes it: `07JAN`, `7jan27`, `2027-01-07`,
+`tomorrow`. With no year it means the nearest such date, so `07JAN` typed in December is next
+month. From the `c3t` menu all of this is under **The calendar**, and it shows you the dry
+run before it asks.
+
+It refuses, and changes nothing, when:
+
+- **Somebody has a record on that night.** A login inside its window, a confirmed attendance,
+  a hand-in, a started box. That night happened, and a night that happened does not move.
+- **The new date already has a practice.** Use `swap`, or move that one first.
+- **Either date is in the past.**
+- **A Drill Board for the old date has been worked on.** One nobody has touched is retired
+  with the move.
+
+> Section plans do not follow the practice. A plan is filed for a date and stays with it,
+> so the command names any plan filed for the old date. Tell that Section Leader to file it
+> again for the new one with `c3t plan`.
+
+Every change is written to `/etc/c3t/calendar.json`: who, when, from where, and why. That
+file is in every snapshot, and `sudo c3tctl reschedule` prints the last few entries.
+
+### Changing the season itself
+
+`reschedule` is for a night that has to move. Redrawing the plan - a lesson added, the order
+changed for good - is an edit to `schedule.py` in the platform repository, and `practices.py`
+there makes it without anybody editing the file by hand:
 
 ```
 python3 practices.py list                 every date, its lesson, lead and HTB window
-python3 practices.py move 21SEP 22SEP     one practice to another date
-python3 practices.py swap 21SEP 23SEP     exchange two
-python3 practices.py lead 21SEP LeaderC      change who teaches it
+python3 practices.py move 21SEP 22SEP     one practice to another date, in the plan
+python3 practices.py add 30MAR --topic "Cloud" --kind lab --id sp27-cloud --lab cloud
 ```
 
-Then `make check`, `make export`, `make`, a pull request, and `sudo c3tctl schedule sync`.
+Then `make check`, commit, push and `sudo c3tctl upgrade`, which loads the changed plan
+itself. A move made with `reschedule` stays in force over the plan until it is undone.
 
-A practice that already holds attendance is history and should not move. If a night was staged
-before the lesson changed, `sudo c3tctl retire --exercise <id>` removes the old one - it
-refuses the moment anybody's work is attached, and names what it holds.
-
-Sections are replayed from the section a cadet was in on the night in question, not the one
-they are in today, so an old report does not change when the roster does.
+If a fall night was staged before its lesson changed, `sudo c3tctl retire --exercise <id>`
+removes the old one - it refuses the moment anybody's work is attached, and names what it
+holds.
 
 ## Updating the range
 
@@ -956,6 +1004,7 @@ that, and the platform is built to make it visible.
 | Weekly | Read the XO's consolidated report. Decide what the next block has to fix |
 | Monthly | With the XO, select the Cyber Excellence Coin - **or withhold it** |
 | Per event | Approve CTF participation, submit ETPs early, own the competition calendar |
+| When a night has to move | `sudo c3tctl reschedule move 07JAN 08JAN`, then tell the team. The XO manual has the whole of it: `c3t howto xo` |
 | Semesterly | Own the reassessment and the spring plan that follows from it |
 
 ## One prompt
@@ -970,6 +1019,7 @@ rather than hiding it.
 | What is waiting on you | The brief, from Gitea, the platform and systemd together |
 | Merge a pull request | All three repositories, with CI state shown |
 | Tonight's range | Stage, build the boards, check the range, tear it down |
+| The calendar | Move a practice, swap two, name who leads a night, cancel one |
 | People | The roster and who can log in, roster sync, visitor slots, the shared demo account |
 | Plans and boxes | Carry plans to Gitea, answer a box request |
 | Records | Reports and exports |

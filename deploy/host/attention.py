@@ -388,7 +388,7 @@ def unused(today=None):
 
     # Practice nights behind us that recorded nothing at all.
     quiet = sql_rows(
-        "SELECT p.date::text AS date, p.lesson,"
+        "SELECT p.date::text AS date, p.lesson, p.kind,"
         " (SELECT count(*) FROM attendance a WHERE a.practice_id=p.id) AS confirmed,"
         " (SELECT count(*) FROM instances i WHERE i.practice_id=p.id) AS started,"
         " (SELECT count(*) FROM submissions s WHERE s.practice_id=p.id) AS handed_in"
@@ -406,7 +406,11 @@ def unused(today=None):
                          + ', '.join(r['date'] for r in blank[:6])
                          + (f' and {len(blank) - 6} more' if len(blank) > 6 else ''),
                          'c3t roster confirm   # the Section Leader for each section'))
-    dead = [r for r in quiet if not int(r['started'] or 0) and not int(r['handed_in'] or 0)]
+    # A session has no range work to produce: a hotwash, a huddle and a squad working a live
+    # competition are run off the range, and counting them here would report every one of
+    # them as a night that went wrong.
+    dead = [r for r in quiet if r.get('kind') != 'session'
+            and not int(r['started'] or 0) and not int(r['handed_in'] or 0)]
     if len(dead) >= 2:
         rows.append(item('soon', 'engagement',
                          f"{len(dead)} practice night(s) in a row produced no work at all",

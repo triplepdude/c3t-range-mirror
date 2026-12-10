@@ -20,7 +20,11 @@ SECTIONS = ('black', 'gold', 'grey', 'red')
 MAX_ROSTER_INDEX = 46
 ADMIN_ROLES = {'xo', 'cic', 'platform_owner', 'admin'}
 # Generalist ladder: Red -> Grey -> Gold -> Black.
-TIERS = {'all': set(SECTIONS), 'gold+': {'gold', 'black'}, 'grey+': {'grey', 'gold', 'black'}, 'black': {'black'}}
+TIERS = {'all': set(SECTIONS), 'gold+': {'gold', 'black'}, 'grey+': {'grey', 'gold', 'black'}, 'black': {'black'},
+         # Required of nobody. A spring lab is one lab for the whole team: its core tasks are
+         # tier all, which is what "at minimum" counts for every section alike, and the rest
+         # are there for whoever gets to them and for the points.
+         'stretch': set()}
 
 def now():
     return datetime.now(timezone.utc)

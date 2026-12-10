@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 import yaml
 
 from lessondata import day_content
-from schedule import DAYS, HTB_WINDOWS
+from schedule import DAYS, HTB_WINDOWS, has_deck, practice_id
 
 ROOT = Path(__file__).resolve().parent
 MONTHS = {name: i for i, name in enumerate(
@@ -35,16 +35,19 @@ def timestamp(iso_date, hour, minute):
 
 
 def exercise_id(day):
-    slug = day.get("slug") or re.sub(r"[^a-z0-9]+", "-", day["topic"].lower()).strip("-")
-    return f"{day['date']}-{slug}"
+    return practice_id(day)
 
 
 def exercise_metadata(day):
+    # A lab night has no deck and so no Practical Exercise to draft from one: the lab under
+    # labs/ is the exercise, and `c3tctl deploy` stages it. A session has no range work.
+    if not has_deck(day):
+        return None
     content = day_content(day)
     if "pe" not in content:
         return None
     pe = content["pe"]
-    _, closes = window_dates(HTB_WINDOWS[day["htb"]][0], int(day["date"][:4]))
+    _, closes = window_dates(HTB_WINDOWS[day["htb"]][0], window_year(day["htb"]))
     return {
         "id": exercise_id(day), "date": day["date"], "lesson": day["topic"],
         "lead": day.get("leader") or content.get("lead"),
@@ -60,14 +63,23 @@ def exercise_metadata(day):
     }
 
 
+def window_year(index):
+    """The year an HTB window opens in: the year of the first practice that falls in it.
+
+    The labels are 06SEP-19OCT, with no year, and were unambiguous while the calendar held
+    one semester. It holds two now, so the year comes from the practices that point at the
+    window instead of from the calendar as a whole.
+    """
+    years = sorted(int(day["date"][:4]) for day in DAYS if day.get("htb") == index)
+    if not years:
+        raise ValueError(f"HTB window {HTB_WINDOWS[index][0]} has no practice in it, so it has no year")
+    return years[0]
+
+
 def platform_seed():
-    years = {int(day["date"][:4]) for day in DAYS}
-    if len(years) != 1:
-        raise ValueError("HTB window labels need explicit years before exporting a multi-year schedule")
-    year = next(iter(years))
     windows, assignments = [], []
-    for label, sections in HTB_WINDOWS:
-        opens, closes = window_dates(label, year)
+    for index, (label, sections) in enumerate(HTB_WINDOWS):
+        opens, closes = window_dates(label, window_year(index))
         windows.append({"id": label, "opens": opens.isoformat(), "closes": closes.isoformat()})
         for section, (machine, category, difficulty, ai_allowed) in sections.items():
             if ai_allowed not in ("Yes", "No"):
@@ -81,7 +93,7 @@ def platform_seed():
         # have that count rather than be told to log in again. Every slide still says 1630 to
         # 1820, because that is when the block runs.
         "practices": [{"id": exercise_id(day), "date": day["date"], "lesson": day["topic"],
-                       "lead": day.get("leader") or day_content(day).get("lead"),
+                       "lead": day.get("leader") or (day_content(day).get("lead") if has_deck(day) else None),
                        "kind": day["kind"],
                        "window_start": timestamp(day["date"], 16, 20),
                        "window_end": timestamp(day["date"], 18, 20)} for day in DAYS],

@@ -3,7 +3,8 @@ import os, sys, datetime
 import yaml
 from deckgen import Deck
 from slides import *
-from schedule import DAYS, HTB_WINDOWS, SECTIONS
+import schedule
+from schedule import HTB_WINDOWS, SECTIONS
 from specials import SPECIALS
 import sectionplans
 from lessondata import clip_seconds, concept_videos, lesson_videos, load_lesson, special_key
@@ -12,6 +13,10 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(ROOT, "out")
 TEMPLATE = os.path.join(ROOT, "base.pptx")
 MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
+# The practices a deck is built for. The spring's lab nights and sessions are on the
+# calendar and not in here: a lab is taught from `c3t lab`, not from a projector, so the
+# last deck of the year is still the last one before leave and says so.
+DAYS = [day for day in schedule.DAYS if schedule.has_deck(day)]
 
 
 def load(slug):

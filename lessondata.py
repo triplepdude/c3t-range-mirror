@@ -281,8 +281,26 @@ def special_key(day):
 def day_content(day):
     if day["kind"] == "lesson":
         return load_lesson(day["slug"])
+    if day["kind"] in ("lab", "session"):
+        raise LessonError("%s: a %s has no deck content; a lab's teaching is its guide "
+                          "under labs/" % (day["date"], day["kind"]))
     from specials import SPECIALS
     return SPECIALS[special_key(day)]
+
+
+def takes_section_plans(day):
+    """Whether a Section Leader can file a plan for this practice.
+
+    Every night with a 1715 block: a lesson, a special whose deck has drills, and a lab
+    night, where a Section Leader may still want three drills of their own beside the lab.
+    A session has no block to run them in.
+    """
+    if day["kind"] in ("lesson", "lab"):
+        return True
+    if day["kind"] == "session":
+        return False
+    from specials import SPECIALS
+    return bool(SPECIALS[special_key(day)].get("drills"))
 
 
 def main():
@@ -298,7 +316,10 @@ def main():
             if day.get("day") != parsed.strftime("%a"):
                 raise LessonError("weekday does not match date")
             seen.add(day["date"])
-            day_content(day)
+            # A lab night is checked by labs/check.py, which knows what a lab is. A session
+            # has nothing to check.
+            if day["kind"] not in ("lab", "session"):
+                day_content(day)
         except (LessonError, ValueError, KeyError) as exc:
             problems.append(f"{day['date']}: {exc}")
     # The other direction: a lesson file nothing schedules. Renaming a slug in schedule.py
