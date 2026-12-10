@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="refresh" content="15"><title>{{ title }} · C3T BFE-Server</title>
+<noscript><meta http-equiv="refresh" content="15"></noscript><title>{{ title }} · C3T BFE-Server</title>
 <link rel="stylesheet" href="/static/dashboard.css"><link rel="icon" type="image/svg+xml" href="/static/favicon.svg"></head>
 <body class="{{ 'projector' if projector else '' }}">
 <header><a href="/">C3T <span>BFE-Server</span></a><span>{{ title }}</span></header>
@@ -21,7 +21,8 @@
 {% if not actor and data.sections is defined %}
   {% if data.practice %}<h2>{{ data.practice.lesson }}</h2><p>{{ data.practice.date }} · Lead: {{ data.practice.lead or 'team staff' }}</p><ol class="timeline">{% for block in data.timeline %}<li class="{{ 'current' if block.current else '' }}">{{ block.clock }} {{ block.label }}{{ ' · NOW' if block.current else '' }}</li>{% endfor %}</ol>{% if data.countdown %}<p>{{ data.countdown }}</p>{% endif %}{% else %}<p>No practice is scheduled for today.</p>{% endif %}
   {% if data.assessment %}<p class="banner">Assessment in progress. Other cadets’ completion and standings are hidden.</p>{% endif %}
-  <div class="sections">{% for s in data.sections %}<article class="section {{ s.section }}"><h2>{{ s.section|upper }}</h2><p>{{ s.members }} team members</p>{% if not data.assessment %}<strong>{{ s.minimum }} / {{ s.members }}</strong><p>at tier minimum</p><meter min="0" max="{{ s.members or 1 }}" value="{{ s.minimum }}"></meter><p>{{ s.started }} started · {{ s.points }} points</p>{% endif %}</article>{% endfor %}</div>
+  <div class="sections">{% for s in data.sections %}<article class="section {{ s.section }}"><h2>{{ s.section|upper }}</h2><p>{{ s.members }} team members</p>{% if not data.assessment %}<strong>{{ s.minimum }} / {{ s.members }}</strong><p>{{ 'finished the core tasks' if data.practice and data.practice.kind == 'lab' else 'at tier minimum' }}</p><meter min="0" max="{{ s.members or 1 }}" value="{{ s.minimum }}"></meter><p>{{ s.started }} started · {{ s.solves }} solves · {{ s.points }} points</p>{% endif %}</article>{% endfor %}</div>
+  {% if data.board %}<h2>The lab, task by task</h2><table class="board"><thead><tr><th>Task</th><th></th><th>Points</th><th>Solved by</th><th class="wide">Of the team</th></tr></thead><tbody>{% for t in data.board %}<tr><td>{{ t.task_id }}</td><td>{{ 'core' if t.tier == 'all' else t.tier }}</td><td>{{ t.points }}</td><td class="{{ 'complete' if t.solved else 'not_started' }}">{{ t.solved }} of {{ t.of }}</td><td><meter min="0" max="{{ t.of or 1 }}" value="{{ t.solved }}"></meter></td></tr>{% endfor %}</tbody></table>{% endif %}
   <p class="health">Disk free: {{ data.health.disk_free_percent if data.health.disk_free_percent is not none else 'unknown' }}% · Running instances: {{ data.health.running_instances if data.health.running_instances is not none else 'unknown' }} · Database: {{ 'last known snapshot' if stale else 'available' }}{% if data.platform_problems %} · <strong>Platform: {{ data.platform_problems }} {{ 'problem needs' if data.platform_problems == 1 else 'problems need' }} staff</strong>{% endif %}</p>
   {% if data.async_window %}<h2>HTB · {{ data.async_window }}</h2><p>{% for s in data.async_sections %}<strong>{{ s.section|upper }}</strong>: {{ s.complete }}/{{ s.members }} complete ({{ s.confirmed }} confirmed){% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
   <p class="muted">Projector view contains section aggregates only. Run <code>c3t web</code> over SSH to view your private record. New here, or cannot log in? <a href="/handbook/cadet">Read the cadet handbook</a>.</p>
@@ -38,4 +39,5 @@
 {% if data.exercises %}<table><tr><th>Date</th><th>Exercise</th><th>Deployment</th><th>Open</th><th>Close</th></tr>{% for e in data.exercises %}<tr><td>{{ e.date }}</td><td>{{ e.lesson }}</td><td>{{ 'deployed' if e.deployed else 'not deployed' }}</td><td>{{ e.opens or '—' }}</td><td>{{ e.closes or '—' }}</td></tr>{% endfor %}</table>{% endif %}
 {% if actor and data.health %}<h2>Health / verification records</h2>{% for h in data.health %}<h3>{{ h.name }} · {{ h.checked_at }}</h3><pre>{{ h.data|tojson(indent=2) }}</pre>{% endfor %}{% endif %}
 {% if data.instances %}<h2>Running instances</h2><table><tr><th>Cadet</th><th>Exercise</th><th>Target</th><th>Expires</th></tr>{% for i in data.instances %}<tr><td>{{ i.uid }}</td><td>{{ i.practice_id }}</td><td>{{ i.target_ip }}</td><td>{{ i.expires_at }}</td></tr>{% endfor %}</table>{% endif %}
-</main><footer>Display only. Use <code>c3t</code> in your SSH session to record work. Refreshes every 15 seconds.</footer></body></html>
+</main><footer>Display only. Use <code>c3t</code> in your SSH session to record work. Refreshes every 15 seconds. <span id="asof"></span></footer>
+<script src="/static/dashboard.js"></script></body></html>

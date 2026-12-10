@@ -311,7 +311,7 @@ def public_snapshot(conn):
         p = None
     # This result is the sole unauthenticated dashboard data source. Never add rows
     # or attendance: group aggregates only, with demo and guests excluded.
-    sections = []
+    sections, everyone = [], []
     for section in SECTIONS:
         # platform_owner alongside guest and demo: the projector's section counts are a
         # picture of the team, and a coach standing at the back is not one of black section's
@@ -320,14 +320,26 @@ def public_snapshot(conn):
                                " AND NOT ('guest'=ANY(roles)) AND NOT ('platform_owner'=ANY(roles))",
                                (section,)).fetchall()
         grids = [progress(conn,p,c) for c in members] if p else []
+        everyone += grids
         sections.append({'section':section,'members':len(members),'started':sum(bool(g['started_at']) for g in grids),
-                         'minimum':sum(g['tier_minimum'] for g in grids),'points':sum(t['awarded'] for g in grids for t in g['tasks'])})
+                         'minimum':sum(g['tier_minimum'] for g in grids),'points':sum(t['awarded'] for g in grids for t in g['tasks']),
+                         'solves':sum(t['status']=='complete' for g in grids for t in g['tasks'])})
     # Assessment mode suppresses public completion aggregates and standings.
     assessment = bool(p and p['definition'] and p['definition'].get('mode')=='assessment')
     if assessment:
         for section in sections:
-            for key in ('started','minimum','points'):
+            for key in ('started','minimum','points','solves'):
                 section[key] = None
+    # The lab, task by task: how many of the team have each one. Every cadet works the same
+    # lab on a spring night, so this is where the room is - which task everybody has, and
+    # which one the whole team is stuck on. Counts only, like everything else on this page:
+    # no name, and no task text, because nobody signs in to read it.
+    board = []
+    if p and p['definition'] and not assessment and everyone:
+        for index, task in enumerate(everyone[0]['tasks']):
+            board.append({'task_id':task['task_id'],'tier':task['tier'],'points':task['points'],
+                          'solved':sum(g['tasks'][index]['status']=='complete' for g in everyone),
+                          'of':len(everyone)})
     health = conn.execute("SELECT data,checked_at FROM health_state WHERE name='range'").fetchone()
     raw = health['data'] if health else {}
     # A count and nothing else. The brief's items name cadets and this page is the one
@@ -348,7 +360,14 @@ def public_snapshot(conn):
         from zoneinfo import ZoneInfo
         import os
         instant = now().astimezone(ZoneInfo(os.getenv('C3T_TIMEZONE','America/New_York')))
-        blocks = [('1630','Accountability'),('1635','Main lesson'),('1715',"Section Leader's time"),('1750','Conditional release'),('1820','End')]
+        # What the night is decides what its blocks are. A lab night is one lab for the
+        # whole team from the moment the brief ends; a session is its lead's to run.
+        if p['kind']=='lab':
+            blocks = [('1630','Accountability'),('1635','Lab brief'),('1645','The lab, one for everyone'),('1750','Conditional release'),('1820','End')]
+        elif p['kind']=='session':
+            blocks = [('1630','Accountability'),('1635',p['lesson']),('1820','End')]
+        else:
+            blocks = [('1630','Accountability'),('1635','Main lesson'),('1715',"Section Leader's time"),('1750','Conditional release'),('1820','End')]
         minute = instant.hour*60+instant.minute
         for i,(clock,label) in enumerate(blocks):
             starts = int(clock[:2])*60+int(clock[2:])
@@ -357,7 +376,7 @@ def public_snapshot(conn):
             if p['date']==instant.date() and starts>minute and countdown is None:
                 countdown = f'{starts-minute} min until {label.lower()}'
     return {'practice':{key:p[key] for key in ('id','date','lesson','lead','kind','window_start','window_end')} if p else None,
-            'sections':sections,'assessment':assessment,
+            'sections':sections,'assessment':assessment,'board':board,
             'async_window':window['id'] if window else None,'async_sections':asynchronous,
             'timeline':timeline,'countdown':countdown,
             'health':{k:raw.get(k) for k in ('disk_free_percent','running_instances')},'health_checked':health['checked_at'] if health else None,

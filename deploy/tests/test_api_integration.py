@@ -898,3 +898,35 @@ def test_a_stretch_task_is_required_of_nobody_and_still_scores(platform):
     # and the same is true whichever section is asking
     status = client.get('/v1/status',params=base,headers=tokens['xo']).json()['progress']
     assert status['required_total']==1
+
+
+# ---- The live page on a lab night ---------------------------------------------------------
+
+def test_the_projector_shows_the_lab_task_by_task_and_names_nobody(platform):
+    client,host,tokens,test_db,exercise,cadets = platform
+    with test_db() as conn:
+        conn.execute("UPDATE practices SET kind='lab' WHERE id=%s",(exercise['id'],))
+    base = {'exercise_id':exercise['id']}
+    for uid in ('alice','bob'):
+        assert client.post('/v1/start',json=base,headers=tokens[uid]).status_code==200
+    assert client.post('/v1/submit',json={**base,'task_id':1,'flag':common.flag('alice',exercise['id'],1)},headers=tokens['alice']).json()['accepted']
+    with test_db() as conn:
+        snapshot = queries.public_snapshot(conn)
+    # alice, bob, leader and xo are the team; demo and the guest are not on a scoreboard.
+    assert [(row['task_id'],row['solved'],row['of']) for row in snapshot['board']]==[(1,1,4),(2,0,4),(3,0,4),(4,0,4)]
+    assert [block['label'] for block in snapshot['timeline']][1:3]==['Lab brief','The lab, one for everyone']
+    gold = next(section for section in snapshot['sections'] if section['section']=='gold')
+    assert (gold['solves'],gold['points'])==(1,10)
+    page = TestClient(web.app,base_url='https://172.31.1.2').get('/?projector=1')
+    assert page.status_code==200
+    assert 'The lab, task by task' in page.text and '1 of 4' in page.text
+    assert 'finished the core tasks' in page.text
+    for private in ('alice','bob','Task 1','Alice'):
+        assert private not in page.text, private
+
+def test_an_assessment_night_shows_no_board_at_all(platform):
+    client,host,tokens,test_db,exercise,cadets = platform
+    with test_db() as conn:
+        conn.execute("UPDATE practices SET definition=jsonb_set(definition,'{mode}','\"assessment\"') WHERE id=%s",(exercise['id'],))
+        snapshot = queries.public_snapshot(conn)
+    assert snapshot['board']==[] and snapshot['sections'][0]['solves'] is None

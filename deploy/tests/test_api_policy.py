@@ -286,7 +286,7 @@ def test_nobody_signs_off_their_own_manual_task():
     # clause is what lets anyone read their own record. On a grading route that let a Section
     # Leader, XO or CIC accept their own drill and have it stored as a staff sign-off.
     own = {'id':board('gold')['id'],'definition':board('gold'),'date':'2026-10-14'}
-    for who in (cadet('sl','gold',['section_leader']), cadet('r.ott','gold',['xo']),
+    for who in (cadet('sl','gold',['section_leader']), cadet('x.officer','gold',['xo']),
                 cadet('l.sabetta','gold',['cic'])):
         body = {'uid':who['uid'],'task_id':1,'accepted':True,'evidence':'I did it'}
         conn = FakeConn({'FROM tasks':[{'task_id':1,'tier':'all','verify':'manual','definition':{}}],
@@ -603,7 +603,7 @@ BRIEF = {'at': '2026-12-01T17:41:00-05:00', 'hidden': 2, 'items': [
     {'urgency': 'now', 'kind': 'platform', 'summary': 'c3t-backup.service failed',
      'detail': 'The unit will not retry without intervention.', 'do': 'journalctl -u c3t-backup.service -n 50'},
     {'urgency': 'now', 'kind': 'review', 'summary': '1 hand-in(s) waiting for a sign-off',
-     'detail': 's.leaderb task 1', 'do': ''},
+     'detail': 'b.cadet task 1', 'do': ''},
     {'urgency': 'soon', 'kind': 'attendance', 'summary': '8 practice night(s) with no attendance confirmed',
      'detail': '', 'do': 'c3t roster confirm'},
     {'urgency': 'later', 'kind': 'platform', 'summary': 'Shared demo account is enabled', 'detail': '', 'do': ''},
@@ -634,7 +634,7 @@ def test_the_range_page_carries_the_whole_list_with_the_command_for_each():
     html = web.render('Range operations', {'show_brief': True}, actor=staff('xo'),
                       brief=web.shape_brief(BRIEF, web.now())).body.decode()
     for text in ('Waiting on you', 'Action required now', 'Before tonight', 'When time allows',
-                 'journalctl -u c3t-backup.service -n 50', 's.leaderb task 1', '2 already hidden'):
+                 'journalctl -u c3t-backup.service -n 50', 'b.cadet task 1', '2 already hidden'):
         assert text in html, text
     assert 'things need action now' not in html, 'not said twice on the page that lists them'
 
@@ -866,7 +866,7 @@ def test_the_staff_manuals_take_an_account_and_say_how_to_get_one(monkeypatch):
         assert 'Run c3t web' in response.text and '/handbook/cadet' in response.text
 
 def test_signed_in_you_land_on_your_own_manual_and_may_read_the_rest(monkeypatch):
-    officer = {'uid': 'r.ott', 'full_name': 'OTT, R.', 'section': 'gold', 'roles': ['xo'], 'roster_index': 3}
+    officer = {'uid': 'x.officer', 'full_name': 'OFFICER, X.', 'section': 'gold', 'roles': ['xo'], 'roster_index': 3}
     client = signed_in(monkeypatch, officer)
     mine = client.get('/handbook')
     assert mine.status_code == 200 and '<h1>Executive Officer Manual</h1>' in mine.text
@@ -890,3 +890,49 @@ def test_the_handbook_is_linked_from_where_a_new_cadet_would_look():
     assert 'href="/handbook/cadet"' in public
     assert 'Run <code>c3t web</code>' in public, 'the public page says how to sign in'
     assert '<a href="/handbook">Handbook</a>' in web.render('Cadet', {}, actor=cadet()).body.decode()
+
+
+# The live page. It used to reload itself whole every fifteen seconds, which threw a Section
+# Leader back to the top of their grid four times a minute. It now replaces its own <main>.
+
+def test_the_dashboard_keeps_itself_current_without_reloading_and_still_does_with_scripts_off():
+    html = web.render('Tonight', {'practice': None, 'sections': [], 'assessment': False,
+                                  'health': {}, 'platform_problems': 0}).body.decode()
+    assert '<noscript><meta http-equiv="refresh" content="15"></noscript>' in html
+    assert _re.findall(r'<meta http-equiv="refresh"[^>]*>', html.replace(
+        '<noscript><meta http-equiv="refresh" content="15"></noscript>', '')) == [], \
+        'a bare meta refresh reloads the page under the script that is keeping it current'
+    assert '<script src="/static/dashboard.js"></script>' in html
+    # The policy is default-src 'self'. An inline script or handler is dropped in silence.
+    assert _re.findall(r'<script(?![^>]*\bsrc=)', html) == []
+    assert _re.findall(r'\son[a-z]+="', html) == []
+    script = (STATIC / 'dashboard.js').read_text()
+    assert 'window.location.href' in script and "querySelector('main')" in script
+    assert 'eval(' not in script and 'innerHTML' not in script
+    assert _re.search(r'PERIOD = (\d+)', script).group(1) == '15000', 'the footer says fifteen seconds'
+    assert 'Refreshes every 15 seconds' in html and 'id="asof"' in html
+
+
+def test_every_dashboard_view_is_the_one_template_so_every_one_of_them_refreshes():
+    for data in ({'section_grid': True, 'practice': 'p', 'grid_tasks': [], 'progress': []},
+                 {'reports': [{'text': 'AAR'}]}, {'exercises': [{'date': 'd', 'lesson': 'l', 'deployed': True}]}):
+        html = web.render('A page', data, actor=cadet()).body.decode()
+        assert '/static/dashboard.js' in html, sorted(data)
+
+
+def test_a_lab_night_is_drawn_as_one_lab_and_a_task_board():
+    data = {'practice': {'id': 'sp27-pcap-analysis', 'date': '2027-01-07', 'lesson': 'PCAP Analysis',
+                         'lead': None, 'kind': 'lab'},
+            'timeline': [{'clock': '1645', 'label': 'The lab, one for everyone', 'current': True}],
+            'sections': [{'section': 'red', 'members': 5, 'minimum': 2, 'started': 4, 'points': 70, 'solves': 9}],
+            'assessment': False, 'health': {}, 'platform_problems': 0,
+            'board': [{'task_id': 1, 'tier': 'all', 'points': 10, 'solved': 4, 'of': 5},
+                      {'task_id': 7, 'tier': 'stretch', 'points': 30, 'solved': 0, 'of': 5}]}
+    html = web.render('Tonight', data).body.decode()
+    assert 'finished the core tasks' in html and 'at tier minimum' not in html
+    assert '9 solves' in html
+    assert '<td>core</td>' in html and '<td>stretch</td>' in html
+    assert '4 of 5' in html and '0 of 5' in html
+    data['practice']['kind'], data['board'] = 'lesson', []
+    html = web.render('Tonight', data).body.decode()
+    assert 'at tier minimum' in html and 'task by task' not in html
