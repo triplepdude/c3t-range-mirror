@@ -1,4 +1,12 @@
-# c3t-range
+# c3t-range (read-only mirror)
+
+> **Read-only mirror, not in active development.** This is a cleaned snapshot of the C3T
+> training platform, published for reference. It is not maintained, issues and pull requests are
+> not monitored, and it does not track the private repository. To make it safe to share,
+> teammates' names were replaced with placeholders (`LeaderA`-`LeaderD`), the lab answer
+> sheets, solvers and accepted answers were removed, and the real server and range addresses
+> were replaced with placeholder networks (`172.31.1.0/24` for the server, `172.20`-`172.24`
+> for the range). The labs will not run end to end as published.
 
 **BFE-Server and the AY27 training programme.** Everything behind C3T's training, in one
 repository:
